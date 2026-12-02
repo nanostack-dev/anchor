@@ -31,7 +31,7 @@
     ]
   },
   "trigger": "Proton's relay (`185.70.42.135:587`, `185.205.70.135:587`) sent TCP resets at 18:11:33Z (AUTH), 18:18:07Z (QUIT after accepted DATA) and 18:48:17Z (RCPT TO).",
-  "detection": "No alert fired: there is no alert on `failed to send email` (2026-11-17 action A4, open). A separate agent session found the 18:18 duplicate from the bounce to the dev sender and opened anchor#430 and anchor#431 at about 19:24Z. The grafana-watch scan of 15:01–21:01Z found all three rows in VictoriaLogs.",
+  "detection": "Grafana's generic `5xx server errors` and `Log error` rules (infra#389, 2026-11-29) posted to Mattermost `alerts-dev` at 18:12:40Z, about 70 s after the first failure, and again at 18:18 and 18:48. Nobody acts on dev alerts in real time; an agent session opened anchor#430 and anchor#431 at about 19:24Z after the duplicate bounced. The grafana-watch scan of 15:01–21:01Z found all three rows in VictoriaLogs.",
   "resolution": "No send failed after 18:48:17Z. anchor#431 (QUIT after accepted DATA counts as delivered) merged at 19:32:06Z and reached dev and prod as 4d90b3a8 through Deploy Router 46953508205. anchor#430 (one retry on a 4yz reply or dropped connection before the end-of-data reply) conflicted with #431; the routine merged `main` into it, and it merged on `ci-ok` at 21:10:30Z as 28d05d53. ADR-0027 (anchor#432, REVIEW draft) proposes queued dispatch with bounded retries.",
   "timeline": {
     "events": [
@@ -56,6 +56,13 @@
         "detail": "`email dispatch failed: smtp auth: read tcp …->185.70.42.135:587: read: connection reset by peer`. The request line is `-> 499 (10.4 s)`: the caller had hung up. A 201 in 5 ms at 18:11:33.575Z matches a resend that got the in-flight record."
       },
       {
+        "t": "2026-12-02T18:12:40Z",
+        "kind": "detect",
+        "label": "Grafana `5xx server errors` alert posts to alerts-dev",
+        "detail": "Then `Log error` at 18:12:41Z; both rules come from infra#389 and also cover prod.",
+        "link": "https://github.com/nanostack-dev/infra/pull/389"
+      },
+      {
         "t": "2026-12-02T18:18:07Z",
         "kind": "note",
         "label": "Relay resets on QUIT after accepted DATA: 500",
@@ -64,8 +71,8 @@
       {
         "t": "2026-12-02T18:18:20Z",
         "kind": "note",
-        "label": "Caller retry re-dispatches the FAILED row: second copy",
-        "detail": "`POST …/email/sends -> 201 (2.1 s)`. The test inbox had closed at 18:18:11Z, so the second copy bounced to the dev sender (anchor#431 analysis)."
+        "label": "Per anchor#431: caller retry sends a second copy",
+        "detail": "anchor#431 reports the same message `emid_3MveTzHDbWLyltot5MZANoi7t2z` went out again about 12 s later and bounced from the closed test inbox. Logs show 201s at 18:18:20Z (2.1 s) and 18:18:21Z (13.4 s); success rows carry no send id, so which one re-dispatched is not shown."
       },
       {
         "t": "2026-12-02T18:48:17Z",
@@ -76,9 +83,9 @@
       {
         "t": "2026-12-02T19:23:56Z",
         "approx": true,
-        "kind": "detect",
+        "kind": "note",
         "label": "Agent session opens anchor#430 and #431",
-        "detail": "Found from the bounce. The exact time the session first saw it is not recorded; PR creation is the first evidence.",
+        "detail": "Found from the bounce. PR creation is the first evidence of work on it.",
         "link": "https://github.com/nanostack-dev/anchor/pull/430"
       },
       {
@@ -143,11 +150,11 @@
       },
       {
         "text": "A reset on QUIT, after the relay accepted DATA, marked the send FAILED and answered 500",
-        "evidence": "18:18:07Z bare `read tcp … reset` (the `client.Quit()` error) and `-> 500 (8.5 s)`; anchor#431 test fails on `main` with `EOF`",
+        "evidence": "18:18:07Z bare `read tcp … reset`: on f36b76d6 every step before QUIT wraps its error (`smtp auth:`, `smtp RCPT TO`, `smtp DATA …`), `client.Quit()` does not",
         "because": [
           {
             "text": "The caller retried the 500 with the same dedupe key, and Anchor re-dispatches a FAILED row, so the message went out again",
-            "evidence": "`emailService.Send` re-dispatches a FAILED record for the dedupe key; `-> 201 (2.1 s)` at 18:18:20Z",
+            "evidence": "`emailService.Send` re-dispatches a FAILED record for the dedupe key; anchor#431 reports the second copy 12 s later",
             "because": [
               {
                 "id": "R2",
@@ -181,24 +188,6 @@
             ]
           }
         ]
-      },
-      {
-        "lens": "impact",
-        "text": "No alert fired; an agent found it about an hour later from a bounce",
-        "evidence": "No Grafana alert rule matches `failed to send email`; anchor#430 opened 19:23:56Z",
-        "because": [
-          {
-            "text": "The alert action from 2026-11-17 (A4) is still open",
-            "evidence": "Ledger row 76: A4 owned by Anchor maintainers, due 2026-12-01, open",
-            "because": [
-              {
-                "id": "R4",
-                "root": true,
-                "text": "Email send failures have no alert, so a burst on prod would wait for the next routine scan"
-              }
-            ]
-          }
-        ]
       }
     ]
   },
@@ -209,11 +198,13 @@
   "lessons": {
     "well": [
       "The detached dispatch from anchor#402 held: the 18:11 send finished its attempt after the caller hung up.",
-      "An agent session turned the bounce into two focused fixes with fake-relay tests within about an hour."
+      "An agent session turned the bounce into two focused fixes with fake-relay tests within about an hour.",
+      "Grafana's generic 5xx and Log error rules (infra#389) alerted within 70 s, in dev and with the same rules in prod."
     ],
     "wrong": [
       "The 2026-11-17 fix retried one reply at one step; the class was every failure before the relay accepts the message.",
-      "Two fixes for one mechanism were opened as separate PRs and conflicted, so the broader fix sat unmerged."
+      "Two fixes for one mechanism were opened as separate PRs and conflicted, so the broader fix sat unmerged.",
+      "Dev alerts in `alerts-dev` drew no response for about 70 min; the bounce, not the alert, started the fix."
     ],
     "lucky": [
       "It happened on dev. The same provider code serves prod, where a 500 reaches a customer and a duplicate reaches a real inbox.",
@@ -268,13 +259,17 @@
     },
     {
       "id": "A4",
-      "what": "Alert on `failed to send email` in prod (carried from 2026-11-17 A4, overdue)",
+      "what": "Alert on failed email sends in prod and dev: covered by the generic `5xx server errors` and `Log error` rules (closes 2026-11-17 A4)",
       "type": "detect",
-      "owner": "Anchor maintainers",
-      "due": "2026-12-09",
-      "status": "open",
+      "owner": "Infra (infra#389)",
+      "due": "2026-11-29",
+      "status": "done",
+      "ticket": {
+        "label": "infra#389",
+        "url": "https://github.com/nanostack-dev/infra/pull/389"
+      },
       "fixes": [
-        "R4"
+        "R1"
       ]
     },
     {
@@ -308,7 +303,7 @@
     "impact": "3 dev sends failed: 2 answered 500, 1 answered 499. 1 duplicate email bounced. 0 prod requests failed.",
     "cause": "The relay reset the connection at AUTH, RCPT TO and QUIT. The provider retried only a 4yz AUTH reply, and it counted a QUIT failure as a failed send.",
     "fix": "anchor#431 went live at 19:40Z and stops the duplicate. anchor#430 merged at 21:10Z and retries a reset before acceptance.",
-    "open": "A3 queued dispatch ADR anchor#432, Anchor maintainers, 2026-12-09. A4 prod alert on failed sends, Anchor maintainers, 2026-12-09."
+    "open": "A3 queued dispatch ADR anchor#432, Anchor maintainers, 2026-12-09."
   },
   "links": [
     {
