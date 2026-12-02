@@ -354,11 +354,15 @@ func (p *Provider) sendOnce(ctx context.Context, cfg Config, msg provider.Outbou
 	if err = authenticate(client, cfg); err != nil {
 		return fmt.Errorf("smtp auth: %w", err)
 	}
-	if _, err = sendMessage(client, cfg, msg); err != nil {
+	messageID, err := sendMessage(client, cfg, msg)
+	if err != nil {
 		return err
 	}
 	if quitErr := client.Quit(); quitErr != nil {
-		p.logger.WarnContext(ctx, "smtp QUIT failed after the relay accepted the message", log.Err(quitErr))
+		p.logger.WarnContext(ctx, "smtp relay accepted the message but QUIT failed; the send counts as delivered",
+			log.Err(quitErr),
+			slog.String("message_id", messageID),
+		)
 	}
 	return nil
 }
