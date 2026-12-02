@@ -1,0 +1,343 @@
+{
+  "title": "Dev email sends failed on relay TCP resets, and one delivered message went out twice: the SMTP retry covered only a 4yz AUTH reply",
+  "short": "SMTP resets failed sends",
+  "service": "anchor",
+  "date": "2026-12-02",
+  "severity": "SEV4",
+  "status": "in review",
+  "authors": [
+    "Nanostack routine (grafana-watch)"
+  ],
+  "summary": "Between 18:11 and 18:48 UTC on 2026-12-02, Proton's SMTP relay reset the TCP connection during three dev Anchor email sends: at AUTH, at QUIT after the relay had accepted the message, and at RCPT TO. Each send was recorded `FAILED` and answered 500 (or 499 when the caller had already hung up). The QUIT case also delivered twice: the caller retried the 500 with the same dedupe key, Anchor re-dispatched the `FAILED` row, and the second copy bounced from a closed test inbox. The 2026-11-17 fix (anchor#395) retried only a 4yz AUTH reply, so a dropped connection at any step still failed the send. anchor#431 now counts a send as delivered once the relay accepts the end of DATA, and anchor#430 retries a 4yz reply or a dropped connection once before that point. This is the second repeat of the 2026-11-17 class while its queued-dispatch decision (A3) stayed open past its due date, so the routine drafted that ADR for review (anchor#432).",
+  "impact": {
+    "text": "Dev only, suite and audit traffic on the shared test product. Prod Anchor had 0 email sends in the window. No customer saw an error.",
+    "numbers": [
+      {
+        "value": "3",
+        "label": "dev sends failed (2 × 500, 1 × 499)"
+      },
+      {
+        "value": "1",
+        "label": "delivered message sent twice (second copy bounced)"
+      },
+      {
+        "value": "3 of ~60",
+        "label": "dev sends 15:01–21:01Z that failed"
+      },
+      {
+        "value": "0",
+        "label": "prod requests affected"
+      }
+    ]
+  },
+  "trigger": "Proton's relay (`185.70.42.135:587`, `185.205.70.135:587`) sent TCP resets at 18:11:33Z (AUTH), 18:18:07Z (QUIT after accepted DATA) and 18:48:17Z (RCPT TO).",
+  "detection": "No alert fired: there is no alert on `failed to send email` (2026-11-17 action A4, open). A separate agent session found the 18:18 duplicate from the bounce to the dev sender and opened anchor#430 and anchor#431 at about 19:24Z. The grafana-watch scan of 15:01–21:01Z found all three rows in VictoriaLogs.",
+  "resolution": "No send failed after 18:48:17Z. anchor#431 (QUIT after accepted DATA counts as delivered) merged at 19:32:06Z and reached dev and prod as 4d90b3a8 through Deploy Router 46953508205. anchor#430 (one retry on a 4yz reply or dropped connection before the end-of-data reply) conflicted with #431; the routine merged `main` into it, and it merged on `ci-ok` at 21:10:30Z as 28d05d53. ADR-0027 (anchor#432, REVIEW draft) proposes queued dispatch with bounded retries.",
+  "timeline": {
+    "events": [
+      {
+        "t": "2026-11-17T12:35:45Z",
+        "kind": "change",
+        "label": "anchor#395: retry one 4yz AUTH reply",
+        "detail": "Fix of the [2026-11-17 postmortem](2026-11-17-smtp-auth-transient-not-retried.md). It retried only a 4yz reply at AUTH, not a dropped connection or a later step.",
+        "link": "https://github.com/nanostack-dev/anchor/pull/395"
+      },
+      {
+        "t": "2026-12-02T18:08:00Z",
+        "approx": true,
+        "kind": "note",
+        "label": "Routine flow suites start against dev",
+        "detail": "The echopoint-investigation run sends through the shared test product `prd_3BvAXDJf5WgJfW8TsbLRYHkc5FI`."
+      },
+      {
+        "t": "2026-12-02T18:11:33Z",
+        "kind": "trigger",
+        "label": "Relay resets at AUTH: send FAILED, request 499",
+        "detail": "`email dispatch failed: smtp auth: read tcp …->185.70.42.135:587: read: connection reset by peer`. The request line is `-> 499 (10.4 s)`: the caller had hung up. A 201 in 5 ms at 18:11:33.575Z matches a resend that got the in-flight record."
+      },
+      {
+        "t": "2026-12-02T18:18:07Z",
+        "kind": "note",
+        "label": "Relay resets on QUIT after accepted DATA: 500",
+        "detail": "Bare `read tcp …->185.205.70.135:587: read: connection reset by peer`, the error `client.Quit()` returns. `POST …/email/sends -> 500 (8.5 s)`, trace `653bdf60b5bf0c57160fe3500ea83e7b`."
+      },
+      {
+        "t": "2026-12-02T18:18:20Z",
+        "kind": "note",
+        "label": "Caller retry re-dispatches the FAILED row: second copy",
+        "detail": "`POST …/email/sends -> 201 (2.1 s)`. The test inbox had closed at 18:18:11Z, so the second copy bounced to the dev sender (anchor#431 analysis)."
+      },
+      {
+        "t": "2026-12-02T18:48:17Z",
+        "kind": "note",
+        "label": "Relay resets at RCPT TO: 500",
+        "detail": "`smtp RCPT TO …: read tcp …->185.70.42.135:587: read: connection reset by peer`, `-> 500 (3.5 s)`, trace `586d6184230573a3e233c4d220c42701`. Last failure of the incident."
+      },
+      {
+        "t": "2026-12-02T19:23:56Z",
+        "approx": true,
+        "kind": "detect",
+        "label": "Agent session opens anchor#430 and #431",
+        "detail": "Found from the bounce. The exact time the session first saw it is not recorded; PR creation is the first evidence.",
+        "link": "https://github.com/nanostack-dev/anchor/pull/430"
+      },
+      {
+        "t": "2026-12-02T19:32:06Z",
+        "kind": "mitigate",
+        "label": "anchor#431 merged: QUIT after DATA counts as sent",
+        "link": "https://github.com/nanostack-dev/anchor/pull/431"
+      },
+      {
+        "t": "2026-12-02T19:40:02Z",
+        "kind": "followup",
+        "label": "4d90b3a8 live on dev and prod",
+        "detail": "Deploy Router 46953508205 finished; `/health` on `api.` and `apidev.tryanchor.dev` shows 4d90b3a8.",
+        "link": "https://github.com/nanostack-dev/infra/actions/runs/46953508205"
+      },
+      {
+        "t": "2026-12-02T21:01:00Z",
+        "kind": "resolve",
+        "label": "Scan: no send failure since 18:48:17Z",
+        "detail": "grafana-watch window 15:01–21:01Z: 3 `email dispatch failed` rows, 0 after 18:48:17Z, 0 in prod."
+      },
+      {
+        "t": "2026-12-02T21:05:00Z",
+        "approx": true,
+        "kind": "followup",
+        "label": "Routine merges main into #430, queues auto-merge",
+        "link": "https://github.com/nanostack-dev/anchor/pull/430#issuecomment-7358838705"
+      },
+      {
+        "t": "2026-12-02T21:10:30Z",
+        "kind": "followup",
+        "label": "anchor#430 merged on ci-ok (28d05d53)",
+        "link": "https://github.com/nanostack-dev/anchor/pull/430"
+      }
+    ]
+  },
+  "whys": {
+    "problem": "Three dev email sends failed with 500 or 499, and one message the relay had accepted was delivered twice",
+    "because": [
+      {
+        "text": "A TCP reset from the relay at AUTH or RCPT TO failed the send; nothing retried it",
+        "evidence": "`email dispatch failed` rows 18:11:33Z (`smtp auth: … reset`) and 18:48:17Z (`smtp RCPT TO …: … reset`)",
+        "because": [
+          {
+            "text": "The provider retried only a 4yz AUTH reply (anchor#395), not a dropped connection, and nothing after MAIL FROM",
+            "evidence": "`Provider.Send` doc on 4d90b3a8: retries a transient (4yz) AUTH reply once; never retries after MAIL FROM",
+            "because": [
+              {
+                "text": "The 2026-11-17 fix guarded the reply it saw (AUTH 454), not the class: the relay ends the session before it accepts the message",
+                "evidence": "[2026-11-17 postmortem](2026-11-17-smtp-auth-transient-not-retried.md) A1: redial once on a 4yz AUTH reply",
+                "because": [
+                  {
+                    "id": "R1",
+                    "root": true,
+                    "text": "No rule said which SMTP failures are safe to retry: the no-duplicate boundary (the end-of-data reply) was not written or tested"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "text": "A reset on QUIT, after the relay accepted DATA, marked the send FAILED and answered 500",
+        "evidence": "18:18:07Z bare `read tcp … reset` (the `client.Quit()` error) and `-> 500 (8.5 s)`; anchor#431 test fails on `main` with `EOF`",
+        "because": [
+          {
+            "text": "The caller retried the 500 with the same dedupe key, and Anchor re-dispatches a FAILED row, so the message went out again",
+            "evidence": "`emailService.Send` re-dispatches a FAILED record for the dedupe key; `-> 201 (2.1 s)` at 18:18:20Z",
+            "because": [
+              {
+                "id": "R2",
+                "root": true,
+                "text": "The provider reported the whole session as one outcome; delivery was not defined as the relay's acceptance of the end of DATA"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "lens": "impact",
+        "text": "Every relay hiccup became the caller's 500, and the caller's retry was the only retry",
+        "evidence": "Three 500/499 answers; the duplicate came from the caller's retry, not from Anchor",
+        "because": [
+          {
+            "text": "Email dispatch runs inside the API request (bounded and detached since anchor#402), with no queue and no backoff",
+            "evidence": "`emailService.Send` dispatches on `context.WithTimeout(context.WithoutCancel(ctx), emailDispatchTimeout)`",
+            "because": [
+              {
+                "text": "The queued-dispatch decision (2026-11-17 A3, due 2026-12-01) stayed open past its date",
+                "evidence": "Ledger row 76: A3 owned by Anchor maintainers, open on 2026-12-02",
+                "because": [
+                  {
+                    "id": "R3",
+                    "root": true,
+                    "text": "A human-owned prevent action had a due date but no draft, so nothing moved when the date passed"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "lens": "impact",
+        "text": "No alert fired; an agent found it about an hour later from a bounce",
+        "evidence": "No Grafana alert rule matches `failed to send email`; anchor#430 opened 19:23:56Z",
+        "because": [
+          {
+            "text": "The alert action from 2026-11-17 (A4) is still open",
+            "evidence": "Ledger row 76: A4 owned by Anchor maintainers, due 2026-12-01, open",
+            "because": [
+              {
+                "id": "R4",
+                "root": true,
+                "text": "Email send failures have no alert, so a burst on prod would wait for the next routine scan"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "contributing": [
+    "Proton's relay sent resets at three different SMTP steps within 37 minutes; send volume was normal (12–61 per hour that week).",
+    "The same week Proton answered `454 4.7.0` seven times, which the anchor#395 retry absorbed: the retry worked for the reply it was written for."
+  ],
+  "lessons": {
+    "well": [
+      "The detached dispatch from anchor#402 held: the 18:11 send finished its attempt after the caller hung up.",
+      "An agent session turned the bounce into two focused fixes with fake-relay tests within about an hour."
+    ],
+    "wrong": [
+      "The 2026-11-17 fix retried one reply at one step; the class was every failure before the relay accepts the message.",
+      "Two fixes for one mechanism were opened as separate PRs and conflicted, so the broader fix sat unmerged."
+    ],
+    "lucky": [
+      "It happened on dev. The same provider code serves prod, where a 500 reaches a customer and a duplicate reaches a real inbox.",
+      "The duplicate went to a test inbox that bounced it, which made it visible."
+    ]
+  },
+  "actions": [
+    {
+      "id": "A1",
+      "what": "Retry once on a 4yz reply or a dropped connection before the end-of-data reply; never after it; fake-relay tests per step",
+      "type": "prevent",
+      "owner": "Nanostack routine (grafana-watch)",
+      "due": "2026-12-02",
+      "status": "done",
+      "ticket": {
+        "label": "anchor#430",
+        "url": "https://github.com/nanostack-dev/anchor/pull/430"
+      },
+      "fixes": [
+        "R1"
+      ]
+    },
+    {
+      "id": "A2",
+      "what": "Count a send as delivered once the relay accepts the end of DATA; a failed QUIT logs at warn",
+      "type": "prevent",
+      "owner": "Agent session",
+      "due": "2026-12-02",
+      "status": "done",
+      "ticket": {
+        "label": "anchor#431",
+        "url": "https://github.com/nanostack-dev/anchor/pull/431"
+      },
+      "fixes": [
+        "R2"
+      ]
+    },
+    {
+      "id": "A3",
+      "what": "Draft ADR: queued email dispatch with bounded retries on the existing pgkit queue (REVIEW draft PR); Anchor maintainers decide",
+      "type": "prevent",
+      "owner": "Nanostack routine (grafana-watch) drafts; Anchor maintainers decide",
+      "due": "2026-12-09",
+      "status": "open",
+      "fixes": [
+        "R3"
+      ],
+      "ticket": {
+        "label": "anchor#432 (REVIEW draft, ADR-0027)",
+        "url": "https://github.com/nanostack-dev/anchor/pull/432"
+      }
+    },
+    {
+      "id": "A4",
+      "what": "Alert on `failed to send email` in prod (carried from 2026-11-17 A4, overdue)",
+      "type": "detect",
+      "owner": "Anchor maintainers",
+      "due": "2026-12-09",
+      "status": "open",
+      "fixes": [
+        "R4"
+      ]
+    },
+    {
+      "id": "A5",
+      "what": "Postmortem loop: a human-owned action past its due date gets a routine draft the same run, not only a report line",
+      "type": "process",
+      "owner": "Nanostack routine (grafana-watch)",
+      "due": "2026-12-02",
+      "status": "done",
+      "fixes": [
+        "R3"
+      ]
+    }
+  ],
+  "responders": [
+    {
+      "role": "Investigation",
+      "name": "Nanostack routine (grafana-watch)"
+    },
+    {
+      "role": "Fix",
+      "name": "Agent session (anchor#430, anchor#431)"
+    }
+  ],
+  "messaging": {
+    "internal": "Dev Anchor email sends failed three times 18:11–18:48Z on Proton relay TCP resets; one accepted message was delivered twice. anchor#431 (live) stops the duplicate; anchor#430 (queued) retries a reset before acceptance. No prod impact.",
+    "external": "None: dev only."
+  },
+  "tldr": {
+    "happened": "On 2026-12-02, three dev Anchor email sends failed on SMTP relay resets. One accepted message went out twice.",
+    "impact": "3 dev sends failed: 2 answered 500, 1 answered 499. 1 duplicate email bounced. 0 prod requests failed.",
+    "cause": "The relay reset the connection at AUTH, RCPT TO and QUIT. The provider retried only a 4yz AUTH reply, and it counted a QUIT failure as a failed send.",
+    "fix": "anchor#431 went live at 19:40Z and stops the duplicate. anchor#430 merged at 21:10Z and retries a reset before acceptance.",
+    "open": "A3 queued dispatch ADR anchor#432, Anchor maintainers, 2026-12-09. A4 prod alert on failed sends, Anchor maintainers, 2026-12-09."
+  },
+  "links": [
+    {
+      "label": "Atelier postmortem",
+      "url": "http://nanostack-dev-1340p:4320/postmortems/01a23897-f76b-79f9-9344-bf4a46d09399"
+    },
+    {
+      "label": "anchor#430",
+      "url": "https://github.com/nanostack-dev/anchor/pull/430"
+    },
+    {
+      "label": "anchor#431",
+      "url": "https://github.com/nanostack-dev/anchor/pull/431"
+    },
+    {
+      "label": "anchor#432 ADR-0027 (REVIEW draft)",
+      "url": "https://github.com/nanostack-dev/anchor/pull/432"
+    },
+    {
+      "label": "anchor#433 (postmortem docs)",
+      "url": "https://github.com/nanostack-dev/anchor/pull/433"
+    },
+    {
+      "label": "2026-11-17 postmortem (first of the class)",
+      "url": "http://nanostack-dev-1340p:4320/postmortems/01a1e97c-2f7c-7108-9f37-dc63daf411c9"
+    },
+    {
+      "label": "Deploy Router 46953508205",
+      "url": "https://github.com/nanostack-dev/infra/actions/runs/46953508205"
+    }
+  ]
+}
