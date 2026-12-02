@@ -6,10 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
-	"net/smtp"
 	"net/textproto"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/core/log"
@@ -39,9 +40,9 @@ const (
 	defaultPort = 587
 )
 
-// authRetryDelay is the wait before the single retry of a transient AUTH reply.
-// Tests set it to zero.
-var authRetryDelay = time.Second //nolint:gochecknoglobals // test seam for the retry wait.
+// sendRetryDelay is the wait before the single retry of a send that failed
+// before the relay accepted the message. Tests set it to zero.
+var sendRetryDelay = time.Second //nolint:gochecknoglobals // test seam for the retry wait.
 
 var errMissingEncryptionKey = errors.New("global encryption key is not configured")
 
@@ -312,14 +313,13 @@ func (p *Provider) VerifyConnection(ctx context.Context, instance *integration.I
 
 // Send transmits a fully rendered OutboundMessage through the configured SMTP
 // transport. The email service owns rendering and idempotency. This method
-// handles the network conversation: it retries a transient (4yz) AUTH reply
-// once on a fresh connection, because nothing has been sent before MAIL FROM.
-// It never retries after MAIL FROM, so a message is not sent twice.
-//
-// The relay owns the message once it answers 250 to the end of DATA, so a
-// failure of the QUIT that follows (a relay that resets the connection
-// instead of answering 221) is logged and the send still succeeds: reporting
-// it as a failure would make the email service resend a delivered message.
+// handles the network conversation. When the session fails before the relay
+// answers the end of the message data, with a transient (4yz) reply or a
+// dropped connection, it retries once on a fresh connection after
+// sendRetryDelay: until that reply the relay has not accepted the message, so
+// the retry cannot send it twice. A failure on the end-of-data reply is
+// ambiguous and never retried. Once the relay accepted the message, a failed
+// QUIT is logged and the send succeeds.
 func (p *Provider) Send(
 	ctx context.Context,
 	instance *integration.Instance,
@@ -329,11 +329,31 @@ func (p *Provider) Send(
 	if err != nil {
 		return err
 	}
-	client, err := p.dialAndAuthenticate(ctx, cfg)
+	err = p.sendOnce(ctx, cfg, msg)
+	if err == nil || !isRetryableBeforeAcceptance(err) {
+		return err
+	}
+	p.logger.WarnContext(ctx, "smtp send failed before the relay accepted the message, retrying once", log.Err(err))
+	timer := time.NewTimer(sendRetryDelay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return err
+	case <-timer.C:
+	}
+	return p.sendOnce(ctx, cfg, msg)
+}
+
+// sendOnce runs one SMTP session: dial, AUTH, envelope, data and QUIT.
+func (p *Provider) sendOnce(ctx context.Context, cfg Config, msg provider.OutboundMessage) error {
+	client, err := dialSMTP(ctx, cfg, p.allowPrivateHosts)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = client.Close() }()
+	if err = authenticate(client, cfg); err != nil {
+		return fmt.Errorf("smtp auth: %w", err)
+	}
 	messageID, err := sendMessage(client, cfg, msg)
 	if err != nil {
 		return err
@@ -347,45 +367,28 @@ func (p *Provider) Send(
 	return nil
 }
 
-// dialAndAuthenticate returns an authenticated client. A transient 4yz AUTH
-// reply closes the connection and retries once on a fresh one after
-// authRetryDelay; other failures return at once.
-func (p *Provider) dialAndAuthenticate(ctx context.Context, cfg Config) (*smtp.Client, error) {
-	client, err := dialSMTP(ctx, cfg, p.allowPrivateHosts)
-	if err != nil {
-		return nil, err
+// isRetryableBeforeAcceptance reports whether err ended the session before
+// the relay could have accepted the message, with a transient 4yz reply or a
+// dropped connection. A failure on the end-of-data reply and a refused
+// non-public address are never retried.
+func isRetryableBeforeAcceptance(err error) bool {
+	var eod *endOfDataError
+	if errors.As(err, &eod) || errors.Is(err, netguard.ErrNonPublicAddress) {
+		return false
 	}
-	authErr := authenticate(client, cfg)
-	if authErr == nil {
-		return client, nil
-	}
-	_ = client.Close()
-	if !isTransientSMTPReply(authErr) {
-		return nil, fmt.Errorf("smtp auth: %w", authErr)
-	}
-	p.logger.WarnContext(ctx, "smtp auth got a transient reply, retrying once", log.Err(authErr))
-	timer := time.NewTimer(authRetryDelay)
-	defer timer.Stop()
-	select {
-	case <-ctx.Done():
-		return nil, fmt.Errorf("smtp auth: %w", authErr)
-	case <-timer.C:
-	}
-	client, err = dialSMTP(ctx, cfg, p.allowPrivateHosts)
-	if err != nil {
-		return nil, err
-	}
-	if authErr = authenticate(client, cfg); authErr != nil {
-		_ = client.Close()
-		return nil, fmt.Errorf("smtp auth: %w", authErr)
-	}
-	return client, nil
+	return isTransientSMTPReply(err) || isDroppedConnection(err)
 }
 
 // isTransientSMTPReply reports whether err carries an SMTP 4yz reply.
 func isTransientSMTPReply(err error) bool {
 	var protoErr *textproto.Error
 	return errors.As(err, &protoErr) && protoErr.Code >= 400 && protoErr.Code < 500
+}
+
+// isDroppedConnection reports whether the relay closed or reset the connection.
+func isDroppedConnection(err error) bool {
+	return errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.EPIPE) ||
+		errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
 }
 
 // SenderIdentity returns the From address + display name configured on the

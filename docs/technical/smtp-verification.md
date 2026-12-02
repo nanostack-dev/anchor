@@ -26,3 +26,14 @@ WHERE id = $1
 ```
 
 If an instance is deleted, disabled, or updated to a newer config on any replica while a verification run is in flight, the stale run matches zero rows and leaves the newer row untouched. Any `UpdateInstance` write that leaves an enabled `ConnectionVerifier` in `CONFIGURING` (including an empty `{}` update while verification is in flight) starts a fresh verification run keyed to the new `updated_at` so the instance cannot strand in `CONFIGURING`.
+
+## Send retries
+
+`Provider.Send` (`apps/anchor/internal/integration/provider/smtp/provider.go`) runs one SMTP session and retries it once, on a fresh connection after one second, when it fails before the relay answers the end of the message data with:
+
+- a transient 4yz reply to AUTH, MAIL FROM, RCPT TO or DATA, or
+- a dropped connection (TCP reset, broken pipe, EOF) at any step up to that reply, EHLO included: `newClient` sends EHLO eagerly because `smtp.Client.Extension` drops its error.
+
+The relay has not accepted the message before that reply, so the retry cannot send it twice. A failure on the end-of-data reply (`endOfDataError`) is ambiguous and never retried. A 5xx reply and a refused non-public address are never retried. After the relay accepted the message, a failed QUIT is logged as a warning and the send succeeds.
+
+Proton's relay (`smtp.protonmail.ch:587`, used by the dev product) answered `454 4.7.0 Temporary authentication failure: Connection lost to authentication server` 7 times in the week to 2026-12-02 and sometimes resets the connection at AUTH or RCPT TO. Before anchor#395 the 454 failed the send; until 2026-12-02 a reset failed it, and a reset on QUIT marked a delivered message `FAILED` and answered 500. Tests: `provider_send_retry_test.go`.

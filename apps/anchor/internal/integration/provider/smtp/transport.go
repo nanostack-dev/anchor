@@ -58,10 +58,9 @@ func dialSMTP(ctx context.Context, cfg Config, allowPrivateHosts bool) (*smtp.Cl
 			_ = conn.Close()
 			return nil, fmt.Errorf("smtp set deadline: %w", deadlineErr)
 		}
-		client, err := smtp.NewClient(conn, cfg.Host)
+		client, err := newClient(conn, cfg.Host)
 		if err != nil {
-			_ = conn.Close()
-			return nil, fmt.Errorf("smtp client init: %w", err)
+			return nil, err
 		}
 		return client, nil
 
@@ -74,10 +73,9 @@ func dialSMTP(ctx context.Context, cfg Config, allowPrivateHosts bool) (*smtp.Cl
 			_ = conn.Close()
 			return nil, fmt.Errorf("smtp set deadline: %w", deadlineErr)
 		}
-		client, err := smtp.NewClient(conn, cfg.Host)
+		client, err := newClient(conn, cfg.Host)
 		if err != nil {
-			_ = conn.Close()
-			return nil, fmt.Errorf("smtp client init: %w", err)
+			return nil, err
 		}
 		if ok, _ := client.Extension("STARTTLS"); !ok {
 			_ = client.Close()
@@ -99,16 +97,32 @@ func dialSMTP(ctx context.Context, cfg Config, allowPrivateHosts bool) (*smtp.Cl
 			_ = conn.Close()
 			return nil, fmt.Errorf("smtp set deadline: %w", deadlineErr)
 		}
-		client, err := smtp.NewClient(conn, cfg.Host)
+		client, err := newClient(conn, cfg.Host)
 		if err != nil {
-			_ = conn.Close()
-			return nil, fmt.Errorf("smtp client init: %w", err)
+			return nil, err
 		}
 		return client, nil
 
 	default:
 		return nil, fmt.Errorf("unknown smtp encryption %q", cfg.Encryption)
 	}
+}
+
+// newClient reads the relay's greeting and sends EHLO. net/smtp otherwise
+// sends EHLO lazily inside Extension, which drops its error, so a relay that
+// resets the connection there would read as a missing extension and not be
+// retried. newClient closes conn on failure.
+func newClient(conn net.Conn, host string) (*smtp.Client, error) {
+	client, err := smtp.NewClient(conn, host)
+	if err != nil {
+		_ = conn.Close()
+		return nil, fmt.Errorf("smtp client init: %w", err)
+	}
+	if err = client.Hello("localhost"); err != nil {
+		_ = client.Close()
+		return nil, fmt.Errorf("smtp EHLO: %w", err)
+	}
+	return client, nil
 }
 
 // authenticate negotiates SASL using the configured mechanism. PLAIN is the
@@ -211,10 +225,19 @@ func sendMessage(client *smtp.Client, cfg Config, msg provider.OutboundMessage) 
 		return "", fmt.Errorf("smtp DATA write: %w", writeErr)
 	}
 	if closeErr := wc.Close(); closeErr != nil {
-		return "", fmt.Errorf("smtp DATA close: %w", closeErr)
+		return "", &endOfDataError{err: closeErr}
 	}
 	return messageID, nil
 }
+
+// endOfDataError is a failure on the relay's reply to the end of the message
+// data. The relay may have accepted the message before the failure, so the
+// send is never retried.
+type endOfDataError struct{ err error }
+
+func (e *endOfDataError) Error() string { return "smtp DATA close: " + e.err.Error() }
+
+func (e *endOfDataError) Unwrap() error { return e.err }
 
 // classifyEnvelopeErr tags a MAIL FROM / RCPT TO failure as a permanent message
 // rejection when the relay replied with a 5xx SMTP code. wrapped is the
