@@ -3,6 +3,7 @@ package smtp
 
 import (
 	"bufio"
+	"cmp"
 	"net"
 	"net/textproto"
 	"strconv"
@@ -23,11 +24,13 @@ import (
 // resets maps a connection number (from 1) to the step at which the server
 // resets that connection instead of answering: a command verb ("AUTH",
 // "RCPT", "QUIT") or "EOD" for the reply to the end of the message data.
+// rcptReplies overrides the RCPT TO reply per connection number.
 type fakeSMTPServer struct {
 	listener    net.Listener
 	conns       atomic.Int32
 	authReplies []string
 	resets      map[int]string
+	rcptReplies map[int]string
 	delivered   atomic.Int32
 	wg          sync.WaitGroup
 }
@@ -90,8 +93,10 @@ func (s *fakeSMTPServer) serve(c net.Conn, n int) {
 			w("250 AUTH PLAIN")
 		case strings.HasPrefix(cmd, "AUTH"):
 			w(s.authReplies[min(n, len(s.authReplies))-1])
-		case strings.HasPrefix(cmd, "MAIL"), strings.HasPrefix(cmd, "RCPT"):
+		case strings.HasPrefix(cmd, "MAIL"):
 			w("250 OK")
+		case strings.HasPrefix(cmd, "RCPT"):
+			w(cmp.Or(s.rcptReplies[n], "250 OK"))
 		case cmd == "DATA":
 			w("354 go ahead")
 			for {
@@ -170,7 +175,7 @@ func TestSendDoesNotRetryPermanentAuthReply(t *testing.T) {
 
 //nolint:paralleltest // mutates the package-level retry delay.
 func TestSendRetriesConnectionResetBeforeAcceptance(t *testing.T) {
-	for _, step := range []string{"AUTH", "MAIL", "RCPT", "DATA"} {
+	for _, step := range []string{"EHLO", "AUTH", "MAIL", "RCPT", "DATA"} {
 		t.Run(step, func(t *testing.T) {
 			s := newResettingSMTPServer(t, map[int]string{1: step}, "235 ok")
 			require.NoError(t, sendThroughFake(t, s))
@@ -206,4 +211,22 @@ func TestSendSucceedsWhenQuitFailsAfterAcceptance(t *testing.T) {
 	require.NoError(t, sendThroughFake(t, s))
 	assert.Equal(t, int32(1), s.conns.Load())
 	assert.Equal(t, int32(1), s.delivered.Load())
+}
+
+//nolint:paralleltest // mutates the package-level retry delay.
+func TestSendRetriesTransientRcptReplyOnce(t *testing.T) {
+	s := newFakeSMTPServer(t, "235 ok")
+	s.rcptReplies = map[int]string{1: "451 4.3.0 Try again later"}
+	require.NoError(t, sendThroughFake(t, s))
+	assert.Equal(t, int32(2), s.conns.Load())
+	assert.Equal(t, int32(1), s.delivered.Load())
+}
+
+//nolint:paralleltest // mutates the package-level retry delay.
+func TestSendDoesNotRetryPermanentRcptReply(t *testing.T) {
+	s := newFakeSMTPServer(t, "235 ok")
+	s.rcptReplies = map[int]string{1: "550 5.1.1 No such user"}
+	err := sendThroughFake(t, s)
+	require.ErrorIs(t, err, provider.ErrMessageRejected)
+	assert.Equal(t, int32(1), s.conns.Load())
 }

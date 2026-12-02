@@ -58,10 +58,9 @@ func dialSMTP(ctx context.Context, cfg Config, allowPrivateHosts bool) (*smtp.Cl
 			_ = conn.Close()
 			return nil, fmt.Errorf("smtp set deadline: %w", deadlineErr)
 		}
-		client, err := smtp.NewClient(conn, cfg.Host)
+		client, err := newClient(conn, cfg.Host)
 		if err != nil {
-			_ = conn.Close()
-			return nil, fmt.Errorf("smtp client init: %w", err)
+			return nil, err
 		}
 		return client, nil
 
@@ -74,10 +73,9 @@ func dialSMTP(ctx context.Context, cfg Config, allowPrivateHosts bool) (*smtp.Cl
 			_ = conn.Close()
 			return nil, fmt.Errorf("smtp set deadline: %w", deadlineErr)
 		}
-		client, err := smtp.NewClient(conn, cfg.Host)
+		client, err := newClient(conn, cfg.Host)
 		if err != nil {
-			_ = conn.Close()
-			return nil, fmt.Errorf("smtp client init: %w", err)
+			return nil, err
 		}
 		if ok, _ := client.Extension("STARTTLS"); !ok {
 			_ = client.Close()
@@ -99,16 +97,32 @@ func dialSMTP(ctx context.Context, cfg Config, allowPrivateHosts bool) (*smtp.Cl
 			_ = conn.Close()
 			return nil, fmt.Errorf("smtp set deadline: %w", deadlineErr)
 		}
-		client, err := smtp.NewClient(conn, cfg.Host)
+		client, err := newClient(conn, cfg.Host)
 		if err != nil {
-			_ = conn.Close()
-			return nil, fmt.Errorf("smtp client init: %w", err)
+			return nil, err
 		}
 		return client, nil
 
 	default:
 		return nil, fmt.Errorf("unknown smtp encryption %q", cfg.Encryption)
 	}
+}
+
+// newClient reads the relay's greeting and sends EHLO. net/smtp otherwise
+// sends EHLO lazily inside Extension, which drops its error, so a relay that
+// resets the connection there would read as a missing extension and not be
+// retried. newClient closes conn on failure.
+func newClient(conn net.Conn, host string) (*smtp.Client, error) {
+	client, err := smtp.NewClient(conn, host)
+	if err != nil {
+		_ = conn.Close()
+		return nil, fmt.Errorf("smtp client init: %w", err)
+	}
+	if err = client.Hello("localhost"); err != nil {
+		_ = client.Close()
+		return nil, fmt.Errorf("smtp EHLO: %w", err)
+	}
+	return client, nil
 }
 
 // authenticate negotiates SASL using the configured mechanism. PLAIN is the
