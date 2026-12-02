@@ -12,7 +12,7 @@
 
 The class has repeated three times: the [2026-11-17 postmortem](../postmortems/2026-11-17-smtp-auth-transient-not-retried.md) (relay `454` at AUTH, a gate flow red), its 2026-11-20 recurrence (request cancel), and [2026-12-02](../postmortems/2026-12-02-smtp-resets-failed-sends.md) (TCP resets at AUTH, RCPT TO and QUIT; one message delivered twice). Each fix widened the in-request retry. Action A3 of the first postmortem asked for this decision by 2026-12-01.
 
-Anchor already delivers product events through the pgkit queue with a retry schedule, a breaker and a dead state ([ADR-0024](0024-event-delivery-retries-for-a-day-and-retires-endpoints-slowly.md), [product event delivery](../technical/product-event-delivery.md)). The send record already has `QUEUED`, `SENDING`, `SENT` and `FAILED` statuses (`internal/domain/email/send.go`).
+Anchor already delivers product events through the pgkit queue with a retry schedule, an endpoint breaker and a 410 rule ([ADR-0024](0024-event-delivery-retries-for-a-day-and-retires-endpoints-slowly.md), [product event delivery](../technical/product-event-delivery.md)). The send record already has `QUEUED`, `SENDING`, `SENT` and `FAILED` statuses (`internal/domain/email/send.go`).
 
 ## Decision
 
@@ -31,7 +31,7 @@ The send route writes the send record as `QUEUED` and enqueues a dispatch job in
 
 ## Consequences
 
-- **Contract change.** `201` with a final status becomes `202` with `QUEUED`. Callers that read the outcome must read the record (`POST …/email/sends/search` today, or a new `GET` by id) or a product event. Echopoint's invitation and failure-alert emails and the gate flows that assert `201` or `SENT` must change first, and released clients keep working only if the route keeps a compatibility mode until they ship (workspace cross-repo rules). This needs its own rollout plan.
+- **Contract change.** `201` with a final status becomes `202` with `QUEUED`. Callers that read the outcome must read the record (`POST …/email/sends/search` today, or a new `GET` by id) or a product event. Echopoint's failure-alert emails (per anchor#431), any other caller that reads the send status (to be inventoried), and the gate flows that assert `201` or `SENT` must change first, and released clients keep working only if the route keeps a compatibility mode until they ship (workspace cross-repo rules). This needs its own rollout plan.
 - A send can now take minutes to reach the inbox during a relay outage instead of failing at once; flows that wait on an inbox already tolerate this.
 - One more queue and worker to operate; it reuses the existing queue stats, retry gauges and alerts.
 - The provider's in-request retry (anchor#430) stays as the first attempt's behaviour; the queue adds the retries after it.
