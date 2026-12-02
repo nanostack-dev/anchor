@@ -173,5 +173,6 @@ None: dev only.
 - [anchor#430](https://github.com/nanostack-dev/anchor/pull/430)
 - [anchor#431](https://github.com/nanostack-dev/anchor/pull/431)
 - [anchor#432 ADR-0027 (REVIEW draft)](https://github.com/nanostack-dev/anchor/pull/432)
+- [anchor#433 (postmortem docs)](https://github.com/nanostack-dev/anchor/pull/433)
 - [2026-11-17 postmortem (first of the class)](http://nanostack-dev-1340p:4320/postmortems/01a1e97c-2f7c-7108-9f37-dc63daf411c9)
 - [Deploy Router 46953508205](https://github.com/nanostack-dev/infra/actions/runs/46953508205)
