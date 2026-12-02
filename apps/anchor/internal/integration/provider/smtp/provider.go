@@ -315,6 +315,11 @@ func (p *Provider) VerifyConnection(ctx context.Context, instance *integration.I
 // handles the network conversation: it retries a transient (4yz) AUTH reply
 // once on a fresh connection, because nothing has been sent before MAIL FROM.
 // It never retries after MAIL FROM, so a message is not sent twice.
+//
+// The relay owns the message once it answers 250 to the end of DATA, so a
+// failure of the QUIT that follows (a relay that resets the connection
+// instead of answering 221) is logged and the send still succeeds: reporting
+// it as a failure would make the email service resend a delivered message.
 func (p *Provider) Send(
 	ctx context.Context,
 	instance *integration.Instance,
@@ -329,10 +334,17 @@ func (p *Provider) Send(
 		return err
 	}
 	defer func() { _ = client.Close() }()
-	if _, err = sendMessage(client, cfg, msg); err != nil {
+	messageID, err := sendMessage(client, cfg, msg)
+	if err != nil {
 		return err
 	}
-	return client.Quit()
+	if quitErr := client.Quit(); quitErr != nil {
+		p.logger.WarnContext(ctx, "smtp relay accepted the message but QUIT failed; the send counts as delivered",
+			log.Err(quitErr),
+			slog.String("message_id", messageID),
+		)
+	}
+	return nil
 }
 
 // dialAndAuthenticate returns an authenticated client. A transient 4yz AUTH
