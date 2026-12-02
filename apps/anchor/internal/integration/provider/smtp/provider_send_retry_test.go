@@ -20,19 +20,28 @@ import (
 
 // fakeSMTPServer answers each connection's AUTH with the next reply in
 // authReplies (the last one repeats) and accepts the message after a 235.
+// resets maps a connection number (from 1) to the step at which the server
+// resets that connection instead of answering: a command verb ("AUTH",
+// "RCPT", "QUIT") or "EOD" for the reply to the end of the message data.
 type fakeSMTPServer struct {
 	listener    net.Listener
 	conns       atomic.Int32
 	authReplies []string
+	resets      map[int]string
 	delivered   atomic.Int32
 	wg          sync.WaitGroup
 }
 
 func newFakeSMTPServer(t *testing.T, authReplies ...string) *fakeSMTPServer {
 	t.Helper()
+	return newResettingSMTPServer(t, nil, authReplies...)
+}
+
+func newResettingSMTPServer(t *testing.T, resets map[int]string, authReplies ...string) *fakeSMTPServer {
+	t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
-	s := &fakeSMTPServer{listener: l, authReplies: authReplies}
+	s := &fakeSMTPServer{listener: l, authReplies: authReplies, resets: resets}
 	s.wg.Go(func() {
 		for {
 			c, acceptErr := l.Accept()
@@ -54,6 +63,17 @@ func (s *fakeSMTPServer) serve(c net.Conn, n int) {
 	defer func() { _ = c.Close() }()
 	r := bufio.NewReader(c)
 	w := func(line string) { _, _ = c.Write([]byte(line + "\r\n")) }
+	// resetAt closes the connection with a TCP RST when step is this
+	// connection's reset step, as Proton's relay does.
+	resetAt := func(step string) bool {
+		if s.resets[n] != step {
+			return false
+		}
+		if tcp, ok := c.(*net.TCPConn); ok {
+			_ = tcp.SetLinger(0)
+		}
+		return true
+	}
 	w("220 fake ESMTP")
 	for {
 		line, err := r.ReadString('\n')
@@ -61,6 +81,9 @@ func (s *fakeSMTPServer) serve(c net.Conn, n int) {
 			return
 		}
 		cmd := strings.ToUpper(strings.TrimSpace(line))
+		if verb, _, _ := strings.Cut(cmd, " "); resetAt(strings.TrimSuffix(verb, ":")) {
+			return
+		}
 		switch {
 		case strings.HasPrefix(cmd, "EHLO"):
 			w("250-fake")
@@ -81,6 +104,9 @@ func (s *fakeSMTPServer) serve(c net.Conn, n int) {
 				}
 			}
 			s.delivered.Add(1)
+			if resetAt("EOD") {
+				return
+			}
 			w("250 queued")
 		case cmd == "QUIT":
 			w("221 bye")
@@ -93,7 +119,7 @@ func (s *fakeSMTPServer) serve(c net.Conn, n int) {
 
 func sendThroughFake(t *testing.T, s *fakeSMTPServer) error {
 	t.Helper()
-	authRetryDelay = 0
+	sendRetryDelay = 0
 	host, portStr, err := net.SplitHostPort(s.listener.Addr().String())
 	require.NoError(t, err)
 	port, err := strconv.Atoi(portStr)
@@ -140,4 +166,44 @@ func TestSendDoesNotRetryPermanentAuthReply(t *testing.T) {
 	require.ErrorAs(t, err, &protoErr)
 	assert.Equal(t, 535, protoErr.Code)
 	assert.Equal(t, int32(1), s.conns.Load())
+}
+
+//nolint:paralleltest // mutates the package-level retry delay.
+func TestSendRetriesConnectionResetBeforeAcceptance(t *testing.T) {
+	for _, step := range []string{"AUTH", "MAIL", "RCPT", "DATA"} {
+		t.Run(step, func(t *testing.T) {
+			s := newResettingSMTPServer(t, map[int]string{1: step}, "235 ok")
+			require.NoError(t, sendThroughFake(t, s))
+			assert.Equal(t, int32(2), s.conns.Load())
+			assert.Equal(t, int32(1), s.delivered.Load())
+		})
+	}
+}
+
+//nolint:paralleltest // mutates the package-level retry delay.
+func TestSendGivesUpAfterSecondConnectionReset(t *testing.T) {
+	s := newResettingSMTPServer(t, map[int]string{1: "RCPT", 2: "RCPT"}, "235 ok")
+	err := sendThroughFake(t, s)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "smtp RCPT TO to@example.com")
+	assert.Equal(t, int32(2), s.conns.Load())
+	assert.Equal(t, int32(0), s.delivered.Load())
+}
+
+//nolint:paralleltest // mutates the package-level retry delay.
+func TestSendDoesNotRetryResetOnEndOfDataReply(t *testing.T) {
+	s := newResettingSMTPServer(t, map[int]string{1: "EOD"}, "235 ok")
+	err := sendThroughFake(t, s)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "smtp DATA close:")
+	assert.Equal(t, int32(1), s.conns.Load(), "the relay may have accepted the message, so it is not sent again")
+	assert.Equal(t, int32(1), s.delivered.Load())
+}
+
+//nolint:paralleltest // mutates the package-level retry delay.
+func TestSendSucceedsWhenQuitFailsAfterAcceptance(t *testing.T) {
+	s := newResettingSMTPServer(t, map[int]string{1: "QUIT"}, "235 ok")
+	require.NoError(t, sendThroughFake(t, s))
+	assert.Equal(t, int32(1), s.conns.Load())
+	assert.Equal(t, int32(1), s.delivered.Load())
 }

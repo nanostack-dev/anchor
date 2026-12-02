@@ -211,10 +211,19 @@ func sendMessage(client *smtp.Client, cfg Config, msg provider.OutboundMessage) 
 		return "", fmt.Errorf("smtp DATA write: %w", writeErr)
 	}
 	if closeErr := wc.Close(); closeErr != nil {
-		return "", fmt.Errorf("smtp DATA close: %w", closeErr)
+		return "", &endOfDataError{err: closeErr}
 	}
 	return messageID, nil
 }
+
+// endOfDataError is a failure on the relay's reply to the end of the message
+// data. The relay may have accepted the message before the failure, so the
+// send is never retried.
+type endOfDataError struct{ err error }
+
+func (e *endOfDataError) Error() string { return "smtp DATA close: " + e.err.Error() }
+
+func (e *endOfDataError) Unwrap() error { return e.err }
 
 // classifyEnvelopeErr tags a MAIL FROM / RCPT TO failure as a permanent message
 // rejection when the relay replied with a 5xx SMTP code. wrapped is the
