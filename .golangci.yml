@@ -291,7 +291,7 @@ linters:
           msg: a CT waits with require.Eventually or EventSink.WaitFor on its own row or event, never a fixed sleep
         - pattern: ^os\.Setenv$
           msg: a CT runs in parallel with the others in one process, so it must not change the environment
-        - pattern: ^\(\*?testing\.(T|TB)\)\.Setenv$
+        - pattern: ^(\(\*?testing\.(T|TB)\)|testing\.(T|TB))\.Setenv$
           msg: a CT runs in parallel with the others in one process, so it must not change the environment
         # Applies everywhere except the 503 in internal/access/service/evaluator.go.
         - pattern: ^fault\.(NewWithStatus|New|NewBadRequest|NewBadRequestWithMetadata)$
