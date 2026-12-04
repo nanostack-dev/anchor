@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
-- **Context:** anchor-ui migration to Field, the Nanostack design system 1.0 (`@nanostackorg/design-system` 1.0.0-beta.1); Echopoint's frontend, migrated first, is the reference shell.
+- **Context:** anchor-ui migration to Field, the Nanostack design system 1.0 (`@nanostackorg/design-system` 1.0.0-beta.3); Echopoint's frontend, migrated first, is the reference shell.
 
 ## Context
 

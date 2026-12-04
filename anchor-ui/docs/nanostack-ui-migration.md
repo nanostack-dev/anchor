@@ -1,6 +1,6 @@
 # Nanostack design-system adoption
 
-Anchor's UI moved twice. The first adoption ([Anchor #174](https://github.com/nanostack-dev/anchor/issues/174)) replaced local shadcn copies with `@nanostackorg/design-system` 0.2–0.3 and the glass material. The second, recorded here, moves it to **Field**, the design system's 1.0 rebuild (`1.0.0-beta.1`), the same way Echopoint's frontend moved first (echopoint PRs #1072, #1074 and #1078). The rules that result live in [ui-system.md](ui-system.md); the design system's own guide is `docs/migration/1.0.md` in its repository.
+Anchor's UI moved twice. The first adoption ([Anchor #174](https://github.com/nanostack-dev/anchor/issues/174)) replaced local shadcn copies with `@nanostackorg/design-system` 0.2–0.3 and the glass material. The second, recorded here, moves it to **Field**, the design system's 1.0 rebuild (`1.0.0-beta.3`), the same way Echopoint's frontend moved first (echopoint PRs #1072, #1074 and #1078). The rules that result live in [ui-system.md](ui-system.md); the design system's own guide is `docs/migration/1.0.md` in its repository.
 
 ## What changed
 

@@ -33,8 +33,8 @@ importers:
         specifier: ^4.7.0
         version: 4.7.0(monaco-editor@0.55.1)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@nanostackorg/design-system':
-        specifier: 1.0.0-beta.1
-        version: 1.0.0-beta.1(@types/react@19.2.14)(date-fns@4.1.0)(eslint@9.39.5(jiti@2.7.0))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        specifier: 1.0.0-beta.3
+        version: 1.0.0-beta.3(@types/react@19.2.14)(date-fns@4.1.0)(eslint@9.39.5(jiti@2.7.0))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@phosphor-icons/react':
         specifier: ^2.1.10
         version: 2.1.10(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
@@ -962,8 +962,8 @@ packages:
       react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
       react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
 
-  '@nanostackorg/design-system@1.0.0-beta.1':
-    resolution: {integrity: sha512-tyEsvF9hdpl2/VWP7hqCOXD2hIDmy1qr76QzMSrr4OUK8VElqDCtJmEgKIgXxSNShcAah23Mamvs3talvtlpgQ==}
+  '@nanostackorg/design-system@1.0.0-beta.3':
+    resolution: {integrity: sha512-5JKSmy9YnTePHH1rRPIuZ6TZBmoZecUS4Y3hN1YK/0S62MAdvfocZ7GMxzDs9uX621EymU+ztAKOGFAb3OeoBg==}
     engines: {node: '>=22.16.0'}
     peerDependencies:
       eslint: '>=9'
@@ -4250,7 +4250,7 @@ snapshots:
       react: 19.2.5
       react-dom: 19.2.5(react@19.2.5)
 
-  '@nanostackorg/design-system@1.0.0-beta.1(@types/react@19.2.14)(date-fns@4.1.0)(eslint@9.39.5(jiti@2.7.0))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)':
+  '@nanostackorg/design-system@1.0.0-beta.3(@types/react@19.2.14)(date-fns@4.1.0)(eslint@9.39.5(jiti@2.7.0))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)':
     dependencies:
       '@base-ui/react': 1.8.0(@types/react@19.2.14)(date-fns@4.1.0)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@fontsource-variable/geist-mono': 5.3.0
@@ -6681,7 +6681,7 @@ time:
   '@eslint/js@9.39.5': '2026-07-10T20:16:17.272Z'
   '@hey-api/openapi-ts@0.97.3': '2026-05-25T06:26:53.751Z'
   '@monaco-editor/react@4.7.0': '2025-02-13T16:13:41.390Z'
-  '@nanostackorg/design-system@1.0.0-beta.1': '2026-12-03T18:15:43.734Z'
+  '@nanostackorg/design-system@1.0.0-beta.3': '2026-12-04T06:09:23.501Z'
   '@phosphor-icons/react@2.1.10': '2025-05-22T04:43:33.972Z'
   '@standard-schema/spec@1.1.0': '2025-12-15T20:49:46.431Z'
   '@storybook/addon-a11y@10.6.2': '2026-10-12T18:20:27.355Z'
