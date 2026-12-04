@@ -10,7 +10,7 @@ export function OrganizationLicenseIdentity({
 	instantiatedAt,
 }: { templateName: string; instantiatedAt: string }) {
 	return (
-		<Card title="Tier" padding="sm">
+		<Card title="Tier" headingLevel={2} padding="sm">
 			<DescriptionList>
 				<DescriptionItem term="Template">{templateName}</DescriptionItem>
 				<DescriptionItem term="Instantiated">

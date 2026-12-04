@@ -102,9 +102,10 @@ export function LicenseTemplateEditView({
 					</Inline>
 				)}
 				{archived && (
-					<Alert tone="neutral" title="This template is archived">
-						It can no longer be edited.
-					</Alert>
+					<Alert
+						tone="neutral"
+						title="This template is archived and can no longer be edited."
+					/>
 				)}
 				<Stack as="section" gap={6} aria-label="Template details">
 					{showForm ? (

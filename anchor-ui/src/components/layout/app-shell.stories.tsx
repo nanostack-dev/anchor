@@ -6,8 +6,6 @@ import {
 import { client } from "@/client/client.gen";
 import { SortDirection } from "@/client/types.gen";
 import { AuthenticatedLayout } from "@/components/layout/AuthenticatedLayout";
-import { AppDesignSystemProvider } from "@/components/layout/theme/AppDesignSystemProvider";
-import { ThemeSettingProvider } from "@/components/layout/theme/ThemeSetting";
 import { useProduct } from "@/hooks/useProduct";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { Heading, Stack, Text } from "@nanostackorg/design-system";
@@ -107,13 +105,9 @@ function ShellHarness({
 	const [router] = useState(() => {
 		const root = createRootRoute({
 			component: () => (
-				<ThemeSettingProvider persist={false} defaultTheme="light">
-					<AppDesignSystemProvider>
-						<AuthenticatedLayout>
-							<Outlet />
-						</AuthenticatedLayout>
-					</AppDesignSystemProvider>
-				</ThemeSettingProvider>
+				<AuthenticatedLayout>
+					<Outlet />
+				</AuthenticatedLayout>
 			),
 		});
 		const routes = [

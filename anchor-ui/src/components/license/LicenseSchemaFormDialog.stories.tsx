@@ -187,7 +187,8 @@ export const ModeSwitchKeepsFocus: Story = {
 		await nextFrame();
 		await expect(screen.getByRole("button", { name: "Text" })).toHaveFocus();
 
-		await userEvent.tab({ shift: true });
+		await userEvent.keyboard("{ArrowLeft}");
+		await expect(screen.getByRole("button", { name: "Visual" })).toHaveFocus();
 		await userEvent.keyboard("{Enter}");
 		await nextFrame();
 		await expect(screen.getByPlaceholderText("max_flows")).toBeInTheDocument();

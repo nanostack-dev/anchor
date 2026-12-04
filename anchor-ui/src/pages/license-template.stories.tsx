@@ -6,11 +6,9 @@ import {
 	UsageShape,
 	client,
 } from "@/client";
-import { RouterLink } from "@/components/layout/router-link";
 import { LicenseTemplateDatatable } from "@/components/license/LicenseTemplateDatatable";
 import { ProductProvider } from "@/context/product/ProductContext";
 import { ROUTE_PATHS } from "@/routes/routePaths";
-import { DesignSystemProvider } from "@nanostackorg/design-system";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -68,11 +66,9 @@ function TemplateRouteHarness({ initialPath }: { initialPath: string }) {
 	const [router] = useState(() => {
 		const root = createRootRoute({
 			component: () => (
-				<DesignSystemProvider linkComponent={RouterLink}>
-					<ProductProvider>
-						<Outlet />
-					</ProductProvider>
-				</DesignSystemProvider>
+				<ProductProvider>
+					<Outlet />
+				</ProductProvider>
 			),
 		});
 		const detail = createRoute({

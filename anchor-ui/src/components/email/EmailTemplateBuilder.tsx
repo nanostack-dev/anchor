@@ -1026,6 +1026,7 @@ function ExampleManager({
 			{!hydrated || examples.length === 0 ? (
 				<EmptyState
 					size="sm"
+					headingLevel={2}
 					icon={<FileTextIcon />}
 					title={
 						hydrated
@@ -1547,7 +1548,11 @@ function PreviewPane({
 				frame(draftVersion.body_html)
 			) : (
 				<Card>
-					<EmptyState size="sm" title={'Click "Refresh Preview" to render'} />
+					<EmptyState
+						size="sm"
+						headingLevel={2}
+						title={'Click "Refresh Preview" to render'}
+					/>
 				</Card>
 			)}
 		</Stack>
@@ -1746,7 +1751,7 @@ export function EmailTemplateBuilder({
 			<Card
 				padding="sm"
 				title="Detected in template"
-				headingLevel={4}
+				headingLevel={2}
 				actions={
 					<Button
 						variant="outline"

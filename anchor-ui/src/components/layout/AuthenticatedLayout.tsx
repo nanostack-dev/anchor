@@ -62,17 +62,23 @@ function ShellLoadingState() {
 					<Skeleton shape="text" width="1/4" />
 				</AppShellTopbar>
 				<AppShellContent>
-					<div
-						className="mx-auto flex w-full max-w-[83rem] flex-col gap-4 p-4 lg:p-6"
-						aria-busy="true"
-					>
-						<Skeleton shape="text" width="1/2" />
-						<Skeleton shape="text" width="3/4" />
-						<Skeleton shape="rect" height="xl" />
-					</div>
+					<PageLoadingState />
 				</AppShellContent>
 			</AppShellInset>
 		</AppShell>
+	);
+}
+
+function PageLoadingState() {
+	return (
+		<div
+			className="mx-auto flex w-full max-w-[83rem] flex-col gap-4 p-4 lg:p-6"
+			aria-busy="true"
+		>
+			<Skeleton shape="text" width="1/2" />
+			<Skeleton shape="text" width="3/4" />
+			<Skeleton shape="rect" height="xl" />
+		</div>
 	);
 }
 
@@ -126,11 +132,9 @@ function ProductShell({
 	const productId = currentProduct?.id;
 	const scope = navigationScopeOf(pathname);
 	const tabbed = tabbedPageOf(pathname);
-	const needsProduct =
-		scope === "product" &&
-		pathname !== ROUTE_PATHS.INDEX &&
-		!currentProduct &&
-		!isLoading;
+	const productPage = scope === "product" && pathname !== ROUTE_PATHS.INDEX;
+	const waitingForProduct = productPage && !currentProduct && isLoading;
+	const needsProduct = productPage && !currentProduct && !isLoading;
 
 	const switchProduct = (id: string) => {
 		const product = products.find((each) => each.id === id);
@@ -141,7 +145,9 @@ function ProductShell({
 			void navigate({ to: resolvePath(target, product.id), replace: false });
 	};
 
-	const page = needsProduct ? (
+	const page = waitingForProduct ? (
+		<PageLoadingState />
+	) : needsProduct ? (
 		<ProductRequired
 			hasProducts={products.length > 0}
 			onCreateProduct={() => setCreating(true)}

@@ -1,10 +1,8 @@
 import { type ProductResourcePermissionResponse, client } from "@/client";
-import { RouterLink } from "@/components/layout/router-link";
 import { ProductResourcePermissionDatatable } from "@/components/product/permissions/ProductResourcePermissionDatatable";
 import { ProductProvider } from "@/context/product/ProductContext";
 import { storyType } from "@/lib/storybook/access-backend";
 import { ROUTE_PATHS } from "@/routes/routePaths";
-import { DesignSystemProvider } from "@nanostackorg/design-system";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -37,11 +35,9 @@ function PermissionRouteHarness({ initialPath }: { initialPath: string }) {
 	const [router] = useState(() => {
 		const root = createRootRoute({
 			component: () => (
-				<DesignSystemProvider linkComponent={RouterLink}>
-					<ProductProvider>
-						<Outlet />
-					</ProductProvider>
-				</DesignSystemProvider>
+				<ProductProvider>
+					<Outlet />
+				</ProductProvider>
 			),
 		});
 		const list = createRoute({
@@ -173,7 +169,7 @@ export const SaveReturnsToView: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const description = await canvas.findByRole("textbox", {
-			name: "Description",
+			name: /^Description\s*\(optional\)$/,
 		});
 		await userEvent.clear(description);
 		await userEvent.type(description, "Read customer invoices");
@@ -193,7 +189,7 @@ export const FailedSaveKeepsDraft: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const description = await canvas.findByRole("textbox", {
-			name: "Description",
+			name: /^Description\s*\(optional\)$/,
 		});
 		await userEvent.clear(description);
 		await userEvent.type(description, "Unsent draft");

@@ -1,4 +1,3 @@
-import { AppDesignSystemProvider } from "@/components/layout/theme/AppDesignSystemProvider";
 import {
 	RouterProvider,
 	createMemoryHistory,
@@ -23,9 +22,7 @@ export function StoryRouter({
 	initialPath?: string;
 }) {
 	const rootRoute = createRootRoute({
-		component: () => (
-			<AppDesignSystemProvider>{children}</AppDesignSystemProvider>
-		),
+		component: () => children,
 	});
 	const router = createRouter({
 		routeTree: rootRoute,

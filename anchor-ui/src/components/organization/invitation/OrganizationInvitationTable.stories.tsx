@@ -185,7 +185,9 @@ export const DeleteRemovesRow: Story = {
 		);
 		await waitFor(async () => {
 			await expect(
-				await screen.findByRole("heading", { name: "Delete invitation?" }),
+				await screen.findByRole("heading", {
+					name: "Delete the invitation for grace@example.com?",
+				}),
 			).toBeVisible();
 		});
 		await userEvent.click(screen.getByRole("button", { name: "Delete" }));
@@ -219,7 +221,9 @@ export const DeleteCancelKeepsRow: Story = {
 
 		await waitFor(async () => {
 			await expect(
-				screen.queryByRole("heading", { name: "Delete invitation?" }),
+				screen.queryByRole("heading", {
+					name: "Delete the invitation for grace@example.com?",
+				}),
 			).not.toBeInTheDocument();
 		});
 		await expect(args.onDelete).not.toHaveBeenCalled();
@@ -264,7 +268,9 @@ export const DeleteFailureShowsApiError: Story = {
 		});
 		await waitFor(async () => {
 			await expect(
-				screen.getByRole("heading", { name: "Delete invitation?" }),
+				screen.getByRole("heading", {
+					name: "Delete the invitation for grace@example.com?",
+				}),
 			).toBeVisible();
 		});
 	},
@@ -279,7 +285,9 @@ export const FilterByStatus: Story = {
 
 		await userEvent.click(canvas.getByRole("button", { name: "Status" }));
 		await userEvent.click(
-			await screen.findByRole("option", { name: "Pending" }),
+			within(
+				await screen.findByRole("dialog", { name: "Filter by status" }),
+			).getByRole("checkbox", { name: "Pending" }),
 		);
 
 		await expect(args.onStatusFilterChange).toHaveBeenCalledWith([

@@ -150,13 +150,13 @@ export function UsageHistoryChartView({
 					}
 				/>
 			) : (
-				<Box
-					className="h-72 w-full text-xs [&_.recharts-cartesian-axis-tick_text]:fill-fg-muted [&_.recharts-cartesian-grid_line]:stroke-border-subtle [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-surface]:outline-hidden"
-					role="img"
-					aria-label={`Reported ${field} usage`}
-				>
+				<Box className="h-72 w-full text-xs [&_.recharts-cartesian-axis-tick_text]:fill-fg-muted [&_.recharts-cartesian-grid_line]:stroke-border-subtle [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-surface]:outline-hidden">
 					<ResponsiveContainer initialDimension={{ width: 320, height: 200 }}>
-						<LineChart data={points} margin={{ left: 4, right: 12, top: 8 }}>
+						<LineChart
+							data={points}
+							margin={{ left: 4, right: 12, top: 8 }}
+							aria-label={`Reported ${field} usage`}
+						>
 							<CartesianGrid vertical={false} />
 							<XAxis
 								dataKey="bucket"

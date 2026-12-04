@@ -81,6 +81,7 @@ export function IntegrationDetailPage({
 			{children}
 			<Card
 				title={auditTitle}
+				headingLevel={2}
 				description="Recent integration activity. Most recent events appear first."
 			>
 				{auditIsLoading ? (

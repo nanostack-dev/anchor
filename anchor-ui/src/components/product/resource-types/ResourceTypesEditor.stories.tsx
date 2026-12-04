@@ -179,8 +179,16 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const typeNode = (canvasElement: HTMLElement, name: string) =>
-	within(canvasElement).findByRole("button", { name });
+// The tree's nodes; Check access names its Organization combobox toggle "Organization" too.
+const tree = async (canvasElement: HTMLElement) =>
+	within(
+		await within(canvasElement).findByRole("region", {
+			name: "Resource type tree",
+		}),
+	);
+
+const typeNode = async (canvasElement: HTMLElement, name: string) =>
+	(await tree(canvasElement)).findByRole("button", { name });
 
 async function startEditing(canvasElement: HTMLElement) {
 	await userEvent.click(
@@ -258,7 +266,7 @@ export const FiftyOneTypes: Story = {
 	play: async ({ canvasElement }) => {
 		await typeNode(canvasElement, "Resource type number 49");
 		await expect(
-			within(canvasElement).getAllByRole("button", {
+			(await tree(canvasElement)).getAllByRole("button", {
 				name: /^(Organization|Resource type number \d+)$/,
 			}),
 		).toHaveLength(51);

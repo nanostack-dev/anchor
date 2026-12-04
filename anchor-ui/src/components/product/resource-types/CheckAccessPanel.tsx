@@ -615,6 +615,7 @@ export function CheckAccessPanel({
 					{unavailable && check.variables && (
 						<Alert
 							tone="warning"
+							live="assertive"
 							title="Access decisions are unavailable right now"
 							action={
 								<Button
@@ -635,6 +636,7 @@ export function CheckAccessPanel({
 					{check.isError && !unavailable && check.variables && (
 						<Alert
 							tone="critical"
+							live="assertive"
 							title="Anchor didn't check access"
 							action={
 								<Button

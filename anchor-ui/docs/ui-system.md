@@ -54,6 +54,16 @@ The shell copies Echopoint's, with Anchor's two levels: the **Product** takes th
 - **Scroll regions** are Field's `ScrollArea` with a `label`, never a div with `overflow-y-auto` (`pnpm check:ui` fails it; horizontal-only overflow stays allowed).
 - **Icons** are Phosphor (`@phosphor-icons/react`), passed as elements: `leading={<PlusIcon />}`.
 
+## Known gaps in Field
+
+Anchor works around these until the design system covers them; each is a request for the design-system repository, not something to patch locally:
+
+- No stepper: the role editor shows its steps as `Tabs`.
+- No faceted filter or command list: `FacetedFilter` is a `Menu` of checkbox items, without search or custom values.
+- No date-range picker: `DateRangeFilter` uses two date inputs.
+- No chart kit: usage charts stay Recharts coloured with `var(--ns-color-data-N)`.
+- `Pagination` has no total, `TableRow` no `onClick` (`AnchorDataTable` opens rows through one click handler on its wrapper), `CopyButton` no disabled state, there is no icon-only `ButtonLink`, and `Tooltip` cannot describe a disabled control.
+
 ## Verification
 
 `pnpm check` runs Biome, `lint:field` (ESLint: Field's consumer rules and the token rules), `check:ui` (page composition, palette colours, scroll regions) and `check:e2e`. `pnpm typecheck` checks both TS projects; build alone does not check types. Run unit tests, the production build and `pnpm test-storybook` before pushing.

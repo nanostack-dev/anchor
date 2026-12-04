@@ -103,8 +103,10 @@ export const FiftyOneTypeFilter: Story = {
 		await userEvent.click(
 			canvas.getByRole("button", { name: "Resource type" }),
 		);
-		const options = await screen.findAllByRole("option");
-		await expect(options[0]).toHaveTextContent("Organization");
+		const options = within(
+			await screen.findByRole("dialog", { name: "Filter by resource type" }),
+		).getAllByRole("checkbox");
+		await expect(options[0]).toHaveAccessibleName("Organization");
 		await expect(options.length).toBeGreaterThanOrEqual(51);
 	},
 };

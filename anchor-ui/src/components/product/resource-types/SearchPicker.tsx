@@ -7,7 +7,7 @@ import {
 	Text,
 } from "@nanostackorg/design-system";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 export const SEARCH_PAGE = 20;
 const SEARCH_DELAY_MS = 250;
@@ -56,6 +56,8 @@ export function SearchPicker<T>({
 	disabled,
 }: SearchPickerProps<T>) {
 	const [term, setTerm] = useState("");
+	// Field's Combobox reports the chosen label as input text before `value` updates; it is no search.
+	const chosenLabel = useRef<string | null>(null);
 	const settled = useDebounced(term.trim());
 	const results = useQuery({
 		queryKey: [...queryKey, settled],
@@ -101,15 +103,18 @@ export function SearchPicker<T>({
 					results.isPending ? "Searching…" : settled ? noMatch : nothing
 				}
 				onValueChange={(next) => {
-					setTerm("");
-					onChange(
+					const chosen =
 						next === null
 							? null
-							: (items.find((item) => itemKey(item) === next) ?? null),
-					);
+							: (items.find((item) => itemKey(item) === next) ?? null);
+					chosenLabel.current = chosen ? itemLabel(chosen) : null;
+					setTerm("");
+					onChange(chosen);
 				}}
 				onInputValueChange={(next) => {
+					if (next === chosenLabel.current) return;
 					if (value && next === itemLabel(value)) return;
+					chosenLabel.current = null;
 					setTerm(next);
 				}}
 			/>
