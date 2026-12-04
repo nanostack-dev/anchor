@@ -186,9 +186,12 @@ function ProductShell({
 						}
 					/>
 				</AppShellTopbar>
-				{/* Keyed on the Product: a switch remounts every screen, so nothing
-				    the previous Product loaded stays on screen. */}
-				<AppShellContent key={productId ?? "no-product"}>
+				{/* Product pages are keyed on the Product: a switch remounts them, so
+				    nothing the previous Product loaded stays on screen. Platform pages
+				    keep their state when the Products arrive or change. */}
+				<AppShellContent
+					key={scope === "product" ? (productId ?? "no-product") : "platform"}
+				>
 					{tabbed && !needsProduct ? (
 						<RouteTabs item={tabbed.item} current={tabbed.tab} />
 					) : null}

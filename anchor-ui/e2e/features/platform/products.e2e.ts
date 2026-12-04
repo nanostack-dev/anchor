@@ -100,14 +100,13 @@ test(
 			).toBeChecked();
 			const viewport = page.viewportSize();
 			if (!viewport) throw new Error("Product header requires a viewport");
-			const refreshProducts = page.getByRole("button", {
-				name: "Refresh products",
-				exact: true,
+			const productSwitcher = page.getByRole("button", {
+				name: /^Switch product, current:/,
 			});
-			await expect(refreshProducts).toBeVisible();
+			await expect(productSwitcher).toBeVisible();
 			await expect
 				.poll(async () => {
-					const box = await refreshProducts.boundingBox();
+					const box = await productSwitcher.boundingBox();
 					return box ? Math.ceil(box.x + box.width) : Number.POSITIVE_INFINITY;
 				})
 				.toBeLessThanOrEqual(viewport.width);

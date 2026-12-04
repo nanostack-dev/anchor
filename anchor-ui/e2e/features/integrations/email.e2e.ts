@@ -1,3 +1,4 @@
+import type { Page } from "playwright/test";
 import type {
 	EmailSendRecordResponse,
 	EmailTemplateResponse,
@@ -9,6 +10,15 @@ import { selectProduct } from "../../support/ui";
 import { configureSMTP } from "./helpers";
 
 // Covers: EMAIL_TEMPLATE_BUILDER
+
+// The live preview beside the variables re-renders while a type popup is
+// open, so the popup keeps repositioning and never counts as stable for a
+// click; choose the option with the keyboard, as a person can.
+async function chooseOption(page: Page, name: string) {
+	await page.getByRole("option", { name, exact: true }).press("Enter");
+	await expect(page.getByRole("listbox")).toHaveCount(0);
+}
+
 test("email examples wait for saved data before creation or saving", async ({
 	page,
 	world,
@@ -328,7 +338,7 @@ test("email variable schemas and example forms preserve primitive, object and li
 		await variables
 			.getByRole("combobox", { name: `Type for variable ${name}`, exact: true })
 			.click();
-		await page.getByRole("option", { name: type, exact: true }).click();
+		await chooseOption(page, type);
 	}
 	await variables
 		.getByRole("button", { name: "Add field", exact: true })
@@ -351,7 +361,7 @@ test("email variable schemas and example forms preserve primitive, object and li
 			exact: true,
 		})
 		.click();
-	await page.getByRole("option", { name: "OBJECT", exact: true }).click();
+	await chooseOption(page, "OBJECT");
 	// Repeated nested-property controls follow the displayed variable order.
 	await variables
 		.getByRole("button", { name: "Add field", exact: true })
@@ -371,15 +381,15 @@ test("email variable schemas and example forms preserve primitive, object and li
 	await variables
 		.getByRole("combobox", { name: "Type for property amount", exact: true })
 		.click();
-	await page.getByRole("option", { name: "NUMBER", exact: true }).click();
+	await chooseOption(page, "NUMBER");
 	await variables
 		.getByRole("combobox", { name: "Item type for variable tags", exact: true })
 		.click();
-	await page.getByRole("option", { name: "NUMBER", exact: true }).click();
+	await chooseOption(page, "NUMBER");
 	await variables
 		.getByRole("combobox", { name: "Item type for variable tags", exact: true })
 		.click();
-	await page.getByRole("option", { name: "STRING", exact: true }).click();
+	await chooseOption(page, "STRING");
 	await variables
 		.getByRole("button", { name: "Add variable", exact: true })
 		.click();

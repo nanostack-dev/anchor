@@ -115,11 +115,6 @@ export function ProductApiKeyForm({
 		onSuccess: (response: CreatedProductApiKeyResponse) => {
 			setCreatedApiKey(response);
 			invalidateList();
-			toast.show({
-				tone: "success",
-				title: "API key created",
-				description: `${name} is ready`,
-			});
 		},
 		onError: (error) =>
 			toast.show({

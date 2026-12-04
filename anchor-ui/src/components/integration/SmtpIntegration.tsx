@@ -390,7 +390,11 @@ export default function SmtpIntegrationPage() {
 							isNew
 						/>
 						{createMutation.isError ? (
-							<Alert tone="critical" title="The integration was not created">
+							<Alert
+								tone="critical"
+								live="assertive"
+								title="The integration was not created"
+							>
 								Check credentials and try again.
 							</Alert>
 						) : null}
@@ -466,7 +470,11 @@ export default function SmtpIntegrationPage() {
 						/>
 
 						{updateMutation.isError ? (
-							<Alert tone="critical" title="The SMTP settings were not saved">
+							<Alert
+								tone="critical"
+								live="assertive"
+								title="The SMTP settings were not saved"
+							>
 								Check the settings and try again.
 							</Alert>
 						) : null}

@@ -619,7 +619,11 @@ export default function ClerkIntegrationPage() {
 						</Field>
 
 						{updateMutation.isError ? (
-							<Alert tone="critical" title="The Clerk settings were not saved">
+							<Alert
+								tone="critical"
+								live="assertive"
+								title="The Clerk settings were not saved"
+							>
 								Check the settings and try again.
 							</Alert>
 						) : null}

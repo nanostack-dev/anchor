@@ -86,11 +86,17 @@ export function Page({
 }: PageProps) {
 	const location = useLocation();
 	const parent = parentCrumb(location.pathname);
+	const given = breadcrumb || undefined;
 	const crumbs =
 		breadcrumb === false || !breadCrumbs
 			? undefined
-			: (breadcrumb ??
-				(parent && title ? [parent, { label: title }] : undefined));
+			: given
+				? given.at(-1)?.href && typeof title === "string"
+					? [...given, { label: title }]
+					: given
+				: parent && title
+					? [parent, { label: title }]
+					: undefined;
 
 	return (
 		<section

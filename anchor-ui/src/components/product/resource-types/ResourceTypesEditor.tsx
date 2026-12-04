@@ -636,7 +636,11 @@ export function ResourceTypesEditor({ productId }: ResourceTypesEditorProps) {
 			)}
 
 			{failures.length > 0 && (
-				<Alert tone="critical" title="Anchor didn't publish this tree">
+				<Alert
+					tone="critical"
+					live="assertive"
+					title="Anchor didn't publish this tree"
+				>
 					<Stack as="ul" gap={2}>
 						{failures.map((failure) => (
 							<li

@@ -72,7 +72,11 @@ export default function EmailTemplatesPage() {
 			actions={createButton}
 		>
 			{createTemplate.isError ? (
-				<Alert tone="critical" title="The template was not created">
+				<Alert
+					tone="critical"
+					live="assertive"
+					title="The template was not created"
+				>
 					{getApiErrorMessage(createTemplate.error) ??
 						"The request did not finish. Try again."}
 				</Alert>

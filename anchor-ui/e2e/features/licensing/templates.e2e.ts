@@ -69,11 +69,11 @@ test("templates validate every required value and support create, view, cancel a
 		exact: true,
 	});
 	await expect(createdToast).toBeVisible();
-	// Base UI hides Close toast from assistive tech until the stack expands.
+	// Base UI hides Dismiss from assistive tech until the stack expands.
 	// Hovering the notification expands it, as it does for a person.
 	await createdToast.hover();
 	await createdToast
-		.getByRole("button", { name: "Close toast", exact: true })
+		.getByRole("button", { name: "Dismiss", exact: true })
 		.press("Enter");
 	await expect(createdToast).toHaveCount(0);
 	await page

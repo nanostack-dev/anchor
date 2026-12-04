@@ -136,7 +136,7 @@ test("visual schema declares every field type and preserves rules through text c
 	await expect(dialog).not.toBeVisible();
 	await expect(
 		page.getByRole("row").filter({ hasText: "webhook_url" }),
-	).toContainText("max length 2048");
+	).toContainText("max length 2,048");
 	await expect(page.getByRole("row").filter({ hasText: "sso" })).toContainText(
 		"No rules apply",
 	);

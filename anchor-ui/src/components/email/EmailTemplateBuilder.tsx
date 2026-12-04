@@ -1343,7 +1343,11 @@ function TestSendDialog({
 						</Stack>
 					)}
 					{error && (
-						<Alert tone="critical" title="The test email was not sent">
+						<Alert
+							tone="critical"
+							live="assertive"
+							title="The test email was not sent"
+						>
 							{error}
 						</Alert>
 					)}
@@ -1508,7 +1512,11 @@ function PreviewPane({
 				)}
 			</Inline>
 			{previewError && (
-				<Alert tone="critical" title="The preview was not rendered">
+				<Alert
+					tone="critical"
+					live="assertive"
+					title="The preview was not rendered"
+				>
 					{previewError}
 				</Alert>
 			)}
@@ -1868,7 +1876,11 @@ export function EmailTemplateBuilder({
 			}
 		>
 			{publishError && (
-				<Alert tone="critical" title="The template was not published">
+				<Alert
+					tone="critical"
+					live="assertive"
+					title="The template was not published"
+				>
 					{publishError}
 				</Alert>
 			)}
