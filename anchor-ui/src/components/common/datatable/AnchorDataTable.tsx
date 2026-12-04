@@ -719,7 +719,7 @@ export function AnchorDataTable<
 												<TableCell key={cell.id}>
 													{layout === "auto" &&
 													!UTILITY_COLUMNS.has(cell.column.id) ? (
-														<div className="min-w-40">
+														<div className="min-w-40 md:min-w-0">
 															{flexRender(
 																cell.column.columnDef.cell,
 																cell.getContext(),

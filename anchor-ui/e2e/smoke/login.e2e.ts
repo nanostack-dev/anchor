@@ -109,10 +109,9 @@ test("admin can log in, browse Products, keep the session after reload, and log 
 		page.getByRole("heading", { name: "Products", exact: true }),
 	).toBeVisible();
 	await page
-		.getByRole("button", {
-			name: new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
-		})
+		.getByRole("button", { name: "Open account menu", exact: true })
 		.click();
+	await expect(page.getByRole("menu")).toContainText(email);
 	await page.getByRole("menuitem", { name: "Log out", exact: true }).click();
 	await expect(page).toHaveURL(/\/login$/);
 	await page.goto("/products");
