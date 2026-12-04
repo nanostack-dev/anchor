@@ -517,8 +517,7 @@ func (s *organizationService) findExistingOrganizationWithMember(
 	// Below, the organization and membership are re-read by an id this call
 	// never named; both came off existingMemberships a moment ago. Neither
 	// caller input caused an absence here, so a miss is a server invariant,
-	// not a 404: see PublishTemplate's second guard in
-	// docs/engineering-best-practices.md.
+	// not a 404: see PublishTemplate's second guard.
 	foundOrg, errGetOrg := s.organizationRepo.FindByProductAndID(ctx, input.ProductID, existing.OrganizationID)
 	if errGetOrg != nil {
 		return functional.None[organization.OrganizationWithMemberResult](), errGetOrg

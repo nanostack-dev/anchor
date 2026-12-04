@@ -4,17 +4,9 @@ Admin dashboard for the Anchor OaaS platform (Vite + React + TanStack Router/Que
 
 ## Generated client — `src/client/` (do not edit)
 
-`@hey-api/openapi-ts` generates `types.gen.ts`, `zod.gen.ts` (schemas prefixed `z`), and `@tanstack/react-query.gen` from `../apps/anchor/cmd/http/openapi.yaml`. Config: `openapi-ts.config.ts`.
+Regenerate after **any** OpenAPI change, before writing frontend code (`pnpm openapi-ts`, or `./generate_anchor.sh`; see [testing](../docs/development/testing.md)).
 
-Regenerate after **any** OpenAPI change, before writing frontend code:
-
-```sh
-(cd apps/anchor && ./generate_anchor.sh) # from the repository root; includes UI client, no database of its own
-(cd anchor-ui && pnpm openapi-ts)        # frontend-only regeneration from the same contract
-```
-
-CI regenerates the client and fails if the result differs from the commit. Do not
-leave `src/client/` stale.
+CI fails if `src/client/` differs from the commit.
 
 - Validate forms with the generated Zod schemas — never hand-write validation for a field that exists in the spec. The generated schemas mark every field optional (OpenAPI default), so layer `.superRefine()` on top for required-field rules and UX messages.
 - API fields are snake_case, form state is camelCase — map when surfacing field errors.
@@ -38,25 +30,11 @@ anchor-ui is an **app**: Storybook component tests for reusable UI + Playwright 
 
 Query by role/accessible name — no CSS/XPath selectors, no snapshot churn.
 
-Creating or changing a component: follow the worst-case story and review checks in the local [delivery workflow](../docs/development/agent-workflow.md). Installed `break-ui` can assist; skill availability does not change the requirement. Keep worst-case stories beside the feature story, fix broken or visibly poor outcomes in the same PR, and record remaining fragile cases.
+Creating or changing a component: add a worst-case story beside the feature story, using `break-ui` when installed. Keep worst-case stories beside the feature story, fix broken or visibly poor outcomes in the same PR, and record remaining fragile cases.
 
 ## Verification
 
-Run these before you push. CI runs the same four as separate steps.
-
-```sh
-pnpm check        # biome and shared UI contract
-pnpm typecheck    # tsc, both projects
-pnpm test         # vitest
-pnpm build        # vite only, no type check
-pnpm test-storybook # styled Chromium component/feature tests
-```
-
-While iterating, `pnpm lint:changed` and `pnpm format:changed` run Biome on only the `.ts`/`.tsx`/`.mjs` files changed since `origin/main`; `pnpm check` still covers the whole app.
-
-`pnpm build` does not check types. `pnpm typecheck` is a different command. Run
-both. `pnpm typecheck:app` skips `.storybook` and `vitest.workspace.ts`; the
-deploy pipeline runs that one as a precondition, before anything ships.
+Run `pnpm check`, `pnpm typecheck`, `pnpm test`, `pnpm build` and `pnpm test-storybook` before you push; CI runs the same five as separate steps.
 
 Capture before/after images with `pnpm ui-shot` (Storybook port 6007); attach via `gh pr create/edit --attach`. `.ui-craft/` is ignored local scratch and never committed.
 

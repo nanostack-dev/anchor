@@ -19,4 +19,4 @@ A job that works on one resource takes a `pglock` advisory lock keyed on that re
 
 ## Consequences
 
-A fork still exists briefly: the run that created it has already done its work once more before its successor is deleted. Per-resource work must therefore tolerate a duplicate run, which the per-resource lock provides. A new self-rescheduling job must call the same collapse step after enqueueing its successor ([implementation rules](../development/agent-rules.md)).
+A fork still exists briefly: the run that created it has already done its work once more before its successor is deleted. Per-resource work must therefore tolerate a duplicate run, which the per-resource lock provides. A new self-rescheduling job must call the same collapse step after enqueueing its successor ([AGENTS.md](../../AGENTS.md)).

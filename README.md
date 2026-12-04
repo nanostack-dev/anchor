@@ -58,6 +58,6 @@ Follow [local setup](docs/development/setup.md) for a standalone clone and [test
 * **Commercial restriction:** You may not offer Anchor itself, or a substantially similar competing service, as a commercial product under the FSL terms.
 * **Future license:** Each version converts to Apache 2.0 two years after it is made available.
 * **Current scope:** Single Platform Tenant mode. Broader multi-tenant platform support may be offered separately.
-* **Contribute:** We welcome contributions\! Use the [agent delivery workflow](docs/development/agent-workflow.md) and GitHub Issues/Pull Requests.
+* **Contribute:** We welcome contributions\! Read [AGENTS.md](AGENTS.md) and use GitHub Issues/Pull Requests.
 
 Current behavior and unresolved proposals are documented in the [documentation index](docs/README.md); verify proposal status against current source before planning a change.

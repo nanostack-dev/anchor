@@ -33,8 +33,7 @@ fixtures and evidence; keep verified Anchor troubleshooting in this guide.
    the coverage matrix and require the complete CI gate before review readiness.
    For performance tuning, compare repeated timings using
    [performance.md](performance.md) with an identical scenario set. New tests own
-   resources even under shuffled/concurrent runs. Follow the shared
-   [agent workflow](../../../AGENTS.md#agent-workflow) for the documented cloud
+   resources even under shuffled/concurrent runs. Use the documented cloud
    exception when local runtime access is unavailable.
 6. Update this guide when a convention changes; record new failure recipes with
    the failing scenario, cause, repair and verification command. Use one source

@@ -8,7 +8,7 @@ Start with [AGENTS.md](../AGENTS.md) for task-specific pointers and [CONTEXT.md]
 | Consequential decisions and rationale | [Existing ADR history](adr/) |
 | Local prerequisites/runtime and native agent discovery | [Setup](development/setup.md) |
 | Test selection, generators and CI | [Testing](development/testing.md), [CI speed and layout](development/ci.md), [deployed flow suites](development/flow-suite-testing.md) |
-| Engineering and delivery requirements | [Implementation rules](development/agent-rules.md), [Go conventions](development/go-conventions.md), [engineering practices](engineering-best-practices.md), [agent workflow](development/agent-workflow.md), [review standards](../CODING_STANDARDS.md) |
+| Rules no check catches | [AGENTS.md](../AGENTS.md) |
 | Verified developer repairs | [Troubleshooting](development/troubleshooting.md) |
 | Release and recovery | [Deployment](runbooks/deployment.md), [rollback](runbooks/rollback.md) |
 | Logo, icon, favicon and lockup | [Anchor logo](brand/README.md) |
@@ -26,15 +26,12 @@ Existing authoritative paths remain valid; new current-behavior documents belong
 - [Clerk reconcile scheduler](technical/clerk-reconcile-scheduler.md): one self-rescheduling chain, duplicate collapse, per-instance lock, event ordering, tombstones and 404-confirmed reconcile deletion ([ADR-0026](adr/0026-clerk-sync-event-ordering-and-tombstones.md))
 - [Admin UI shell and scope](../anchor-ui/docs/ui-system.md#shell-and-scope): Field's shell with Product pages first and Platform pages under their own heading, the Product switcher and link tabs ([ADR-0027](adr/0027-admin-ui-scopes-pages-by-product-like-echopoint-workspaces.md))
 - [SMTP integration verification lifecycle](technical/smtp-verification.md): status transitions, re-verification on config/enable updates, `webhook_secret` refusal, the stale-run guard and send retries
-- [api key prefix config](api-key-prefix-config.md)
-- [case insensitive identifiers](case-insensitive-identifiers.md)
 - [Distributed tracing](technical/tracing.md): OpenTelemetry wiring, OTEL_* configuration, span naming and which outbound calls forward trace context
 - [Product-role permission updates](technical/role-permission-updates.md): omission, empty replacement and generated SDK semantics
 - [Resource types](technical/resource-types.md): a product's tree of resource types, the scope of every role and permission, the scope rollout and the admin canvas
 - [Managed and custom roles](technical/managed-and-custom-roles.md): roles the Product manages, an Organization's own roles, who may hold each, and their rollout
 - [Authorization engine](technical/authorization-engine.md): OpenFGA running inside Anchor, each Product's store, and the steps that move decisions onto it; [ADR-0025](adr/0025-one-openfga-model-per-release-version.md), one model per `(product_id, model_version)` across rolling deploys; [sync flow](technical/authorization-sync-flow.html), a step-by-step view of the tables one membership write changes; [authorization sync](technical/authorization-fgasync.md), the sync engine and how to add a source; [replay middleware](technical/authorization-replay-middleware.html), how a write reaches OpenFGA before its response
 - [Resources](technical/resources.md): the registry of a product's own resources, their parent rules, locks, internal events and parent tuples
-- [engineering best practices](engineering-best-practices.md)
 - [product events spec](product-events-spec.md)
 - [Product event delivery](technical/product-event-delivery.md): the delivery worker, its retry schedule, the endpoint breaker, the 410 rule and its known limitations; [ADR-0024](adr/0024-event-delivery-retries-for-a-day-and-retires-endpoints-slowly.md), why it retries for a day and retires endpoints slowly
 
@@ -44,6 +41,6 @@ Postmortems: [2026-10-07 duplicate Clerk reconcile](postmortems/2026-10-07-dupli
 
 ## Maintain alongside implementation
 
-Update the owning page in the same PR when behavior, setup, validation, a reusable fix or domain language changes. Keep component documentation beside its owner and link it here. Preserve ADR numbering/history; separate current technical behavior from rationale, proposals and incidents. Verify links and commands against final source and retain no credentials or sensitive raw logs. The [local workflow](development/agent-workflow.md) defines completion without a required external skill.
+Update the owning page in the same PR when behavior, setup, validation, a reusable fix or domain language changes. Keep component documentation beside its owner and link it here. Preserve ADR numbering/history; separate current technical behavior from rationale, proposals and incidents. Verify links and commands against final source and retain no credentials or sensitive raw logs.
 
 - [Domain glossary](../GLOSSARY.md)
