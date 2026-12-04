@@ -41,7 +41,14 @@ const Editor = lazy(async () => {
 				"metatag.content.html",
 				"attribute.name.html",
 			].map((token) => ({ token, foreground })),
-			colors: {},
+			// Transparent surfaces let Field's frame show through, so the editor
+			// takes the theme's tinted background instead of Monaco's grey.
+			colors: {
+				"editor.background": "#00000000",
+				"editorGutter.background": "#00000000",
+				"minimap.background": "#00000000",
+				"editorOverviewRuler.border": "#00000000",
+			},
 		});
 	}
 	return { default: reactEditor.default };

@@ -96,7 +96,7 @@ export function LoginForm() {
 		<Card>
 			<Stack gap={6}>
 				<Stack gap={2}>
-					<Heading level={1}>Login to your account</Heading>
+					<Heading level={1}>Log in to your account</Heading>
 					<Text tone="muted" size="sm">
 						Enter your email below to login to your account
 					</Text>
@@ -169,7 +169,7 @@ export function LoginForm() {
 									size="lg"
 									loading={isLoggingIn || isSubmitting}
 								>
-									{isLoggingIn || isSubmitting ? "Logging in..." : "Login"}
+									{isLoggingIn || isSubmitting ? "Logging in…" : "Log in"}
 								</Button>
 							)}
 						</form.Subscribe>

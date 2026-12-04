@@ -9,6 +9,7 @@ import {
 	searchProductsOptions,
 } from "@/client/@tanstack/react-query.gen";
 import { Page } from "@/components/common/Page";
+import { Mark, tileInitials } from "@/components/layout/ScopeSwitcher";
 import { platformRoleLabel } from "@/components/platform/PlatformUserDatatable";
 import { useProduct } from "@/hooks/useProduct";
 import { DashboardHero } from "@/pages/DashboardHero";
@@ -268,12 +269,9 @@ export default function DashboardPage() {
 						>
 							{recentProductItems.map((product) => (
 								<li key={product.id} className="flex items-center gap-3 py-3">
-									<Avatar
-										name={product.name}
-										shape="square"
-										size="sm"
-										decorative
-									/>
+									<Mark shape="product" size="sm">
+										{tileInitials(product.name)}
+									</Mark>
 									<span className="flex min-w-0 flex-1 flex-col">
 										<span className="truncate text-sm font-medium text-fg">
 											{product.name}

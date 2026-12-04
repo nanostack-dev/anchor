@@ -510,7 +510,7 @@ export function AnchorDataTable<
 	const isRowActionable = (row: TData) =>
 		!!onRowClick && !bulkRunning && (isRowClickable?.(row) ?? true);
 
-	const handleRowClick = (event: MouseEvent<HTMLDivElement>) => {
+	const handleRowClick = (event: MouseEvent<HTMLFieldSetElement>) => {
 		if (!onRowClick || !(event.target instanceof Element)) return;
 		if (
 			event.target.closest(
@@ -533,7 +533,12 @@ export function AnchorDataTable<
 	const pageCount = Math.max(1, Math.ceil(total / pagination.pageSize));
 
 	return (
-		<fieldset disabled={bulkRunning} className="m-0 min-w-0 border-0 p-0">
+		// biome-ignore lint/a11y/useKeyWithClickEvents: the row opens through its own link or button for keyboard users.
+		<fieldset
+			disabled={bulkRunning}
+			className="m-0 min-w-0 border-0 p-0 [&_tr[data-clickable]]:cursor-pointer"
+			onClick={handleRowClick}
+		>
 			<Card padding="none">
 				<div className="flex flex-col gap-3 p-4">
 					<div className="flex flex-wrap items-center gap-2">
@@ -630,114 +635,104 @@ export function AnchorDataTable<
 						</Alert>
 					)}
 				</div>
-				{/* biome-ignore lint/a11y/useKeyWithClickEvents: same: the row opens through its own link or button for keyboard users. */}
-				<div
-					className="[&_tr[data-clickable]]:cursor-pointer"
-					onClick={handleRowClick}
+				<Table
+					caption={caption ?? resourceName ?? "Data table"}
+					layout={layout}
 				>
-					<Table
-						caption={caption ?? resourceName ?? "Data table"}
-						layout={layout}
-					>
-						<TableHeader>
-							{table.getHeaderGroups().map((headerGroup) => (
-								<TableRow key={headerGroup.id}>
-									{headerGroup.headers.map((header) => (
-										<TableHead
-											key={header.id}
-											width={header.column.columnDef.meta?.width}
-											sort={
-												header.column.getIsSorted() === "asc"
-													? "ascending"
-													: header.column.getIsSorted() === "desc"
-														? "descending"
-														: header.column.getCanSort()
-															? "none"
-															: undefined
-											}
-										>
-											{header.isPlaceholder ? null : header.column.getCanSort() ? (
-												<div className="-ms-2.5">
-													<Button
-														type="button"
-														variant="ghost"
-														size="sm"
-														onClick={header.column.getToggleSortingHandler()}
-														trailing={
-															header.column.getIsSorted() === "desc" ? (
-																<CaretDownIcon weight="bold" />
-															) : header.column.getIsSorted() === "asc" ? (
-																<CaretUpIcon weight="bold" />
-															) : (
-																<ArrowsDownUpIcon />
-															)
-														}
-													>
-														{flexRender(
-															header.column.columnDef.header,
-															header.getContext(),
-														)}
-													</Button>
-												</div>
-											) : (
-												flexRender(
-													header.column.columnDef.header,
-													header.getContext(),
-												)
-											)}
-										</TableHead>
-									))}
-								</TableRow>
-							))}
-						</TableHeader>
-						<TableBody>
-							{loading
-								? Array.from({ length: 5 }).map((_, rowIndex) => (
-										<TableRow
-											// biome-ignore lint/suspicious/noArrayIndexKey: static skeleton placeholder rows have no stable id.
-											key={`skeleton-row-${rowIndex}`}
-										>
-											{table.getVisibleLeafColumns().map((column) => (
-												<TableCell
-													key={`skeleton-cell-${rowIndex}-${column.id}`}
+					<TableHeader>
+						{table.getHeaderGroups().map((headerGroup) => (
+							<TableRow key={headerGroup.id}>
+								{headerGroup.headers.map((header) => (
+									<TableHead
+										key={header.id}
+										width={header.column.columnDef.meta?.width}
+										sort={
+											header.column.getIsSorted() === "asc"
+												? "ascending"
+												: header.column.getIsSorted() === "desc"
+													? "descending"
+													: header.column.getCanSort()
+														? "none"
+														: undefined
+										}
+									>
+										{header.isPlaceholder ? null : header.column.getCanSort() ? (
+											<div className="-ms-2.5">
+												<Button
+													type="button"
+													variant="ghost"
+													size="sm"
+													onClick={header.column.getToggleSortingHandler()}
+													trailing={
+														header.column.getIsSorted() === "desc" ? (
+															<CaretDownIcon weight="bold" />
+														) : header.column.getIsSorted() === "asc" ? (
+															<CaretUpIcon weight="bold" />
+														) : (
+															<ArrowsDownUpIcon />
+														)
+													}
 												>
-													<Skeleton width="3/4" />
-												</TableCell>
-											))}
-										</TableRow>
-									))
-								: rows.map((row) => (
-										<TableRow
-											key={row.id}
-											selected={row.getIsSelected()}
-											data-row-id={row.id}
-											data-clickable={
-												isRowActionable(row.original) || undefined
-											}
-										>
-											{row.getVisibleCells().map((cell) => (
-												<TableCell key={cell.id}>
-													{layout === "auto" &&
-													!UTILITY_COLUMNS.has(cell.column.id) ? (
-														<div className="min-w-40 md:min-w-0">
-															{flexRender(
-																cell.column.columnDef.cell,
-																cell.getContext(),
-															)}
-														</div>
-													) : (
-														flexRender(
+													{flexRender(
+														header.column.columnDef.header,
+														header.getContext(),
+													)}
+												</Button>
+											</div>
+										) : (
+											flexRender(
+												header.column.columnDef.header,
+												header.getContext(),
+											)
+										)}
+									</TableHead>
+								))}
+							</TableRow>
+						))}
+					</TableHeader>
+					<TableBody>
+						{loading
+							? Array.from({ length: 5 }).map((_, rowIndex) => (
+									<TableRow
+										// biome-ignore lint/suspicious/noArrayIndexKey: static skeleton placeholder rows have no stable id.
+										key={`skeleton-row-${rowIndex}`}
+									>
+										{table.getVisibleLeafColumns().map((column) => (
+											<TableCell key={`skeleton-cell-${rowIndex}-${column.id}`}>
+												<Skeleton width="3/4" />
+											</TableCell>
+										))}
+									</TableRow>
+								))
+							: rows.map((row) => (
+									<TableRow
+										key={row.id}
+										selected={row.getIsSelected()}
+										data-row-id={row.id}
+										data-clickable={isRowActionable(row.original) || undefined}
+									>
+										{row.getVisibleCells().map((cell) => (
+											<TableCell key={cell.id}>
+												{layout === "auto" &&
+												!UTILITY_COLUMNS.has(cell.column.id) ? (
+													<div className="min-w-40 md:min-w-0">
+														{flexRender(
 															cell.column.columnDef.cell,
 															cell.getContext(),
-														)
-													)}
-												</TableCell>
-											))}
-										</TableRow>
-									))}
-						</TableBody>
-					</Table>
-				</div>
+														)}
+													</div>
+												) : (
+													flexRender(
+														cell.column.columnDef.cell,
+														cell.getContext(),
+													)
+												)}
+											</TableCell>
+										))}
+									</TableRow>
+								))}
+					</TableBody>
+				</Table>
 				{showErrorState && (
 					<EmptyState
 						size="sm"

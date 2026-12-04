@@ -29,8 +29,8 @@ import { useNavigate } from "@tanstack/react-router";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
-import dayjs from "dayjs";
 import { useEffect, useMemo, useState } from "react";
+import { DateTime } from "../../common/DateTime";
 import { AnchorDataTable } from "../../common/datatable/AnchorDataTable";
 
 const columnHelper = createColumnHelper<ProductApiKeyResponse>();
@@ -163,16 +163,14 @@ export function ProductApiKeyDatatable({
 			}),
 			columnHelper.accessor("created_at", {
 				header: () => <span>Created at</span>,
-				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
+				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.accessor("last_used_at", {
 				header: () => <span>Last used</span>,
 				cell: (info) => {
 					const lastUsed = info.getValue();
-					return lastUsed
-						? dayjs(lastUsed).format("D MMMM YYYY H:mm")
-						: "Never";
+					return lastUsed ? <DateTime value={lastUsed} /> : "Never";
 				},
 				enableSorting: true,
 			}),

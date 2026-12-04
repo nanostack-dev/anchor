@@ -3,7 +3,7 @@ import {
 	DescriptionItem,
 	DescriptionList,
 } from "@nanostackorg/design-system";
-import dayjs from "dayjs";
+import { DateTime } from "../common/DateTime";
 
 export function OrganizationLicenseIdentity({
 	templateName,
@@ -15,7 +15,7 @@ export function OrganizationLicenseIdentity({
 				<DescriptionItem term="Template">{templateName}</DescriptionItem>
 				<DescriptionItem term="On tier since">
 					<time dateTime={instantiatedAt}>
-						{dayjs(instantiatedAt).format("D MMMM YYYY H:mm")}
+						<DateTime value={instantiatedAt} />
 					</time>
 				</DescriptionItem>
 			</DescriptionList>

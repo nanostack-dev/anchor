@@ -159,7 +159,7 @@ function SwitcherMenu({
 			) : null}
 			{onCreateProduct ? (
 				<MenuItem icon={<PlusIcon />} onClick={onCreateProduct}>
-					New product
+					Create product
 				</MenuItem>
 			) : null}
 			<MenuSeparator />
@@ -170,7 +170,8 @@ function SwitcherMenu({
 	);
 }
 
-function Mark({
+/** The square product or platform tile, shared with the dashboard. */
+export function Mark({
 	shape,
 	size = "md",
 	children,

@@ -25,8 +25,8 @@ import {
 } from "@nanostackorg/design-system";
 import { PencilSimpleIcon } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import dayjs from "dayjs";
 import { useState } from "react";
+import { DateTime } from "../../common/DateTime";
 
 interface ProductResourcePermissionDetailViewProps {
 	productId: string;
@@ -170,10 +170,10 @@ export function ProductResourcePermissionDetailView({
 								{scopeName}
 							</DescriptionItem>
 							<DescriptionItem term="Created">
-								{dayjs(permission.created_at).format("D MMMM YYYY H:mm")}
+								<DateTime value={permission.created_at} />
 							</DescriptionItem>
 							<DescriptionItem term="Updated">
-								{dayjs(permission.updated_at).format("D MMMM YYYY H:mm")}
+								<DateTime value={permission.updated_at} />
 							</DescriptionItem>
 						</DescriptionList>
 					</Card>

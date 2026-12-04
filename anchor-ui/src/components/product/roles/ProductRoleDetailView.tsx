@@ -13,7 +13,7 @@ import {
 	Text,
 } from "@nanostackorg/design-system";
 import { PencilSimpleIcon } from "@phosphor-icons/react";
-import dayjs from "dayjs";
+import { DateTime } from "../../common/DateTime";
 import { ProductRoleEditor } from "./ProductRoleEditor";
 
 interface ProductRoleDetailViewProps {
@@ -94,10 +94,10 @@ export function ProductRoleDetailView({
 								)}
 							</DescriptionItem>
 							<DescriptionItem term="Created">
-								{dayjs(role.created_at).format("D MMMM YYYY H:mm")}
+								<DateTime value={role.created_at} />
 							</DescriptionItem>
 							<DescriptionItem term="Updated">
-								{dayjs(role.updated_at).format("D MMMM YYYY H:mm")}
+								<DateTime value={role.updated_at} />
 							</DescriptionItem>
 						</DescriptionList>
 					</Card>

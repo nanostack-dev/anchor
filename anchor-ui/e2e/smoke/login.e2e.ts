@@ -42,10 +42,10 @@ test("guest is sent to login when opening Products", async ({ page }) => {
 	await page.goto("/products");
 	await expect(page).toHaveURL(/\/login\?redirect=%2Fproducts$/);
 	await expect(
-		page.getByRole("heading", { name: "Login to your account" }),
+		page.getByRole("heading", { name: "Log in to your account" }),
 	).toBeVisible();
 	await expect(
-		page.getByRole("button", { name: "Login", exact: true }),
+		page.getByRole("button", { name: "Log in", exact: true }),
 	).toBeDisabled();
 });
 
@@ -63,7 +63,7 @@ test("admin can log in, browse Products, keep the session after reload, and log 
 	await page.goto("/login");
 	await page.getByRole("textbox", { name: "Email", exact: true }).fill(email);
 	await page.getByLabel("Password", { exact: true }).fill(password);
-	await page.getByRole("button", { name: "Login", exact: true }).click();
+	await page.getByRole("button", { name: "Log in", exact: true }).click();
 	await expect(
 		page.getByRole("link", { name: "Products", exact: true }),
 	).toBeVisible();
@@ -117,6 +117,6 @@ test("admin can log in, browse Products, keep the session after reload, and log 
 	await page.goto("/products");
 	await expect(page).toHaveURL(/\/login\?redirect=%2Fproducts$/);
 	await expect(
-		page.getByRole("heading", { name: "Login to your account" }),
+		page.getByRole("heading", { name: "Log in to your account" }),
 	).toBeVisible();
 });

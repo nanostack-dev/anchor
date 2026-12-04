@@ -18,8 +18,8 @@ import {
 	ArrowLeftIcon as ArrowLeft,
 	PencilSimpleIcon as PenLine,
 } from "@phosphor-icons/react";
+import { DateTime } from "../common/DateTime";
 
-import dayjs from "dayjs";
 import { LicenseTemplateForm } from "./LicenseTemplateForm";
 import { LicenseValueFields } from "./LicenseValueFields";
 
@@ -81,8 +81,8 @@ export function LicenseTemplateEditView({
 							{template.status}
 						</StatusBadge>
 						<Text as="span" size="sm" tone="muted">
-							Created {dayjs(template.created_at).format("D MMMM YYYY H:mm")} ·
-							Updated {dayjs(template.updated_at).format("D MMMM YYYY H:mm")}
+							Created <DateTime value={template.created_at} /> · Updated{" "}
+							<DateTime value={template.updated_at} />
 						</Text>
 					</Inline>
 				) : undefined

@@ -28,8 +28,8 @@ import {
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
-import dayjs from "dayjs";
 import { useEffect, useMemo, useState } from "react";
+import { DateTime } from "../common/DateTime";
 import { AnchorDataTable } from "../common/datatable/AnchorDataTable";
 import { PlatformAddInvitationDialog } from "./PlatformAddInvitationDialog";
 import { PlatformDeleteInvitationDialog } from "./PlatformDeleteInvitationDialog";
@@ -129,17 +129,19 @@ export function PlatformInvitationDatatable({
 		() => [
 			columnHelper.accessor("email", {
 				header: () => <span>Email</span>,
-				cell: (info) => info.getValue(),
+				cell: (info) => (
+					<span className="whitespace-nowrap">{info.getValue()}</span>
+				),
 				enableSorting: true,
 			}),
 			columnHelper.accessor("created_at", {
 				header: () => <span>Created at</span>,
-				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
+				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.accessor("updated_at", {
 				header: () => <span>Updated at</span>,
-				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
+				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.display({

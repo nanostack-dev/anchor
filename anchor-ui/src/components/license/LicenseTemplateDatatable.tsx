@@ -32,8 +32,8 @@ import { useNavigate } from "@tanstack/react-router";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
-import dayjs from "dayjs";
 import { useMemo, useState } from "react";
+import { DateTime } from "../common/DateTime";
 
 const columnHelper = createColumnHelper<LicenseTemplateResponse>();
 
@@ -152,7 +152,7 @@ export function LicenseTemplateDatatable({
 			}),
 			columnHelper.accessor("created_at", {
 				header: () => <span>Created at</span>,
-				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
+				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.display({

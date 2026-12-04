@@ -78,7 +78,7 @@ export function IntegrationDetailPage({
 			variant="narrow"
 		>
 			{summary.length > 0 && (
-				<Grid columns={{ min: 200 }}>
+				<Grid columns={2}>
 					{summary.map((item) => (
 						<Card key={item.label}>
 							<Stat label={item.label} value={item.value} />
