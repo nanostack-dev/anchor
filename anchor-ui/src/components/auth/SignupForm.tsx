@@ -183,7 +183,7 @@ export function SignupForm({
 				<Stack space="lg">
 					<div className="mb-6">
 						<Heading level={1}>{title || defaultTitle}</Heading>
-						<p className="text-sm text-muted-foreground">
+						<p className="text-sm text-fg-muted">
 							{description || defaultDescription}
 						</p>
 					</div>
@@ -251,7 +251,7 @@ export function SignupForm({
 										disabled={isRegistering}
 									/>
 									<FormValidationError field={field} />
-									<p className="text-xs text-muted-foreground">
+									<p className="text-xs text-fg-muted">
 										Must contain uppercase, lowercase, a number, and a special
 										character. At least 8 characters.
 									</p>

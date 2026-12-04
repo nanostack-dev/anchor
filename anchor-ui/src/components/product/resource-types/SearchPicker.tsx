@@ -133,14 +133,14 @@ export function SearchPicker<T>({
 									<Box className="flex min-w-0 flex-col">
 										<Box
 											as="span"
-											className="[overflow-wrap:anywhere] text-foreground"
+											className="[overflow-wrap:anywhere] text-fg"
 										>
 											{itemLabel(item)}
 										</Box>
 										{detail && (
 											<Box
 												as="span"
-												className="[overflow-wrap:anywhere] font-normal text-muted-foreground text-xs"
+												className="[overflow-wrap:anywhere] font-normal text-fg-muted text-xs"
 											>
 												{detail}
 											</Box>

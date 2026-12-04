@@ -10,7 +10,7 @@ import { AnchorLogo } from "../brand/AnchorLogo";
 
 export function AnchorAnimatedBackdrop({ children }: { children?: ReactNode }) {
 	return (
-		<Box className="absolute inset-0 overflow-hidden bg-surface-subtle">
+		<Box className="absolute inset-0 overflow-hidden bg-subtle">
 			{children}
 		</Box>
 	);
@@ -23,7 +23,7 @@ export function FloatingAnchorMark({ size = "lg" }: { size?: "md" | "lg" }) {
 			animate={{ opacity: 1, y: 0 }}
 			transition={{ duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
 		>
-			<Box className="text-primary">
+			<Box className="text-accent-text">
 				<AnchorLogo size={size === "lg" ? "hero" : "xl"} />
 			</Box>
 		</motion.div>

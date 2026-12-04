@@ -18,19 +18,19 @@ export const Sizes: Story = {
 	render: () => (
 		<Stack space="lg">
 			<Inline space="lg">
-				<Box className="text-primary">
+				<Box className="text-accent-text">
 					<AnchorLogo size="hero" label="Anchor" />
 				</Box>
-				<Box className="text-primary">
+				<Box className="text-accent-text">
 					<AnchorLogo size="xl" />
 				</Box>
-				<Box className="text-foreground">
+				<Box className="text-fg">
 					<AnchorLogo size="lg" />
 				</Box>
-				<Box className="text-foreground">
+				<Box className="text-fg">
 					<AnchorLogo size="md" />
 				</Box>
-				<Box className="text-foreground">
+				<Box className="text-fg">
 					<AnchorLogo size="sm" />
 				</Box>
 			</Inline>

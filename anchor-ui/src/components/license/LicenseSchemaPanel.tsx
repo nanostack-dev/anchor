@@ -120,7 +120,7 @@ export function LicenseSchemaPanel({ productId }: LicenseSchemaPanelProps) {
 	return (
 		<Stack space="lg">
 			<Spread space="lg" alignY="center">
-				<Box as="p" className="max-w-2xl text-sm text-muted-foreground">
+				<Box as="p" className="max-w-2xl text-sm text-fg-muted">
 					{schema.description || "No description."}
 				</Box>
 				<LicenseSchemaFormDialog

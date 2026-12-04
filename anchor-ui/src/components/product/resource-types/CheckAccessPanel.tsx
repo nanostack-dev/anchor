@@ -99,7 +99,7 @@ function PathLine({
 		<Box
 			as="ol"
 			aria-label="Path from the resource to the Organization"
-			className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-foreground text-sm"
+			className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-fg text-sm"
 		>
 			{links.map((link, index) => {
 				const holders = grants.get(`${link.type}:${link.id}`) ?? [];
@@ -111,14 +111,14 @@ function PathLine({
 					>
 						<Box as="span" className="min-w-0 [overflow-wrap:anywhere]">
 							{index > 0 && (
-								<Box as="span" aria-hidden className="text-muted-foreground">
+								<Box as="span" aria-hidden className="text-fg-muted">
 									{"→ "}
 								</Box>
 							)}
 							<Box as="span" className="font-medium">
 								{link.name}
 							</Box>
-							<Box as="span" className="text-muted-foreground">
+							<Box as="span" className="text-fg-muted">
 								{` (${typeName(types, link.type)})`}
 							</Box>
 						</Box>
@@ -126,7 +126,7 @@ function PathLine({
 							<Box
 								as="span"
 								key={`${holderIndex}-${holder}`}
-								className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 font-medium text-success-on-tint text-xs"
+								className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 font-medium text-success-text text-xs"
 							>
 								<Box as="span" aria-hidden>
 									◀
@@ -144,7 +144,7 @@ function PathLine({
 			})}
 			{!complete && (
 				<Box as="li" className="inline-flex items-center gap-1.5">
-					<Box as="span" aria-hidden className="text-muted-foreground">
+					<Box as="span" aria-hidden className="text-fg-muted">
 						→
 					</Box>
 					<Text as="span" tone="muted" size="sm">

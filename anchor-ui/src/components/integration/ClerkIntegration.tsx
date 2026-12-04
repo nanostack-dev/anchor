@@ -404,7 +404,7 @@ export default function ClerkIntegrationPage() {
 				<Card variant="outline">
 					<CardContent>
 						<Stack space="md">
-							<p className="max-w-sm text-sm text-muted-foreground">
+							<p className="max-w-sm text-sm text-fg-muted">
 								Product not found or unavailable.
 							</p>
 						</Stack>
@@ -591,7 +591,7 @@ export default function ClerkIntegrationPage() {
 							<Stack space="md">
 								<Stack space="xs">
 									<Inline space="xs" wrap={false}>
-										<Shield className="size-3.5 shrink-0 text-muted-foreground" />
+										<Shield className="size-3.5 shrink-0 text-fg-muted" />
 										<Text size="sm" weight="medium">
 											Credential visibility
 										</Text>
@@ -645,12 +645,12 @@ export default function ClerkIntegrationPage() {
 										}}
 										aria-invalid={Boolean(formErrors.webhookSecret)}
 									/>
-									<p className="text-[11px] text-muted-foreground">
+									<p className="text-[11px] text-fg-muted">
 										From Clerk dashboard webhook settings. Leave blank to keep
 										unchanged.
 									</p>
 									{formErrors.webhookSecret ? (
-										<p className="text-xs text-destructive" role="alert">
+										<p className="text-xs text-critical-text" role="alert">
 											{formErrors.webhookSecret}
 										</p>
 									) : null}
@@ -671,11 +671,11 @@ export default function ClerkIntegrationPage() {
 										}
 										aria-invalid={Boolean(formErrors.apiKey)}
 									/>
-									<p className="text-[11px] text-muted-foreground">
+									<p className="text-[11px] text-fg-muted">
 										Optional. Used for Clerk reconciliation and backfill flows.
 									</p>
 									{formErrors.apiKey ? (
-										<p className="text-xs text-destructive" role="alert">
+										<p className="text-xs text-critical-text" role="alert">
 											{formErrors.apiKey}
 										</p>
 									) : null}

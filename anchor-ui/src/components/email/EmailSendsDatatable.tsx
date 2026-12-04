@@ -84,7 +84,7 @@ export function EmailSendsDatatable() {
 				cell: (info) => (
 					<Box
 						as="span"
-						className="text-sm text-muted-foreground max-w-[200px] truncate block"
+						className="text-sm text-fg-muted max-w-[200px] truncate block"
 					>
 						{info.getValue()}
 					</Box>

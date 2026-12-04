@@ -25,10 +25,10 @@ export interface OrganizationLicenseLimitsProps {
 }
 
 const barToneClasses: Record<LicenseUsageStatus, string> = {
-	[LicenseUsageStatus.WITHIN_LIMIT]: "bg-success",
-	[LicenseUsageStatus.AT_LIMIT]: "bg-warning",
-	[LicenseUsageStatus.EXCEEDED]: "bg-destructive",
-	[LicenseUsageStatus.STALE]: "bg-muted-foreground/30",
+	[LicenseUsageStatus.WITHIN_LIMIT]: "bg-success-solid",
+	[LicenseUsageStatus.AT_LIMIT]: "bg-warning-solid",
+	[LicenseUsageStatus.EXCEEDED]: "bg-critical-solid",
+	[LicenseUsageStatus.STALE]: "bg-fg-subtle",
 };
 
 export function OrganizationLicenseLimits({
@@ -63,12 +63,12 @@ export function OrganizationLicenseLimits({
 						<li key={field}>
 							<button
 								className={cn(
-									"flex w-full flex-col gap-2 px-5 py-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:ring-inset",
+									"flex w-full flex-col gap-2 px-5 py-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-border-focus focus-visible:ring-inset",
 									isSelected
-										? "bg-accent"
+										? "bg-hover"
 										: isCustomized
-											? "bg-accent/50 hover:bg-accent"
-											: "hover:bg-accent/50",
+											? "bg-hover hover:bg-hover"
+											: "hover:bg-hover",
 								)}
 								type="button"
 								onClick={() => onSelectField(field)}
@@ -111,7 +111,7 @@ export function OrganizationLicenseLimits({
 									{isCustomized && (
 										<Box
 											as="span"
-											className="ml-auto inline-flex items-center gap-1.5 text-xs font-medium text-accent-foreground"
+											className="ml-auto inline-flex items-center gap-1.5 text-xs font-medium text-fg"
 										>
 											<SlidersHorizontal
 												aria-hidden
@@ -123,7 +123,7 @@ export function OrganizationLicenseLimits({
 								</Box>
 
 								<Box
-									className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+									className="h-1.5 w-full overflow-hidden rounded-full bg-subtle"
 									role="img"
 									aria-label={
 										hasUsage

@@ -83,11 +83,11 @@ export const AuthErrorBoundary: React.FC<AuthErrorBoundaryProps> = ({
 	};
 
 	return (
-		<div className="flex min-h-screen items-center justify-center bg-muted px-4 py-12 sm:px-6 lg:px-8">
+		<div className="flex min-h-screen items-center justify-center bg-subtle px-4 py-12 sm:px-6 lg:px-8">
 			<Box className="w-full max-w-md">
 				<Card variant="outline">
 					<CardHeader>
-						<div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+						<div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-critical-soft text-critical-text">
 							{getErrorIcon()}
 						</div>
 						<Heading level={1}>{getErrorTitle()}</Heading>
@@ -101,7 +101,7 @@ export const AuthErrorBoundary: React.FC<AuthErrorBoundaryProps> = ({
 								<AlertDescription>
 									{error.message}
 									<br />
-									<span className="text-muted-foreground break-words">
+									<span className="text-fg-muted break-words">
 										Occurred at: {new Date(error.timestamp).toLocaleString()}
 									</span>
 								</AlertDescription>

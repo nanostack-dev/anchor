@@ -254,11 +254,11 @@ export function ScopedPermissionPicker({
 										aria-labelledby={headingId}
 										className="min-w-0 overflow-hidden rounded-xl border border-border"
 									>
-										<Box className="flex flex-wrap items-center justify-between gap-2 border-border border-b bg-muted/60 px-4 py-2.5">
+										<Box className="flex flex-wrap items-center justify-between gap-2 border-border border-b bg-subtle px-4 py-2.5">
 											<Box className="flex min-w-0 items-center gap-2">
 												<h3
 													id={headingId}
-													className="min-w-0 font-medium text-foreground text-sm [overflow-wrap:anywhere]"
+													className="min-w-0 font-medium text-fg text-sm [overflow-wrap:anywhere]"
 												>
 													{type.name}
 												</h3>

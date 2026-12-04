@@ -142,7 +142,7 @@ export function ProductRoleDatatable({
 				cell: (info) => (
 					<Box
 						as="span"
-						className="block max-w-[200px] truncate text-muted-foreground text-sm"
+						className="block max-w-[200px] truncate text-fg-muted text-sm"
 					>
 						{info.getValue() || "No description"}
 					</Box>

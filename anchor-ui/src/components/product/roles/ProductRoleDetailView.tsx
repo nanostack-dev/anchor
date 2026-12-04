@@ -131,7 +131,7 @@ function DetailRow({
 }) {
 	return (
 		<>
-			<dt className="text-sm text-muted-foreground">{label}</dt>
+			<dt className="text-sm text-fg-muted">{label}</dt>
 			<dd className="[overflow-wrap:anywhere]">{children}</dd>
 		</>
 	);

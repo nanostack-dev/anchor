@@ -113,7 +113,7 @@ export function OrganizationDatatable() {
 					return (
 						<Box
 							as="span"
-							className="text-sm text-muted-foreground max-w-[200px] truncate block"
+							className="text-sm text-fg-muted max-w-[200px] truncate block"
 						>
 							{description || "No description"}
 						</Box>
@@ -126,7 +126,7 @@ export function OrganizationDatatable() {
 				cell: (info) => (
 					<Box
 						as="span"
-						className="text-sm font-mono text-muted-foreground max-w-[150px] truncate block"
+						className="text-sm font-mono text-fg-muted max-w-[150px] truncate block"
 					>
 						{info.getValue()}
 					</Box>
@@ -171,7 +171,7 @@ export function OrganizationDatatable() {
 		return (
 			<Box className="flex items-center justify-center p-8">
 				<Box className="text-center">
-					<Box as="p" className="text-muted-foreground">
+					<Box as="p" className="text-fg-muted">
 						Please select a product to view organizations
 					</Box>
 				</Box>

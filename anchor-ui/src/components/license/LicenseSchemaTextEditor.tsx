@@ -126,14 +126,14 @@ export function LicenseSchemaTextEditor({
 				<Box className="flex items-center justify-between gap-3 px-1">
 					<Box
 						as="p"
-						className="flex items-center gap-1.5 text-sm text-muted-foreground"
+						className="flex items-center gap-1.5 text-sm text-fg-muted"
 					>
-						<Check className="size-3.5 text-success" />
+						<Check className="size-3.5 text-success-text" />
 						{rows.length === 0
 							? "Nothing declared yet."
 							: `${rows.length} ${rows.length === 1 ? "field" : "fields"} parsed.`}
 					</Box>
-					<code className="text-xs text-muted-foreground">
+					<code className="text-xs text-fg-muted">
 						name: type [rules] # description
 					</code>
 				</Box>

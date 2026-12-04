@@ -556,11 +556,11 @@ function VariableEditor({
 			{variables.length > 0 && (
 				<Text size="xs" tone="muted">
 					Use in template:{" "}
-					<code className="font-mono bg-muted px-1 rounded">
+					<code className="font-mono bg-subtle px-1 rounded">
 						{"{{ .variable_name }}"}
 					</code>
 					{" · "}list:{" "}
-					<code className="font-mono bg-muted px-1 rounded">
+					<code className="font-mono bg-subtle px-1 rounded">
 						{"{{ range .list }}{{ .field }}{{ end }}"}
 					</code>
 				</Text>
@@ -661,7 +661,7 @@ function ListObjectInput({
 				</Box>
 				{/* Rows */}
 				{rows.length === 0 ? (
-					<Box className="px-2 py-3 text-xs text-muted-foreground text-center">
+					<Box className="px-2 py-3 text-xs text-fg-muted text-center">
 						No items — click + Add row
 					</Box>
 				) : (
@@ -817,7 +817,7 @@ function ExampleVarInput({
 				{typeLabel() && (
 					<Box
 						as="span"
-						className="text-[10px] text-muted-foreground bg-muted px-1.5 rounded"
+						className="text-[10px] text-fg-muted bg-subtle px-1.5 rounded"
 					>
 						{typeLabel()}
 					</Box>
@@ -1040,7 +1040,7 @@ function ExampleManager({
 			{/* Header */}
 			<Spread space="md">
 				<Inline space="sm" wrap={false}>
-					<LayoutTemplate className="size-4 text-muted-foreground" />
+					<LayoutTemplate className="size-4 text-fg-muted" />
 					<Text tone="muted">
 						Named variable sets for preview and test sends
 					</Text>
@@ -1059,10 +1059,10 @@ function ExampleManager({
 			{!hydrated || examples.length === 0 ? (
 				<Box className="p-8 text-center">
 					<FileText
-						className="size-8 text-muted-foreground mx-auto mb-3"
+						className="size-8 text-fg-muted mx-auto mb-3"
 						aria-hidden
 					/>
-					<Box as="p" className="text-sm text-muted-foreground mb-1">
+					<Box as="p" className="text-sm text-fg-muted mb-1">
 						{hydrated
 							? "No examples yet"
 							: isError
@@ -1092,7 +1092,7 @@ function ExampleManager({
 				<Box className="flex flex-col gap-3 sm:flex-row">
 					{/* Example list sidebar */}
 					<Box className="w-full sm:w-44 sm:shrink-0">
-						<Box className="text-xs font-medium text-muted-foreground mb-1.5 px-1">
+						<Box className="text-xs font-medium text-fg-muted mb-1.5 px-1">
 							Examples ({examples.length})
 						</Box>
 						<Stack space="xxs">
@@ -1166,7 +1166,7 @@ function ExampleManager({
 								<Box className="py-6 text-center">
 									<Text size="xs" tone="muted">
 										No variables detected yet. Add{" "}
-										<code className="font-mono bg-muted px-1 rounded">
+										<code className="font-mono bg-subtle px-1 rounded">
 											{"{{ .varName }}"}
 										</code>{" "}
 										to your template.
@@ -1347,7 +1347,7 @@ function TestSendDialog({
 								<Inline key={v.name} space="sm" wrap={false}>
 									<Box
 										as="span"
-										className="font-mono text-xs text-muted-foreground w-24 shrink-0"
+										className="font-mono text-xs text-fg-muted w-24 shrink-0"
 									>
 										{v.name}
 									</Box>
@@ -1517,7 +1517,7 @@ function PreviewPane({
 					{isPreviewing ? "Rendering…" : "Refresh Preview"}
 				</Button>
 				{isPreviewing && (
-					<Box as="span" className="text-xs text-muted-foreground">
+					<Box as="span" className="text-xs text-fg-muted">
 						Rendering…
 					</Box>
 				)}
@@ -1754,13 +1754,13 @@ export function EmailTemplateBuilder({
 
 	if (templateLoading || draftLoading) {
 		return (
-			<Box className="p-8 text-muted-foreground text-sm">Loading template…</Box>
+			<Box className="p-8 text-fg-muted text-sm">Loading template…</Box>
 		);
 	}
 
 	if (!template) {
 		return (
-			<Box className="p-8 text-destructive text-sm">Template not found.</Box>
+			<Box className="p-8 text-critical-text text-sm">Template not found.</Box>
 		);
 	}
 
@@ -1975,7 +1975,7 @@ export function EmailTemplateBuilder({
 																	>
 																		<Box
 																			as="span"
-																			className="font-mono text-xs text-foreground group-hover:text-foreground mt-0.5"
+																			className="font-mono text-xs text-fg group-hover:text-fg mt-0.5"
 																		>
 																			+ {s.name}
 																		</Box>
@@ -1984,11 +1984,11 @@ export function EmailTemplateBuilder({
 																				as="span"
 																				className={`text-[10px] px-1.5 py-0 rounded font-medium ${
 																					s.type === EmailVariableType.LIST
-																						? "bg-accent text-accent-foreground border border-border"
+																						? "bg-hover text-fg border border-border"
 																						: s.type ===
 																								EmailVariableType.OBJECT
-																							? "bg-secondary text-secondary-foreground border border-border"
-																							: "bg-muted text-muted-foreground border border-border"
+																							? "bg-subtle text-fg border border-border"
+																							: "bg-subtle text-fg-muted border border-border"
 																				}`}
 																			>
 																				{s.type === EmailVariableType.LIST &&
@@ -2000,7 +2000,7 @@ export function EmailTemplateBuilder({
 																				<Box
 																					as="span"
 																					key={f.name}
-																					className="text-[10px] font-mono text-muted-foreground bg-muted px-1 rounded"
+																					className="text-[10px] font-mono text-fg-muted bg-subtle px-1 rounded"
 																				>
 																					{f.name}
 																				</Box>

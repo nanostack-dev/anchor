@@ -1,4 +1,4 @@
-import type { LinkComponentProps } from "@nanostackorg/design-system/provider";
+import type { LinkComponentProps } from "@nanostackorg/design-system";
 import { Link } from "@tanstack/react-router";
 
 export function RouterLink({ href, ref, ...props }: LinkComponentProps) {

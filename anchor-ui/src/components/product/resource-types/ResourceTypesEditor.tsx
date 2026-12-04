@@ -683,7 +683,7 @@ export function ResourceTypesEditor({ productId }: ResourceTypesEditorProps) {
 				<DataTableFrame>
 					<Box
 						ref={canvasFrame}
-						className="h-[26rem] min-w-0 scroll-mt-20 overflow-hidden bg-surface-subtle md:h-[32rem] lg:h-[36rem]"
+						className="h-[26rem] min-w-0 scroll-mt-20 overflow-hidden bg-subtle md:h-[32rem] lg:h-[36rem]"
 					>
 						<ResourceTypeCanvas
 							types={types}

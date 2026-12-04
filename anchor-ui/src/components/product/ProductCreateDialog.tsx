@@ -1,26 +1,20 @@
 import type { ProductRequest } from "@/client";
 import { createProductMutation } from "@/client/@tanstack/react-query.gen";
-import { FormValidationError } from "@/components/common/FormValidationError";
+import { fieldErrorMessage } from "@/components/common/FormValidationError";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { Button } from "@nanostackorg/design-system/components/button";
 import {
+	Button,
 	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-	DialogTrigger,
-} from "@nanostackorg/design-system/components/dialog";
-import { Input } from "@nanostackorg/design-system/components/input";
-import { Label } from "@nanostackorg/design-system/components/label";
-import { Spinner } from "@nanostackorg/design-system/components/spinner";
-import { Textarea } from "@nanostackorg/design-system/components/textarea";
-import { toast } from "@nanostackorg/design-system/components/toast";
-import { Box } from "@nanostackorg/design-system/layout/box";
+	DialogClose,
+	Field,
+	Input,
+	Stack,
+	Textarea,
+	useToast,
+} from "@nanostackorg/design-system";
 import { useForm } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import type { ReactElement } from "react";
 import { z } from "zod";
 
 const productFormSchema = z.object({
@@ -40,15 +34,20 @@ const productFormSchema = z.object({
 type ProductFormData = z.infer<typeof productFormSchema>;
 
 interface ProductCreateDialogProps {
-	trigger: React.ReactElement;
-	onCreated?: () => void;
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+	/** The element that opens the dialog; omit it to open it from elsewhere. */
+	trigger?: ReactElement;
+	onCreated?: (product: { id: string; name: string }) => void;
 }
 
 export function ProductCreateDialog({
+	open,
+	onOpenChange,
 	trigger,
 	onCreated,
 }: ProductCreateDialogProps) {
-	const [open, setOpen] = useState(false);
+	const toast = useToast();
 
 	const form = useForm({
 		defaultValues: {
@@ -60,7 +59,11 @@ export function ProductCreateDialog({
 			if (!result.success) {
 				return;
 			}
-			await onSubmit(value);
+			const requestData: ProductRequest = {
+				name: value.name,
+				description: value.description || "",
+			};
+			createProduct({ body: requestData });
 		},
 		validators: {
 			onChange: productFormSchema,
@@ -70,143 +73,95 @@ export function ProductCreateDialog({
 
 	const { mutate: createProduct, isPending: isCreating } = useMutation({
 		...createProductMutation(),
-		onSuccess: () => {
-			toast.add({ type: "success", title: "Product created successfully!" });
-			setOpen(false);
+		onSuccess: (product) => {
+			toast.show({ tone: "success", title: `${product.name} created` });
+			onOpenChange(false);
 			form.reset();
-			onCreated?.();
+			onCreated?.(product);
 		},
 		onError: (error) => {
-			console.error("Failed to create product:", error);
-			const errorMessage = getApiErrorMessage(error);
-			if (errorMessage) {
-				toast.add({ type: "error", title: errorMessage });
-			} else {
-				toast.add({
-					type: "error",
-					title: "Failed to create product. Please try again.",
-				});
-			}
+			toast.show({
+				tone: "critical",
+				title: "The product was not created",
+				description:
+					getApiErrorMessage(error) ?? "The request did not finish. Try again.",
+			});
 		},
 	});
 
-	const onSubmit = async (values: ProductFormData) => {
-		const requestData: ProductRequest = {
-			name: values.name,
-			description: values.description || "",
-		};
-
-		createProduct({
-			body: requestData,
-		});
-	};
-
-	const handleOpenChange = (newOpen: boolean) => {
-		setOpen(newOpen);
-		if (!newOpen) {
-			form.reset();
-		}
+	const handleOpenChange = (next: boolean) => {
+		onOpenChange(next);
+		if (!next) form.reset();
 	};
 
 	return (
-		<Dialog open={open} onOpenChange={handleOpenChange}>
-			<DialogTrigger render={trigger} />
-			<DialogContent>
-				<form
-					onSubmit={(e) => {
-						e.preventDefault();
-						e.stopPropagation();
-						form.handleSubmit();
-					}}
-				>
-					<DialogHeader>
-						<DialogTitle>Create Product</DialogTitle>
-						<DialogDescription>
-							Create a new product. Fill in the details below.
-						</DialogDescription>
-					</DialogHeader>
-					<Box className="space-y-6 py-4">
-						<form.Field name="name">
-							{(field) => (
-								<Box className="space-y-2">
-									<Label htmlFor="name">Product Name</Label>
-									<Input
-										id="name"
-										placeholder="Enter product name"
-										value={field.state.value}
-										onChange={(e) => field.handleChange(e.target.value)}
-										onBlur={field.handleBlur}
-										disabled={isCreating}
-									/>
-									<FormValidationError field={field} />
-								</Box>
-							)}
-						</form.Field>
-
-						<form.Field name="description">
-							{(field) => (
-								<Box className="space-y-2">
-									<Label htmlFor="description">Description</Label>
-									<Textarea
-										id="description"
-										placeholder="Product description (optional)"
-										rows={3}
-										value={field.state.value || ""}
-										onChange={(e) => field.handleChange(e.target.value)}
-										onBlur={field.handleBlur}
-										disabled={isCreating}
-									/>
-									<FormValidationError field={field} />
-								</Box>
-							)}
-						</form.Field>
-					</Box>
-					<DialogFooter>
-						<Button
-							type="button"
-							variant="outline"
-							onClick={() => handleOpenChange(false)}
-							disabled={isCreating}
+		<Dialog
+			open={open}
+			onOpenChange={handleOpenChange}
+			trigger={trigger}
+			title="Create product"
+			description="A product owns its permission catalog, roles, email templates and license schema."
+			dismissible={false}
+			onSubmit={(event) => {
+				event.preventDefault();
+				event.stopPropagation();
+				void form.handleSubmit();
+			}}
+			footer={
+				<>
+					<DialogClose disabled={isCreating}>Cancel</DialogClose>
+					<form.Subscribe
+						selector={(state) => [state.canSubmit, state.isDirty] as const}
+					>
+						{([canSubmit, isDirty]) => (
+							<Button
+								variant="solid"
+								tone="accent"
+								type="submit"
+								loading={isCreating}
+								disabled={!canSubmit || !isDirty}
+							>
+								Create product
+							</Button>
+						)}
+					</form.Subscribe>
+				</>
+			}
+		>
+			<Stack gap={4}>
+				<form.Field name="name">
+					{(field) => (
+						<Field label="Product name" error={fieldErrorMessage(field)}>
+							<Input
+								name={field.name}
+								placeholder="Billing"
+								value={field.state.value}
+								onValueChange={(value) => field.handleChange(value)}
+								onBlur={field.handleBlur}
+								disabled={isCreating}
+							/>
+						</Field>
+					)}
+				</form.Field>
+				<form.Field name="description">
+					{(field) => (
+						<Field
+							label="Description"
+							optional
+							error={fieldErrorMessage(field)}
 						>
-							Cancel
-						</Button>
-						<form.Subscribe
-							selector={(state) => [
-								state.canSubmit,
-								state.isSubmitting,
-								state.isDirty,
-								state.isValidating,
-								state.isValid,
-							]}
-						>
-							{([canSubmit, isSubmitting, isDirty, isValidating, isValid]) => (
-								<Button
-									variant="solid"
-									tone="brand"
-									type="submit"
-									disabled={
-										!canSubmit ||
-										isSubmitting ||
-										!isValid ||
-										isValidating ||
-										!isDirty ||
-										isCreating
-									}
-								>
-									{isCreating || isSubmitting ? (
-										<Box className="flex items-center gap-2">
-											<Spinner />
-											<span>Creating...</span>
-										</Box>
-									) : (
-										<span>Create Product</span>
-									)}
-								</Button>
-							)}
-						</form.Subscribe>
-					</DialogFooter>
-				</form>
-			</DialogContent>
+							<Textarea
+								name={field.name}
+								rows={3}
+								value={field.state.value || ""}
+								onValueChange={(value) => field.handleChange(value)}
+								onBlur={field.handleBlur}
+								disabled={isCreating}
+							/>
+						</Field>
+					)}
+				</form.Field>
+			</Stack>
 		</Dialog>
 	);
 }

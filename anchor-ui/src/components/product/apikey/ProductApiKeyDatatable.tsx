@@ -148,7 +148,7 @@ export function ProductApiKeyDatatable({
 					return (
 						<Box
 							as="span"
-							className="text-sm text-muted-foreground max-w-[200px] truncate block"
+							className="text-sm text-fg-muted max-w-[200px] truncate block"
 						>
 							{description || "No description"}
 						</Box>

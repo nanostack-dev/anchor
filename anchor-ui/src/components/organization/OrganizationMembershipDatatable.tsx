@@ -85,7 +85,7 @@ export function OrganizationMembershipDatatable({
 			columnHelper.accessor("name", {
 				header: "Name",
 				cell: (info) => (
-					<Box className="text-muted-foreground">
+					<Box className="text-fg-muted">
 						{info.getValue() || "No name"}
 					</Box>
 				),
@@ -96,7 +96,7 @@ export function OrganizationMembershipDatatable({
 				cell: (info) => {
 					const name = info.getValue();
 					return name === null ? (
-						<Box className="text-muted-foreground">No role</Box>
+						<Box className="text-fg-muted">No role</Box>
 					) : (
 						<Badge tone="neutral" variant="soft">
 							{name}
@@ -107,7 +107,7 @@ export function OrganizationMembershipDatatable({
 			columnHelper.accessor("joined_at", {
 				header: "Joined",
 				cell: (info) => (
-					<Box className="text-muted-foreground">
+					<Box className="text-fg-muted">
 						{dayjs(info.getValue()).format("MMM D, YYYY")}
 					</Box>
 				),

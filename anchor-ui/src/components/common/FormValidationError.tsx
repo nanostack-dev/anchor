@@ -1,20 +1,17 @@
-import { FieldError } from "@nanostackorg/design-system/components/field";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import type { AnyFieldApi } from "@tanstack/react-form";
 
-export interface FormErrorProps {
-	field: AnyFieldApi;
-}
-
-export function FormValidationError({ field }: FormErrorProps) {
+/**
+ * The message Field's `Field error` shows for a TanStack Form field: its
+ * first validation issue, once the person has touched it.
+ */
+export function fieldErrorMessage(field: AnyFieldApi): string | undefined {
 	if (!field.state.meta.isTouched || !field.state.meta.errors?.length)
-		return null;
-	const issues = field.state.meta.errors as StandardSchemaV1.Issue[];
-	return (
-		<FieldError
-			errors={issues.map((issue) => ({
-				message: issue.message || "Unknown error",
-			}))}
-		/>
-	);
+		return undefined;
+	const issues = field.state.meta.errors as (StandardSchemaV1.Issue | string)[];
+	return issues
+		.map((issue) =>
+			typeof issue === "string" ? issue : issue.message || "Unknown error",
+		)
+		.join(" ");
 }

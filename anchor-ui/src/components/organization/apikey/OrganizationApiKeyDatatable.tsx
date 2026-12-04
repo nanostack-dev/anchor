@@ -114,7 +114,7 @@ export function OrganizationApiKeyDatatable({
 				cell: (info) => (
 					<Box
 						as="span"
-						className="block max-w-[260px] truncate text-sm text-muted-foreground"
+						className="block max-w-[260px] truncate text-sm text-fg-muted"
 					>
 						{info.getValue() || "No description"}
 					</Box>
@@ -133,7 +133,7 @@ export function OrganizationApiKeyDatatable({
 
 					if (permissions.length === 0) {
 						return (
-							<Box as="span" className="text-sm text-muted-foreground">
+							<Box as="span" className="text-sm text-fg-muted">
 								No permissions
 							</Box>
 						);

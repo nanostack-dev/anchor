@@ -91,7 +91,7 @@ export function LoginForm() {
 				<Stack space="lg">
 					<div className="mb-6">
 						<Heading level={1}>Login to your account</Heading>
-						<p className="text-sm text-muted-foreground">
+						<p className="text-sm text-fg-muted">
 							Enter your email below to login to your account
 						</p>
 					</div>

@@ -44,7 +44,7 @@ export function CarriedAdjustments({
 
 	return (
 		<Stack space="sm">
-			<Box className="flex items-baseline justify-between gap-3 px-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+			<Box className="flex items-baseline justify-between gap-3 px-3 text-xs font-medium uppercase tracking-wide text-fg-muted">
 				<span>Adjustments kept</span>
 				<Text as="span" tabular>
 					{groups.length} organization{groups.length === 1 ? "" : "s"}
@@ -80,7 +80,7 @@ export function CarriedAdjustments({
 										</Text>
 										<Box
 											as="span"
-											className="text-sm tabular-nums line-through decoration-muted-foreground/50"
+											className="text-sm tabular-nums line-through decoration-fg-subtle"
 										>
 											{formatFieldValue(
 												change.type ?? LicenseFieldType.STRING,
@@ -91,7 +91,7 @@ export function CarriedAdjustments({
 									<Box as="span" className="flex items-baseline gap-2">
 										<ArrowRight
 											aria-hidden
-											className="size-4 shrink-0 self-center text-muted-foreground"
+											className="size-4 shrink-0 self-center text-fg-muted"
 										/>
 										<Text as="span" tone="warning" weight="medium" tabular>
 											{formatFieldValue(
@@ -108,7 +108,7 @@ export function CarriedAdjustments({
 			</Box>
 
 			{hidden.length > 0 && (
-				<Box as="p" className="px-3 text-xs text-muted-foreground">
+				<Box as="p" className="px-3 text-xs text-fg-muted">
 					{hidden.length} more organization{hidden.length === 1 ? "" : "s"} keep
 					{hidden.length === 1 ? "s" : ""} {hiddenChanges} adjustment
 					{hiddenChanges === 1 ? "" : "s"}.

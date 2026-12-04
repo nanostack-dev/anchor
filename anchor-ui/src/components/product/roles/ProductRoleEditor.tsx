@@ -158,7 +158,7 @@ function ScopeSummary({ types, scope }: { types: ScopeType[]; scope: string }) {
 	const inScope = typesInScope(types, scope);
 	const outside = typesOutsideScope(types, scope);
 	return (
-		<Box className="rounded-2xl bg-muted/50 p-4">
+		<Box className="rounded-2xl bg-subtle p-4">
 			<Stack space="sm">
 				<Text weight="medium">
 					It can hold permissions of{" "}
@@ -571,21 +571,21 @@ function RoleReview({
 		}))
 		.filter((group) => group.names.length > 0);
 	return (
-		<Box className="rounded-2xl bg-muted/50">
+		<Box className="rounded-2xl bg-subtle">
 			<dl className="grid gap-x-6 gap-y-4 p-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
-				<dt className="text-muted-foreground text-sm">Resource type</dt>
+				<dt className="text-fg-muted text-sm">Resource type</dt>
 				<dd className="min-w-0 text-sm [overflow-wrap:anywhere]">
 					{typeName(types, draft.scope)}
 				</dd>
-				<dt className="text-muted-foreground text-sm">Name</dt>
+				<dt className="text-fg-muted text-sm">Name</dt>
 				<dd className="min-w-0 font-medium text-sm [overflow-wrap:anywhere]">
 					{draft.name.trim()}
 				</dd>
-				<dt className="text-muted-foreground text-sm">Description</dt>
+				<dt className="text-fg-muted text-sm">Description</dt>
 				<dd className="min-w-0 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">
 					{draft.description.trim() || "No description"}
 				</dd>
-				<dt className="text-muted-foreground text-sm">Permissions</dt>
+				<dt className="text-fg-muted text-sm">Permissions</dt>
 				<dd className="min-w-0 text-sm">
 					{groups.length === 0 ? (
 						"None. Members holding this role get no permission from it."
@@ -612,7 +612,7 @@ function RoleReview({
 				</dd>
 				{removed.length > 0 && (
 					<>
-						<dt className="text-muted-foreground text-sm">Removed</dt>
+						<dt className="text-fg-muted text-sm">Removed</dt>
 						<dd className="min-w-0 text-sm">
 							<Box className="flex flex-wrap gap-1.5">
 								{removed.map((name) => (

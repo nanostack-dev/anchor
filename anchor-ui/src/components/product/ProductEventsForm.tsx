@@ -93,25 +93,25 @@ function formValues(
 
 function getGroupIcon(name: string, type: "internal" | "integration") {
 	if (type === "integration") {
-		return <Plug className="size-4 text-primary" />;
+		return <Plug className="size-4 text-accent-text" />;
 	}
 	const normalized = name.toLowerCase();
 	if (normalized.includes("organization")) {
-		return <Building2 className="size-4 text-primary" />;
+		return <Building2 className="size-4 text-accent-text" />;
 	}
 	if (normalized.includes("key")) {
-		return <KeyRound className="size-4 text-primary" />;
+		return <KeyRound className="size-4 text-accent-text" />;
 	}
 	if (normalized.includes("user")) {
-		return <Users className="size-4 text-primary" />;
+		return <Users className="size-4 text-accent-text" />;
 	}
 	if (normalized.includes("role") || normalized.includes("permission")) {
-		return <ShieldCheck className="size-4 text-primary" />;
+		return <ShieldCheck className="size-4 text-accent-text" />;
 	}
 	if (normalized.includes("licens")) {
-		return <Award className="size-4 text-primary" />;
+		return <Award className="size-4 text-accent-text" />;
 	}
-	return <Layers className="size-4 text-primary" />;
+	return <Layers className="size-4 text-accent-text" />;
 }
 
 export function ProductEventsForm({
@@ -368,7 +368,7 @@ export function ProductEventsForm({
 									<Box className="flex items-center justify-between">
 										<Box className="space-y-1">
 											<CardTitle>
-												<Webhook className="size-4 text-primary" />
+												<Webhook className="size-4 text-accent-text" />
 												Endpoint Configuration
 											</CardTitle>
 											<CardDescription>
@@ -416,8 +416,8 @@ export function ProductEventsForm({
 														</code>{" "}
 														header. For security, it cannot be revealed again.
 													</p>
-													<Box className="flex items-center gap-2 rounded-xl border border-border bg-background p-2.5 shadow-2xs">
-														<code className="flex-1 truncate font-mono text-xs text-foreground">
+													<Box className="flex items-center gap-2 rounded-xl border border-border bg-surface p-2.5 shadow-2xs">
+														<code className="flex-1 truncate font-mono text-xs text-fg">
 															{revealedSecret}
 														</code>
 														<Button
@@ -437,7 +437,7 @@ export function ProductEventsForm({
 														>
 															{secretCopied ? (
 																<>
-																	<Check className="mr-1 size-3 text-success" />{" "}
+																	<Check className="mr-1 size-3 text-success-text" />{" "}
 																	Copied
 																</>
 															) : (
@@ -502,7 +502,7 @@ export function ProductEventsForm({
 									<Box className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 										<Box className="space-y-1">
 											<CardTitle>
-												<Layers className="size-4 text-primary" />
+												<Layers className="size-4 text-accent-text" />
 												Event Subscriptions
 											</CardTitle>
 											<CardDescription>
@@ -542,15 +542,15 @@ export function ProductEventsForm({
 													/>
 												</InputGroup>
 											</Box>
-											<Box className="inline-flex rounded-xl bg-muted p-1">
+											<Box className="inline-flex rounded-xl bg-subtle p-1">
 												<button
 													type="button"
 													onClick={() => setFilterType("all")}
 													className={cn(
 														"rounded-lg px-3 py-1 text-xs font-medium transition-all active:scale-[0.98]",
 														filterType === "all"
-															? "bg-background text-foreground shadow-xs font-semibold"
-															: "text-muted-foreground hover:text-foreground",
+															? "bg-surface text-fg shadow-xs font-semibold"
+															: "text-fg-muted hover:text-fg",
 													)}
 												>
 													All ({totalCatalogEvents})
@@ -561,8 +561,8 @@ export function ProductEventsForm({
 													className={cn(
 														"rounded-lg px-3 py-1 text-xs font-medium transition-all active:scale-[0.98]",
 														filterType === "internal"
-															? "bg-background text-foreground shadow-xs font-semibold"
-															: "text-muted-foreground hover:text-foreground",
+															? "bg-surface text-fg shadow-xs font-semibold"
+															: "text-fg-muted hover:text-fg",
 													)}
 												>
 													Internal ({internalEventsCount})
@@ -573,8 +573,8 @@ export function ProductEventsForm({
 													className={cn(
 														"rounded-lg px-3 py-1 text-xs font-medium transition-all active:scale-[0.98]",
 														filterType === "integration"
-															? "bg-background text-foreground shadow-xs font-semibold"
-															: "text-muted-foreground hover:text-foreground",
+															? "bg-surface text-fg shadow-xs font-semibold"
+															: "text-fg-muted hover:text-fg",
 													)}
 												>
 													Integrations ({integrationEventsCount})
@@ -587,7 +587,7 @@ export function ProductEventsForm({
 												<Spinner />
 												<Box
 													as="span"
-													className="ml-2 text-sm text-muted-foreground"
+													className="ml-2 text-sm text-fg-muted"
 												>
 													Loading event catalog...
 												</Box>
@@ -607,15 +607,15 @@ export function ProductEventsForm({
 												</AlertDescription>
 											</Alert>
 										) : filteredGroups.length === 0 ? (
-											<Box className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/60 py-12 text-center text-sm text-muted-foreground">
-												<Radio className="mb-2.5 size-7 text-muted-foreground/40" />
+											<Box className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/60 py-12 text-center text-sm text-fg-muted">
+												<Radio className="mb-2.5 size-7 text-fg-muted" />
 												<Box
 													as="p"
-													className="font-semibold tracking-tight text-foreground"
+													className="font-semibold tracking-tight text-fg"
 												>
 													No events found
 												</Box>
-												<Box as="p" className="text-xs text-muted-foreground">
+												<Box as="p" className="text-xs text-fg-muted">
 													No catalog events match "{searchQuery}".
 												</Box>
 											</Box>
@@ -640,7 +640,7 @@ export function ProductEventsForm({
 																	{getGroupIcon(group.name, group.type)}
 																	<Box
 																		as="span"
-																		className="text-sm font-semibold tracking-tight text-foreground"
+																		className="text-sm font-semibold tracking-tight text-fg"
 																	>
 																		{group.name}
 																	</Box>
@@ -648,7 +648,7 @@ export function ProductEventsForm({
 																<Box className="flex items-center gap-3">
 																	<Box
 																		as="span"
-																		className="font-mono text-xs text-muted-foreground"
+																		className="font-mono text-xs text-fg-muted"
 																	>
 																		{selectedInGroup.length}/
 																		{group.events.length}
@@ -675,7 +675,7 @@ export function ProductEventsForm({
 																			key={event.type}
 																			htmlFor={`event-checkbox-${event.type}`}
 																			className={cn(
-																				"flex cursor-pointer items-start gap-3.5 p-3.5 transition-all active:scale-[0.998] hover:bg-muted/30",
+																				"flex cursor-pointer items-start gap-3.5 p-3.5 transition-all active:scale-[0.998] hover:bg-subtle",
 																				isSelected && "bg-primary/[0.02]",
 																			)}
 																		>
@@ -690,17 +690,17 @@ export function ProductEventsForm({
 																				<Box className="flex flex-wrap items-center gap-2">
 																					<Box
 																						as="span"
-																						className="text-sm font-medium tracking-tight text-foreground"
+																						className="text-sm font-medium tracking-tight text-fg"
 																					>
 																						{event.name}
 																					</Box>
-																					<code className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+																					<code className="rounded-md bg-subtle px-1.5 py-0.5 font-mono text-xs text-fg-muted">
 																						{event.type}
 																					</code>
 																				</Box>
 																				<Box
 																					as="p"
-																					className="mt-1 text-xs leading-normal text-muted-foreground"
+																					className="mt-1 text-xs leading-normal text-fg-muted"
 																				>
 																					{event.description}
 																				</Box>
@@ -727,20 +727,20 @@ export function ProductEventsForm({
 														isDirty ? (
 															<Box
 																as="span"
-																className="inline-flex items-center gap-2 font-medium text-warning-on-tint"
+																className="inline-flex items-center gap-2 font-medium text-warning-text"
 															>
 																<Box
 																	as="span"
-																	className="size-2 animate-pulse rounded-full bg-warning"
+																	className="size-2 animate-pulse rounded-full bg-warning-solid"
 																/>
 																Unsaved changes
 															</Box>
 														) : (
 															<Box
 																as="span"
-																className="inline-flex items-center gap-2 text-muted-foreground"
+																className="inline-flex items-center gap-2 text-fg-muted"
 															>
-																<CheckCircle2 className="size-3.5 text-success" />
+																<CheckCircle2 className="size-3.5 text-success-text" />
 																Endpoint and subscriptions saved
 															</Box>
 														)

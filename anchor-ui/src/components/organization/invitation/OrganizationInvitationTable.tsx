@@ -79,7 +79,7 @@ export function OrganizationInvitationTable({
 				cell: (info) => {
 					const roleId = info.getValue();
 					if (roleId === null) {
-						return <Box className="text-muted-foreground">No role</Box>;
+						return <Box className="text-fg-muted">No role</Box>;
 					}
 					return roleNames[roleId] ?? roleId;
 				},
@@ -88,7 +88,7 @@ export function OrganizationInvitationTable({
 			columnHelper.accessor("expires_at", {
 				header: "Expires",
 				cell: (info) => (
-					<Box className="text-muted-foreground">
+					<Box className="text-fg-muted">
 						{dayjs(info.getValue()).format(EXPIRY_FORMAT)}
 					</Box>
 				),

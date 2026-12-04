@@ -1,12 +1,11 @@
 import { StrictMode } from "react";
 import ReactDOM from "react-dom/client";
 
-// Import OpenAPI config
 import "./styles.css";
-import { RouterLink } from "@/components/layout/router-link";
+import { AppDesignSystemProvider } from "@/components/layout/theme/AppDesignSystemProvider";
+import { ThemeSettingProvider } from "@/components/layout/theme/ThemeSetting";
+import { ThemeShortcut } from "@/components/layout/theme/ThemeShortcut";
 import type { router } from "@/routeTree";
-import { Toaster } from "@nanostackorg/design-system/components/toast";
-import { DesignSystemProvider } from "@nanostackorg/design-system/provider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import App from "./App";
 import { client } from "./client/client.gen";
@@ -59,12 +58,14 @@ if (rootElement && !rootElement.innerHTML) {
 	const root = ReactDOM.createRoot(rootElement);
 	root.render(
 		<StrictMode>
-			<DesignSystemProvider linkComponent={RouterLink} material="glass">
-				<QueryClientProvider client={queryClient}>
-					<App />
-					<Toaster />
-				</QueryClientProvider>
-			</DesignSystemProvider>
+			<ThemeSettingProvider defaultTheme="system">
+				<ThemeShortcut />
+				<AppDesignSystemProvider>
+					<QueryClientProvider client={queryClient}>
+						<App />
+					</QueryClientProvider>
+				</AppDesignSystemProvider>
+			</ThemeSettingProvider>
 		</StrictMode>,
 	);
 }

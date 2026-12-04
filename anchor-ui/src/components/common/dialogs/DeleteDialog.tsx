@@ -78,7 +78,7 @@ export function DeleteDialog({
 	};
 
 	const displayFieldsContent = (
-		<div className="my-4 p-4 bg-muted rounded-lg">
+		<div className="my-4 p-4 bg-subtle rounded-lg">
 			<div className="space-y-2">
 				{displayFields
 					.filter((field) => field.condition !== false)

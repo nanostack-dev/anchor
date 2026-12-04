@@ -52,14 +52,14 @@ function HoldingRoles({
 		);
 	if (holding.status === "error")
 		return (
-			<Box as="span" className="text-muted-foreground text-sm">
+			<Box as="span" className="text-fg-muted text-sm">
 				Couldn't load roles
 			</Box>
 		);
 	const roles = holding.roles.get(permission.toLowerCase()) ?? [];
 	if (roles.length === 0)
 		return (
-			<Box as="span" className="text-muted-foreground text-sm">
+			<Box as="span" className="text-fg-muted text-sm">
 				No roles
 			</Box>
 		);
@@ -84,7 +84,7 @@ function HoldingRoles({
 				</Box>
 			))}
 			{roles.length > LISTED_ROLES && (
-				<Box as="li" className="text-muted-foreground text-xs">
+				<Box as="li" className="text-fg-muted text-xs">
 					+{roles.length - LISTED_ROLES} more
 				</Box>
 			)}
@@ -218,7 +218,7 @@ export function ProductResourcePermissionDatatable({
 				cell: (info) => (
 					<Box
 						as="span"
-						className="block max-w-[200px] truncate text-muted-foreground text-sm"
+						className="block max-w-[200px] truncate text-fg-muted text-sm"
 					>
 						{info.getValue() || "No description"}
 					</Box>

@@ -16,7 +16,7 @@ export function LicenseAdjustmentBar({
 	onSave: () => void;
 }) {
 	return (
-		<Box className="sticky bottom-4 flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-surface-elevated p-4 shadow-lg ring-1 ring-border">
+		<Box className="sticky bottom-4 flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-raised p-4 shadow-lg ring-1 ring-border">
 			<Stack space="xxs">
 				<Text weight="medium">
 					{fields.length} field{fields.length === 1 ? "" : "s"} changed

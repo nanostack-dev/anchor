@@ -90,9 +90,9 @@ export function ApiKeyPermissionSelector({
 
 	if (isLoading) {
 		return (
-			<Box className="flex flex-col items-center justify-center h-40 rounded-xl border border-border bg-muted/40 gap-3">
+			<Box className="flex flex-col items-center justify-center h-40 rounded-xl border border-border bg-subtle gap-3">
 				<Spinner size="lg" />
-				<Box as="p" className="text-sm text-muted-foreground">
+				<Box as="p" className="text-sm text-fg-muted">
 					Loading permissions…
 				</Box>
 			</Box>
@@ -101,14 +101,14 @@ export function ApiKeyPermissionSelector({
 
 	if (allPermissions.length === 0) {
 		return (
-			<Box className="flex flex-col items-center justify-center rounded-xl border border-border bg-muted/40 text-center px-6 py-10">
-				<Box className="p-3 rounded-2xl bg-muted mb-4">
-					<Settings className="size-8 text-muted-foreground" />
+			<Box className="flex flex-col items-center justify-center rounded-xl border border-border bg-subtle text-center px-6 py-10">
+				<Box className="p-3 rounded-2xl bg-subtle mb-4">
+					<Settings className="size-8 text-fg-muted" />
 				</Box>
-				<Box as="p" className="text-sm font-semibold text-foreground">
+				<Box as="p" className="text-sm font-semibold text-fg">
 					No permissions configured
 				</Box>
-				<Box as="p" className="text-xs text-muted-foreground mt-1 max-w-xs">
+				<Box as="p" className="text-xs text-fg-muted mt-1 max-w-xs">
 					Set up permissions for this product before assigning them to an API
 					key.
 				</Box>
@@ -130,9 +130,9 @@ export function ApiKeyPermissionSelector({
 		<Box className="flex flex-col gap-4">
 			{/* Selected summary */}
 			{value.length > 0 && (
-				<Box className="rounded-xl border border-border bg-muted/50 p-3">
+				<Box className="rounded-xl border border-border bg-subtle p-3">
 					<Box className="flex items-center justify-between gap-2 mb-2">
-						<Box as="span" className="text-sm font-medium text-foreground">
+						<Box as="span" className="text-sm font-medium text-fg">
 							{value.length} selected
 						</Box>
 						<Button
@@ -196,7 +196,7 @@ export function ApiKeyPermissionSelector({
 
 			{/* List */}
 			<Box className="rounded-xl border border-border overflow-hidden">
-				<Box className="flex items-center justify-between px-3 py-2 bg-muted/60 border-b border-border">
+				<Box className="flex items-center justify-between px-3 py-2 bg-subtle border-b border-border">
 					<button
 						type="button"
 						className="flex items-center gap-2"
@@ -205,7 +205,7 @@ export function ApiKeyPermissionSelector({
 						<Checkbox checked={allVisibleSelected} />
 						<Box
 							as="span"
-							className="text-xs font-medium text-muted-foreground"
+							className="text-xs font-medium text-fg-muted"
 						>
 							Select all visible
 						</Box>
@@ -219,8 +219,8 @@ export function ApiKeyPermissionSelector({
 					<Box className="divide-y divide-border">
 						{visiblePermissions.length === 0 ? (
 							<Box className="flex flex-col items-center justify-center py-10 text-center">
-								<Search className="size-7 text-muted-foreground mb-2" />
-								<Box as="p" className="text-sm text-muted-foreground">
+								<Search className="size-7 text-fg-muted mb-2" />
+								<Box as="p" className="text-sm text-fg-muted">
 									No permissions match your search
 								</Box>
 							</Box>
@@ -236,7 +236,7 @@ export function ApiKeyPermissionSelector({
 										type="button"
 										onClick={() => toggle(permission.name)}
 										className={`flex w-full items-start gap-3 px-3 py-3 text-left transition-colors ${
-											isSelected ? "bg-accent" : "bg-card hover:bg-muted/60"
+											isSelected ? "bg-hover" : "bg-surface hover:bg-subtle"
 										}`}
 									>
 										<Checkbox
@@ -245,7 +245,7 @@ export function ApiKeyPermissionSelector({
 										/>
 										<Box className="flex-1 min-w-0">
 											<Box className="flex flex-wrap items-center gap-2">
-												<code className="text-xs bg-muted text-foreground px-2 py-0.5 rounded-md font-mono break-all">
+												<code className="text-xs bg-subtle text-fg px-2 py-0.5 rounded-md font-mono break-all">
 													{permission.name}
 												</code>
 												{wasOriginal && (
@@ -257,7 +257,7 @@ export function ApiKeyPermissionSelector({
 											{permission.description && (
 												<Box
 													as="p"
-													className="text-xs text-muted-foreground mt-1 leading-relaxed"
+													className="text-xs text-fg-muted mt-1 leading-relaxed"
 												>
 													{permission.description}
 												</Box>

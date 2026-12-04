@@ -247,7 +247,7 @@ export function ProductApiKeyForm({
 		return (
 			<Box className="flex flex-col items-center justify-center h-64 gap-3">
 				<Spinner size="lg" />
-				<Box as="p" className="text-sm text-muted-foreground">
+				<Box as="p" className="text-sm text-fg-muted">
 					Loading API key…
 				</Box>
 			</Box>
@@ -257,8 +257,8 @@ export function ProductApiKeyForm({
 	if (isEditMode && (existingError || !existingApiKey)) {
 		return (
 			<Box className="flex flex-col items-center justify-center h-64 gap-3 text-center">
-				<AlertCircle className="size-8 text-destructive" />
-				<Box as="p" className="text-sm text-muted-foreground">
+				<AlertCircle className="size-8 text-critical-text" />
+				<Box as="p" className="text-sm text-fg-muted">
 					This API key could not be found.
 				</Box>
 				<Button variant="outline" onClick={goBackToList}>
@@ -291,7 +291,7 @@ export function ProductApiKeyForm({
 						<Badge variant="outline">{existingApiKey.name}</Badge>
 					)}
 				</Box>
-				<Box as="p" className="text-sm text-muted-foreground">
+				<Box as="p" className="text-sm text-fg-muted">
 					{isEditMode
 						? `Update the details and permissions for this API key in ${productName}.`
 						: `Create a new API key to grant programmatic access to ${productName}.`}
@@ -308,7 +308,7 @@ export function ProductApiKeyForm({
 							<Box className="flex flex-col gap-2">
 								<Label htmlFor="name">
 									Name{" "}
-									<Box as="span" className="text-destructive">
+									<Box as="span" className="text-critical-text">
 										*
 									</Box>
 								</Label>
@@ -320,7 +320,7 @@ export function ProductApiKeyForm({
 									placeholder="e.g. Production Key, Analytics API"
 								/>
 								{nameTouched && nameError && (
-									<Box as="p" className="text-xs text-destructive">
+									<Box as="p" className="text-xs text-critical-text">
 										{nameError}
 									</Box>
 								)}
@@ -340,8 +340,8 @@ export function ProductApiKeyForm({
 									className={cn(
 										"text-xs",
 										description.length > DESCRIPTION_MAX
-											? "text-destructive"
-											: "text-muted-foreground",
+											? "text-critical-text"
+											: "text-fg-muted",
 									)}
 								>
 									{description.length}/{DESCRIPTION_MAX}
@@ -352,7 +352,7 @@ export function ProductApiKeyForm({
 								<Item variant="soft">
 									<Box className="space-y-1">
 										<Label htmlFor="mutable">Mutable permissions</Label>
-										<Box as="p" className="text-xs text-muted-foreground">
+										<Box as="p" className="text-xs text-fg-muted">
 											Allow this key's permissions to be changed after creation.
 											This can't be toggled later.
 										</Box>
@@ -381,7 +381,7 @@ export function ProductApiKeyForm({
 						<Box className="flex flex-col gap-4">
 							<div>
 								<h2 className="text-sm font-semibold">Permissions</h2>
-								<Box as="p" className="text-xs text-muted-foreground mt-0.5">
+								<Box as="p" className="text-xs text-fg-muted mt-0.5">
 									Select at least one permission to grant this API key.
 								</Box>
 							</div>
@@ -482,20 +482,20 @@ function Stepper({ steps, current }: { steps: StepDef[]; current: number }) {
 		<div>
 			{/* Mobile */}
 			<Box className="flex items-center gap-3 sm:hidden">
-				<Box className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm font-semibold">
+				<Box className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-solid text-accent-on-solid text-sm font-semibold">
 					{current + 1}
 				</Box>
 				<Box className="min-w-0 flex-1">
-					<Box as="p" className="text-xs text-muted-foreground">
+					<Box as="p" className="text-xs text-fg-muted">
 						Step {current + 1} of {steps.length}
 					</Box>
 					<Box as="p" className="text-sm font-medium truncate">
 						{steps[current]?.title}
 					</Box>
 				</Box>
-				<Box className="h-1.5 w-16 shrink-0 rounded-full bg-muted overflow-hidden">
+				<Box className="h-1.5 w-16 shrink-0 rounded-full bg-subtle overflow-hidden">
 					<Box
-						className="h-full bg-primary transition-all duration-300"
+						className="h-full bg-accent-solid transition-all duration-300"
 						style={{ width: `${progress}%` }}
 					/>
 				</Box>
@@ -514,11 +514,11 @@ function Stepper({ steps, current }: { steps: StepDef[]; current: number }) {
 									className={cn(
 										"flex size-8 items-center justify-center rounded-full border transition-colors",
 										state === "active" &&
-											"bg-primary text-primary-foreground border-primary",
+											"bg-accent-solid text-accent-on-solid border-accent-border",
 										state === "completed" &&
-											"bg-success text-success-foreground border-success",
+											"bg-success-solid text-success-on-solid border-success-border",
 										state === "pending" &&
-											"bg-card text-muted-foreground border-border-strong",
+											"bg-surface text-fg-muted border-border-strong",
 									)}
 								>
 									{state === "completed" ? (
@@ -532,10 +532,10 @@ function Stepper({ steps, current }: { steps: StepDef[]; current: number }) {
 									className={cn(
 										"text-sm font-medium",
 										state === "active"
-											? "text-foreground"
+											? "text-fg"
 											: state === "completed"
-												? "text-success"
-												: "text-muted-foreground",
+												? "text-success-text"
+												: "text-fg-muted",
 									)}
 								>
 									{step.title}
@@ -580,16 +580,16 @@ function ReviewContent({
 			</Alert>
 
 			<Box className="grid gap-4 sm:grid-cols-2">
-				<Box className="rounded-lg bg-muted/50 p-4">
-					<Box as="p" className="text-xs font-semibold text-muted-foreground">
+				<Box className="rounded-lg bg-subtle p-4">
+					<Box as="p" className="text-xs font-semibold text-fg-muted">
 						Name
 					</Box>
 					<Box as="p" className="text-base font-medium mt-1 break-words">
 						{name}
 					</Box>
 				</Box>
-				<Box className="rounded-lg bg-muted/50 p-4">
-					<Box as="p" className="text-xs font-semibold text-muted-foreground">
+				<Box className="rounded-lg bg-subtle p-4">
+					<Box as="p" className="text-xs font-semibold text-fg-muted">
 						Permissions mutability
 					</Box>
 					<Box as="p" className="text-base font-medium mt-1">
@@ -599,8 +599,8 @@ function ReviewContent({
 			</Box>
 
 			{description && (
-				<Box className="rounded-lg bg-muted/50 p-4">
-					<Box as="p" className="text-xs font-semibold text-muted-foreground">
+				<Box className="rounded-lg bg-subtle p-4">
+					<Box as="p" className="text-xs font-semibold text-fg-muted">
 						Description
 					</Box>
 					<Box as="p" className="text-sm mt-1 whitespace-pre-wrap break-words">
@@ -609,12 +609,12 @@ function ReviewContent({
 				</Box>
 			)}
 
-			<Box className="rounded-lg bg-muted/50 p-4">
-				<Box as="p" className="text-xs font-semibold text-muted-foreground">
+			<Box className="rounded-lg bg-subtle p-4">
+				<Box as="p" className="text-xs font-semibold text-fg-muted">
 					Permissions ({permissions.length})
 				</Box>
 				{permissions.length === 0 ? (
-					<Box as="p" className="text-sm text-muted-foreground mt-1">
+					<Box as="p" className="text-sm text-fg-muted mt-1">
 						No permissions assigned
 					</Box>
 				) : (
@@ -627,7 +627,7 @@ function ReviewContent({
 					</Box>
 				)}
 				{isEditMode && !permissionsEditable && (
-					<Box as="p" className="text-xs text-muted-foreground mt-2">
+					<Box as="p" className="text-xs text-fg-muted mt-2">
 						Permissions are immutable and cannot be changed.
 					</Box>
 				)}
@@ -674,27 +674,27 @@ function SuccessPanel({
 		<Box className="flex flex-col gap-6">
 			<Box className="flex flex-col gap-2">
 				<Box className="flex items-center gap-2">
-					<CheckCircle className="size-6 text-success" />
+					<CheckCircle className="size-6 text-success-text" />
 					<h1 className="text-2xl font-semibold tracking-tight">
 						API Key Created
 					</h1>
 				</Box>
-				<Box as="p" className="text-sm text-muted-foreground">
-					<Box as="span" className="font-medium text-foreground">
+				<Box as="p" className="text-sm text-fg-muted">
+					<Box as="span" className="font-medium text-fg">
 						{createdApiKey.name}
 					</Box>{" "}
 					is ready to use.
 				</Box>
 			</Box>
 
-			<Box className="rounded-xl border border-border bg-warning/10 p-4 sm:p-6 flex flex-col gap-4">
+			<Box className="rounded-xl border border-border bg-warning-soft p-4 sm:p-6 flex flex-col gap-4">
 				<Box className="flex items-start gap-3">
-					<AlertCircle className="size-5 text-warning shrink-0 mt-0.5" />
+					<AlertCircle className="size-5 text-warning-text shrink-0 mt-0.5" />
 					<div>
-						<Box as="p" className="text-sm font-semibold text-warning-on-tint">
+						<Box as="p" className="text-sm font-semibold text-warning-text">
 							Copy your API key now
 						</Box>
-						<Box as="p" className="text-sm text-warning mt-1">
+						<Box as="p" className="text-sm text-warning-text mt-1">
 							This is the only time the full value is shown. Store it somewhere
 							secure.
 						</Box>
@@ -702,7 +702,7 @@ function SuccessPanel({
 				</Box>
 
 				<Box className="flex flex-col gap-2 sm:flex-row sm:items-center">
-					<Box className="flex-1 min-w-0 rounded-lg border border-border bg-muted p-3 font-mono text-sm break-all">
+					<Box className="flex-1 min-w-0 rounded-lg border border-border bg-subtle p-3 font-mono text-sm break-all">
 						{revealed ? createdApiKey.value || "No value" : "•".repeat(40)}
 					</Box>
 					<Box className="flex gap-2">
@@ -727,7 +727,7 @@ function SuccessPanel({
 							aria-label="Copy value"
 						>
 							{copied ? (
-								<Check className="size-4 text-success" />
+								<Check className="size-4 text-success-text" />
 							) : (
 								<Copy className="size-4" />
 							)}
@@ -737,8 +737,8 @@ function SuccessPanel({
 			</Box>
 
 			{createdApiKey.permissions && createdApiKey.permissions.length > 0 && (
-				<Box className="rounded-lg bg-muted/50 p-4">
-					<Box as="p" className="text-xs font-semibold text-muted-foreground">
+				<Box className="rounded-lg bg-subtle p-4">
+					<Box as="p" className="text-xs font-semibold text-fg-muted">
 						Assigned permissions ({createdApiKey.permissions.length})
 					</Box>
 					<Box className="flex flex-wrap gap-2 mt-2">

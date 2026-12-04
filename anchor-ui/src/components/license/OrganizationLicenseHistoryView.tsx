@@ -168,14 +168,14 @@ function HistoryMoment({
 			as="li"
 			className={cn(
 				"flex flex-col gap-3 px-5 py-4",
-				isAdjustment && "bg-accent/40",
+				isAdjustment && "bg-hover",
 			)}
 		>
 			<Box className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
 				{isAdjustment ? (
 					<Box
 						as="span"
-						className="inline-flex items-center gap-2 text-sm font-medium text-accent-foreground"
+						className="inline-flex items-center gap-2 text-sm font-medium text-fg"
 					>
 						<SlidersHorizontal aria-hidden className="size-4 shrink-0" />
 						{entries.length} {entries.length === 1 ? "field" : "fields"}{" "}
@@ -188,7 +188,7 @@ function HistoryMoment({
 				)}
 				<time
 					dateTime={first.changed_at}
-					className="text-xs text-muted-foreground tabular-nums"
+					className="text-xs text-fg-muted tabular-nums"
 					title={dayjs(first.changed_at).toISOString()}
 				>
 					{when}
@@ -279,7 +279,7 @@ function AdjustmentRow({
 				</Text>
 				<ArrowRight
 					aria-hidden
-					className="size-3.5 shrink-0 text-muted-foreground"
+					className="size-3.5 shrink-0 text-fg-muted"
 				/>
 				<Text as="span" weight="medium">
 					{formatHistoryValue(entry.new_value)}

@@ -76,7 +76,7 @@ export function LicenseSchemaEditor({
 		<Box
 			as="fieldset"
 			aria-label="Editor mode"
-			className="flex items-center gap-0.5 rounded-lg bg-muted p-0.5"
+			className="flex items-center gap-0.5 rounded-lg bg-subtle p-0.5"
 		>
 			{MODES.map(({ id, label, icon: Icon }) => (
 				<Button

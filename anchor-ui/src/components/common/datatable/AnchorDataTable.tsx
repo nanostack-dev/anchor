@@ -586,7 +586,7 @@ export function AnchorDataTable<
 					/>
 				)}
 				{showStaleWarning && (
-					<output className="flex items-center gap-2 text-sm text-destructive">
+					<output className="flex items-center gap-2 text-sm text-critical-text">
 						<TriangleAlert className="size-4 shrink-0" />
 						<span>
 							Couldn&rsquo;t refresh {noun}
@@ -606,7 +606,7 @@ export function AnchorDataTable<
 										{header.isPlaceholder ? null : header.column.getCanSort() ? (
 											<button
 												type="button"
-												className="flex cursor-pointer items-center gap-2 select-none hover:text-foreground"
+												className="flex cursor-pointer items-center gap-2 select-none hover:text-fg"
 												onClick={header.column.getToggleSortingHandler()}
 											>
 												{flexRender(
@@ -619,7 +619,7 @@ export function AnchorDataTable<
 													) : header.column.getIsSorted() === "asc" ? (
 														<ArrowUp className="size-4" />
 													) : (
-														<ArrowUpDown className="size-4 text-muted-foreground" />
+														<ArrowUpDown className="size-4 text-fg-muted" />
 													)}
 												</span>
 											</button>
@@ -745,7 +745,7 @@ export function AnchorDataTable<
 				</Table>
 			</Box>
 			<Box className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
-				<Box className="flex min-w-0 basis-full flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground sm:flex-1 sm:basis-auto">
+				<Box className="flex min-w-0 basis-full flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-fg-muted sm:flex-1 sm:basis-auto">
 					<span className="whitespace-nowrap tabular-nums">
 						{showErrorState ? "" : `${total} total`}
 					</span>

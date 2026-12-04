@@ -143,7 +143,7 @@ export function LicenseTemplateDatatable({
 				cell: (info) => (
 					<Box
 						as="span"
-						className="block max-w-[220px] truncate text-sm text-muted-foreground"
+						className="block max-w-[220px] truncate text-sm text-fg-muted"
 					>
 						{info.getValue() || "No description"}
 					</Box>

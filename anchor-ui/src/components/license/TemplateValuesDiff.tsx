@@ -35,7 +35,7 @@ export function TemplateValuesDiff({
 
 	return (
 		<Stack space="sm">
-			<Box className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 px-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+			<Box className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 px-3 text-xs font-medium uppercase tracking-wide text-fg-muted">
 				<Text as="span" truncate>
 					{fromLabel}
 				</Text>
@@ -65,7 +65,7 @@ export function TemplateValuesDiff({
 							{change.from !== undefined && (
 								<Box
 									as="span"
-									className="block truncate text-sm tabular-nums line-through decoration-muted-foreground/50"
+									className="block truncate text-sm tabular-nums line-through decoration-fg-subtle"
 								>
 									{formatFieldValue(
 										change.type ?? LicenseFieldType.STRING,
@@ -77,7 +77,7 @@ export function TemplateValuesDiff({
 
 						<ArrowRight
 							aria-hidden
-							className="size-4 shrink-0 self-center text-muted-foreground"
+							className="size-4 shrink-0 self-center text-fg-muted"
 						/>
 
 						<Box className="min-w-0 text-right">
@@ -100,7 +100,7 @@ export function TemplateValuesDiff({
 			</Box>
 
 			{unchangedCount !== undefined && unchangedCount > 0 && (
-				<Box as="p" className="px-3 text-xs text-muted-foreground">
+				<Box as="p" className="px-3 text-xs text-fg-muted">
 					{unchangedCount} other license field
 					{unchangedCount === 1 ? "" : "s"} unchanged.
 				</Box>

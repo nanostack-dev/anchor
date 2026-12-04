@@ -227,7 +227,7 @@ export default function PlatformIntegrationsPage() {
 					<Card variant="outline">
 						<CardHeader>
 							<Spread alignY="start">
-								<Box className="inline-flex size-10 items-center justify-center rounded-xl bg-muted text-foreground">
+								<Box className="inline-flex size-10 items-center justify-center rounded-xl bg-subtle text-fg">
 									<Fingerprint className="size-5" />
 								</Box>
 								<StatusBadge tone={clerkState.tone}>
@@ -332,7 +332,7 @@ export default function PlatformIntegrationsPage() {
 					<Card variant="outline">
 						<CardHeader>
 							<Spread alignY="start">
-								<Box className="inline-flex size-10 items-center justify-center rounded-xl bg-muted text-foreground">
+								<Box className="inline-flex size-10 items-center justify-center rounded-xl bg-subtle text-fg">
 									<Mail className="size-5" />
 								</Box>
 								<StatusBadge tone={smtpState.tone}>

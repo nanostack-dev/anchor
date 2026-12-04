@@ -72,10 +72,10 @@ function StatCard({ stat }: { stat: Stat; index: number }) {
 		<Link
 			to={to}
 			aria-label={`${label}: view all`}
-			className="block rounded-3xl outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
+			className="block rounded-3xl outline-none focus-visible:ring-3 focus-visible:ring-border-focus"
 		>
 			<SharedStatCard variant="outline">
-				<Icon aria-hidden className="size-5 text-muted-foreground" />
+				<Icon aria-hidden className="size-5 text-fg-muted" />
 				<StatCardValue>
 					{isLoading ? (
 						<Skeleton height="lg" width="1/2" />
@@ -123,7 +123,7 @@ function ResourceList({
 			</CardHeader>
 			<CardContent>
 				{isLoading ? (
-					<ul className="divide-y divide-border/70">
+					<ul className="divide-y divide-border">
 						{Array.from({ length: 4 }).map((_, i) => (
 							<li
 								// biome-ignore lint/suspicious/noArrayIndexKey: static skeleton rows
@@ -139,11 +139,9 @@ function ResourceList({
 						))}
 					</ul>
 				) : isEmpty ? (
-					<p className="py-8 text-center text-sm text-muted-foreground">
-						{emptyText}
-					</p>
+					<p className="py-8 text-center text-sm text-fg-muted">{emptyText}</p>
 				) : (
-					<ul className="divide-y divide-border/70">{children}</ul>
+					<ul className="divide-y divide-border">{children}</ul>
 				)}
 			</CardContent>
 		</Card>
@@ -300,18 +298,18 @@ export default function DashboardPage() {
 						>
 							{recentProductItems.map((product) => (
 								<li key={product.id} className="flex items-center gap-3 py-3">
-									<span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-xs font-semibold text-primary">
+									<span className="grid size-8 shrink-0 place-items-center rounded-lg bg-hover text-xs font-semibold text-accent-text">
 										{initial(product.name)}
 									</span>
 									<span className="flex min-w-0 flex-1 flex-col">
-										<span className="truncate text-sm font-medium text-foreground">
+										<span className="truncate text-sm font-medium text-fg">
 											{product.name}
 										</span>
-										<span className="truncate text-xs text-muted-foreground">
+										<span className="truncate text-xs text-fg-muted">
 											{product.description || "No description"}
 										</span>
 									</span>
-									<span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+									<span className="shrink-0 text-xs tabular-nums text-fg-muted">
 										{formatDate(product.created_at)}
 									</span>
 								</li>
@@ -327,18 +325,18 @@ export default function DashboardPage() {
 						>
 							{recentUserItems.map((member) => (
 								<li key={member.id} className="flex items-center gap-3 py-3">
-									<span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-xs font-semibold text-primary">
+									<span className="grid size-8 shrink-0 place-items-center rounded-lg bg-hover text-xs font-semibold text-accent-text">
 										{initial(member.email)}
 									</span>
 									<span className="flex min-w-0 flex-1 flex-col">
-										<span className="truncate text-sm font-medium text-foreground">
+										<span className="truncate text-sm font-medium text-fg">
 											{member.email}
 										</span>
-										<span className="truncate text-xs text-muted-foreground">
+										<span className="truncate text-xs text-fg-muted">
 											{member.role}
 										</span>
 									</span>
-									<span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+									<span className="shrink-0 text-xs tabular-nums text-fg-muted">
 										{formatDate(member.created_at)}
 									</span>
 								</li>

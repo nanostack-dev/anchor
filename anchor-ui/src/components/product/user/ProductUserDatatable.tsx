@@ -118,7 +118,7 @@ export function ProductUserDatatable() {
 				cell: (info) => {
 					const name = info.getValue();
 					return (
-						<Box as="span" className="text-sm text-muted-foreground">
+						<Box as="span" className="text-sm text-fg-muted">
 							{name || "No name"}
 						</Box>
 					);
@@ -146,7 +146,7 @@ export function ProductUserDatatable() {
 				cell: (info) => (
 					<Box
 						as="span"
-						className="text-sm font-mono text-muted-foreground max-w-[150px] truncate block"
+						className="text-sm font-mono text-fg-muted max-w-[150px] truncate block"
 					>
 						{info.getValue()}
 					</Box>
@@ -198,7 +198,7 @@ export function ProductUserDatatable() {
 		return (
 			<Box className="flex items-center justify-center p-8">
 				<Box className="text-center">
-					<Box as="p" className="text-muted-foreground">
+					<Box as="p" className="text-fg-muted">
 						Please select a product to view users
 					</Box>
 				</Box>

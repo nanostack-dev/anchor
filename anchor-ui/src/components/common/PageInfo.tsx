@@ -1,10 +1,4 @@
-import {
-	Alert,
-	AlertDescription,
-	AlertTitle,
-} from "@nanostackorg/design-system/components/alert";
-import { TextLink } from "@nanostackorg/design-system/components/text-link";
-import { InfoIcon } from "lucide-react";
+import { Alert, Link } from "@nanostackorg/design-system";
 
 export interface PageInfoProps {
 	title: string;
@@ -12,6 +6,7 @@ export interface PageInfoProps {
 	linkTo?: string;
 	linkText?: string;
 }
+
 export function PageInfo({
 	title,
 	description,
@@ -19,18 +14,14 @@ export function PageInfo({
 	linkText,
 }: PageInfoProps) {
 	return (
-		<Alert tone="info">
-			<InfoIcon aria-hidden />
-			<AlertTitle>{title}</AlertTitle>
-			<AlertDescription>
-				{description}
-				{linkTo && linkText && (
-					<>
-						{" "}
-						<TextLink href={linkTo}>{linkText}</TextLink>
-					</>
-				)}
-			</AlertDescription>
+		<Alert tone="info" title={title}>
+			{description}
+			{linkTo && linkText ? (
+				<>
+					{" "}
+					<Link href={linkTo}>{linkText}</Link>
+				</>
+			) : null}
 		</Alert>
 	);
 }

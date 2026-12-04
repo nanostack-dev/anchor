@@ -324,7 +324,7 @@ export default function SmtpIntegrationPage() {
 
 	if (!activeProduct && !isProductsLoading) {
 		return (
-			<div className="p-8 text-sm text-muted-foreground">
+			<div className="p-8 text-sm text-fg-muted">
 				Product not found.
 			</div>
 		);
@@ -426,7 +426,7 @@ export default function SmtpIntegrationPage() {
 								</Button>
 							</div>
 							{createMutation.isError ? (
-								<p className="text-xs text-destructive">
+								<p className="text-xs text-critical-text">
 									Failed to create integration. Check credentials and try again.
 								</p>
 							) : null}
@@ -479,7 +479,7 @@ export default function SmtpIntegrationPage() {
 						<CardContent>
 							<Stack space="md">
 								<Inline space="xs" wrap={false}>
-									<Shield className="size-3.5 shrink-0 text-muted-foreground" />
+									<Shield className="size-3.5 shrink-0 text-fg-muted" />
 									<Text size="xs" tone="muted">
 										Password is write-only once saved. Leave blank to keep the
 										existing value.
@@ -521,10 +521,10 @@ export default function SmtpIntegrationPage() {
 									</Button>
 								</div>
 								{updateMutation.isError ? (
-									<p className="text-xs text-destructive">Update failed.</p>
+									<p className="text-xs text-critical-text">Update failed.</p>
 								) : null}
 								{updateMutation.isSuccess ? (
-									<p className="text-xs text-success">Configuration updated.</p>
+									<p className="text-xs text-success-text">Configuration updated.</p>
 								) : null}
 							</Stack>
 						</CardContent>

@@ -70,7 +70,7 @@ export function LicenseMigrationOutcomes({
 						value: migration.failed,
 					},
 				].map((tally) => (
-					<Box key={tally.label} className="rounded-lg bg-muted/50 p-3">
+					<Box key={tally.label} className="rounded-lg bg-subtle p-3">
 						<Text as="dt" size="xs" tone="muted">
 							{tally.label}
 						</Text>
@@ -87,7 +87,7 @@ export function LicenseMigrationOutcomes({
 						{OUTCOME_LABELS[group.outcome]}
 						<Box
 							as="span"
-							className="ml-2 font-normal text-muted-foreground tabular-nums"
+							className="ml-2 font-normal text-fg-muted tabular-nums"
 						>
 							{group.results.length}
 						</Box>

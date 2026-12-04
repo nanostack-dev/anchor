@@ -87,7 +87,7 @@ export function DeleteProductRoleDialog({
 				{
 					label: "Permissions",
 					value: (
-						<Box as="span" className="text-sm text-muted-foreground">
+						<Box as="span" className="text-sm text-fg-muted">
 							{rolePermissions.length} permission
 							{rolePermissions.length !== 1 ? "s" : ""}
 						</Box>

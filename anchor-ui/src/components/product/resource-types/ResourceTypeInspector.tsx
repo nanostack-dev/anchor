@@ -171,7 +171,7 @@ export function ResourceTypeInspector({
 								{type.builtIn && (
 									<LockIcon
 										aria-hidden
-										className="mt-1 size-4 shrink-0 text-muted-foreground"
+										className="mt-1 size-4 shrink-0 text-fg-muted"
 									/>
 								)}
 								<Box className="min-w-0 [overflow-wrap:anywhere]">
@@ -238,24 +238,24 @@ export function ResourceTypeInspector({
 							</FieldGroup>
 						) : (
 							<dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-								<dt className="text-muted-foreground">Slug</dt>
-								<dd className="min-w-0 font-mono text-foreground [overflow-wrap:anywhere]">
+								<dt className="text-fg-muted">Slug</dt>
+								<dd className="min-w-0 font-mono text-fg [overflow-wrap:anywhere]">
 									{type.slug}
 								</dd>
 								{!type.builtIn && (
 									<>
-										<dt className="text-muted-foreground">Parents</dt>
-										<dd className="min-w-0 text-foreground [overflow-wrap:anywhere]">
+										<dt className="text-fg-muted">Parents</dt>
+										<dd className="min-w-0 text-fg [overflow-wrap:anywhere]">
 											{parentNames}
 										</dd>
-										<dt className="text-muted-foreground">Nesting</dt>
-										<dd className="text-foreground">
+										<dt className="text-fg-muted">Nesting</dt>
+										<dd className="text-fg">
 											{type.nestsInItself ? "Nests in itself" : "Doesn't nest"}
 										</dd>
 									</>
 								)}
-								<dt className="text-muted-foreground">Below</dt>
-								<dd className="text-foreground">
+								<dt className="text-fg-muted">Below</dt>
+								<dd className="text-fg">
 									{plural(children.length, "type", "types")}
 								</dd>
 							</dl>

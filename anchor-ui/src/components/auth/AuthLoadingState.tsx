@@ -63,7 +63,7 @@ export const AuthLoadingState: React.FC<AuthLoadingStateProps> = ({
 					<div className="w-full max-w-sm">
 						<Card variant="outline">
 							<CardHeader>
-								<div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-accent text-accent-foreground">
+								<div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-hover text-fg">
 									{getLoadingIcon()}
 								</div>
 								<CardTitle>{getLoadingMessage()}</CardTitle>
@@ -78,11 +78,11 @@ export const AuthLoadingState: React.FC<AuthLoadingStateProps> = ({
 											<div
 												className={`size-2 rounded-full ${
 													authLoading
-														? "bg-primary animate-pulse"
-														: "bg-success"
+														? "bg-accent-solid animate-pulse"
+														: "bg-success-solid"
 												}`}
 											/>
-											<span className="text-sm text-muted-foreground">
+											<span className="text-sm text-fg-muted">
 												Authentication{" "}
 												{authLoading ? "in progress..." : "verified"}
 											</span>
@@ -92,11 +92,11 @@ export const AuthLoadingState: React.FC<AuthLoadingStateProps> = ({
 											<div
 												className={`size-2 rounded-full ${
 													tenantLoading
-														? "bg-primary animate-pulse"
-														: "bg-success"
+														? "bg-accent-solid animate-pulse"
+														: "bg-success-solid"
 												}`}
 											/>
-											<span className="text-sm text-muted-foreground">
+											<span className="text-sm text-fg-muted">
 												System status {tenantLoading ? "checking..." : "ready"}
 											</span>
 										</div>

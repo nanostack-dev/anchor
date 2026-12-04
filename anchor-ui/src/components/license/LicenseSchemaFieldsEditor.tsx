@@ -169,7 +169,7 @@ export function LicenseSchemaFieldsEditor({
 								<Box
 									className={cn(
 										"flex items-center gap-1 pr-1.5",
-										error && "bg-destructive/5",
+										error && "bg-critical-soft",
 									)}
 								>
 									<Button
@@ -185,7 +185,7 @@ export function LicenseSchemaFieldsEditor({
 									>
 										<ChevronRight
 											className={cn(
-												"size-3.5 shrink-0 text-muted-foreground transition-transform duration-150",
+												"size-3.5 shrink-0 text-fg-muted transition-transform duration-150",
 												expanded && "rotate-90",
 											)}
 										/>
@@ -383,7 +383,7 @@ export function LicenseSchemaFieldsEditor({
 				</Button>
 				<Box
 					as="span"
-					className="flex items-center gap-1.5 text-xs text-muted-foreground"
+					className="flex items-center gap-1.5 text-xs text-fg-muted"
 				>
 					<CornerDownLeft className="size-3" />
 					Enter in a name adds the next field

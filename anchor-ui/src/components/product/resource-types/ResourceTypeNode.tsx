@@ -99,7 +99,7 @@ function NameInput({
 				}
 			}}
 			onBlur={() => settle(true, "pointer")}
-			className="nodrag nopan h-7 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+			className="nodrag nopan h-7 w-full min-w-0 rounded-md border border-border-control bg-surface px-2 text-sm text-fg outline-none focus-visible:border-border-focus focus-visible:ring-2 focus-visible:ring-border-focus"
 		/>
 	);
 }
@@ -179,7 +179,7 @@ export function ResourceTypeNode({ data }: NodeProps<ResourceTypeFlowNode>) {
 				onDoubleClick={() => {
 					if (editing && !type.builtIn) actions.startRename(type.key);
 				}}
-				className="resource-type-card flex h-full w-full cursor-pointer flex-col justify-center gap-1 rounded-xl border border-border bg-card px-3 outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/30 data-[selected=true]:border-primary data-[selected=true]:ring-2 data-[selected=true]:ring-primary/20 data-[trace=path]:border-primary data-[trace=path]:bg-accent data-[trace=granted]:border-success data-[trace=granted]:ring-2 data-[trace=granted]:ring-success/25"
+				className="resource-type-card flex h-full w-full cursor-pointer flex-col justify-center gap-1 rounded-xl border border-border bg-surface px-3 outline-none select-none focus-visible:ring-3 focus-visible:ring-border-focus data-[selected=true]:border-accent-border data-[selected=true]:ring-2 data-[selected=true]:ring-accent-border data-[trace=path]:border-accent-border data-[trace=path]:bg-hover data-[trace=granted]:border-success-border data-[trace=granted]:ring-2 data-[trace=granted]:ring-success-border"
 			>
 				<div className="flex min-w-0 items-center gap-1.5">
 					{type.builtIn && (
@@ -189,7 +189,7 @@ export function ResourceTypeNode({ data }: NodeProps<ResourceTypeFlowNode>) {
 									<span
 										role="img"
 										aria-label="Built in"
-										className="nodrag nopan inline-flex shrink-0 text-muted-foreground"
+										className="nodrag nopan inline-flex shrink-0 text-fg-muted"
 									/>
 								}
 							>
@@ -202,7 +202,7 @@ export function ResourceTypeNode({ data }: NodeProps<ResourceTypeFlowNode>) {
 						<NameInput type={type} actions={actions} />
 					) : (
 						<span
-							className="min-w-0 truncate font-medium text-foreground text-sm"
+							className="min-w-0 truncate font-medium text-fg text-sm"
 							title={label}
 						>
 							{label}
@@ -211,13 +211,13 @@ export function ResourceTypeNode({ data }: NodeProps<ResourceTypeFlowNode>) {
 				</div>
 				<div className="flex min-w-0 items-center justify-between gap-2">
 					<span
-						className="min-w-0 truncate font-mono text-muted-foreground text-xs"
+						className="min-w-0 truncate font-mono text-fg-muted text-xs"
 						title={type.slug}
 					>
 						{type.slug || "slug from name"}
 					</span>
 					{type.nestsInItself && (
-						<span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary px-1.5 py-0.5 text-[11px] text-secondary-foreground">
+						<span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-subtle px-1.5 py-0.5 text-[11px] text-fg">
 							<RepeatIcon aria-hidden className="size-3" />
 							nests in itself
 						</span>
@@ -239,7 +239,7 @@ export function ResourceTypeNode({ data }: NodeProps<ResourceTypeFlowNode>) {
 			{trace === "granted" && holders.length > 0 && (
 				<span
 					aria-hidden
-					className="pointer-events-none absolute -top-2.5 right-2 z-10 max-w-[70%] truncate rounded-full bg-success px-2 py-0.5 font-medium text-[11px] text-success-foreground shadow-xs"
+					className="pointer-events-none absolute -top-2.5 right-2 z-10 max-w-[70%] truncate rounded-full bg-success-solid px-2 py-0.5 font-medium text-[11px] text-success-on-solid shadow-xs"
 				>
 					◀ {holders.join(", ")}
 				</span>
@@ -255,7 +255,7 @@ export function ResourceTypeNode({ data }: NodeProps<ResourceTypeFlowNode>) {
 						event.stopPropagation();
 						if (!addBlocker) actions.addChild(type.key, "pointer");
 					}}
-					className="resource-type-press nodrag nopan pointer-events-none absolute -bottom-3.5 left-1/2 z-10 -ml-3.5 flex size-7 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 shadow-xs outline-none hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/30 aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground/60 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 group-has-[[data-selected=true]]:pointer-events-auto group-has-[[data-selected=true]]:opacity-100"
+					className="resource-type-press nodrag nopan pointer-events-none absolute -bottom-3.5 left-1/2 z-10 -ml-3.5 flex size-7 items-center justify-center rounded-full border border-border bg-surface text-fg-muted opacity-0 shadow-xs outline-none hover:text-fg focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-border-focus aria-disabled:cursor-not-allowed aria-disabled:text-fg-muted group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 group-has-[[data-selected=true]]:pointer-events-auto group-has-[[data-selected=true]]:opacity-100"
 				>
 					<PlusIcon aria-hidden className="size-4" />
 				</button>

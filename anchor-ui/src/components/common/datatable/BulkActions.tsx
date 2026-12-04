@@ -122,7 +122,7 @@ export function BulkActions<TData>({
 	return (
 		<>
 			<div className="flex flex-wrap items-center gap-2">
-				<span className="text-sm text-muted-foreground">
+				<span className="text-sm text-fg-muted">
 					{selectedRows.length} selected on this page
 				</span>
 				<DropdownMenu>
@@ -169,11 +169,11 @@ export function BulkActions<TData>({
 					</p>
 					{result.failures.length > 0 && (
 						<>
-							<p className="text-destructive">
+							<p className="text-critical-text">
 								Failed rows remain selected for retry.
 							</p>
 							<ScrollArea maxHeight="md">
-								<ul className="text-destructive">
+								<ul className="text-critical-text">
 									{result.failures.map((failure) => (
 										<li key={failure.id}>
 											{failure.label}: {failure.message}
@@ -184,7 +184,7 @@ export function BulkActions<TData>({
 						</>
 					)}
 					{result.refreshError && (
-						<p className="text-destructive">{result.refreshError}</p>
+						<p className="text-critical-text">{result.refreshError}</p>
 					)}
 				</output>
 			)}

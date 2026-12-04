@@ -13,6 +13,26 @@
     />
     <link rel="manifest" href="/manifest.json" />
     <title>Anchor | Organization-as-a-Service</title>
+    <!-- Resolves the stored theme before the first paint and writes it on
+         <html> as data-ns-theme (light or dark) and data-ns-contrast (more or
+         standard), under the keys ThemeSettingProvider writes
+         (nanostack-theme, nanostack-theme-contrast), as Echopoint does. -->
+    <script>
+      try {
+        var theme = localStorage.getItem("nanostack-theme");
+        var dark =
+          theme === "dark" ||
+          (theme !== "light" &&
+            matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.nsTheme = dark ? "dark" : "light";
+        var contrast = localStorage.getItem("nanostack-theme-contrast");
+        document.documentElement.dataset.nsContrast =
+          contrast === "more" || contrast === "high" ? "more" : "standard";
+      } catch (error) {
+        document.documentElement.dataset.nsTheme = "light";
+        document.documentElement.dataset.nsContrast = "standard";
+      }
+    </script>
   </head>
   <body>
     <div id="app"></div>

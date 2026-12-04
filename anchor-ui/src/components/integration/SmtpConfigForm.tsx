@@ -46,7 +46,7 @@ export function SmtpConfigForm({
 						onChange={(e) => setField("host", e.target.value)}
 					/>
 					{errors.host && (
-						<p className="text-xs text-destructive">{errors.host}</p>
+						<p className="text-xs text-critical-text">{errors.host}</p>
 					)}
 				</div>
 				<div className="flex flex-col gap-1">
@@ -58,7 +58,7 @@ export function SmtpConfigForm({
 						onChange={(e) => setField("port", e.target.value)}
 					/>
 					{errors.port && (
-						<p className="text-xs text-destructive">{errors.port}</p>
+						<p className="text-xs text-critical-text">{errors.port}</p>
 					)}
 				</div>
 			</div>
@@ -115,7 +115,7 @@ export function SmtpConfigForm({
 					onChange={(e) => setField("username", e.target.value)}
 				/>
 				{errors.username && (
-					<p className="text-xs text-destructive">{errors.username}</p>
+					<p className="text-xs text-critical-text">{errors.username}</p>
 				)}
 			</div>
 
@@ -135,7 +135,7 @@ export function SmtpConfigForm({
 					onChange={(e) => setField("password", e.target.value)}
 				/>
 				{errors.password && (
-					<p className="text-xs text-destructive">{errors.password}</p>
+					<p className="text-xs text-critical-text">{errors.password}</p>
 				)}
 			</div>
 
@@ -149,7 +149,7 @@ export function SmtpConfigForm({
 						onChange={(e) => setField("fromAddress", e.target.value)}
 					/>
 					{errors.fromAddress && (
-						<p className="text-xs text-destructive">{errors.fromAddress}</p>
+						<p className="text-xs text-critical-text">{errors.fromAddress}</p>
 					)}
 				</div>
 				<div className="flex flex-col gap-1">

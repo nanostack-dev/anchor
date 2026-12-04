@@ -125,7 +125,7 @@ export function FacetedFilter({
 								>
 									<span>{opt.label}</span>
 									{selected.includes(opt.value) && (
-										<Check className="ml-auto size-4 text-primary" />
+										<Check className="ml-auto size-4 text-accent-text" />
 									)}
 								</CommandItem>
 							))}

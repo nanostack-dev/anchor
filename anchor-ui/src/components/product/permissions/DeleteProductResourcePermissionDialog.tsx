@@ -52,7 +52,7 @@ function AffectedRoles({
 
 	if (roles.isError) {
 		return (
-			<Box as="p" className="text-sm text-muted-foreground">
+			<Box as="p" className="text-sm text-fg-muted">
 				Any roles or API keys currently using it will lose this permission
 				immediately.
 			</Box>
@@ -61,7 +61,7 @@ function AffectedRoles({
 
 	if (!roles.data) {
 		return (
-			<Box className="flex items-center gap-2 text-sm text-muted-foreground">
+			<Box className="flex items-center gap-2 text-sm text-fg-muted">
 				<Spinner />
 				Checking which roles hold it...
 			</Box>
@@ -73,7 +73,7 @@ function AffectedRoles({
 	return (
 		<Box className="space-y-2">
 			{items.length === 0 ? (
-				<Box as="p" className="text-sm text-muted-foreground">
+				<Box as="p" className="text-sm text-fg-muted">
 					No role holds this permission.
 				</Box>
 			) : (
@@ -85,7 +85,7 @@ function AffectedRoles({
 					</AlertDescription>
 				</Alert>
 			)}
-			<Box as="p" className="text-sm text-muted-foreground">
+			<Box as="p" className="text-sm text-fg-muted">
 				API keys currently using it will lose this permission immediately.
 			</Box>
 		</Box>
@@ -177,7 +177,7 @@ export function DeleteProductResourcePermissionDialog({
 					</AlertDialogDescription>
 				</AlertDialogHeader>
 
-				<Box className="my-4 p-4 bg-muted rounded-lg">
+				<Box className="my-4 p-4 bg-subtle rounded-lg">
 					<Box className="space-y-2">
 						<Box className="flex justify-between">
 							<Box as="span" className="font-medium">

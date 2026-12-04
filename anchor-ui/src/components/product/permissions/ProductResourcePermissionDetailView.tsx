@@ -122,7 +122,7 @@ export function ProductResourcePermissionDetailView({
 										readOnly
 										disabled
 									/>
-									<Box as="p" className="text-sm text-muted-foreground">
+									<Box as="p" className="text-sm text-fg-muted">
 										The permission name cannot be changed.
 									</Box>
 								</Box>
@@ -136,7 +136,7 @@ export function ProductResourcePermissionDetailView({
 										readOnly
 										disabled
 									/>
-									<Box as="p" className="text-sm text-muted-foreground">
+									<Box as="p" className="text-sm text-fg-muted">
 										A permission's resource type never changes.
 									</Box>
 								</Box>
@@ -150,7 +150,7 @@ export function ProductResourcePermissionDetailView({
 									/>
 								</Box>
 								{updateMutation.isError && (
-									<Box as="p" role="alert" className="text-sm text-destructive">
+									<Box as="p" role="alert" className="text-sm text-critical-text">
 										{getApiErrorMessage(updateMutation.error) ||
 											"Could not update permission. Try again."}
 									</Box>
@@ -210,7 +210,7 @@ function DetailRow({
 }) {
 	return (
 		<>
-			<dt className="text-sm text-muted-foreground">{label}</dt>
+			<dt className="text-sm text-fg-muted">{label}</dt>
 			<dd className="[overflow-wrap:anywhere]">{children}</dd>
 		</>
 	);

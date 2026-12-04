@@ -35,7 +35,7 @@ export function TemplateValuesDiffSummary({
 				{sourceCount > 1 && (
 					<Box
 						as="span"
-						className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
+						className="inline-flex items-center gap-1.5 text-xs text-fg-muted"
 					>
 						<Info aria-hidden className="size-3.5" />
 						{sourceCount} tiers in this selection
