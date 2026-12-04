@@ -12,6 +12,7 @@ on:
       - 'apps/anchor/**/nanogen.sum'
       - 'apps/anchor/application.yaml'
       - 'apps/anchor/**/application.yaml'
+      - 'apps/anchor/cmd/app/defaults.yaml'
       - 'apps/anchor/*codegen*.yaml'
       - '.golangci.yml'
       - 'scripts/lint.sh'
@@ -102,7 +103,11 @@ jobs:
       #
       # Keep backend_patterns and frontend_patterns in step with the `push`
       # `paths:` filter above: together they are the whole list, and the one that
-      # disagrees loses silently.
+      # disagrees loses silently. Every file a `//go:embed` reads belongs in
+      # backend_patterns and the filter: scripts/ci/embedded-backend-paths.py
+      # (backend generated-code group, dag://anchor/lint-tooling) fails
+      # otherwise. On 2026-12-04 an embedded-only change skipped echopoint's
+      # deploy (echopoint docs/postmortems/2026-12-04-embedded-catalog-skipped-deploy.md).
       backend_patterns: |
         **.go
         **/go.mod
@@ -112,6 +117,7 @@ jobs:
         apps/anchor/**/nanogen.sum
         apps/anchor/application.yaml
         apps/anchor/**/application.yaml
+        apps/anchor/cmd/app/defaults.yaml
         apps/anchor/*codegen*.yaml
         .golangci.yml
         scripts/lint.sh
@@ -322,7 +328,7 @@ jobs:
           # The generated-code and lint-tooling Dagger checks, natively: a
           # fresh database, `nanostack gen -check`, and the lint script tests.
           - group: generated-code
-            native: scripts/check-generated.sh && python3 scripts/test_lint.py
+            native: scripts/check-generated.sh && python3 scripts/test_lint.py && python3 scripts/ci/embedded-backend-paths.py
           # The Dockerfile's build from source. publish packages a binary it
           # built natively, so this leg checks the builder stage: for pull
           # requests from forks (no publish), and when a file only that stage

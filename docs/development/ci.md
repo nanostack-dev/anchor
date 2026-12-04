@@ -134,7 +134,7 @@ Don't retry these without new evidence.
 
 ## Changing the workflow
 
-- Keep `backend_patterns` and `frontend_patterns` in step with the `push` `paths:` filter. The one that disagrees loses silently.
+- Keep `backend_patterns` and `frontend_patterns` in step with the `push` `paths:` filter. The one that disagrees loses silently. A file a `//go:embed` reads is a backend path in both lists; `scripts/ci/embedded-backend-paths.py` (the `generated-code` group and `dag://anchor/lint-tooling`) enforces it ([echopoint postmortem](https://github.com/nanostack-dev/echopoint/blob/main/docs/postmortems/2026-12-04-embedded-catalog-skipped-deploy.md)).
 - A new cache path or Go flag changes the cache keys. The first run after it compiles cold (about 3 min) and `main` warms the caches.
 - To measure a Go change, push a temporary commit that shifts a line in a widely imported package, read the job times, and revert it before merge.
 - Regenerate `scripts/go-test-times.txt` from a 16-part run when parts drift apart (the command is in its header).

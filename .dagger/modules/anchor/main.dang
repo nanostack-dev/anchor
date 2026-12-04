@@ -212,7 +212,9 @@ type Anchor {
   }
 
   """
-  The lint wrapper's command boundary (scripts/lint.sh) behaves as tested.
+  The lint wrapper's command boundary (scripts/lint.sh) behaves as tested, and
+  every file a //go:embed reads is in both backend path lists of
+  .github/workflows/go.yml (scripts/ci/embedded-backend-paths.py).
   """
   lintTooling(ws: Workspace!): Void @check {
     container
@@ -221,6 +223,7 @@ type Anchor {
       .withDirectory("/repo", ws.directory("/", include: [".dagger/modules/anchor/main.dang"]))
       .withWorkdir("/repo")
       .withExec(["python3", "scripts/test_lint.py"])
+      .withExec(["python3", "scripts/ci/embedded-backend-paths.py"])
       .sync
     null
   }
