@@ -1,6 +1,6 @@
 # Cursor-paginated searches
 
-Every persisted collection in the Anchor API is a `POST .../search` that pages with an opaque keyset cursor. The rule and the cursor contract are in [engineering best practices](../engineering-best-practices.md#collections-are-cursor-paginated-searches); this page records how Anchor applies them.
+Every persisted collection in the Anchor API is a `POST .../search` that pages with an opaque keyset cursor. This page records the rule and how Anchor applies it.
 
 ## Contract
 

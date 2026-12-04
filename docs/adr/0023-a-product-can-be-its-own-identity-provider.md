@@ -24,7 +24,7 @@ A product user can be created with `external_id`, the user's ID in the product's
 - **Let an update set the external ID.** Rejected. It needs a new update route, and every write to the ID silently changes who gets which access decisions.
 - **Set it once, on a separate "link identity" route.** It would allow linking after create, but a product that is its own identity provider knows the ID before it creates the user. One call is enough; a second route adds a state (created, not yet linked) that nothing needs.
 - **An identity table with a provider column**, so that Clerk IDs and a product's IDs cannot collide. Rejected for now. A collision needs a product to send an ID that its own Clerk instance also issued, and that is the case where sharing is the wanted behaviour: the product creates the user before Clerk sends it. The table can be added later without a change to the contract.
-- **Compare IDs without letter case**, as product and role names are compared ([case-insensitive identifiers](../case-insensitive-identifiers.md)). Rejected. Identity providers issue case-sensitive IDs, Clerk IDs are already stored that way, and the index is case-sensitive.
+- **Compare IDs without letter case**, as product and role names are compared ([case-insensitive identifiers](../../apps/anchor/migrations/000019_case_insensitive_names.up.sql)). Rejected. Identity providers issue case-sensitive IDs, Clerk IDs are already stored that way, and the index is case-sensitive.
 
 ## Consequences
 

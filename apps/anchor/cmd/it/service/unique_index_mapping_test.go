@@ -104,7 +104,7 @@ func TestEveryUniqueGuardMapsToADomainError(t *testing.T) {
 		}
 	}
 	assert.Empty(t, unmapped,
-		"map each with OnUnique on the write that can trip it (docs/development/agent-rules.md), "+
+		"map each with OnUnique on the write that can trip it (see AGENTS.md), "+
 			"or list it in uniqueGuardsWithoutMapping with the reason no request reaches the violation")
 
 	// A misspelt name never matches, so the mapping or the exemption is dead.
