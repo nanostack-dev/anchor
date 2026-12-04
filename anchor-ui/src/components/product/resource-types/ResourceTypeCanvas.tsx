@@ -302,7 +302,6 @@ function Canvas({
 					maxZoom={1.5}
 					fitView
 					fitViewOptions={READABLE_FIT}
-					proOptions={{ hideAttribution: true }}
 				>
 					<Background
 						variant={BackgroundVariant.Dots}
