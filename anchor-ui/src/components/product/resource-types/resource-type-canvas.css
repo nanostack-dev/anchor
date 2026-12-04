@@ -1,7 +1,8 @@
 /*
  * Motion from ADR-0022 DR-F3, which the access explainer (DR-F5) reuses.
- * Keyframes, per-property transition durations and the theme-keyed canvas
- * colours can't be written as Tailwind utilities.
+ * Keyframes, per-property transition durations, the React Flow attribution
+ * override and the theme-keyed canvas colours can't be written as Tailwind
+ * utilities.
  *
  * Never transition `.react-flow__node`: its transform is the layout position,
  * which is interpolated in JavaScript so edges follow every frame.
@@ -54,6 +55,14 @@
 	.resource-type-card[data-entering="true"] {
 		animation-name: resource-type-fade;
 	}
+}
+
+.resource-type-canvas .react-flow__attribution {
+	background: var(--ns-color-bg-surface);
+}
+
+.resource-type-canvas .react-flow__attribution a {
+	color: var(--ns-color-fg-muted);
 }
 
 /*
