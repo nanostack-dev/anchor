@@ -4,8 +4,8 @@ import { ProductUserDatatable } from "@/components/product/user/ProductUserDatat
 export default function ProductUsersPage() {
 	return (
 		<Page
-			title={"Users"}
-			description={"View and manage users within the selected product."}
+			title="Users"
+			description="View and manage users within the selected product."
 		>
 			<ProductUserDatatable />
 		</Page>

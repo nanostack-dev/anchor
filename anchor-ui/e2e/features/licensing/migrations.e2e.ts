@@ -141,19 +141,21 @@ test("all matching query spans pages, excludes outsiders and can discard adjustm
 	await expect(
 		page.getByRole("checkbox", { name: "Select row", exact: true }),
 	).toHaveCount(20);
-	await page.getByRole("button", { name: "Next", exact: true }).click();
+	await page.getByRole("button", { name: "Next page", exact: true }).click();
 	await expect(
 		page.getByRole("checkbox", { name: "Select row", exact: true }),
 	).toHaveCount(1);
 	await expect(
-		page.getByRole("button", { name: "Next", exact: true }),
+		page.getByRole("button", { name: "Next page", exact: true }),
 	).toBeDisabled();
-	await page.getByRole("button", { name: "Previous", exact: true }).click();
+	await page
+		.getByRole("button", { name: "Previous page", exact: true })
+		.click();
 	await expect(
 		page.getByRole("checkbox", { name: "Select row", exact: true }),
 	).toHaveCount(20);
 	await expect(
-		page.getByRole("button", { name: "Previous", exact: true }),
+		page.getByRole("button", { name: "Previous page", exact: true }),
 	).toBeDisabled();
 	await page
 		.getByRole("button", { name: "Selection options", exact: true })

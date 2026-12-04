@@ -12,13 +12,8 @@ import {
 } from "@/client/@tanstack/react-query.gen";
 import { useProduct } from "@/context/product/ProductContext";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { Button } from "@nanostackorg/design-system/components/button";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from "@nanostackorg/design-system/components/tooltip";
-import { Box } from "@nanostackorg/design-system/layout/box";
+import { Button, IconButton, Tooltip } from "@nanostackorg/design-system";
+import { PencilSimpleIcon, PlusIcon } from "@phosphor-icons/react";
 import {
 	keepPreviousData,
 	useQuery,
@@ -29,7 +24,6 @@ import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
 import dayjs from "dayjs";
-import { PenLine, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { AnchorDataTable } from "../common/datatable/AnchorDataTable";
 import { ProductCreateDialog } from "./ProductCreateDialog";
@@ -42,6 +36,7 @@ export function ProductDatatable() {
 	const navigate = useNavigate();
 	const { refreshProducts } = useProduct();
 	const [total, setTotal] = useState(0);
+	const [createOpen, setCreateOpen] = useState(false);
 
 	const [pagination, setPagination] = useState<PaginationState>({
 		pageIndex: 0,
@@ -120,12 +115,9 @@ export function ProductDatatable() {
 			columnHelper.accessor("name", {
 				header: () => <span>Name</span>,
 				cell: (info) => (
-					<Box
-						as="span"
-						className="block min-w-0 max-w-[16rem] whitespace-normal break-words"
-					>
+					<span className="block min-w-0 max-w-[16rem] whitespace-normal break-words">
 						{info.getValue()}
-					</Box>
+					</span>
 				),
 				enableSorting: true,
 			}),
@@ -134,12 +126,9 @@ export function ProductDatatable() {
 				cell: (info) => {
 					const description = info.getValue();
 					return (
-						<Box
-							as="span"
-							className="text-sm text-fg-muted max-w-[200px] truncate block"
-						>
+						<span className="block max-w-[200px] truncate text-sm text-fg-muted">
 							{description || "No description"}
-						</Box>
+						</span>
 					);
 				},
 				enableSorting: false,
@@ -158,28 +147,19 @@ export function ProductDatatable() {
 				id: "actions",
 				header: () => <span>Actions</span>,
 				cell: ({ row }) => (
-					<Box className={"flex gap-2"}>
-						<Tooltip>
-							<TooltipTrigger
-								render={
-									<Button
-										size="md"
-										variant="outline"
-										onClick={() => {
-											navigate({
-												to: "/products/$productId/edit",
-												params: { productId: row.original.id },
-											});
-										}}
-									/>
-								}
-							>
-								<Box as="span" className="sr-only">
-									Edit product
-								</Box>
-								<PenLine className="h-4 w-4" />
-							</TooltipTrigger>
-							<TooltipContent>Edit product</TooltipContent>
+					<div className="flex gap-2">
+						<Tooltip content="Edit product">
+							<IconButton
+								icon={<PencilSimpleIcon />}
+								label="Edit product"
+								variant="outline"
+								onClick={() => {
+									navigate({
+										to: "/products/$productId/edit",
+										params: { productId: row.original.id },
+									});
+								}}
+							/>
 						</Tooltip>
 						<ProductDeleteDialog
 							product={row.original}
@@ -190,7 +170,7 @@ export function ProductDatatable() {
 								setPagination((p) => ({ ...p }));
 							}}
 						/>
-					</Box>
+					</div>
 				),
 			}),
 		],
@@ -208,25 +188,27 @@ export function ProductDatatable() {
 
 	return (
 		<>
-			<Box className="flex items-center justify-between mb-4">
-				<Box className="flex items-center gap-2">
-					<ProductCreateDialog
-						trigger={
-							<Button variant="solid" tone="brand">
-								<Plus />
-								Create Product
-							</Button>
-						}
-						onCreated={async () => {
-							await queryClient.invalidateQueries({
-								queryKey: searchProductsQueryKey(searchProductsOptionsParams),
-							});
-							setPagination((p) => ({ ...p }));
-							refreshProducts();
-						}}
-					/>
-				</Box>
-			</Box>
+			<div className="mb-4 flex items-center justify-between">
+				<Button
+					variant="solid"
+					tone="accent"
+					leading={<PlusIcon />}
+					onClick={() => setCreateOpen(true)}
+				>
+					Create product
+				</Button>
+			</div>
+			<ProductCreateDialog
+				open={createOpen}
+				onOpenChange={setCreateOpen}
+				onCreated={async () => {
+					await queryClient.invalidateQueries({
+						queryKey: searchProductsQueryKey(searchProductsOptionsParams),
+					});
+					setPagination((p) => ({ ...p }));
+					refreshProducts();
+				}}
+			/>
 			<AnchorDataTable
 				columns={columns}
 				data={items}

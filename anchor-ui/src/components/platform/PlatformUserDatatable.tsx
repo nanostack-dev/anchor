@@ -12,8 +12,7 @@ import {
 	searchPlatformUsersQueryKey,
 } from "@/client/@tanstack/react-query.gen";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { Badge } from "@nanostackorg/design-system/components/badge";
-import { Box } from "@nanostackorg/design-system/layout/box";
+import { Badge, Box } from "@nanostackorg/design-system";
 import {
 	keepPreviousData,
 	useQuery,
@@ -128,7 +127,10 @@ export function PlatformUserDatatable() {
 				cell: (info) => {
 					const role = info.getValue();
 					return (
-						<Badge variant={role === PlatformUserRole.OWNER ? "solid" : "soft"}>
+						<Badge
+							size="sm"
+							tone={role === PlatformUserRole.OWNER ? "accent" : "neutral"}
+						>
 							{role}
 						</Badge>
 					);

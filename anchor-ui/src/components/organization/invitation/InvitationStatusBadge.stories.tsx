@@ -1,5 +1,5 @@
 import { OrganizationInvitationStatus } from "@/client";
-import { Box } from "@nanostackorg/design-system/layout/box";
+import { Box } from "@nanostackorg/design-system";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 

@@ -6,10 +6,7 @@ import {
 import { searchOrganizationRolesOptions } from "@/client/@tanstack/react-query.gen";
 import { useScopeTypes } from "@/components/product/resource-types/ResourceTypeSelect";
 import { typeName } from "@/components/product/resource-types/resource-type-scope";
-import { Badge } from "@nanostackorg/design-system/components/badge";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+import { Badge, Box, Stack, Text } from "@nanostackorg/design-system";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
@@ -93,7 +90,11 @@ export function OrganizationRolesTable({
 				header: () => <span>Type</span>,
 				cell: (info) => {
 					const kind = roleKind(info.row.original);
-					return <Badge tone={kind.tone}>{kind.label}</Badge>;
+					return (
+						<Badge tone={kind.tone} size="sm">
+							{kind.label}
+						</Badge>
+					);
 				},
 				enableSorting: false,
 			}),
@@ -128,7 +129,7 @@ export function OrganizationRolesTable({
 	);
 
 	return (
-		<Stack space="md">
+		<Stack gap={3}>
 			<Text tone="muted">
 				Read only. Managed roles are the ones your product defines; every
 				organization holds the same ones. Custom roles belong to this

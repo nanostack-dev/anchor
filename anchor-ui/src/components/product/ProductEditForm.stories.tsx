@@ -1,14 +1,6 @@
 import type { ProductResponse } from "@/client";
 import { client } from "@/client/client.gen";
 import { StoryQuery } from "@/lib/storybook/story-query";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@nanostackorg/design-system/components/card";
-import { Box } from "@nanostackorg/design-system/layout/box";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { ProductEditForm } from "./ProductEditForm";
@@ -31,19 +23,9 @@ const meta = {
 	decorators: [
 		(Story) => (
 			<StoryQuery>
-				<Box className="p-8">
-					<Card>
-						<CardHeader>
-							<CardTitle>Product</CardTitle>
-							<CardDescription>
-								Update product information and configuration.
-							</CardDescription>
-						</CardHeader>
-						<CardContent>
-							<Story />
-						</CardContent>
-					</Card>
-				</Box>
+				<div className="p-8">
+					<Story />
+				</div>
 			</StoryQuery>
 		),
 	],
@@ -54,7 +36,6 @@ type Story = StoryObj<typeof meta>;
 export const Configuration: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await userEvent.click(canvas.getByRole("tab", { name: "Config" }));
 		await expect(
 			canvas.getByRole("switch", { name: "Protected product" }),
 		).not.toBeChecked();
@@ -70,7 +51,6 @@ export const Protected: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await userEvent.click(canvas.getByRole("tab", { name: "Config" }));
 		await expect(
 			canvas.getByRole("switch", { name: "Protected product" }),
 		).toBeChecked();
@@ -79,7 +59,6 @@ export const Protected: Story = {
 
 async function toggleAndSave(canvasElement: HTMLElement, value: boolean) {
 	const canvas = within(canvasElement);
-	await userEvent.click(canvas.getByRole("tab", { name: "Config" }));
 	const toggle = canvas.getByRole("switch", { name: "Protected product" });
 	await expect(toggle).toHaveAttribute("aria-checked", String(!value));
 	const previous = client.getConfig();

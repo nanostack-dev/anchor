@@ -4,7 +4,7 @@ import { ProductResourcePermissionDatatable } from "@/components/product/permiss
 import { ProductProvider } from "@/context/product/ProductContext";
 import { storyType } from "@/lib/storybook/access-backend";
 import { ROUTE_PATHS } from "@/routes/routePaths";
-import { DesignSystemProvider } from "@nanostackorg/design-system/provider";
+import { DesignSystemProvider } from "@nanostackorg/design-system";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {

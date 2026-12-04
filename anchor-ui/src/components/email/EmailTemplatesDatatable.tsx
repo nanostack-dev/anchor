@@ -14,12 +14,16 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { AnchorDataTable } from "@/components/common/datatable/AnchorDataTable";
 import { useProduct } from "@/context/product/ProductContext";
 import { ROUTE_PATHS } from "@/routes/routePaths";
-import { Button } from "@nanostackorg/design-system/components/button";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { TextLink } from "@nanostackorg/design-system/components/text-link";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Spread } from "@nanostackorg/design-system/layout/spread";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+import {
+	Alert,
+	Button,
+	EmptyState,
+	Inline,
+	Link,
+	Stack,
+	Text,
+} from "@nanostackorg/design-system";
+import { PlusIcon } from "@phosphor-icons/react";
 import {
 	keepPreviousData,
 	useMutation,
@@ -144,7 +148,7 @@ export function EmailTemplatesDatatable() {
 			columnHelper.accessor("slug", {
 				header: () => <span>Slug</span>,
 				cell: (info) => (
-					<Text as="span" font="mono">
+					<Text as="span" mono>
 						{info.getValue()}
 					</Text>
 				),
@@ -153,14 +157,14 @@ export function EmailTemplatesDatatable() {
 			columnHelper.accessor("name", {
 				header: () => <span>Name</span>,
 				cell: (info) => (
-					<TextLink
+					<Link
 						href={ROUTE_PATHS.EMAIL_TEMPLATE_BUILDER.replace(
 							"$templateId",
 							encodeURIComponent(info.row.original.id),
 						)}
 					>
 						{info.getValue()}
-					</TextLink>
+					</Link>
 				),
 				enableSorting: false,
 			}),
@@ -218,29 +222,28 @@ export function EmailTemplatesDatatable() {
 	);
 
 	if (!currentProduct) {
-		return (
-			<Box className="flex items-center justify-center p-8">
-				<Text tone="muted">Select a product to view email templates</Text>
-			</Box>
-		);
+		return <EmptyState title="Select a product to view email templates" />;
 	}
 
 	return (
-		<Stack space="lg">
-			<Spread space="md">
-				{createError && <Text tone="critical">{createError}</Text>}
-				<Box className="ml-auto">
-					<Button
-						variant="solid"
-						tone="brand"
-						size="sm"
-						onClick={handleNew}
-						disabled={isCreating}
-					>
-						{isCreating ? "Creating…" : "New Template"}
-					</Button>
-				</Box>
-			</Spread>
+		<Stack gap={4}>
+			{createError ? (
+				<Alert tone="critical" title="The template was not created">
+					{createError}
+				</Alert>
+			) : null}
+			<Inline justify="end">
+				<Button
+					variant="solid"
+					tone="accent"
+					size="sm"
+					leading={<PlusIcon />}
+					onClick={handleNew}
+					loading={isCreating}
+				>
+					New Template
+				</Button>
+			</Inline>
 			<AnchorDataTable
 				columns={columns}
 				data={data?.items ?? []}

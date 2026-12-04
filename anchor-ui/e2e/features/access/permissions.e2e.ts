@@ -26,11 +26,11 @@ test("access.catalog: built-in Anchor permissions are searchable, filtered, pagi
 		page.getByRole("heading", { name: "Permissions", exact: true }),
 	).toBeVisible();
 	await expect(
-		page.getByRole("button", { name: "Next", exact: true }),
+		page.getByRole("button", { name: "Next page", exact: true }),
 	).toBeEnabled();
-	await page.getByRole("button", { name: "Next", exact: true }).click();
+	await page.getByRole("button", { name: "Next page", exact: true }).click();
 	await expect(
-		page.getByRole("button", { name: "Previous", exact: true }),
+		page.getByRole("button", { name: "Previous page", exact: true }),
 	).toBeEnabled();
 	await page.getByRole("textbox").fill(first.name);
 	await expect(row(page, first.name)).toBeVisible();
@@ -50,7 +50,7 @@ test("access.catalog: built-in Anchor permissions are searchable, filtered, pagi
 		.click();
 	await expect(page.getByRole("textbox")).toHaveValue("");
 	await expect(
-		page.getByRole("button", { name: "Next", exact: true }),
+		page.getByRole("button", { name: "Next page", exact: true }),
 	).toBeEnabled();
 });
 
@@ -72,7 +72,7 @@ test("access.permission-list: sorting, pagination, name facets and empty search 
 		.getByRole("button")
 		.click();
 	await expect(row(page, grants[0].name)).toBeVisible();
-	await page.getByRole("button", { name: "Next", exact: true }).click();
+	await page.getByRole("button", { name: "Next page", exact: true }).click();
 	await expect(row(page, grants[11].name)).toBeVisible();
 	await page.getByRole("textbox").fill(grants[0].name);
 	await expect(row(page, grants[0].name)).toBeVisible();

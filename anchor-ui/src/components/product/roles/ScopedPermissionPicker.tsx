@@ -7,33 +7,19 @@ import {
 } from "@/components/product/resource-types/resource-type-scope";
 import {
 	Alert,
-	AlertDescription,
-	AlertTitle,
-} from "@nanostackorg/design-system/components/alert";
-import { Badge } from "@nanostackorg/design-system/components/badge";
-import {
+	Badge,
 	Button,
 	ButtonLink,
-} from "@nanostackorg/design-system/components/button";
-import { Checkbox } from "@nanostackorg/design-system/components/checkbox";
-import {
-	Empty,
-	EmptyContent,
-	EmptyDescription,
-	EmptyHeader,
-	EmptyTitle,
-} from "@nanostackorg/design-system/components/empty";
-import { FieldLabel } from "@nanostackorg/design-system/components/field";
-import {
-	InputGroup,
-	InputGroupAddon,
-	InputGroupInput,
-} from "@nanostackorg/design-system/components/input-group";
-import { Skeleton } from "@nanostackorg/design-system/components/skeleton";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
-import { MagnifyingGlassIcon, WarningCircleIcon } from "@phosphor-icons/react";
+	Checkbox,
+	EmptyState,
+	Field,
+	Inline,
+	Input,
+	Skeleton,
+	Stack,
+	Text,
+} from "@nanostackorg/design-system";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useId, useMemo, useState } from "react";
 
 export type PermissionListState =
@@ -119,8 +105,8 @@ export function ScopedPermissionPicker({
 		);
 
 	const intro = (
-		<Box className="min-w-0 [overflow-wrap:anywhere]">
-			<Stack space="xs">
+		<div className="min-w-0 [overflow-wrap:anywhere]">
+			<Stack gap={2}>
 				<Text>
 					A role scoped to{" "}
 					<Text as="span" weight="semibold">
@@ -140,18 +126,18 @@ export function ScopedPermissionPicker({
 					</Text>
 				)}
 			</Stack>
-		</Box>
+		</div>
 	);
 
 	if (state.status === "loading")
 		return (
-			<Stack space="md">
+			<Stack gap={4}>
 				{intro}
 				<output aria-busy="true" aria-label="Loading permissions">
-					<Stack space="sm">
-						<Skeleton height="lg" />
-						<Skeleton height="lg" />
-						<Skeleton height="lg" />
+					<Stack gap={3}>
+						<Skeleton shape="rect" height="lg" />
+						<Skeleton shape="rect" height="lg" />
+						<Skeleton shape="rect" height="lg" />
 					</Stack>
 				</output>
 			</Stack>
@@ -159,166 +145,137 @@ export function ScopedPermissionPicker({
 
 	if (state.status === "error")
 		return (
-			<Stack space="md">
+			<Stack gap={4}>
 				{intro}
-				<Alert tone="critical" icon={WarningCircleIcon}>
-					<AlertTitle>Couldn't load the permissions</AlertTitle>
-					<AlertDescription>
-						<Stack space="sm" align="start">
-							<span>
-								Anchor didn't answer. Check your connection and try again.
-							</span>
-							<Button size="sm" variant="outline" onClick={state.retry}>
-								Try again
-							</Button>
-						</Stack>
-					</AlertDescription>
+				<Alert
+					tone="critical"
+					title="Couldn't load the permissions"
+					action={
+						<Button size="sm" onClick={state.retry}>
+							Try again
+						</Button>
+					}
+				>
+					Anchor didn't answer. Check your connection and try again.
 				</Alert>
 			</Stack>
 		);
 
 	return (
-		<Stack space="md">
+		<Stack gap={4}>
 			{intro}
 
 			{unavailable.length > 0 && (
-				<Alert tone="warning" icon={WarningCircleIcon}>
-					<AlertTitle>
-						Saving removes{" "}
-						{unavailable.length === 1
+				<Alert
+					tone="warning"
+					title={`Saving removes ${
+						unavailable.length === 1
 							? "a permission"
-							: `${unavailable.length} permissions`}
-					</AlertTitle>
-					<AlertDescription>
-						<Box as="span" className="[overflow-wrap:anywhere]">
-							{listNames(unavailable)} {unavailable.length === 1 ? "is" : "are"}{" "}
-							scoped above or beside {scopeName}, so this role can't keep{" "}
-							{unavailable.length === 1 ? "it" : "them"}.
-						</Box>
-					</AlertDescription>
+							: `${unavailable.length} permissions`
+					}`}
+				>
+					<span className="[overflow-wrap:anywhere]">
+						{listNames(unavailable)} {unavailable.length === 1 ? "is" : "are"}{" "}
+						scoped above or beside {scopeName}, so this role can't keep{" "}
+						{unavailable.length === 1 ? "it" : "them"}.
+					</span>
 				</Alert>
 			)}
 
 			{offered.length === 0 ? (
-				<Empty variant="outline">
-					<EmptyHeader>
-						<EmptyTitle>No permissions to add</EmptyTitle>
-						<EmptyDescription>
-							No permission is scoped to {scopeName}
-							{inScope.length > 1 ? " or the types below it" : ""} yet. You can
-							create the role without permissions and add them later.
-						</EmptyDescription>
-					</EmptyHeader>
-					{newPermissionHref && (
-						<EmptyContent>
-							<ButtonLink href={newPermissionHref} variant="outline" size="sm">
+				<EmptyState
+					size="sm"
+					title="No permissions to add"
+					description={`No permission is scoped to ${scopeName}${
+						inScope.length > 1 ? " or the types below it" : ""
+					} yet. You can create the role without permissions and add them later.`}
+					actions={
+						newPermissionHref ? (
+							<ButtonLink href={newPermissionHref} size="sm">
 								Create a permission
 							</ButtonLink>
-						</EmptyContent>
-					)}
-				</Empty>
+						) : undefined
+					}
+				/>
 			) : (
 				<>
-					<Box className="flex flex-wrap items-center justify-between gap-3">
-						<Box className="min-w-0 flex-1 basis-64">
-							<InputGroup>
-								<InputGroupAddon>
-									<MagnifyingGlassIcon aria-hidden />
-								</InputGroupAddon>
-								<InputGroupInput
-									aria-label="Search permissions"
+					<Inline justify="between" gap={3}>
+						<div className="min-w-0 flex-1 basis-64">
+							<Field label="Search permissions" labelHidden>
+								<Input
+									leading={<MagnifyingGlassIcon aria-hidden />}
 									placeholder="Search permissions"
 									value={search}
-									onChange={(event) => setSearch(event.target.value)}
+									onValueChange={setSearch}
 								/>
-							</InputGroup>
-						</Box>
+							</Field>
+						</div>
 						<Text tone="muted" aria-live="polite">
 							{selected.filter((name) => offeredNames.has(name)).length} of{" "}
 							{offered.length} selected
 						</Text>
-					</Box>
+					</Inline>
 
 					{visibleGroups.length === 0 ? (
 						<Text tone="muted">No permission matches “{search.trim()}”.</Text>
 					) : (
-						<Stack space="md">
+						<Stack gap={4}>
 							{visibleGroups.map(({ type, visible }) => {
 								const names = visible.map((permission) => permission.name);
 								const all = names.every((name) => chosen.has(name));
 								const headingId = `${id}-${type.slug}`;
 								return (
-									<Box
-										as="section"
+									<section
 										key={type.slug}
 										aria-labelledby={headingId}
-										className="min-w-0 overflow-hidden rounded-xl border border-border"
+										className="min-w-0 overflow-hidden rounded-lg border border-border"
 									>
-										<Box className="flex flex-wrap items-center justify-between gap-2 border-border border-b bg-subtle px-4 py-2.5">
-											<Box className="flex min-w-0 items-center gap-2">
+										<div className="flex flex-wrap items-center justify-between gap-2 border-border border-b bg-subtle px-4 py-2.5">
+											<Inline gap={2}>
 												<h3
 													id={headingId}
 													className="min-w-0 font-medium text-fg text-sm [overflow-wrap:anywhere]"
 												>
 													{type.name}
 												</h3>
-												<Badge variant="outline">
+												<Badge variant="outline" size="sm">
 													{names.filter((name) => chosen.has(name)).length}/
 													{names.length}
 												</Badge>
 												{type.slug === scope && (
-													<Badge tone="brand">Role scope</Badge>
+													<Badge tone="accent" size="sm">
+														Role scope
+													</Badge>
 												)}
-											</Box>
+											</Inline>
 											<Button
-												size="xs"
+												size="sm"
 												variant="ghost"
 												aria-label={`${all ? "Clear" : "Select all"} ${type.name} permissions`}
 												onClick={() => setGroup(names, !all)}
 											>
 												{all ? "Clear" : "Select all"}
 											</Button>
-										</Box>
-										<Box as="ul" className="divide-y divide-border">
-											{visible.map((permission) => {
-												const checkboxId = `${id}-${permission.name}`;
-												return (
-													<Box
-														as="li"
-														key={permission.name}
-														className="flex items-start gap-3 px-4 py-3"
-													>
-														<Box className="pt-0.5">
-															<Checkbox
-																id={checkboxId}
-																checked={chosen.has(permission.name)}
-																onCheckedChange={(checked) =>
-																	toggle(permission.name, checked === true)
-																}
-															/>
-														</Box>
-														<Box className="min-w-0 flex-1">
-															<FieldLabel htmlFor={checkboxId}>
-																<Box
-																	as="span"
-																	className="font-mono [overflow-wrap:anywhere]"
-																>
-																	{permission.name}
-																</Box>
-															</FieldLabel>
-															{permission.description && (
-																<Box className="[overflow-wrap:anywhere]">
-																	<Text tone="muted" size="xs">
-																		{permission.description}
-																	</Text>
-																</Box>
-															)}
-														</Box>
-													</Box>
-												);
-											})}
-										</Box>
-									</Box>
+										</div>
+										<ul className="divide-y divide-border-subtle">
+											{visible.map((permission) => (
+												<li key={permission.name} className="px-4 py-3">
+													<Checkbox
+														label={
+															<span className="font-mono [overflow-wrap:anywhere]">
+																{permission.name}
+															</span>
+														}
+														description={permission.description || undefined}
+														checked={chosen.has(permission.name)}
+														onCheckedChange={(checked) =>
+															toggle(permission.name, checked)
+														}
+													/>
+												</li>
+											))}
+										</ul>
+									</section>
 								);
 							})}
 						</Stack>

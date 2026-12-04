@@ -7,12 +7,7 @@ import type {
 import { SortDirection } from "@/client";
 import { searchProductPermissionsOptions } from "@/client/@tanstack/react-query.gen";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from "@nanostackorg/design-system/components/tooltip";
-import { Box } from "@nanostackorg/design-system/layout/box";
+import { Box, Tooltip } from "@nanostackorg/design-system";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
@@ -119,18 +114,13 @@ export function ProductPermissionDatatable({
 				cell: (info) => {
 					const description = info.getValue();
 					return (
-						<Tooltip>
-							<TooltipTrigger>
-								<Box
-									as="span"
-									className="text-sm text-fg-muted max-w-[200px] truncate block"
-								>
-									{description || "No description"}
-								</Box>
-							</TooltipTrigger>
-							<TooltipContent side="top">
-								{description || "No description available"}
-							</TooltipContent>
+						<Tooltip content={description || "No description available"}>
+							<Box
+								as="span"
+								className="text-sm text-fg-muted max-w-[200px] truncate block"
+							>
+								{description || "No description"}
+							</Box>
 						</Tooltip>
 					);
 				},

@@ -17,22 +17,12 @@ import { allLicenseTemplatesOptions } from "@/hooks/useAllLicenseTemplates";
 import { getApiErrorMessage, getApiFieldErrors } from "@/lib/api-error";
 import { organizationLicenseDetailRoute } from "@/routes/organizations/organization-license.$organizationId";
 import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "@nanostackorg/design-system/components/alert-dialog";
-
-import { Skeleton } from "@nanostackorg/design-system/components/skeleton";
-
-import { Text } from "@nanostackorg/design-system/components/text";
-import { toast } from "@nanostackorg/design-system/components/toast";
-
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+	ConfirmDialog,
+	Skeleton,
+	Stack,
+	Text,
+	useToast,
+} from "@nanostackorg/design-system";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBlocker } from "@tanstack/react-router";
 import { useState } from "react";
@@ -64,6 +54,7 @@ export default function OrganizationLicenseValuesPage() {
 	const { currentProduct } = useProduct();
 	const productId = currentProduct?.id;
 	const queryClient = useQueryClient();
+	const toast = useToast();
 
 	const [draft, setDraft] = useState<LicenseTemplateValues>({});
 	const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -94,7 +85,7 @@ export default function OrganizationLicenseValuesPage() {
 						(query.queryKey[0] as { _id?: string } | undefined)?._id ?? "",
 					),
 			});
-			toast.add({ type: "success", title: "License adjusted" });
+			toast.show({ tone: "success", title: "License adjusted" });
 		},
 		onError: (error) => setFieldErrors(getApiFieldErrors(error)),
 	});
@@ -174,10 +165,10 @@ export default function OrganizationLicenseValuesPage() {
 	// "Declares no fields" is an answer, and an unanswered query is not it.
 	if (schemaQuery.isLoading) {
 		return (
-			<Stack space="sm">
-				<Skeleton height="lg" />
-				<Skeleton height="lg" />
-				<Skeleton height="lg" />
+			<Stack gap={2}>
+				<Skeleton shape="rect" height="lg" />
+				<Skeleton shape="rect" height="lg" />
+				<Skeleton shape="rect" height="lg" />
 			</Stack>
 		);
 	}
@@ -192,7 +183,7 @@ export default function OrganizationLicenseValuesPage() {
 	}
 
 	return (
-		<Stack space="md">
+		<Stack gap={3}>
 			<LicenseSectionIntro>
 				Every field this product declares, and what this organization holds for
 				it. Change one to adjust this customer alone — the tier is untouched,
@@ -222,31 +213,17 @@ export default function OrganizationLicenseValuesPage() {
 				/>
 			)}
 
-			<AlertDialog
+			<ConfirmDialog
 				open={blocker.status === "blocked"}
 				onOpenChange={(next) => {
-					if (!next) blocker.reset?.();
+					if (!next && blocker.status === "blocked") blocker.reset?.();
 				}}
-			>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>Leave without adjusting?</AlertDialogTitle>
-						<AlertDialogDescription>
-							{changed.length} field{changed.length === 1 ? "" : "s"} on this
-							customer&rsquo;s license {changed.length === 1 ? "has" : "have"}{" "}
-							been changed and not saved. Leaving discards the change.
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel onClick={() => blocker.reset?.()}>
-							Stay
-						</AlertDialogCancel>
-						<AlertDialogAction onClick={() => blocker.proceed?.()}>
-							Discard and leave
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+				title="Leave without adjusting?"
+				description={`${changed.length} field${changed.length === 1 ? "" : "s"} on this customer’s license ${changed.length === 1 ? "has" : "have"} been changed and not saved. Leaving discards the change.`}
+				cancelLabel="Stay"
+				confirmLabel="Discard and leave"
+				onConfirm={() => blocker.proceed?.()}
+			/>
 		</Stack>
 	);
 }

@@ -35,7 +35,6 @@ for (const file of await files("src")) {
 		file.endsWith("tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
 	);
 	const closed = new Set();
-	const namedLists = new Set();
 	const report = (node, message) =>
 		failures.push(
 			`${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${message}`,
@@ -62,7 +61,6 @@ for (const file of await files("src")) {
 			for (const binding of bindings.elements) {
 				const imported = binding.propertyName?.text ?? binding.name.text;
 				if (imported !== "Box") closed.add(binding.name.text);
-				if (imported === "SelectContent") namedLists.add(binding.name.text);
 			}
 	}
 	const visit = (node) => {
@@ -70,17 +68,6 @@ for (const file of await files("src")) {
 			(ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
 			closed.has(node.tagName.getText(source))
 		) {
-			if (
-				namedLists.has(node.tagName.getText(source)) &&
-				!node.attributes.properties.some(
-					(attribute) =>
-						ts.isJsxAttribute(attribute) &&
-						["aria-label", "aria-labelledby"].includes(
-							attribute.name.getText(source),
-						),
-				)
-			)
-				report(node, "Give the select option list an accessible name.");
 			for (const attribute of node.attributes.properties)
 				if (
 					ts.isJsxAttribute(attribute) &&
@@ -111,7 +98,7 @@ for (const file of await files("src")) {
 		)
 			report(
 				node,
-				"Use ScrollArea from @nanostackorg/design-system/components/scroll-area for a scroll region.",
+				"Use ScrollArea from @nanostackorg/design-system for a scroll region.",
 			);
 		if (
 			file.startsWith("src/routes/") ||

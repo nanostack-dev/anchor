@@ -89,7 +89,7 @@ export const DeletingAKeyRemovesItsRow: Story = {
 		);
 		await userEvent.click(row.getByRole("button", { name: "Delete API Key" }));
 		await userEvent.click(
-			within(await screen.findByRole("dialog")).getByRole("button", {
+			within(await screen.findByRole("alertdialog")).getByRole("button", {
 				name: "Delete API Key",
 			}),
 		);

@@ -9,28 +9,19 @@ import {
 	getProductQueryKey,
 	updateProductMutation,
 } from "@/client/@tanstack/react-query.gen";
-import { FormValidationError } from "@/components/common/FormValidationError";
+import { fieldErrorMessage } from "@/components/common/FormValidationError";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { Button } from "@nanostackorg/design-system/components/button";
 import {
+	Button,
 	Field,
-	FieldContent,
-	FieldDescription,
-	FieldGroup,
-	FieldLabel,
-} from "@nanostackorg/design-system/components/field";
-import { Input } from "@nanostackorg/design-system/components/input";
-import { Spinner } from "@nanostackorg/design-system/components/spinner";
-import { Switch } from "@nanostackorg/design-system/components/switch";
-import {
-	Tabs,
-	TabsContent,
-	TabsList,
-	TabsTrigger,
-} from "@nanostackorg/design-system/components/tabs";
-import { Textarea } from "@nanostackorg/design-system/components/textarea";
-import { toast } from "@nanostackorg/design-system/components/toast";
-import { Box } from "@nanostackorg/design-system/layout/box";
+	FormActions,
+	FormSection,
+	Input,
+	Stack,
+	Switch,
+	Textarea,
+	useToast,
+} from "@nanostackorg/design-system";
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
@@ -76,6 +67,7 @@ export function ProductEditForm({
 	onCancel,
 }: ProductEditFormProps) {
 	const queryClient = useQueryClient();
+	const toast = useToast();
 
 	const form = useForm({
 		defaultValues: {
@@ -106,20 +98,16 @@ export function ProductEditForm({
 					path: { product_id: productId },
 				}),
 			});
-			toast.add({ type: "success", title: "Product updated successfully!" });
+			toast.show({ tone: "success", title: "Product updated" });
 			onSuccess?.();
 		},
 		onError: (error) => {
-			console.error("Failed to update product:", error);
-			const errorMessage = getApiErrorMessage(error);
-			if (errorMessage) {
-				toast.add({ type: "error", title: errorMessage });
-			} else {
-				toast.add({
-					type: "error",
-					title: "Failed to update product. Please try again.",
-				});
-			}
+			toast.show({
+				tone: "critical",
+				title: "The product was not updated",
+				description:
+					getApiErrorMessage(error) ?? "The request did not finish. Try again.",
+			});
 		},
 	});
 
@@ -151,183 +139,133 @@ export function ProductEditForm({
 		});
 	}, [product, form]);
 
+	const pending = updateMutation.isPending;
+
 	return (
-		<Box>
-			<Box
-				as="form"
-				onSubmit={(e) => {
-					e.preventDefault();
-					e.stopPropagation();
-					form.handleSubmit();
-				}}
-				className="flex flex-col gap-6"
-			>
-				<Tabs defaultValue="details">
-					<TabsList>
-						<TabsTrigger value="details">Details</TabsTrigger>
-						<TabsTrigger value="config">Config</TabsTrigger>
-					</TabsList>
+		<form
+			onSubmit={(e) => {
+				e.preventDefault();
+				e.stopPropagation();
+				void form.handleSubmit();
+			}}
+		>
+			<Stack gap={0}>
+				<FormSection
+					title="Details"
+					description="The name and description people see when they pick this product."
+				>
+					<form.Field name="name">
+						{(field) => (
+							<Field
+								label="Product Name"
+								disabled={pending}
+								error={fieldErrorMessage(field)}
+							>
+								<Input
+									name={field.name}
+									placeholder="Enter product name"
+									value={field.state.value}
+									onValueChange={(value) => field.handleChange(value)}
+									onBlur={field.handleBlur}
+								/>
+							</Field>
+						)}
+					</form.Field>
+					<form.Field name="description">
+						{(field) => (
+							<Field
+								label="Description"
+								optional
+								disabled={pending}
+								error={fieldErrorMessage(field)}
+							>
+								<Textarea
+									name={field.name}
+									placeholder="Enter product description"
+									rows={4}
+									value={field.state.value || ""}
+									onValueChange={(value) => field.handleChange(value)}
+									onBlur={field.handleBlur}
+								/>
+							</Field>
+						)}
+					</form.Field>
+				</FormSection>
 
-					<TabsContent value="details">
-						<Box className="pt-4">
-							<FieldGroup>
-								<form.Field name="name">
-									{(field) => (
-										<Field
-											data-disabled={updateMutation.isPending}
-											data-invalid={field.state.meta.errors.length > 0}
-										>
-											<FieldLabel htmlFor="product-name">
-												Product Name
-											</FieldLabel>
-											<Input
-												id="product-name"
-												placeholder="Enter product name"
-												value={field.state.value}
-												onChange={(e) => field.handleChange(e.target.value)}
-												onBlur={field.handleBlur}
-												disabled={updateMutation.isPending}
-												aria-invalid={field.state.meta.errors.length > 0}
-											/>
-											<FormValidationError field={field} />
-										</Field>
-									)}
-								</form.Field>
+				<FormSection
+					title="Configuration"
+					description="Deletion protection and how organization API keys are named."
+				>
+					<form.Field name="protected">
+						{(field) => (
+							<Switch
+								name={field.name}
+								label="Protected product"
+								description="Prevents this product and its associated data from being deleted. Turn this off and save before deleting the product."
+								checked={field.state.value ?? false}
+								onCheckedChange={field.handleChange}
+								onBlur={field.handleBlur}
+								disabled={pending}
+							/>
+						)}
+					</form.Field>
+					<form.Field name="organizationApiKeyPrefix">
+						{(field) => (
+							<Field
+								label="Organization API key prefix"
+								description="Changing this prefix only affects newly generated organization API keys. Organization keys created with a previous prefix remain valid."
+								disabled={pending}
+								error={fieldErrorMessage(field)}
+							>
+								<Input
+									mono
+									name={field.name}
+									placeholder="anchor"
+									value={field.state.value}
+									onValueChange={(value) => field.handleChange(value)}
+									onBlur={field.handleBlur}
+								/>
+							</Field>
+						)}
+					</form.Field>
+				</FormSection>
 
-								<form.Field name="description">
-									{(field) => (
-										<Field
-											data-disabled={updateMutation.isPending}
-											data-invalid={field.state.meta.errors.length > 0}
-										>
-											<FieldLabel htmlFor="product-description">
-												Description
-											</FieldLabel>
-											<Textarea
-												id="product-description"
-												placeholder="Enter product description (optional)"
-												rows={4}
-												value={field.state.value || ""}
-												onChange={(e) => field.handleChange(e.target.value)}
-												onBlur={field.handleBlur}
-												disabled={updateMutation.isPending}
-												aria-invalid={field.state.meta.errors.length > 0}
-											/>
-											<FormValidationError field={field} />
-										</Field>
-									)}
-								</form.Field>
-							</FieldGroup>
-						</Box>
-					</TabsContent>
-
-					<TabsContent value="config">
-						<Box className="pt-4">
-							<FieldGroup>
-								<form.Field name="protected">
-									{(field) => (
-										<Field
-											orientation="horizontal"
-											data-disabled={updateMutation.isPending}
-										>
-											<FieldContent>
-												<FieldLabel htmlFor="product-protected">
-													Protected product
-												</FieldLabel>
-												<FieldDescription id="product-protected-description">
-													Prevents this product and its associated data from
-													being deleted. Turn this off and save before deleting
-													the product.
-												</FieldDescription>
-											</FieldContent>
-											<Switch
-												id="product-protected"
-												checked={field.state.value ?? false}
-												aria-describedby="product-protected-description"
-												onCheckedChange={field.handleChange}
-												onBlur={field.handleBlur}
-												disabled={updateMutation.isPending}
-											/>
-										</Field>
-									)}
-								</form.Field>
-								<form.Field name="organizationApiKeyPrefix">
-									{(field) => (
-										<Field
-											data-disabled={updateMutation.isPending}
-											data-invalid={field.state.meta.errors.length > 0}
-										>
-											<FieldLabel htmlFor="organization-api-key-prefix">
-												Organization API key prefix
-											</FieldLabel>
-											<Input
-												id="organization-api-key-prefix"
-												placeholder="anchor"
-												value={field.state.value}
-												onChange={(e) => field.handleChange(e.target.value)}
-												onBlur={field.handleBlur}
-												disabled={updateMutation.isPending}
-												aria-invalid={field.state.meta.errors.length > 0}
-											/>
-											<FieldDescription>
-												Changing this prefix only affects newly generated
-												organization API keys. Organization keys created with a
-												previous prefix remain valid.
-											</FieldDescription>
-											<FormValidationError field={field} />
-										</Field>
-									)}
-								</form.Field>
-							</FieldGroup>
-						</Box>
-					</TabsContent>
-				</Tabs>
-
-				<Box className="flex justify-end gap-4">
-					<Button
-						type="button"
-						variant="outline"
-						onClick={onCancel}
-						disabled={updateMutation.isPending}
-					>
+				<FormActions>
+					<Button type="button" onClick={onCancel} disabled={pending}>
 						Cancel
 					</Button>
 					<form.Subscribe
-						selector={(state) => [
-							state.canSubmit,
-							state.isSubmitting,
-							state.isDirty,
-							state.isValidating,
-							state.isValid,
-						]}
+						selector={(state) =>
+							[
+								state.canSubmit,
+								state.isSubmitting,
+								state.isDirty,
+								state.isValidating,
+								state.isValid,
+							] as const
+						}
 					>
 						{([canSubmit, isSubmitting, isDirty, isValidating, isValid]) => (
 							<Button
 								variant="solid"
-								tone="brand"
+								tone="accent"
 								type="submit"
+								loading={pending || isSubmitting}
 								disabled={
 									!canSubmit ||
 									isSubmitting ||
 									!isValid ||
 									isValidating ||
 									!isDirty ||
-									updateMutation.isPending
+									pending
 								}
 							>
-								{updateMutation.isPending || isSubmitting ? (
-									<>
-										<Spinner data-icon="inline-start" />
-										Updating...
-									</>
-								) : (
-									"Update Product"
-								)}
+								Update Product
 							</Button>
 						)}
 					</form.Subscribe>
-				</Box>
-			</Box>
-		</Box>
+				</FormActions>
+			</Stack>
+		</form>
 	);
 }

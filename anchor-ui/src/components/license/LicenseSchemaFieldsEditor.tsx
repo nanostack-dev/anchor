@@ -1,31 +1,17 @@
 import { LicenseFieldType, UsageShape } from "@/client";
 import { cn } from "@/lib/utils";
-import { Badge } from "@nanostackorg/design-system/components/badge";
 import {
+	Badge,
+	Box,
 	Button,
-	IconButton,
-} from "@nanostackorg/design-system/components/button";
-import {
 	Field,
-	FieldDescription,
-	FieldGroup,
-	FieldLabel,
-} from "@nanostackorg/design-system/components/field";
-import { Input } from "@nanostackorg/design-system/components/input";
-import { Label } from "@nanostackorg/design-system/components/label";
-import {
+	IconButton,
+	Inline,
+	Input,
 	Select,
-	SelectContent,
-	SelectGroup,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@nanostackorg/design-system/components/select";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Inline } from "@nanostackorg/design-system/layout/inline";
-import { Spread } from "@nanostackorg/design-system/layout/spread";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+	Stack,
+	Text,
+} from "@nanostackorg/design-system";
 import {
 	CaretRightIcon as ChevronRight,
 	ArrowElbowDownLeftIcon as CornerDownLeft,
@@ -33,7 +19,7 @@ import {
 	TrashIcon as Trash2,
 } from "@phosphor-icons/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 
 import { LicenseFieldRulesEditor } from "./LicenseFieldRulesEditor";
 import {
@@ -65,8 +51,6 @@ interface LicenseSchemaFieldsEditorProps {
 	/** Keyed by `uiKey`, as `validateFieldRows` returns them. */
 	errors?: Record<string, string>;
 	disabled?: boolean;
-	/** Rendered at the right of the header row, beside the field count. */
-	headerAction?: ReactNode;
 }
 
 /**
@@ -84,7 +68,6 @@ export function LicenseSchemaFieldsEditor({
 	onChange,
 	errors = {},
 	disabled,
-	headerAction,
 }: LicenseSchemaFieldsEditorProps) {
 	const reduceMotion = useReducedMotion();
 	// A draft that is already declared opens fully collapsed — the reason to
@@ -137,17 +120,7 @@ export function LicenseSchemaFieldsEditor({
 	};
 
 	return (
-		<Stack space="sm">
-			<Spread space="md">
-				<Label>Fields</Label>
-				<Inline space="md" wrap={false}>
-					<Text as="span" size="xs" tone="muted" tabular>
-						{`${fields.length} ${fields.length === 1 ? "field" : "fields"}`}
-					</Text>
-					{headerAction}
-				</Inline>
-			</Spread>
-
+		<Stack gap={2}>
 			<Box className="divide-y divide-border overflow-hidden rounded-lg border border-border">
 				<AnimatePresence initial={false}>
 					{fields.map((field) => {
@@ -172,11 +145,9 @@ export function LicenseSchemaFieldsEditor({
 										error && "bg-critical-soft",
 									)}
 								>
-									<Button
-										width="fill"
-										variant="ghost"
-										size="sm"
+									<button
 										type="button"
+										className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2.5 py-2 text-left text-fg outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-border-focus"
 										onClick={() =>
 											setExpandedKey(expanded ? null : field.uiKey)
 										}
@@ -184,6 +155,7 @@ export function LicenseSchemaFieldsEditor({
 										aria-controls={`${field.uiKey}-detail`}
 									>
 										<ChevronRight
+											aria-hidden
 											className={cn(
 												"size-3.5 shrink-0 text-fg-muted transition-transform duration-150",
 												expanded && "rotate-90",
@@ -198,17 +170,20 @@ export function LicenseSchemaFieldsEditor({
 										>
 											{name || "New field"}
 										</Box>
-										<Box as="span" className="w-20 shrink-0">
-											<Badge variant="outline">
+										<Box as="span" className="w-24 shrink-0">
+											<Badge variant="outline" size="sm">
 												{FIELD_TYPE_LABELS[field.type]}
 											</Badge>
 										</Box>
-										<Box as="span" className="min-w-0 flex-1 truncate text-xs">
+										<Box
+											as="span"
+											className="min-w-0 flex-1 truncate text-xs text-fg-muted"
+										>
 											{summarizeRules(field.type, field.rules)}
 										</Box>
-									</Button>
+									</button>
 									<IconButton
-										icon={Trash2}
+										icon={<Trash2 />}
 										label={`Remove ${name || "new field"}`}
 										tone="critical"
 										type="button"
@@ -226,128 +201,92 @@ export function LicenseSchemaFieldsEditor({
 								 * Collapsed content stays mounted but `inert`, which keeps it out
 								 * of the tab order and out of the accessibility tree.
 								 */}
-								<Box
-									as="fieldset"
+								<fieldset
 									id={`${field.uiKey}-detail`}
 									aria-label={`Field ${name || "New field"}`}
 									aria-hidden={!expanded}
 									inert={!expanded}
-									style={{ gridTemplateRows: expanded ? "1fr" : "0fr" }}
-									className="grid transition-[grid-template-rows] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+									style={
+										{
+											"--detail-rows": expanded ? "1fr" : "0fr",
+										} as CSSProperties
+									}
+									className="grid grid-rows-[var(--detail-rows)] transition-[grid-template-rows] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
 								>
 									<Box className="overflow-hidden">
-										<Box className="flex flex-col gap-3 border-t border-border/60 px-2.5 py-3">
-											<Inline space="sm" alignY="start" wrap={false}>
-												<Box className="flex-1 space-y-1.5">
-													<Label htmlFor={`${field.uiKey}-name`}>Name</Label>
-													<Input
-														font="mono"
-														id={`${field.uiKey}-name`}
-														// The row was just opened by the operator; focus is why it opened.
-														autoFocus={autoFocusKey === field.uiKey}
-														value={field.name}
-														onChange={(e) =>
-															patchRow(field.uiKey, { name: e.target.value })
-														}
-														onKeyDown={(e) => {
-															if (e.key !== "Enter") return;
-															e.preventDefault();
-															insertAfter(field.uiKey);
-														}}
-														placeholder="max_flows"
-														maxLength={120}
-														aria-invalid={!!error}
-														disabled={disabled}
-													/>
+										<Box className="flex flex-col gap-3 border-t border-border-subtle px-2.5 py-3">
+											<Inline gap={2} align="start" wrap={false}>
+												<Box className="flex-1">
+													<Field label="Name">
+														<Input
+															mono
+															// The row was just opened by the operator; focus is why it opened.
+															autoFocus={autoFocusKey === field.uiKey}
+															value={field.name}
+															onValueChange={(name) =>
+																patchRow(field.uiKey, { name })
+															}
+															onKeyDown={(e) => {
+																if (e.key !== "Enter") return;
+																e.preventDefault();
+																insertAfter(field.uiKey);
+															}}
+															placeholder="max_flows"
+															maxLength={120}
+															aria-invalid={!!error}
+															disabled={disabled}
+														/>
+													</Field>
 												</Box>
-												<Box className="w-36 space-y-1.5">
-													<Label htmlFor={`${field.uiKey}-type`}>Type</Label>
-													<Select
-														items={FIELD_TYPE_ITEMS}
-														value={field.type}
-														onValueChange={(value) =>
-															changeType(field.uiKey, value as LicenseFieldType)
-														}
-														disabled={disabled}
-													>
-														<SelectTrigger
-															id={`${field.uiKey}-type`}
-															width="fill"
-														>
-															<SelectValue />
-														</SelectTrigger>
-														<SelectContent aria-label="Field type options">
-															{FIELD_TYPES.map((type) => (
-																<SelectItem key={type} value={type}>
-																	{FIELD_TYPE_LABELS[type]}
-																</SelectItem>
-															))}
-														</SelectContent>
-													</Select>
+												<Box className="w-40">
+													<Field label="Type">
+														<Select
+															items={FIELD_TYPE_ITEMS}
+															value={field.type}
+															onValueChange={(value) =>
+																changeType(
+																	field.uiKey,
+																	value as LicenseFieldType,
+																)
+															}
+															disabled={disabled}
+														/>
+													</Field>
 												</Box>
 											</Inline>
 
-											<Stack space="xs">
-												<Label htmlFor={`${field.uiKey}-description`}>
-													Description
-												</Label>
+											<Field label="Description">
 												<Input
-													id={`${field.uiKey}-description`}
 													value={field.description ?? ""}
-													onChange={(e) =>
-														patchRow(field.uiKey, {
-															description: e.target.value,
-														})
+													onValueChange={(description) =>
+														patchRow(field.uiKey, { description })
 													}
-													placeholder="Optional"
 													disabled={disabled}
 												/>
-											</Stack>
+											</Field>
 
 											{field.type === LicenseFieldType.LIMIT && (
-												<FieldGroup>
-													<Field
-														invalid={!!error && !field.usageShape}
+												<Field
+													label="Usage shape"
+													description="Gauge tracks a current quantity, like active flows. Windowed counter tracks usage over a period, like monthly runs."
+													error={
+														!!error && !field.usageShape ? error : undefined
+													}
+													disabled={disabled}
+												>
+													<Select
+														items={USAGE_SHAPES}
+														value={field.usageShape ?? null}
+														onValueChange={(value) =>
+															patchRow(field.uiKey, {
+																usageShape:
+																	(value as UsageShape | null) ?? undefined,
+															})
+														}
+														placeholder="Choose usage shape"
 														disabled={disabled}
-													>
-														<FieldLabel htmlFor={`${field.uiKey}-usage-shape`}>
-															Usage shape
-														</FieldLabel>
-														<Select
-															items={USAGE_SHAPES}
-															value={field.usageShape ?? null}
-															onValueChange={(value) =>
-																patchRow(field.uiKey, {
-																	usageShape: value ?? undefined,
-																})
-															}
-															disabled={disabled}
-														>
-															<SelectTrigger
-																width="fill"
-																id={`${field.uiKey}-usage-shape`}
-																aria-invalid={!!error && !field.usageShape}
-																aria-describedby={`${field.uiKey}-usage-help`}
-															>
-																<SelectValue placeholder="Choose usage shape" />
-															</SelectTrigger>
-															<SelectContent aria-label="Usage shape options">
-																<SelectGroup>
-																	{USAGE_SHAPES.map(({ value, label }) => (
-																		<SelectItem key={value} value={value}>
-																			{label}
-																		</SelectItem>
-																	))}
-																</SelectGroup>
-															</SelectContent>
-														</Select>
-														<FieldDescription id={`${field.uiKey}-usage-help`}>
-															Gauge tracks a current quantity, like active
-															flows. Windowed counter tracks usage over a
-															period, like monthly runs.
-														</FieldDescription>
-													</Field>
-												</FieldGroup>
+													/>
+												</Field>
 											)}
 
 											{field.type !== LicenseFieldType.BOOLEAN && (
@@ -360,35 +299,43 @@ export function LicenseSchemaFieldsEditor({
 												/>
 											)}
 
-											{error && <Text tone="critical">{error}</Text>}
+											{error &&
+												!(
+													field.type === LicenseFieldType.LIMIT &&
+													!field.usageShape
+												) && <Text tone="critical">{error}</Text>}
 										</Box>
 									</Box>
-								</Box>
+								</fieldset>
 							</motion.div>
 						);
 					})}
 				</AnimatePresence>
 			</Box>
 
-			<Spread space="md">
-				<Button
-					icon={Plus}
-					type="button"
-					variant="outline"
-					size="sm"
-					onClick={() => insertAfter(fields.at(-1)?.uiKey ?? null)}
-					disabled={disabled}
-				>
-					Add field
-				</Button>
+			<Inline gap={3} justify="between">
+				<Inline gap={3}>
+					<Button
+						leading={<Plus />}
+						type="button"
+						size="sm"
+						onClick={() => insertAfter(fields.at(-1)?.uiKey ?? null)}
+						disabled={disabled}
+					>
+						Add field
+					</Button>
+					<Text as="span" size="xs" tone="muted" tabular>
+						{`${fields.length} ${fields.length === 1 ? "field" : "fields"}`}
+					</Text>
+				</Inline>
 				<Box
 					as="span"
 					className="flex items-center gap-1.5 text-xs text-fg-muted"
 				>
-					<CornerDownLeft className="size-3" />
+					<CornerDownLeft aria-hidden className="size-3" />
 					Enter in a name adds the next field
 				</Box>
-			</Spread>
+			</Inline>
 		</Stack>
 	);
 }

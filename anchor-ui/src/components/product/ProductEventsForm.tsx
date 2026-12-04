@@ -9,57 +9,41 @@ import {
 	updateProductMutation,
 } from "@/client/@tanstack/react-query.gen";
 import { zProductEventsConfigRequest } from "@/client/zod.gen";
-import { FormValidationError } from "@/components/common/FormValidationError";
+import { fieldErrorMessage } from "@/components/common/FormValidationError";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { cn } from "@/lib/utils";
 import {
 	Alert,
-	AlertDescription,
-	AlertTitle,
-} from "@nanostackorg/design-system/components/alert";
-import { Badge } from "@nanostackorg/design-system/components/badge";
-import { Button } from "@nanostackorg/design-system/components/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@nanostackorg/design-system/components/card";
-import { Checkbox } from "@nanostackorg/design-system/components/checkbox";
-import {
+	Badge,
+	Button,
+	Checkbox,
+	CheckboxGroup,
+	CodeBlock,
+	EmptyState,
 	Field,
-	FieldDescription,
-	FieldGroup,
-	FieldLabel,
-} from "@nanostackorg/design-system/components/field";
+	FormActions,
+	FormSection,
+	Input,
+	SegmentedControl,
+	Skeleton,
+	Stack,
+	Text,
+	useToast,
+} from "@nanostackorg/design-system";
 import {
-	InputGroup,
-	InputGroupAddon,
-	InputGroupInput,
-} from "@nanostackorg/design-system/components/input-group";
-import { Spinner } from "@nanostackorg/design-system/components/spinner";
-import { toast } from "@nanostackorg/design-system/components/toast";
-import { Box } from "@nanostackorg/design-system/layout/box";
+	ArrowCounterClockwiseIcon,
+	BroadcastIcon,
+	BuildingsIcon,
+	CertificateIcon,
+	GlobeIcon,
+	KeyIcon,
+	MagnifyingGlassIcon,
+	PlugIcon,
+	ShieldCheckIcon,
+	StackIcon,
+	UsersIcon,
+} from "@phosphor-icons/react";
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-	Award,
-	Building2,
-	Check,
-	CheckCircle2,
-	Copy,
-	Globe,
-	KeyRound,
-	Layers,
-	Plug,
-	Radio,
-	RotateCcw,
-	Search,
-	ShieldCheck,
-	Users,
-	Webhook,
-} from "lucide-react";
 import * as React from "react";
 import { z } from "zod";
 
@@ -92,26 +76,15 @@ function formValues(
 }
 
 function getGroupIcon(name: string, type: "internal" | "integration") {
-	if (type === "integration") {
-		return <Plug className="size-4 text-accent-text" />;
-	}
+	if (type === "integration") return <PlugIcon />;
 	const normalized = name.toLowerCase();
-	if (normalized.includes("organization")) {
-		return <Building2 className="size-4 text-accent-text" />;
-	}
-	if (normalized.includes("key")) {
-		return <KeyRound className="size-4 text-accent-text" />;
-	}
-	if (normalized.includes("user")) {
-		return <Users className="size-4 text-accent-text" />;
-	}
-	if (normalized.includes("role") || normalized.includes("permission")) {
-		return <ShieldCheck className="size-4 text-accent-text" />;
-	}
-	if (normalized.includes("licens")) {
-		return <Award className="size-4 text-accent-text" />;
-	}
-	return <Layers className="size-4 text-accent-text" />;
+	if (normalized.includes("organization")) return <BuildingsIcon />;
+	if (normalized.includes("key")) return <KeyIcon />;
+	if (normalized.includes("user")) return <UsersIcon />;
+	if (normalized.includes("role") || normalized.includes("permission"))
+		return <ShieldCheckIcon />;
+	if (normalized.includes("licens")) return <CertificateIcon />;
+	return <StackIcon />;
 }
 
 export function ProductEventsForm({
@@ -119,10 +92,10 @@ export function ProductEventsForm({
 	onSaved,
 }: ProductEventsFormProps) {
 	const queryClient = useQueryClient();
+	const toast = useToast();
 	const [revealedSecret, setRevealedSecret] = React.useState<string | null>(
 		null,
 	);
-	const [secretCopied, setSecretCopied] = React.useState(false);
 	const [searchQuery, setSearchQuery] = React.useState("");
 	const [filterType, setFilterType] = React.useState<
 		"all" | "internal" | "integration"
@@ -166,28 +139,25 @@ export function ProductEventsForm({
 			const generatedSecret = updated.config.events?.signing_secret;
 			if (generatedSecret) {
 				setRevealedSecret(generatedSecret);
-				toast.add({
-					type: "success",
+				toast.show({
+					tone: "success",
 					title: "Store the event signing secret now. It is not shown again.",
 				});
 				return;
 			}
 			if (updated.config.events?.endpoint_url) {
-				toast.add({ type: "success", title: "Event endpoint saved." });
+				toast.show({ tone: "success", title: "Event endpoint saved" });
 				return;
 			}
-			toast.add({ type: "success", title: "Event endpoint cleared." });
+			toast.show({ tone: "success", title: "Event endpoint cleared" });
 		},
 		onError: (error) => {
-			const errorMessage = getApiErrorMessage(error);
-			if (errorMessage) {
-				toast.add({ type: "error", title: errorMessage });
-			} else {
-				toast.add({
-					type: "error",
-					title: "Failed to save the event endpoint. Please try again.",
-				});
-			}
+			toast.show({
+				tone: "critical",
+				title: "The event endpoint was not saved",
+				description:
+					getApiErrorMessage(error) ?? "The request did not finish. Try again.",
+			});
 		},
 	});
 
@@ -197,9 +167,9 @@ export function ProductEventsForm({
 			return;
 		}
 		if (endpointUrl && !catalogQuery.data) {
-			toast.add({
-				type: "error",
-				title: "Load the event catalog before saving this endpoint.",
+			toast.show({
+				tone: "critical",
+				title: "Load the event catalog before saving this endpoint",
 			});
 			return;
 		}
@@ -317,14 +287,12 @@ export function ProductEventsForm({
 	const failedCalls = product.config.events?.consecutive_failed_calls ?? 0;
 
 	return (
-		<Box
-			as="form"
+		<form
 			onSubmit={(e) => {
 				e.preventDefault();
 				e.stopPropagation();
-				form.handleSubmit();
+				void form.handleSubmit();
 			}}
-			className="flex w-full flex-col gap-6 font-sans antialiased"
 		>
 			<form.Field name="events">
 				{(eventsField) => {
@@ -332,13 +300,6 @@ export function ProductEventsForm({
 					const isAllSelected =
 						totalCatalogEvents > 0 &&
 						totalCatalogEvents === selectedEvents.length;
-
-					const toggleEvent = (eventType: string) => {
-						const next = selectedEvents.includes(eventType)
-							? selectedEvents.filter((t) => t !== eventType)
-							: [...selectedEvents, eventType];
-						eventsField.handleChange(next);
-					};
 
 					const toggleGroup = (group: EventGroup) => {
 						const groupTypes = group.events.map((e) => e.type);
@@ -349,6 +310,14 @@ export function ProductEventsForm({
 							? selectedEvents.filter((t) => !groupTypes.includes(t))
 							: Array.from(new Set([...selectedEvents, ...groupTypes]));
 						eventsField.handleChange(next);
+					};
+
+					const setGroupSelection = (group: EventGroup, chosen: string[]) => {
+						const groupTypes = group.events.map((e) => e.type);
+						eventsField.handleChange([
+							...selectedEvents.filter((t) => !groupTypes.includes(t)),
+							...chosen,
+						]);
 					};
 
 					const selectAll = () => {
@@ -362,462 +331,270 @@ export function ProductEventsForm({
 					};
 
 					return (
-						<Box className="flex flex-col gap-6">
-							<Card>
-								<CardHeader>
-									<Box className="flex items-center justify-between">
-										<Box className="space-y-1">
-											<CardTitle>
-												<Webhook className="size-4 text-accent-text" />
-												Endpoint Configuration
-											</CardTitle>
-											<CardDescription>
-												Where Anchor delivers signed JSON payloads when product
-												events occur.
-											</CardDescription>
-										</Box>
-										<Badge
-											variant="soft"
-											tone={isEndpointConfigured ? "success" : "neutral"}
+						<Stack gap={0}>
+							<FormSection
+								title="Endpoint configuration"
+								description="Where Anchor delivers signed JSON payloads when product events occur."
+							>
+								<div>
+									<Badge tone={isEndpointConfigured ? "success" : "neutral"}>
+										{isEndpointConfigured ? "Configured" : "Unset"}
+									</Badge>
+								</div>
+								{hadEvents && deliveryStatus ? (
+									<Alert
+										tone={deliveryStatus === "failed" ? "critical" : "neutral"}
+										title="Delivery status"
+										live={deliveryStatus === "failed" ? "assertive" : "polite"}
+									>
+										{deliveryStatus === "failed"
+											? `Last call failed · ${failedCalls} consecutive failed ${failedCalls === 1 ? "call" : "calls"}. Anchor attempts each event up to six times.`
+											: deliveryStatus === "succeeded"
+												? "Last call succeeded."
+												: "No delivery attempts yet."}
+									</Alert>
+								) : null}
+								{revealedSecret ? (
+									<Stack gap={3}>
+										<Alert tone="warning" title="New Signing Secret Minted">
+											Store this secret in your webhook handler. It validates
+											payload signatures in the webhook-signature header. For
+											security, it cannot be revealed again.
+										</Alert>
+										<CodeBlock code={revealedSecret} title="Signing secret" />
+									</Stack>
+								) : null}
+
+								<form.Field name="eventsEndpointUrl">
+									{(urlField) => (
+										<Field
+											label="Event endpoint URL"
+											disabled={updateMutation.isPending}
+											description={`Anchor POSTs signed catalog events here. Leave empty to clear the endpoint. Production requires HTTPS. Anchor mints the signing secret on first save.${
+												product.config.events?.signing_secret_obfuscated
+													? ` Stored secret: ${product.config.events.signing_secret_obfuscated}.`
+													: ""
+											}`}
+											error={fieldErrorMessage(urlField)}
 										>
-											{isEndpointConfigured ? "Configured" : "Unset"}
-										</Badge>
-									</Box>
-								</CardHeader>
-								<CardContent>
-									<Box className="flex flex-col gap-4">
-										{hadEvents && deliveryStatus ? (
-											<Alert
-												tone={
-													deliveryStatus === "failed" ? "critical" : "neutral"
-												}
-												role={deliveryStatus === "failed" ? "alert" : "status"}
-											>
-												<AlertTitle>Delivery status</AlertTitle>
-												<AlertDescription>
-													{deliveryStatus === "failed"
-														? `Last call failed · ${failedCalls} consecutive failed ${failedCalls === 1 ? "call" : "calls"}. Anchor attempts each event up to six times.`
-														: deliveryStatus === "succeeded"
-															? "Last call succeeded."
-															: "No delivery attempts yet."}
-												</AlertDescription>
-											</Alert>
-										) : null}
-										{revealedSecret ? (
-											<Alert tone="warning">
-												<KeyRound className="size-4" />
-												<AlertTitle>New Signing Secret Minted</AlertTitle>
-												<AlertDescription>
-													<p>
-														Store this secret in your webhook handler. It
-														validates payload signatures in the{" "}
-														<code className="font-mono font-semibold">
-															webhook-signature
-														</code>{" "}
-														header. For security, it cannot be revealed again.
-													</p>
-													<Box className="flex items-center gap-2 rounded-xl border border-border bg-surface p-2.5 shadow-2xs">
-														<code className="flex-1 truncate font-mono text-xs text-fg">
-															{revealedSecret}
-														</code>
-														<Button
-															type="button"
-															variant="outline"
-															size="sm"
-															onClick={() => {
-																void navigator.clipboard.writeText(
-																	revealedSecret,
-																);
-																setSecretCopied(true);
-																window.setTimeout(
-																	() => setSecretCopied(false),
-																	1500,
-																);
-															}}
-														>
-															{secretCopied ? (
-																<>
-																	<Check className="mr-1 size-3 text-success-text" />{" "}
-																	Copied
-																</>
-															) : (
-																<>
-																	<Copy className="mr-1 size-3" /> Copy Secret
-																</>
-															)}
-														</Button>
-													</Box>
-												</AlertDescription>
-											</Alert>
-										) : null}
+											<Input
+												mono
+												leading={<GlobeIcon />}
+												name={urlField.name}
+												placeholder="https://api.yourdomain.com/webhooks/anchor"
+												value={urlField.state.value}
+												onValueChange={(value) => urlField.handleChange(value)}
+												onBlur={urlField.handleBlur}
+											/>
+										</Field>
+									)}
+								</form.Field>
+							</FormSection>
 
-										<FieldGroup>
-											<form.Field name="eventsEndpointUrl">
-												{(urlField) => (
-													<Field
-														data-disabled={updateMutation.isPending}
-														data-invalid={urlField.state.meta.errors.length > 0}
-													>
-														<FieldLabel htmlFor="events-endpoint-url">
-															Event endpoint URL
-														</FieldLabel>
-														<InputGroup>
-															<InputGroupAddon>
-																<Globe aria-hidden />
-															</InputGroupAddon>
-															<InputGroupInput
-																font="mono"
-																id="events-endpoint-url"
-																placeholder="https://api.yourdomain.com/webhooks/anchor"
-																value={urlField.state.value}
-																onChange={(e) =>
-																	urlField.handleChange(e.target.value)
-																}
-																onBlur={urlField.handleBlur}
-																disabled={updateMutation.isPending}
-																aria-invalid={
-																	urlField.state.meta.errors.length > 0
-																}
-															/>
-														</InputGroup>
-														<FieldDescription>
-															Anchor POSTs signed catalog events here. Leave
-															empty to clear the endpoint. Production requires
-															HTTPS. Anchor mints the signing secret on first
-															save.
-															{product.config.events?.signing_secret_obfuscated
-																? ` Stored secret: ${product.config.events.signing_secret_obfuscated}.`
-																: ""}
-														</FieldDescription>
-														<FormValidationError field={urlField} />
-													</Field>
-												)}
-											</form.Field>
-										</FieldGroup>
-									</Box>
-								</CardContent>
-							</Card>
-							<Card>
-								<CardHeader>
-									<Box className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-										<Box className="space-y-1">
-											<CardTitle>
-												<Layers className="size-4 text-accent-text" />
-												Event Subscriptions
-											</CardTitle>
-											<CardDescription>
-												Select the internal and integration events Anchor
-												delivers to your endpoint.
-											</CardDescription>
-										</Box>
-										<Box className="flex items-center gap-2">
-											<Badge tone="neutral" variant="soft">
-												{selectedEvents.length} selected
-											</Badge>
+							<FormSection
+								title="Event subscriptions"
+								description="Select the internal and integration events Anchor delivers to your endpoint."
+							>
+								<div className="flex items-center justify-between gap-2">
+									<Badge>{selectedEvents.length} selected</Badge>
+									<Button
+										size="sm"
+										onClick={isAllSelected ? deselectAll : selectAll}
+										disabled={totalCatalogEvents === 0}
+									>
+										{isAllSelected ? "Deselect all" : "Select all"}
+									</Button>
+								</div>
+								<Input
+									aria-label="Filter events"
+									leading={<MagnifyingGlassIcon />}
+									placeholder="Filter events by name, code, or description..."
+									value={searchQuery}
+									onValueChange={setSearchQuery}
+								/>
+								<SegmentedControl
+									label="Event type"
+									value={filterType}
+									onValueChange={(next) =>
+										setFilterType(next as "all" | "internal" | "integration")
+									}
+									items={[
+										{ value: "all", label: `All (${totalCatalogEvents})` },
+										{
+											value: "internal",
+											label: `Internal (${internalEventsCount})`,
+										},
+										{
+											value: "integration",
+											label: `Integrations (${integrationEventsCount})`,
+										},
+									]}
+								/>
+
+								{catalogQuery.isLoading ? (
+									<div aria-busy="true">
+										<Skeleton shape="rect" height="xl" />
+									</div>
+								) : catalogQuery.isError && !catalogQuery.data ? (
+									<Alert
+										tone="critical"
+										title="Event catalog unavailable"
+										action={
 											<Button
-												type="button"
-												variant="outline"
 												size="sm"
-												onClick={isAllSelected ? deselectAll : selectAll}
-												disabled={totalCatalogEvents === 0}
+												onClick={() => void catalogQuery.refetch()}
 											>
-												{isAllSelected ? "Deselect all" : "Select all"}
+												Retry
 											</Button>
-										</Box>
-									</Box>
-								</CardHeader>
-								<CardContent>
-									<Box className="flex flex-col gap-4">
-										<Box className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-											<Box className="max-w-sm flex-1">
-												<InputGroup>
-													<InputGroupAddon>
-														<Search aria-hidden />
-													</InputGroupAddon>
-													<InputGroupInput
-														aria-label="Filter events"
-														placeholder="Filter events by name, code, or description..."
-														value={searchQuery}
-														onChange={(e) => setSearchQuery(e.target.value)}
-													/>
-												</InputGroup>
-											</Box>
-											<Box className="inline-flex rounded-xl bg-subtle p-1">
-												<button
-													type="button"
-													onClick={() => setFilterType("all")}
-													className={cn(
-														"rounded-lg px-3 py-1 text-xs font-medium transition-all active:scale-[0.98]",
-														filterType === "all"
-															? "bg-surface text-fg shadow-xs font-semibold"
-															: "text-fg-muted hover:text-fg",
-													)}
-												>
-													All ({totalCatalogEvents})
-												</button>
-												<button
-													type="button"
-													onClick={() => setFilterType("internal")}
-													className={cn(
-														"rounded-lg px-3 py-1 text-xs font-medium transition-all active:scale-[0.98]",
-														filterType === "internal"
-															? "bg-surface text-fg shadow-xs font-semibold"
-															: "text-fg-muted hover:text-fg",
-													)}
-												>
-													Internal ({internalEventsCount})
-												</button>
-												<button
-													type="button"
-													onClick={() => setFilterType("integration")}
-													className={cn(
-														"rounded-lg px-3 py-1 text-xs font-medium transition-all active:scale-[0.98]",
-														filterType === "integration"
-															? "bg-surface text-fg shadow-xs font-semibold"
-															: "text-fg-muted hover:text-fg",
-													)}
-												>
-													Integrations ({integrationEventsCount})
-												</button>
-											</Box>
-										</Box>
+										}
+									>
+										Load the catalog before saving an endpoint.
+									</Alert>
+								) : filteredGroups.length === 0 ? (
+									<EmptyState
+										size="sm"
+										icon={<BroadcastIcon />}
+										title="No events found"
+										description={`No catalog events match "${searchQuery}".`}
+									/>
+								) : (
+									<Stack gap={6}>
+										{filteredGroups.map((group) => {
+											const groupTypes = group.events.map((e) => e.type);
+											const selectedInGroup = groupTypes.filter((t) =>
+												selectedEvents.includes(t),
+											);
+											const allGroupSelected =
+												selectedInGroup.length === groupTypes.length &&
+												groupTypes.length > 0;
 
-										{catalogQuery.isLoading ? (
-											<Box className="flex items-center justify-center py-12">
-												<Spinner />
-												<Box
-													as="span"
-													className="ml-2 text-sm text-fg-muted"
-												>
-													Loading event catalog...
-												</Box>
-											</Box>
-										) : catalogQuery.isError && !catalogQuery.data ? (
-											<Alert tone="critical">
-												<AlertTitle>Event catalog unavailable</AlertTitle>
-												<AlertDescription>
-													<p>Load the catalog before saving an endpoint.</p>
-													<Button
-														type="button"
-														variant="outline"
-														onClick={() => void catalogQuery.refetch()}
+											return (
+												<div key={`${group.type}:${group.name}`}>
+													<div className="flex items-center justify-between border-b border-border-subtle py-2">
+														<div className="flex items-center gap-2 text-accent-text">
+															{getGroupIcon(group.name, group.type)}
+															<Text as="span" tone="default">
+																{group.name}
+															</Text>
+														</div>
+														<div className="flex items-center gap-3">
+															<Text as="span" mono size="xs" tone="muted">
+																{selectedInGroup.length}/{group.events.length}
+															</Text>
+															<Button
+																variant="ghost"
+																size="sm"
+																onClick={() => toggleGroup(group)}
+															>
+																{allGroupSelected ? "Deselect" : "Select all"}
+															</Button>
+														</div>
+													</div>
+													<CheckboxGroup
+														aria-label={group.name}
+														value={selectedInGroup}
+														onValueChange={(chosen) =>
+															setGroupSelection(group, chosen)
+														}
 													>
-														Retry
-													</Button>
-												</AlertDescription>
-											</Alert>
-										) : filteredGroups.length === 0 ? (
-											<Box className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/60 py-12 text-center text-sm text-fg-muted">
-												<Radio className="mb-2.5 size-7 text-fg-muted" />
-												<Box
-													as="p"
-													className="font-semibold tracking-tight text-fg"
-												>
-													No events found
-												</Box>
-												<Box as="p" className="text-xs text-fg-muted">
-													No catalog events match "{searchQuery}".
-												</Box>
-											</Box>
-										) : (
-											<Box className="space-y-6">
-												{filteredGroups.map((group) => {
-													const groupTypes = group.events.map((e) => e.type);
-													const selectedInGroup = groupTypes.filter((t) =>
-														selectedEvents.includes(t),
-													);
-													const allGroupSelected =
-														selectedInGroup.length === groupTypes.length &&
-														groupTypes.length > 0;
-
-													return (
-														<Box
-															key={`${group.type}:${group.name}`}
-															className="overflow-hidden"
-														>
-															<Box className="flex items-center justify-between border-b px-1 py-2">
-																<Box className="flex items-center gap-2">
-																	{getGroupIcon(group.name, group.type)}
-																	<Box
-																		as="span"
-																		className="text-sm font-semibold tracking-tight text-fg"
-																	>
-																		{group.name}
-																	</Box>
-																</Box>
-																<Box className="flex items-center gap-3">
-																	<Box
-																		as="span"
-																		className="font-mono text-xs text-fg-muted"
-																	>
-																		{selectedInGroup.length}/
-																		{group.events.length}
-																	</Box>
-																	<Button
-																		type="button"
-																		variant="ghost"
-																		size="sm"
-																		onClick={() => toggleGroup(group)}
-																	>
-																		{allGroupSelected
-																			? "Deselect"
-																			: "Select all"}
-																	</Button>
-																</Box>
-															</Box>
-															<Box className="divide-y">
-																{group.events.map((event) => {
-																	const isSelected = selectedEvents.includes(
-																		event.type,
-																	);
-																	return (
-																		<label
-																			key={event.type}
-																			htmlFor={`event-checkbox-${event.type}`}
-																			className={cn(
-																				"flex cursor-pointer items-start gap-3.5 p-3.5 transition-all active:scale-[0.998] hover:bg-subtle",
-																				isSelected && "bg-primary/[0.02]",
-																			)}
-																		>
-																			<Checkbox
-																				id={`event-checkbox-${event.type}`}
-																				checked={isSelected}
-																				onCheckedChange={() =>
-																					toggleEvent(event.type)
-																				}
-																			/>
-																			<Box className="min-w-0 flex-1">
-																				<Box className="flex flex-wrap items-center gap-2">
-																					<Box
-																						as="span"
-																						className="text-sm font-medium tracking-tight text-fg"
-																					>
-																						{event.name}
-																					</Box>
-																					<code className="rounded-md bg-subtle px-1.5 py-0.5 font-mono text-xs text-fg-muted">
-																						{event.type}
-																					</code>
-																				</Box>
-																				<Box
-																					as="p"
-																					className="mt-1 text-xs leading-normal text-fg-muted"
+														<div className="divide-y divide-border-subtle">
+															{group.events.map((event) => (
+																<div key={event.type} className="py-2">
+																	<Checkbox
+																		value={event.type}
+																		label={
+																			<>
+																				{event.name}{" "}
+																				<Text
+																					as="span"
+																					mono
+																					size="xs"
+																					tone="muted"
 																				>
-																					{event.description}
-																				</Box>
-																			</Box>
-																		</label>
-																	);
-																})}
-															</Box>
-														</Box>
-													);
-												})}
-											</Box>
-										)}
-									</Box>
-								</CardContent>
-							</Card>
-							<Box className="sticky bottom-4 z-20">
-								<Card size="sm">
-									<CardContent>
-										<Box className="flex items-center justify-between">
-											<Box className="text-xs">
-												<form.Subscribe selector={(state) => [state.isDirty]}>
-													{([isDirty]) =>
-														isDirty ? (
-															<Box
-																as="span"
-																className="inline-flex items-center gap-2 font-medium text-warning-text"
-															>
-																<Box
-																	as="span"
-																	className="size-2 animate-pulse rounded-full bg-warning-solid"
-																/>
-																Unsaved changes
-															</Box>
-														) : (
-															<Box
-																as="span"
-																className="inline-flex items-center gap-2 text-fg-muted"
-															>
-																<CheckCircle2 className="size-3.5 text-success-text" />
-																Endpoint and subscriptions saved
-															</Box>
-														)
-													}
-												</form.Subscribe>
-											</Box>
-											<Box className="flex items-center gap-2.5">
-												<form.Subscribe selector={(state) => [state.isDirty]}>
-													{([isDirty]) => (
-														<Button
-															type="button"
-															variant="outline"
-															size="sm"
-															disabled={!isDirty || updateMutation.isPending}
-															onClick={handleReset}
-														>
-															<RotateCcw className="mr-1.5 size-3.5" />
-															Discard
-														</Button>
-													)}
-												</form.Subscribe>
-												<form.Subscribe
-													selector={(state) =>
-														[
-															state.canSubmit,
-															state.isSubmitting,
-															state.isDirty,
-															state.isValidating,
-															state.isValid,
-															state.values.eventsEndpointUrl,
-														] as const
-													}
-												>
-													{([
-														canSubmit,
-														isSubmitting,
-														isDirty,
-														isValidating,
-														isValid,
-														endpointUrl,
-													]) => (
-														<Button
-															variant="solid"
-															tone="brand"
-															type="submit"
-															size="sm"
-															disabled={
-																!canSubmit ||
-																isSubmitting ||
-																!isValid ||
-																isValidating ||
-																!isDirty ||
-																(Boolean(endpointUrl.trim()) &&
-																	!catalogQuery.data) ||
-																updateMutation.isPending
-															}
-														>
-															{updateMutation.isPending || isSubmitting ? (
-																<>
-																	<Spinner data-icon="inline-start" />
-																	Saving...
-																</>
-															) : (
-																"Save endpoint"
-															)}
-														</Button>
-													)}
-												</form.Subscribe>
-											</Box>
-										</Box>
-									</CardContent>
-								</Card>
-							</Box>
-						</Box>
+																					{event.type}
+																				</Text>
+																			</>
+																		}
+																		description={event.description}
+																	/>
+																</div>
+															))}
+														</div>
+													</CheckboxGroup>
+												</div>
+											);
+										})}
+									</Stack>
+								)}
+							</FormSection>
+
+							<FormActions>
+								<form.Subscribe selector={(state) => [state.isDirty]}>
+									{([isDirty]) => (
+										<>
+											<Text
+												as="span"
+												size="sm"
+												tone={isDirty ? "warning" : "muted"}
+											>
+												{isDirty
+													? "Unsaved changes"
+													: "Endpoint and subscriptions saved"}
+											</Text>
+											<Button
+												leading={<ArrowCounterClockwiseIcon />}
+												disabled={!isDirty || updateMutation.isPending}
+												onClick={handleReset}
+											>
+												Discard
+											</Button>
+										</>
+									)}
+								</form.Subscribe>
+								<form.Subscribe
+									selector={(state) =>
+										[
+											state.canSubmit,
+											state.isSubmitting,
+											state.isDirty,
+											state.isValidating,
+											state.isValid,
+											state.values.eventsEndpointUrl,
+										] as const
+									}
+								>
+									{([
+										canSubmit,
+										isSubmitting,
+										isDirty,
+										isValidating,
+										isValid,
+										endpointUrl,
+									]) => (
+										<Button
+											variant="solid"
+											tone="accent"
+											type="submit"
+											loading={updateMutation.isPending || isSubmitting}
+											disabled={
+												!canSubmit ||
+												isSubmitting ||
+												!isValid ||
+												isValidating ||
+												!isDirty ||
+												(Boolean(endpointUrl.trim()) && !catalogQuery.data) ||
+												updateMutation.isPending
+											}
+										>
+											Save endpoint
+										</Button>
+									)}
+								</form.Subscribe>
+							</FormActions>
+						</Stack>
 					);
 				}}
 			</form.Field>
-		</Box>
+		</form>
 	);
 }

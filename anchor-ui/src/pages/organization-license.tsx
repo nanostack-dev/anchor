@@ -1,13 +1,7 @@
 import { Page } from "@/components/common/Page";
 import { OrganizationLicenseDatatable } from "@/components/license/OrganizationLicenseDatatable";
 import { useProduct } from "@/context/product/ProductContext";
-import {
-	Empty,
-	EmptyDescription,
-	EmptyHeader,
-	EmptyMedia,
-	EmptyTitle,
-} from "@nanostackorg/design-system/components/empty";
+import { EmptyState } from "@nanostackorg/design-system";
 import { BuildingsIcon as Building2 } from "@phosphor-icons/react";
 
 export default function OrganizationLicensePage() {
@@ -16,15 +10,11 @@ export default function OrganizationLicensePage() {
 	if (!currentProduct) {
 		return (
 			<Page>
-				<Empty>
-					<EmptyHeader>
-						<EmptyMedia icon={Building2} />
-						<EmptyTitle>No product selected</EmptyTitle>
-						<EmptyDescription>
-							Pick a product to see which tier each of its organizations is on.
-						</EmptyDescription>
-					</EmptyHeader>
-				</Empty>
+				<EmptyState
+					icon={<Building2 />}
+					title="No product selected"
+					description="Pick a product to see which tier each of its organizations is on."
+				/>
 			</Page>
 		);
 	}

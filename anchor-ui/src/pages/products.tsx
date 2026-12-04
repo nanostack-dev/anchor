@@ -5,7 +5,7 @@ export default function ProductsPage() {
 	return (
 		<Page
 			title="Products"
-			description="Manage and review products. Search, filter, and take actions."
+			description="Every Product on this platform. Create one, open it to configure it, or delete it."
 			variant="full"
 		>
 			<ProductDatatable />

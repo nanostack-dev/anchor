@@ -2,7 +2,7 @@ import { Page } from "@/components/common/Page";
 import { ProductResourcePermissionDatatable } from "@/components/product/permissions/ProductResourcePermissionDatatable";
 import { useProduct } from "@/hooks/useProduct";
 import { ROUTE_PATHS } from "@/routes/routePaths";
-import { Inline, Text } from "@nanostackorg/design-system";
+import { EmptyState } from "@nanostackorg/design-system";
 import { useNavigate } from "@tanstack/react-router";
 
 interface ProductResourcePermissionsPageProps {
@@ -18,11 +18,10 @@ export default function ProductResourcePermissionsPage({
 	if (!currentProduct) {
 		return (
 			<Page>
-				<Inline space="xs" align="center">
-					<Text tone="muted">
-						Please select a product to manage permissions.
-					</Text>
-				</Inline>
+				<EmptyState
+					title="Select a product"
+					description="Please select a product to manage permissions."
+				/>
 			</Page>
 		);
 	}

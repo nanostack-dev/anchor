@@ -16,21 +16,29 @@ export async function login(
 }
 
 export async function revealAccountButton(page: Page, email: string) {
-	const account = page.getByRole("button").filter({ hasText: email });
-	if (!(await account.isVisible()))
-		await page
-			.getByRole("button", { name: "Toggle Sidebar", exact: true })
-			.click();
+	const account = page.getByRole("button", {
+		name: "Open account menu",
+		exact: true,
+	});
 	await expect(account).toBeVisible();
+	await account.click();
+	await expect(page.getByRole("menu")).toContainText(email);
+	await page.keyboard.press("Escape");
 	return account;
 }
 
 export async function selectProduct(page: Page, product: ProductResponse) {
 	await page.goto("/products");
-	await page.getByRole("button", { name: /Working on:/ }).click();
-	await page.getByRole("menuitem").filter({ hasText: product.name }).click();
-	await expect(page.getByRole("button", { name: /Working on:/ })).toContainText(
-		product.name,
+	const switcher = page.getByRole("button", {
+		name: /^Switch product, current:/,
+	});
+	await switcher.click();
+	await page
+		.getByRole("menuitemradio")
+		.filter({ hasText: product.name })
+		.click();
+	await expect(switcher).toHaveAccessibleName(
+		`Switch product, current: Platform, ${product.name}`,
 	);
 }
 

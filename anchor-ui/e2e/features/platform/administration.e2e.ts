@@ -129,11 +129,15 @@ test(
 			await expect(
 				page.getByRole("row").filter({ hasText: prefix }),
 			).toHaveCount(10);
-			await page.getByRole("button", { name: "Next", exact: true }).click();
+			await page
+				.getByRole("button", { name: "Next page", exact: true })
+				.click();
 			await expect(
 				page.getByRole("row").filter({ hasText: prefix }),
 			).toHaveCount(2);
-			await page.getByRole("button", { name: "Previous", exact: true }).click();
+			await page
+				.getByRole("button", { name: "Previous page", exact: true })
+				.click();
 			await expect(
 				page.getByRole("row").filter({ hasText: prefix }),
 			).toHaveCount(10);
@@ -227,11 +231,15 @@ test(
 			await expect(
 				page.getByRole("row").filter({ hasText: prefix }),
 			).toHaveCount(10);
-			await page.getByRole("button", { name: "Next", exact: true }).click();
+			await page
+				.getByRole("button", { name: "Next page", exact: true })
+				.click();
 			await expect(
 				page.getByRole("row").filter({ hasText: prefix }),
 			).toHaveCount(2);
-			await page.getByRole("button", { name: "Previous", exact: true }).click();
+			await page
+				.getByRole("button", { name: "Previous page", exact: true })
+				.click();
 			await expect(
 				page.getByRole("row").filter({ hasText: prefix }),
 			).toHaveCount(10);
@@ -248,7 +256,7 @@ test(
 				.getByRole("button", { name: "Delete Platform User", exact: true })
 				.click();
 			await page
-				.getByRole("dialog")
+				.getByRole("alertdialog")
 				.getByRole("button", { name: "Delete Platform User", exact: true })
 				.click();
 			await expect(

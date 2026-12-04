@@ -1,12 +1,7 @@
 import { Page } from "@/components/common/Page";
 import { ResourceTypesEditor } from "@/components/product/resource-types/ResourceTypesEditor";
 import { useProduct } from "@/hooks/useProduct";
-import {
-	Empty,
-	EmptyDescription,
-	EmptyHeader,
-	EmptyTitle,
-} from "@nanostackorg/design-system/components/empty";
+import { EmptyState } from "@nanostackorg/design-system";
 
 export default function ProductResourceTypesPage() {
 	const { currentProduct } = useProduct();
@@ -25,14 +20,10 @@ export default function ProductResourceTypesPage() {
 					productId={currentProduct.id}
 				/>
 			) : (
-				<Empty>
-					<EmptyHeader>
-						<EmptyTitle>Select a product</EmptyTitle>
-						<EmptyDescription>
-							Please select a product to manage its resource types.
-						</EmptyDescription>
-					</EmptyHeader>
-				</Empty>
+				<EmptyState
+					title="Select a product"
+					description="Please select a product to manage its resource types."
+				/>
 			)}
 		</Page>
 	);

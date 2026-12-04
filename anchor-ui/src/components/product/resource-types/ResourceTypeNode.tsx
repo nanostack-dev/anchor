@@ -1,5 +1,5 @@
+import { LockIcon, PlusIcon, RepeatIcon } from "@phosphor-icons/react";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
-import { LockIcon, PlusIcon, RepeatIcon } from "lucide-react";
 import {
 	type KeyboardEvent,
 	createContext,
@@ -9,11 +9,7 @@ import {
 	useState,
 } from "react";
 
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from "@nanostackorg/design-system/components/tooltip";
+import { Tooltip } from "@nanostackorg/design-system";
 import type { Direction } from "./resource-type-layout";
 import { NODE_HEIGHT, NODE_WIDTH } from "./resource-type-layout";
 import type { TreeType } from "./resource-type-tree";
@@ -183,19 +179,14 @@ export function ResourceTypeNode({ data }: NodeProps<ResourceTypeFlowNode>) {
 			>
 				<div className="flex min-w-0 items-center gap-1.5">
 					{type.builtIn && (
-						<Tooltip>
-							<TooltipTrigger
-								render={
-									<span
-										role="img"
-										aria-label="Built in"
-										className="nodrag nopan inline-flex shrink-0 text-fg-muted"
-									/>
-								}
+						<Tooltip content="Built in">
+							<span
+								role="img"
+								aria-label="Built in"
+								className="nodrag nopan inline-flex shrink-0 text-fg-muted"
 							>
 								<LockIcon aria-hidden className="size-3.5" />
-							</TooltipTrigger>
-							<TooltipContent>Built in</TooltipContent>
+							</span>
 						</Tooltip>
 					)}
 					{naming ? (

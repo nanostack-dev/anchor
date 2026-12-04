@@ -1,24 +1,13 @@
 import { getApiErrorMessage } from "@/lib/api-error";
 import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "@nanostackorg/design-system/components/alert-dialog";
-import { Button } from "@nanostackorg/design-system/components/button";
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuTrigger,
-} from "@nanostackorg/design-system/components/dropdown-menu";
-import { ScrollArea } from "@nanostackorg/design-system/components/scroll-area";
-import { Spinner } from "@nanostackorg/design-system/components/spinner";
-import { ChevronDown } from "lucide-react";
+	Button,
+	ConfirmDialog,
+	Menu,
+	MenuItem,
+	ScrollArea,
+	Spinner,
+} from "@nanostackorg/design-system";
+import { CaretDownIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 
 export type DataTableBulkAction<TData> = {
@@ -125,42 +114,40 @@ export function BulkActions<TData>({
 				<span className="text-sm text-fg-muted">
 					{selectedRows.length} selected on this page
 				</span>
-				<DropdownMenu>
-					<DropdownMenuTrigger
-						render={
-							<Button
-								variant="outline"
-								size="sm"
-								disabled={disabled || selectedRows.length === 0}
-							/>
-						}
-					>
-						Bulk actions <ChevronDown />
-					</DropdownMenuTrigger>
-					<DropdownMenuContent align="start">
-						{actions.map((action) => (
-							<DropdownMenuItem
-								key={action.id}
-								tone={action.destructive ? "critical" : "neutral"}
-								disabled={selectedRows.some(
-									(row) => !(action.isEligible?.(row) ?? true),
-								)}
-								onClick={() => {
-									setResult(null);
-									const request = {
-										action,
-										rows: [...selectedRows],
-										selectionScope,
-									};
-									setPending(request);
-									setShown(request);
-								}}
-							>
-								{action.label}
-							</DropdownMenuItem>
-						))}
-					</DropdownMenuContent>
-				</DropdownMenu>
+				<Menu
+					trigger={
+						<Button
+							variant="outline"
+							size="sm"
+							disabled={disabled || selectedRows.length === 0}
+							trailing={<CaretDownIcon />}
+						>
+							Bulk actions
+						</Button>
+					}
+				>
+					{actions.map((action) => (
+						<MenuItem
+							key={action.id}
+							tone={action.destructive ? "critical" : "neutral"}
+							disabled={selectedRows.some(
+								(row) => !(action.isEligible?.(row) ?? true),
+							)}
+							onClick={() => {
+								setResult(null);
+								const request = {
+									action,
+									rows: [...selectedRows],
+									selectionScope,
+								};
+								setPending(request);
+								setShown(request);
+							}}
+						>
+							{action.label}
+						</MenuItem>
+					))}
+				</Menu>
 			</div>
 			{result && (
 				<output className="block text-sm" aria-live="polite">
@@ -172,7 +159,7 @@ export function BulkActions<TData>({
 							<p className="text-critical-text">
 								Failed rows remain selected for retry.
 							</p>
-							<ScrollArea maxHeight="md">
+							<ScrollArea label="Failed rows" maxHeight="md">
 								<ul className="text-critical-text">
 									{result.failures.map((failure) => (
 										<li key={failure.id}>
@@ -188,51 +175,33 @@ export function BulkActions<TData>({
 					)}
 				</output>
 			)}
-			<AlertDialog
+			<ConfirmDialog
 				open={pending !== null}
 				onOpenChange={(open) => {
 					if (!open && !running.current) setPending(null);
 				}}
+				tone={shown?.action.destructive ? "critical" : "accent"}
+				title={`${shown?.action.label} (${shown?.rows.length})?`}
+				description={shown?.action.description}
+				confirmLabel={shown?.action.label ?? "Confirm"}
+				onConfirm={execute}
 			>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>
-							{shown?.action.label} ({shown?.rows.length})?
-						</AlertDialogTitle>
-						<AlertDialogDescription>
-							{shown?.action.description}
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<ScrollArea maxHeight="md">
-						<ul className="text-sm">
-							{shown?.rows.map((row) => (
-								<li key={getRowId(row)}>{getRowLabel(row)}</li>
-							))}
-						</ul>
-					</ScrollArea>
-					{progress !== null && (
-						<output
-							className="flex items-center gap-2 text-sm"
-							aria-live="polite"
-						>
-							<Spinner /> Processed {progress} of {shown?.rows.length}
-						</output>
-					)}
-					<AlertDialogFooter>
-						<AlertDialogCancel disabled={progress !== null}>
-							Cancel
-						</AlertDialogCancel>
-						<AlertDialogAction
-							tone={shown?.action.destructive ? "critical" : "brand"}
-							variant="solid"
-							disabled={progress !== null || disabled}
-							onClick={() => void execute()}
-						>
-							{progress !== null ? "Working…" : shown?.action.label}
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+				<ScrollArea label="Selected rows" maxHeight="md">
+					<ul className="text-sm">
+						{shown?.rows.map((row) => (
+							<li key={getRowId(row)}>{getRowLabel(row)}</li>
+						))}
+					</ul>
+				</ScrollArea>
+				{progress !== null && (
+					<output
+						className="flex items-center gap-2 text-sm"
+						aria-live="polite"
+					>
+						<Spinner /> Processed {progress} of {shown?.rows.length}
+					</output>
+				)}
+			</ConfirmDialog>
 		</>
 	);
 }

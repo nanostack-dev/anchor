@@ -9,8 +9,7 @@ import { searchEmailSendsOptions } from "@/client/@tanstack/react-query.gen";
 import { StatusBadge, type StatusTone } from "@/components/common/StatusBadge";
 import { AnchorDataTable } from "@/components/common/datatable/AnchorDataTable";
 import { useProduct } from "@/context/product/ProductContext";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Box } from "@nanostackorg/design-system/layout/box";
+import { EmptyState, Text } from "@nanostackorg/design-system";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
@@ -82,12 +81,11 @@ export function EmailSendsDatatable() {
 			columnHelper.accessor("subject", {
 				header: () => <span>Subject</span>,
 				cell: (info) => (
-					<Box
-						as="span"
-						className="text-sm text-fg-muted max-w-[200px] truncate block"
-					>
-						{info.getValue()}
-					</Box>
+					<div className="max-w-[200px]">
+						<Text as="span" tone="muted" truncate title={info.getValue()}>
+							{info.getValue()}
+						</Text>
+					</div>
 				),
 				enableSorting: false,
 			}),
@@ -134,11 +132,7 @@ export function EmailSendsDatatable() {
 	);
 
 	if (!currentProduct) {
-		return (
-			<Box className="flex items-center justify-center p-8">
-				<Text tone="muted">Select a product to view email sends</Text>
-			</Box>
-		);
+		return <EmptyState title="Select a product to view email sends" />;
 	}
 
 	return (

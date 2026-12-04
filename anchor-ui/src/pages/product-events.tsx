@@ -2,12 +2,8 @@ import { getProductOptions } from "@/client/@tanstack/react-query.gen";
 import { Page } from "@/components/common/Page";
 import { ProductEventsForm } from "@/components/product/ProductEventsForm";
 import { useProduct } from "@/hooks/useProduct";
-import {
-	Empty,
-	EmptyDescription,
-	EmptyHeader,
-	EmptyTitle,
-} from "@nanostackorg/design-system/components/empty";
+import { EmptyState } from "@nanostackorg/design-system";
+import { WebhooksLogoIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 
 export default function ProductEventsPage() {
@@ -33,14 +29,11 @@ export default function ProductEventsPage() {
 					onSaved={refreshProducts}
 				/>
 			) : (
-				<Empty>
-					<EmptyHeader>
-						<EmptyTitle>No product selected</EmptyTitle>
-						<EmptyDescription>
-							Pick a product from the top bar to configure its event endpoint.
-						</EmptyDescription>
-					</EmptyHeader>
-				</Empty>
+				<EmptyState
+					icon={<WebhooksLogoIcon />}
+					title="No product selected"
+					description="Pick a product from the top bar to configure its event endpoint."
+				/>
 			)}
 		</Page>
 	);

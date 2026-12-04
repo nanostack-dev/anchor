@@ -577,7 +577,7 @@ test("email lists paginate templates and delivered send records", async ({
 		await expect(page.getByRole("row", { name: new RegExp(last) })).toHaveCount(
 			0,
 		);
-		await page.getByRole("button", { name: "Next", exact: true }).click();
+		await page.getByRole("button", { name: "Next page", exact: true }).click();
 		await expect(
 			page.getByRole("row", { name: new RegExp(last) }),
 		).toBeVisible();
@@ -585,15 +585,17 @@ test("email lists paginate templates and delivered send records", async ({
 			page.getByRole("row", { name: new RegExp(first) }),
 		).toHaveCount(0);
 		await expect(
-			page.getByRole("button", { name: "Next", exact: true }),
+			page.getByRole("button", { name: "Next page", exact: true }),
 		).toBeDisabled();
 		await captureReviewCheckpoint(page, testInfo, `${route}-second-page`);
-		await page.getByRole("button", { name: "Previous", exact: true }).click();
+		await page
+			.getByRole("button", { name: "Previous page", exact: true })
+			.click();
 		await expect(
 			page.getByRole("row", { name: new RegExp(first) }),
 		).toBeVisible();
 		await expect(
-			page.getByRole("button", { name: "Previous", exact: true }),
+			page.getByRole("button", { name: "Previous page", exact: true }),
 		).toBeDisabled();
 	}
 	const filteredBy = (status: string) =>

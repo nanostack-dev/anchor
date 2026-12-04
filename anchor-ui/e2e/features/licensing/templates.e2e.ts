@@ -129,7 +129,7 @@ test("template pagination and page size stay useful when a later-page search nar
 		page.getByRole("link", { name: `View ${templates[0].name}`, exact: true }),
 	).toBeVisible();
 	await expect(page.getByText("11 total", { exact: true })).toBeVisible();
-	await page.getByRole("button", { name: "Next", exact: true }).click();
+	await page.getByRole("button", { name: "Next page", exact: true }).click();
 	await expect(
 		page.getByRole("link", { name: `View ${templates[10].name}`, exact: true }),
 	).toBeVisible();
@@ -148,7 +148,7 @@ test("template pagination and page size stay useful when a later-page search nar
 	).toBeVisible();
 	await expect(page.getByText("1 total", { exact: true })).toBeVisible();
 	await expect(
-		page.getByRole("button", { name: "Previous", exact: true }),
+		page.getByRole("button", { name: "Previous page", exact: true }),
 	).toBeDisabled();
 	await captureReviewCheckpoint(page, testInfo, "templates-search-narrowed");
 	await page
@@ -161,7 +161,7 @@ test("template pagination and page size stay useful when a later-page search nar
 	);
 	await expect(page.getByRole("link", { name: /^View tier-/ })).toHaveCount(11);
 	await expect(
-		page.getByRole("button", { name: "Next", exact: true }),
+		page.getByRole("button", { name: "Next page", exact: true }),
 	).toBeDisabled();
 	await page
 		.getByRole("columnheader", { name: "Name", exact: true })

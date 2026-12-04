@@ -28,7 +28,7 @@ export function tileInitials(name: string) {
 const FOCUS_RING =
 	"focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus";
 
-type Product = { id: string; name: string; description?: string };
+type Product = { id: string; name: string; description?: string | null };
 
 /** The switcher's accessible name, which names where the person is. */
 export function scopeSwitcherLabel(productName: string) {

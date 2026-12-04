@@ -1,5 +1,4 @@
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Box } from "@nanostackorg/design-system/layout/box";
+import { Box, Text } from "@nanostackorg/design-system";
 import type { ReactNode } from "react";
 
 /** Helper copy under a license section: readable size, capped line length. */

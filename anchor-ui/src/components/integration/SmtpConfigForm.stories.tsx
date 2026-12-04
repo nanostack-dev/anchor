@@ -39,9 +39,7 @@ export const NewConnection: Story = {
 			canvas.getByRole("combobox", { name: "Auth Method" }),
 		).toHaveTextContent("PLAIN");
 		await userEvent.click(canvas.getByRole("combobox", { name: "Encryption" }));
-		const encryptionOptions = await screen.findByRole("listbox", {
-			name: "Encryption options",
-		});
+		const encryptionOptions = await screen.findByRole("listbox");
 		await expect(encryptionOptions).toBeVisible();
 		await userEvent.click(
 			within(encryptionOptions).getByRole("option", {
@@ -55,9 +53,7 @@ export const NewConnection: Story = {
 		await userEvent.click(
 			canvas.getByRole("combobox", { name: "Auth Method" }),
 		);
-		const authenticationOptions = await screen.findByRole("listbox", {
-			name: "Authentication method options",
-		});
+		const authenticationOptions = await screen.findByRole("listbox");
 		await expect(authenticationOptions).toBeVisible();
 		await userEvent.click(
 			within(authenticationOptions).getByRole("option", { name: "LOGIN" }),

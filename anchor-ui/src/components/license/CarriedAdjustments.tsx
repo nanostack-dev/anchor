@@ -1,7 +1,5 @@
 import { LicenseFieldType } from "@/client";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+import { Box, Stack, Text } from "@nanostackorg/design-system";
 import { ArrowRightIcon as ArrowRight } from "@phosphor-icons/react";
 import { formatFieldValue } from "./license-field-format";
 import type { ValueChange } from "./license-migration-format";
@@ -43,7 +41,7 @@ export function CarriedAdjustments({
 	);
 
 	return (
-		<Stack space="sm">
+		<Stack gap={2}>
 			<Box className="flex items-baseline justify-between gap-3 px-3 text-xs font-medium uppercase tracking-wide text-fg-muted">
 				<span>Adjustments kept</span>
 				<Text as="span" tabular>
@@ -64,14 +62,14 @@ export function CarriedAdjustments({
 						<Text as="span" weight="medium" truncate>
 							{group.organization}
 						</Text>
-						<Stack space="xs" as="ul">
+						<Stack gap={1} as="ul">
 							{group.changes.map((change) => (
 								<Box
 									as="li"
 									key={change.field}
 									className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3"
 								>
-									<Text as="span" size="xs" tone="muted" font="mono" truncate>
+									<Text as="span" size="xs" tone="muted" mono truncate>
 										{change.field}
 									</Text>
 									<Box as="span" className="flex items-baseline gap-2">

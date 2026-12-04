@@ -5,21 +5,18 @@ import {
 	searchProductRolesOptions,
 } from "@/client/@tanstack/react-query.gen";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { ConfirmDialog } from "@nanostackorg/design-system/blocks/confirm-dialog";
-import { DataTableFrame } from "@nanostackorg/design-system/blocks/data-table-frame";
 import {
 	Alert,
-	AlertDescription,
-	AlertTitle,
-} from "@nanostackorg/design-system/components/alert";
-import { Button } from "@nanostackorg/design-system/components/button";
-import { Skeleton } from "@nanostackorg/design-system/components/skeleton";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { toast } from "@nanostackorg/design-system/components/toast";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Inline } from "@nanostackorg/design-system/layout/inline";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
-import { PencilSimpleIcon, WarningCircleIcon } from "@phosphor-icons/react";
+	Button,
+	Card,
+	ConfirmDialog,
+	Inline,
+	Skeleton,
+	Stack,
+	Text,
+	useToast,
+} from "@nanostackorg/design-system";
+import { PencilSimpleIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -179,9 +176,9 @@ function BlockingRoles({
 	});
 	if (!roles.data?.length) return null;
 	return (
-		<Box as="span" className="block [overflow-wrap:anywhere]">
+		<span className="block [overflow-wrap:anywhere]">
 			{`${roles.data.length === 1 ? "Role" : "Roles"} to fix: ${roles.data.join(", ")}.`}
-		</Box>
+		</span>
 	);
 }
 
@@ -191,6 +188,7 @@ export interface ResourceTypesEditorProps {
 
 export function ResourceTypesEditor({ productId }: ResourceTypesEditorProps) {
 	const queryClient = useQueryClient();
+	const toast = useToast();
 	const query = useResourceTypes(productId);
 	const published = useMemo(
 		() => (query.data ? treeFromResponse(query.data) : []),
@@ -281,7 +279,7 @@ export function ResourceTypesEditor({ productId }: ResourceTypesEditorProps) {
 				toolbarFocus: current.toolbarFocus + 1,
 				announcement: "Resource types published.",
 			}));
-			toast.add({ type: "success", title: "Resource types published" });
+			toast.show({ tone: "success", title: "Resource types published" });
 		},
 	});
 	const switches = useMutation({
@@ -309,7 +307,7 @@ export function ResourceTypesEditor({ productId }: ResourceTypesEditorProps) {
 			toolbarFocus: current.toolbarFocus + 1,
 			announcement,
 		}));
-		toast.add({ type: "success", title: "Resource types published" });
+		toast.show({ tone: "success", title: "Resource types published" });
 	};
 	const publishDraft = async () => {
 		const draft = state.draft;
@@ -323,8 +321,8 @@ export function ResourceTypesEditor({ productId }: ResourceTypesEditorProps) {
 				return;
 			}
 			if (changedTree)
-				toast.add({
-					type: "success",
+				toast.show({
+					tone: "success",
 					title: "Custom roles saved",
 					description: "Publishing the tree next.",
 				});
@@ -528,27 +526,23 @@ export function ResourceTypesEditor({ productId }: ResourceTypesEditorProps) {
 				aria-busy="true"
 				aria-label="Loading resource types"
 			>
-				<Box className="h-[26rem] md:h-[32rem]">
-					<Skeleton height="fill" />
-				</Box>
-				<Skeleton height="xxl" />
+				<Skeleton shape="rect" height="xl" />
+				<Skeleton shape="rect" height="xl" />
 			</output>
 		);
 
 	if (query.isError)
 		return (
-			<Alert tone="critical" icon={WarningCircleIcon}>
-				<AlertTitle>Couldn't load the resource types</AlertTitle>
-				<AlertDescription>
-					<Stack space="sm" align="start">
-						<span>
-							Anchor didn't answer. Check your connection and try again.
-						</span>
-						<Button size="sm" variant="outline" onClick={() => query.refetch()}>
-							Try again
-						</Button>
-					</Stack>
-				</AlertDescription>
+			<Alert
+				tone="critical"
+				title="Couldn't load the resource types"
+				action={
+					<Button size="sm" onClick={() => query.refetch()}>
+						Try again
+					</Button>
+				}
+			>
+				Anchor didn't answer. Check your connection and try again.
 			</Alert>
 		);
 
@@ -575,8 +569,8 @@ export function ResourceTypesEditor({ productId }: ResourceTypesEditorProps) {
 	const dialogType = deletingType ?? lastDeleting.current;
 
 	return (
-		<Stack
-			space="md"
+		<div
+			className="flex flex-col gap-4"
 			onKeyDownCapture={() => {
 				keyboardInput.current = true;
 			}}
@@ -584,8 +578,8 @@ export function ResourceTypesEditor({ productId }: ResourceTypesEditorProps) {
 				keyboardInput.current = false;
 			}}
 		>
-			<Box className="flex flex-wrap items-center justify-between gap-3">
-				<Box className="min-w-0">
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<div className="min-w-0">
 					{summary ? (
 						<Text weight="medium" aria-live="polite">
 							Draft: {describeDraft(summary)}
@@ -595,16 +589,16 @@ export function ResourceTypesEditor({ productId }: ResourceTypesEditorProps) {
 							{plural(types.length, "type", "types")}, Organization first.
 						</Text>
 					)}
-				</Box>
-				<Box ref={toolbar}>
+				</div>
+				<div ref={toolbar}>
 					{editing ? (
-						<Inline space="sm">
-							<Button variant="outline" onClick={discard} disabled={publishing}>
+						<Inline gap={3}>
+							<Button onClick={discard} disabled={publishing}>
 								Discard
 							</Button>
 							<Button
 								variant="solid"
-								tone="brand"
+								tone="accent"
 								loading={publishing}
 								disabled={
 									!summary ||
@@ -618,12 +612,12 @@ export function ResourceTypesEditor({ productId }: ResourceTypesEditorProps) {
 							</Button>
 						</Inline>
 					) : (
-						<Button icon={PencilSimpleIcon} onClick={startEditing}>
+						<Button leading={<PencilSimpleIcon />} onClick={startEditing}>
 							Edit resource types
 						</Button>
 					)}
-				</Box>
-			</Box>
+				</div>
+			</div>
 
 			{editing && (
 				<Text tone="muted" size="xs">
@@ -633,55 +627,50 @@ export function ResourceTypesEditor({ productId }: ResourceTypesEditorProps) {
 			)}
 
 			{switchFailure && (
-				<Alert tone="critical" icon={WarningCircleIcon}>
-					<AlertTitle>Anchor didn't save the custom roles switch</AlertTitle>
-					<AlertDescription>{switchFailure}</AlertDescription>
+				<Alert
+					tone="critical"
+					title="Anchor didn't save the custom roles switch"
+				>
+					{switchFailure}
 				</Alert>
 			)}
 
 			{failures.length > 0 && (
-				<Alert tone="critical" icon={WarningCircleIcon}>
-					<AlertTitle>Anchor didn't publish this tree</AlertTitle>
-					<AlertDescription>
-						<Stack as="ul" space="xs">
-							{failures.map((failure) => (
-								<Box
-									as="li"
-									key={`${failure.code}-${failure.message}`}
-									className="[overflow-wrap:anywhere]"
-								>
-									{failure.message}
-									{failure.roleIds.length > 0 && (
-										<BlockingRoles
-											productId={productId}
-											roleIds={failure.roleIds}
-										/>
-									)}
-								</Box>
-							))}
-						</Stack>
-					</AlertDescription>
+				<Alert tone="critical" title="Anchor didn't publish this tree">
+					<Stack as="ul" gap={2}>
+						{failures.map((failure) => (
+							<li
+								key={`${failure.code}-${failure.message}`}
+								className="[overflow-wrap:anywhere]"
+							>
+								{failure.message}
+								{failure.roleIds.length > 0 && (
+									<BlockingRoles
+										productId={productId}
+										roleIds={failure.roleIds}
+									/>
+								)}
+							</li>
+						))}
+					</Stack>
 				</Alert>
 			)}
 
 			{editing && problems.length > 0 && (
-				<Alert tone="warning" icon={WarningCircleIcon}>
-					<AlertTitle>Fix these before publishing</AlertTitle>
-					<AlertDescription>
-						<Stack as="ul" space="xs">
-							{problems.map((problem) => (
-								<Box as="li" key={problem} className="[overflow-wrap:anywhere]">
-									{problem}
-								</Box>
-							))}
-						</Stack>
-					</AlertDescription>
+				<Alert tone="warning" title="Fix these before publishing">
+					<Stack as="ul" gap={2}>
+						{problems.map((problem) => (
+							<li key={problem} className="[overflow-wrap:anywhere]">
+								{problem}
+							</li>
+						))}
+					</Stack>
 				</Alert>
 			)}
 
-			<Box className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-				<DataTableFrame>
-					<Box
+			<div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+				<Card padding="none">
+					<div
 						ref={canvasFrame}
 						className="h-[26rem] min-w-0 scroll-mt-20 overflow-hidden bg-subtle md:h-[32rem] lg:h-[36rem]"
 					>
@@ -697,9 +686,9 @@ export function ResourceTypesEditor({ productId }: ResourceTypesEditorProps) {
 							actions={actions}
 							trace={editing ? null : trace}
 						/>
-					</Box>
-				</DataTableFrame>
-				<Stack space="md">
+					</div>
+				</Card>
+				<Stack gap={4}>
 					<ResourceTypeInspector
 						type={selected}
 						types={types}
@@ -773,7 +762,7 @@ export function ResourceTypesEditor({ productId }: ResourceTypesEditorProps) {
 						/>
 					)}
 				</Stack>
-			</Box>
+			</div>
 
 			<ConfirmDialog
 				open={Boolean(deletingType)}
@@ -794,6 +783,6 @@ export function ResourceTypesEditor({ productId }: ResourceTypesEditorProps) {
 			<output className="sr-only" aria-live="polite">
 				{state.announcement}
 			</output>
-		</Stack>
+		</div>
 	);
 }

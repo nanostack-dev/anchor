@@ -4,31 +4,28 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { OrganizationLicenseIdentity } from "@/components/license/OrganizationLicenseIdentity";
 import { OrganizationLicenseTabs } from "@/components/license/OrganizationLicenseTabs";
 import { useOrganizationLicenseQuery } from "@/components/license/use-organization-license";
-import { OrganizationSectionTabs } from "@/components/organization/OrganizationSectionTabs";
 import { useProduct } from "@/context/product/ProductContext";
 import { allLicenseTemplatesOptions } from "@/hooks/useAllLicenseTemplates";
 import { getErrorDetail } from "@/lib/api-error";
 import { isHttpQueryError } from "@/lib/http-query-error";
 import { organizationLicenseDetailRoute } from "@/routes/organizations/organization-license.$organizationId";
 import { ROUTE_PATHS } from "@/routes/routePaths";
-import { ButtonLink } from "@nanostackorg/design-system/components/button";
-import { Button } from "@nanostackorg/design-system/components/button";
 import {
-	Empty,
-	EmptyDescription,
-	EmptyHeader,
-	EmptyMedia,
-	EmptyTitle,
-} from "@nanostackorg/design-system/components/empty";
-import { Skeleton } from "@nanostackorg/design-system/components/skeleton";
-
-import { Inline } from "@nanostackorg/design-system/layout/inline";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+	Alert,
+	Button,
+	ButtonLink,
+	EmptyState,
+	Inline,
+	Skeleton,
+	Stack,
+	Tab,
+	TabList,
+	Tabs,
+} from "@nanostackorg/design-system";
 import {
 	ArrowLeftIcon as ArrowLeft,
 	SealCheckIcon as BadgeCheck,
 	BuildingsIcon as Building2,
-	WarningIcon as TriangleAlert,
 } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Outlet, useLocation } from "@tanstack/react-router";
@@ -76,26 +73,26 @@ export default function OrganizationLicenseDetailPage() {
 	const backLink = (
 		<ButtonLink
 			href={ROUTE_PATHS.ORGANIZATION_LICENSE}
-			icon={ArrowLeft}
-			variant="outline"
+			variant="ghost"
+			leading={<ArrowLeft />}
 		>
 			All organizations
 		</ButtonLink>
 	);
+	const licensesCrumb = {
+		label: "Licenses",
+		href: ROUTE_PATHS.ORGANIZATION_LICENSE,
+	};
 
 	if (!currentProduct) {
 		return (
-			<Page breadCrumbs={false}>
-				<Empty>
-					<EmptyHeader>
-						<EmptyMedia icon={Building2} />
-						<EmptyTitle>No product selected</EmptyTitle>
-						<EmptyDescription>
-							Pick a product to read one of its organizations&rsquo; licenses.
-						</EmptyDescription>
-					</EmptyHeader>
-					{backLink}
-				</Empty>
+			<Page breadcrumb={false}>
+				<EmptyState
+					icon={<Building2 />}
+					title="No product selected"
+					description="Pick a product to read one of its organizations’ licenses."
+					actions={backLink}
+				/>
 			</Page>
 		);
 	}
@@ -103,13 +100,13 @@ export default function OrganizationLicenseDetailPage() {
 	if (summaryQuery.isLoading || licenseQuery.isLoading) {
 		return (
 			<Page
-				breadCrumbLabels={{ [organizationId]: "Loading" }}
+				breadcrumb={[licensesCrumb, { label: "Loading" }]}
 				actions={backLink}
 			>
-				<Stack space="md">
-					<Skeleton height="lg" width="1/2" />
-					<Skeleton height="lg" />
-					<Skeleton height="lg" />
+				<Stack gap={3}>
+					<Skeleton shape="rect" height="lg" width="1/2" />
+					<Skeleton shape="rect" height="lg" />
+					<Skeleton shape="rect" height="lg" />
 				</Stack>
 			</Page>
 		);
@@ -119,43 +116,35 @@ export default function OrganizationLicenseDetailPage() {
 	// deletion sends an operator to look for a record that is still there.
 	if (summaryQuery.error) {
 		return (
-			<Page breadCrumbs={false}>
-				<Empty>
-					<EmptyHeader>
-						<EmptyMedia icon={TriangleAlert} />
-						<EmptyTitle>Couldn&rsquo;t load this organization</EmptyTitle>
-						<EmptyDescription>
-							{getErrorDetail(summaryQuery.error) ??
-								"The request for this organization did not come back."}
-						</EmptyDescription>
-					</EmptyHeader>
-					<Button
-						variant="outline"
-						size="sm"
-						onClick={() => void summaryQuery.refetch()}
-					>
-						Try again
-					</Button>
-					{backLink}
-				</Empty>
+			<Page breadcrumb={false}>
+				<EmptyState
+					title="Couldn’t load this organization"
+					description={
+						getErrorDetail(summaryQuery.error) ??
+						"The request for this organization did not come back."
+					}
+					actions={
+						<>
+							<Button onClick={() => void summaryQuery.refetch()}>
+								Try again
+							</Button>
+							{backLink}
+						</>
+					}
+				/>
 			</Page>
 		);
 	}
 
 	if (!summary) {
 		return (
-			<Page breadCrumbs={false}>
-				<Empty>
-					<EmptyHeader>
-						<EmptyMedia icon={Building2} />
-						<EmptyTitle>No such organization</EmptyTitle>
-						<EmptyDescription>
-							This product has no organization with that identifier. It may have
-							been deleted, or it belongs to another product.
-						</EmptyDescription>
-					</EmptyHeader>
-					{backLink}
-				</Empty>
+			<Page breadcrumb={false}>
+				<EmptyState
+					icon={<Building2 />}
+					title="No such organization"
+					description="This product has no organization with that identifier. It may have been deleted, or it belongs to another product."
+					actions={backLink}
+				/>
 			</Page>
 		);
 	}
@@ -176,39 +165,28 @@ export default function OrganizationLicenseDetailPage() {
 					"No response was received at all — the request never reached a server, or a browser-level failure (offline, DNS, CORS) stopped it before one could answer.");
 
 			return (
-				<Empty>
-					<EmptyHeader>
-						<EmptyMedia icon={TriangleAlert} />
-						<EmptyTitle>
-							Couldn&rsquo;t load this organization&rsquo;s license
-						</EmptyTitle>
-						<EmptyDescription>{detail}</EmptyDescription>
-					</EmptyHeader>
-					<Button
-						variant="outline"
-						size="sm"
-						onClick={() => void licenseQuery.refetch()}
-					>
-						Try again
-					</Button>
-				</Empty>
+				<Alert
+					tone="critical"
+					title="Couldn’t load this organization’s license"
+					action={
+						<Button size="sm" onClick={() => void licenseQuery.refetch()}>
+							Try again
+						</Button>
+					}
+				>
+					{detail}
+				</Alert>
 			);
 		}
 
 		const license = licenseQuery.data;
 		if (licenseNotFound || !license) {
 			return (
-				<Empty>
-					<EmptyHeader>
-						<EmptyMedia icon={BadgeCheck} />
-						<EmptyTitle>No license</EmptyTitle>
-						<EmptyDescription>
-							This organization has not been instantiated onto a license
-							template. Instantiation happens through the API — organization
-							licenses are runtime data and not editable here.
-						</EmptyDescription>
-					</EmptyHeader>
-				</Empty>
+				<EmptyState
+					icon={<BadgeCheck />}
+					title="No license"
+					description="This organization has not been instantiated onto a license template. Instantiation happens through the API — organization licenses are runtime data and not editable here."
+				/>
 			);
 		}
 
@@ -223,7 +201,7 @@ export default function OrganizationLicenseDetailPage() {
 					instantiatedAt={license.instantiated_at}
 				/>
 
-				<Stack space="lg">
+				<Stack gap={6}>
 					<OrganizationLicenseTabs organizationId={organizationId} />
 					<Outlet />
 				</Stack>
@@ -231,9 +209,12 @@ export default function OrganizationLicenseDetailPage() {
 		);
 	};
 
+	const sectionHref = (path: string) =>
+		path.replace("$organizationId", encodeURIComponent(organizationId));
+
 	return (
 		<Page
-			breadCrumbLabels={{ [organizationId]: summary.organization_name }}
+			breadcrumb={[licensesCrumb, { label: summary.organization_name }]}
 			title={summary.organization_name}
 			description={
 				onRoles
@@ -241,30 +222,38 @@ export default function OrganizationLicenseDetailPage() {
 					: "What this organization is allowed, how much of each limit it has used, and every change ever made to its license."
 			}
 			actions={backLink}
-		>
-			<Stack space="xl">
-				<OrganizationSectionTabs
-					organizationId={organizationId}
-					active={onRoles ? "roles" : "license"}
-				/>
-				{onRoles ? (
-					<Outlet />
-				) : (
-					<>
-						{(!summary.license || template?.status === "ARCHIVED") && (
-							<Inline space="sm">
-								{!summary.license && (
-									<StatusBadge tone="neutral">No license</StatusBadge>
-								)}
-								{template?.status === "ARCHIVED" && (
-									<StatusBadge tone="warning">Tier withdrawn</StatusBadge>
-								)}
-							</Inline>
+			meta={
+				!summary.license || template?.status === "ARCHIVED" ? (
+					<Inline gap={2}>
+						{!summary.license && (
+							<StatusBadge tone="neutral">No license</StatusBadge>
 						)}
-						{licenseBody()}
-					</>
-				)}
-			</Stack>
+						{template?.status === "ARCHIVED" && (
+							<StatusBadge tone="warning">Tier withdrawn</StatusBadge>
+						)}
+					</Inline>
+				) : undefined
+			}
+			tabs={
+				<Tabs value={onRoles ? "roles" : "license"}>
+					<TabList label="Organization sections">
+						<Tab
+							value="license"
+							href={sectionHref(ROUTE_PATHS.ORGANIZATION_LICENSE_DETAIL)}
+						>
+							License
+						</Tab>
+						<Tab
+							value="roles"
+							href={sectionHref(ROUTE_PATHS.ORGANIZATION_ROLES)}
+						>
+							Roles
+						</Tab>
+					</TabList>
+				</Tabs>
+			}
+		>
+			<Stack gap={6}>{onRoles ? <Outlet /> : licenseBody()}</Stack>
 		</Page>
 	);
 }

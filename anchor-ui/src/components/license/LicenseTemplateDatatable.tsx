@@ -12,22 +12,18 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { AnchorDataTable } from "@/components/common/datatable/AnchorDataTable";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { ButtonLink } from "@nanostackorg/design-system/components/button";
 import {
-	Empty,
-	EmptyDescription,
-	EmptyHeader,
-	EmptyMedia,
-	EmptyTitle,
-} from "@nanostackorg/design-system/components/empty";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { TextLink } from "@nanostackorg/design-system/components/text-link";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Inline } from "@nanostackorg/design-system/layout/inline";
+	Box,
+	ButtonLink,
+	EmptyState,
+	Inline,
+	Link,
+	Text,
+} from "@nanostackorg/design-system";
 import {
 	EyeIcon as Eye,
 	LayoutIcon as LayoutTemplate,
-	PencilLineIcon as PenLine,
+	PencilSimpleIcon as PenLine,
 	PlusIcon as Plus,
 } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -107,7 +103,7 @@ export function LicenseTemplateDatatable({
 			columnHelper.accessor("name", {
 				header: () => <span>Name</span>,
 				cell: (info) => (
-					<TextLink
+					<Link
 						href={ROUTE_PATHS.PRODUCT_LICENSE_TEMPLATE_DETAIL.replace(
 							"$templateId",
 							encodeURIComponent(info.row.original.id),
@@ -119,7 +115,7 @@ export function LicenseTemplateDatatable({
 						>
 							{info.getValue()}
 						</Box>
-					</TextLink>
+					</Link>
 				),
 				enableSorting: true,
 			}),
@@ -169,14 +165,14 @@ export function LicenseTemplateDatatable({
 				id: "actions",
 				header: () => <span>Actions</span>,
 				cell: ({ row }) => (
-					<Inline space="sm" wrap={false}>
+					<Inline gap={2} wrap={false}>
 						<ButtonLink
 							href={ROUTE_PATHS.PRODUCT_LICENSE_TEMPLATE_DETAIL.replace(
 								"$templateId",
 								encodeURIComponent(row.original.id),
 							)}
-							variant="outline"
-							icon={Eye}
+							size="sm"
+							leading={<Eye />}
 							aria-label={`View ${row.original.name}`}
 						>
 							View
@@ -184,8 +180,8 @@ export function LicenseTemplateDatatable({
 						{row.original.status === LicenseTemplateStatus.ACTIVE && (
 							<ButtonLink
 								href={`${ROUTE_PATHS.PRODUCT_LICENSE_TEMPLATE_DETAIL.replace("$templateId", encodeURIComponent(row.original.id))}?edit=true`}
-								variant="outline"
-								icon={PenLine}
+								size="sm"
+								leading={<PenLine />}
 								aria-label={`Edit ${row.original.name}`}
 							>
 								Edit
@@ -200,37 +196,21 @@ export function LicenseTemplateDatatable({
 
 	if (!schemaQuery.isLoading && !schema) {
 		return (
-			<Empty>
-				<EmptyHeader>
-					<EmptyMedia icon={LayoutTemplate} />
-					<EmptyTitle>No license schema declared yet</EmptyTitle>
-					<EmptyDescription>
-						A template is a set of values checked against this product&rsquo;s
-						license schema. Declare the schema first.
-					</EmptyDescription>
-				</EmptyHeader>
-				<ButtonLink href={ROUTE_PATHS.PRODUCT_LICENSE_SCHEMA} variant="outline">
-					Go to License Schema
-				</ButtonLink>
-			</Empty>
+			<EmptyState
+				icon={<LayoutTemplate />}
+				title="No license schema declared yet"
+				description="A template is a set of values checked against this product’s license schema. Declare the schema first."
+				actions={
+					<ButtonLink href={ROUTE_PATHS.PRODUCT_LICENSE_SCHEMA}>
+						Go to License Schema
+					</ButtonLink>
+				}
+			/>
 		);
 	}
 
 	return (
 		<>
-			<Box className="mb-4 flex items-center justify-between">
-				<div />
-				{schema && (
-					<ButtonLink
-						href={ROUTE_PATHS.PRODUCT_LICENSE_TEMPLATE_NEW}
-						variant="solid"
-						tone="brand"
-						icon={Plus}
-					>
-						Create Template
-					</ButtonLink>
-				)}
-			</Box>
 			<AnchorDataTable
 				columns={columns}
 				data={pageItems}
@@ -272,7 +252,18 @@ export function LicenseTemplateDatatable({
 					setStatusFilter(Array.isArray(filters.status) ? filters.status : []);
 				}}
 				enableRowSelection={false}
-			/>
+			>
+				{schema && (
+					<ButtonLink
+						href={ROUTE_PATHS.PRODUCT_LICENSE_TEMPLATE_NEW}
+						variant="solid"
+						tone="accent"
+						leading={<Plus />}
+					>
+						Create Template
+					</ButtonLink>
+				)}
+			</AnchorDataTable>
 		</>
 	);
 }

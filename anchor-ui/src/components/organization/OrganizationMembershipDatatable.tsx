@@ -1,4 +1,5 @@
-import { Box } from "@nanostackorg/design-system/layout/box";
+import { Box, EmptyState } from "@nanostackorg/design-system";
+import { BuildingsIcon } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
@@ -15,13 +16,7 @@ import { type Options, SortDirection } from "@/client";
 import { searchOrganizationMembersOptions } from "@/client/@tanstack/react-query.gen";
 import { useProduct } from "@/context/product/ProductContext";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { Badge } from "@nanostackorg/design-system/components/badge";
-import {
-	Empty,
-	EmptyDescription,
-	EmptyHeader,
-	EmptyTitle,
-} from "@nanostackorg/design-system/components/empty";
+import { Badge } from "@nanostackorg/design-system";
 import { AnchorDataTable } from "../common/datatable/AnchorDataTable";
 
 const columnHelper = createColumnHelper<OrganizationMemberResponse>();
@@ -85,9 +80,7 @@ export function OrganizationMembershipDatatable({
 			columnHelper.accessor("name", {
 				header: "Name",
 				cell: (info) => (
-					<Box className="text-fg-muted">
-						{info.getValue() || "No name"}
-					</Box>
+					<Box className="text-fg-muted">{info.getValue() || "No name"}</Box>
 				),
 			}),
 			columnHelper.accessor((member) => member.role?.name ?? null, {
@@ -98,7 +91,7 @@ export function OrganizationMembershipDatatable({
 					return name === null ? (
 						<Box className="text-fg-muted">No role</Box>
 					) : (
-						<Badge tone="neutral" variant="soft">
+						<Badge tone="neutral" variant="soft" size="sm">
 							{name}
 						</Badge>
 					);
@@ -118,14 +111,11 @@ export function OrganizationMembershipDatatable({
 
 	if (!organizationId) {
 		return (
-			<Empty>
-				<EmptyHeader>
-					<EmptyTitle>Organization Memberships</EmptyTitle>
-					<EmptyDescription>
-						Select an organization to view its members.
-					</EmptyDescription>
-				</EmptyHeader>
-			</Empty>
+			<EmptyState
+				icon={<BuildingsIcon />}
+				title="Organization members"
+				description="Select an organization to view its members."
+			/>
 		);
 	}
 

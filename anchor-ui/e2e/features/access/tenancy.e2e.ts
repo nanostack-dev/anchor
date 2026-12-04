@@ -31,9 +31,9 @@ test("access.product-users: scoped users support search, status filtering and pa
 		page.getByRole("heading", { name: "Users", exact: true }),
 	).toBeVisible();
 	await expect(page.getByText("12 total", { exact: true })).toBeVisible();
-	await page.getByRole("button", { name: "Next", exact: true }).click();
+	await page.getByRole("button", { name: "Next page", exact: true }).click();
 	await expect(
-		page.getByRole("button", { name: "Previous", exact: true }),
+		page.getByRole("button", { name: "Previous page", exact: true }),
 	).toBeEnabled();
 	await page.getByRole("textbox").fill(users[0].email);
 	await expect(row(page, users[0].email)).toBeVisible();
@@ -71,7 +71,7 @@ test("access.organizations: overview search, facets, sorting and pagination show
 		.getByRole("button")
 		.click();
 	await expect(row(page, organizations[0].name)).toBeVisible();
-	await page.getByRole("button", { name: "Next", exact: true }).click();
+	await page.getByRole("button", { name: "Next page", exact: true }).click();
 	await expect(row(page, organizations[11].name)).toBeVisible();
 	await page.getByRole("textbox").fill(organizations[0].name);
 	await expect(row(page, organizations[0].name)).toBeVisible();
@@ -117,11 +117,13 @@ test("access.organization-members: organization selection scopes pagination and 
 	).toBeVisible();
 	await selectOrganization(page, organizations[0].name);
 	await expect(page.getByText("12 total", { exact: true })).toBeVisible();
-	await page.getByRole("button", { name: "Next", exact: true }).click();
+	await page.getByRole("button", { name: "Next page", exact: true }).click();
 	await expect(
 		page.getByRole("row").filter({ has: page.getByRole("cell") }),
 	).toHaveCount(2);
-	await page.getByRole("button", { name: "Previous", exact: true }).click();
+	await page
+		.getByRole("button", { name: "Previous page", exact: true })
+		.click();
 	await expect(
 		page.getByRole("row").filter({ has: page.getByRole("cell") }),
 	).toHaveCount(10);

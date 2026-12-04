@@ -1,8 +1,5 @@
 import type { LicenseTemplateResponse } from "@/client";
-import { Heading } from "@nanostackorg/design-system/components/heading";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Spread } from "@nanostackorg/design-system/layout/spread";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+import { Heading, Inline, Stack, Text } from "@nanostackorg/design-system";
 import { InfoIcon as Info } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 
@@ -25,23 +22,22 @@ export function TemplateValuesDiffSummary({
 	children,
 }: TemplateValuesDiffSummaryProps) {
 	return (
-		<Stack space="md" as="section">
-			<Spread space="md" alignY="baseline">
+		<Stack gap={3} as="section">
+			<Inline gap={3} justify="between" align="baseline">
 				<Heading level={3}>
 					{singleSourceName
 						? `${singleSourceName} → ${target.name}`
 						: `Moving to ${target.name}`}
 				</Heading>
 				{sourceCount > 1 && (
-					<Box
-						as="span"
-						className="inline-flex items-center gap-1.5 text-xs text-fg-muted"
-					>
-						<Info aria-hidden className="size-3.5" />
-						{sourceCount} tiers in this selection
-					</Box>
+					<Text as="span" size="xs" tone="muted">
+						<Inline as="span" gap={1.5}>
+							<Info aria-hidden size={14} />
+							{sourceCount} tiers in this selection
+						</Inline>
+					</Text>
 				)}
-			</Spread>
+			</Inline>
 			{children}
 		</Stack>
 	);

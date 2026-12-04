@@ -4,10 +4,8 @@ import { PlatformInvitationDatatable } from "@/components/platform/PlatformInvit
 export default function PlatformInvitationsPage() {
 	return (
 		<Page
-			title={"Platform Invitations"}
-			description={
-				"Manage and review platform-level invitations. Search, filter, and take actions."
-			}
+			title="Invitations"
+			description="Platform invitations let a person register as a platform user. Copy a link to share it."
 		>
 			<PlatformInvitationDatatable />
 		</Page>

@@ -1,6 +1,12 @@
 import { deletePlatformUserMutation } from "@/client/@tanstack/react-query.gen";
+import { getApiErrorMessage } from "@/lib/api-error";
+import {
+	ConfirmDialog,
+	IconButton,
+	useToast,
+} from "@nanostackorg/design-system";
+import { TrashIcon } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
-import { DeleteDialog } from "../common/dialogs/DeleteDialog";
 
 interface PlatformDeleteUserDialogProps {
 	userId: string;
@@ -15,30 +21,35 @@ export function PlatformDeleteUserDialog({
 	onDeleted,
 	disabled = false,
 }: PlatformDeleteUserDialogProps) {
-	const deleteMutation = useMutation({
-		...deletePlatformUserMutation(),
-	});
-
-	const handleDelete = async () => {
-		await deleteMutation.mutateAsync({
-			path: {
-				platform_user_id: userId,
-			},
-		});
-	};
+	const toast = useToast();
+	const { mutateAsync, isPending } = useMutation(deletePlatformUserMutation());
 
 	return (
-		<DeleteDialog
-			entityType="Platform User"
-			entityName={userEmail}
-			disabled={deleteMutation.isPending || disabled}
-			displayFields={[
-				{ label: "Email", value: userEmail },
-				{ label: "User ID", value: userId },
-			]}
-			warningMessage="The user will be removed from the platform and will lose access to all resources."
-			onDelete={handleDelete}
-			onDeleted={onDeleted}
+		<ConfirmDialog
+			title={`Delete platform user ${userEmail}?`}
+			description="The user is removed from the platform and loses access to all resources. This cannot be undone."
+			confirmLabel="Delete platform user"
+			tone="critical"
+			trigger={
+				<IconButton
+					tone="critical"
+					variant="outline"
+					icon={<TrashIcon />}
+					label="Delete Platform User"
+					disabled={isPending || disabled}
+				/>
+			}
+			onConfirm={async () => {
+				try {
+					await mutateAsync({ path: { platform_user_id: userId } });
+				} catch (error) {
+					throw new Error(
+						getApiErrorMessage(error) ?? "The platform user was not deleted.",
+					);
+				}
+				toast.show({ tone: "success", title: `${userEmail} deleted` });
+				onDeleted();
+			}}
 		/>
 	);
 }

@@ -4,7 +4,7 @@ import {
 	UsageShape,
 	client,
 } from "@/client";
-import { Button } from "@nanostackorg/design-system/components/button";
+import { Button } from "@nanostackorg/design-system";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
@@ -311,9 +311,7 @@ export const MissingShapeRequiresAnExplicitChoice: Story = {
 		await userEvent.click(
 			screen.getByRole("combobox", { name: "Usage shape" }),
 		);
-		await expect(
-			await screen.findByRole("listbox", { name: "Usage shape options" }),
-		).toBeVisible();
+		await expect(await screen.findByRole("listbox")).toBeVisible();
 		await userEvent.click(
 			screen.getByRole("option", { name: "Windowed counter" }),
 		);

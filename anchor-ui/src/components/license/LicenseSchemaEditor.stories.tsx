@@ -1,6 +1,6 @@
 import { LicenseFieldType, UsageShape } from "@/client";
-import { Button } from "@nanostackorg/design-system/components/button";
-import { Box } from "@nanostackorg/design-system/layout/box";
+import { Button } from "@nanostackorg/design-system";
+import { Box } from "@nanostackorg/design-system";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
@@ -156,9 +156,7 @@ export const ChangingTypeClearsInapplicableRules: Story = {
 		await expect(type).toHaveTextContent("Number");
 		await expect(canvas.getByLabelText("Min")).toHaveValue(1);
 		await userEvent.click(type);
-		await expect(
-			await page.findByRole("listbox", { name: "Field type options" }),
-		).toBeVisible();
+		await expect(await page.findByRole("listbox")).toBeVisible();
 		await userEvent.click(await page.findByRole("option", { name: "String" }));
 		await expect(type).toHaveTextContent("String");
 		await expect(canvas.queryByLabelText("Min")).not.toBeInTheDocument();

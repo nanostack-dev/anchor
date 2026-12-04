@@ -1,12 +1,7 @@
 import { Page } from "@/components/common/Page";
 import { LicenseTemplateDatatable } from "@/components/license/LicenseTemplateDatatable";
 import { useProduct } from "@/context/product/ProductContext";
-import {
-	Empty,
-	EmptyDescription,
-	EmptyHeader,
-	EmptyTitle,
-} from "@nanostackorg/design-system/components/empty";
+import { EmptyState } from "@nanostackorg/design-system";
 
 export default function LicenseTemplatesPage() {
 	const { currentProduct } = useProduct();
@@ -19,14 +14,10 @@ export default function LicenseTemplatesPage() {
 			{currentProduct ? (
 				<LicenseTemplateDatatable productId={currentProduct.id} />
 			) : (
-				<Empty>
-					<EmptyHeader>
-						<EmptyTitle>No product selected</EmptyTitle>
-						<EmptyDescription>
-							Pick a product from the top bar to view its license templates.
-						</EmptyDescription>
-					</EmptyHeader>
-				</Empty>
+				<EmptyState
+					title="No product selected"
+					description="Pick a product from the top bar to view its license templates."
+				/>
 			)}
 		</Page>
 	);

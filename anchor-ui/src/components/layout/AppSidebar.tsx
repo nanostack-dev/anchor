@@ -57,6 +57,7 @@ export function AppSidebar({
 			{sections.map((section) => (
 				<div
 					key={section.scope}
+					// biome-ignore lint/a11y/useSemanticElements: a nav group, not a form fieldset, as in Echopoint's sidebar
 					role="group"
 					aria-label={NAVIGATION_LABEL[section.scope]}
 					className="flex flex-col gap-5"

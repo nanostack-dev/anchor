@@ -1,7 +1,7 @@
 import type { OrganizationInvitationResponse } from "@/client";
 import { OrganizationInvitationStatus } from "@/client";
 import { AnchorDataTable } from "@/components/common/datatable/AnchorDataTable";
-import { Box } from "@nanostackorg/design-system/layout/box";
+import { Box } from "@nanostackorg/design-system";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import dayjs from "dayjs";

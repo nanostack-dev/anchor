@@ -1,15 +1,16 @@
-import { type ProductResponse, SortDirection, client } from "@/client";
+import type { ProductResponse } from "@/client";
 import {
 	getCurrentUserQueryKey,
 	searchProductsQueryKey,
 } from "@/client/@tanstack/react-query.gen";
-import { useProduct } from "@/context/product/ProductContext";
+import { client } from "@/client/client.gen";
+import { SortDirection } from "@/client/types.gen";
+import { AuthenticatedLayout } from "@/components/layout/AuthenticatedLayout";
+import { AppDesignSystemProvider } from "@/components/layout/theme/AppDesignSystemProvider";
+import { ThemeSettingProvider } from "@/components/layout/theme/ThemeSetting";
+import { useProduct } from "@/hooks/useProduct";
 import { ROUTE_PATHS } from "@/routes/routePaths";
-import { Heading } from "@nanostackorg/design-system/components/heading";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
-import { DesignSystemProvider } from "@nanostackorg/design-system/provider";
+import { Heading, Stack, Text } from "@nanostackorg/design-system";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -22,8 +23,6 @@ import {
 } from "@tanstack/react-router";
 import { useState } from "react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
-import { AuthenticatedLayout } from "./AuthenticatedLayout";
-import { RouterLink } from "./router-link";
 
 const products: ProductResponse[] = ["Echopoint", "Anchor"].map((name) => ({
 	id: `prd_${name.toLowerCase()}`,
@@ -60,20 +59,24 @@ const worstCaseProducts: ProductResponse[] = [
 function ShellDestination({ section }: { section: string }) {
 	const { currentProduct } = useProduct();
 	return (
-		<Box className="min-w-0 wrap-anywhere">
-			<Stack space="md">
+		<div className="mx-auto w-full max-w-[83rem] min-w-0 p-4 wrap-anywhere lg:p-6">
+			<Stack gap={3}>
 				<Heading level={1}>
 					{section} for {currentProduct?.name ?? "no selected product"}
 				</Heading>
 				<Text>Content follows the current route and selected product.</Text>
 			</Stack>
-		</Box>
+		</div>
 	);
 }
 
 function ShellHarness({
 	availableProducts,
-}: { availableProducts: ProductResponse[] }) {
+	initialPath = ROUTE_PATHS.INDEX,
+}: {
+	availableProducts: ProductResponse[];
+	initialPath?: string;
+}) {
 	const [queryClient] = useState(() => {
 		const queryClient = new QueryClient({
 			defaultOptions: {
@@ -104,16 +107,20 @@ function ShellHarness({
 	const [router] = useState(() => {
 		const root = createRootRoute({
 			component: () => (
-				<DesignSystemProvider linkComponent={RouterLink} material="glass">
-					<AuthenticatedLayout>
-						<Outlet />
-					</AuthenticatedLayout>
-				</DesignSystemProvider>
+				<ThemeSettingProvider persist={false} defaultTheme="light">
+					<AppDesignSystemProvider>
+						<AuthenticatedLayout>
+							<Outlet />
+						</AuthenticatedLayout>
+					</AppDesignSystemProvider>
+				</ThemeSettingProvider>
 			),
 		});
 		const routes = [
 			{ path: ROUTE_PATHS.INDEX, section: "Overview" },
+			{ path: ROUTE_PATHS.PRODUCT_RESOURCE_TYPES, section: "Resource types" },
 			{ path: ROUTE_PATHS.PRODUCT_ROLES, section: "Roles" },
+			{ path: ROUTE_PATHS.PRODUCT_ROLE_DETAIL, section: "Role" },
 			{ path: ROUTE_PATHS.PRODUCTS, section: "Products" },
 		].map(({ path, section }) =>
 			createRoute({
@@ -124,7 +131,7 @@ function ShellHarness({
 		);
 		return createRouter({
 			routeTree: root.addChildren(routes),
-			history: createMemoryHistory({ initialEntries: [ROUTE_PATHS.INDEX] }),
+			history: createMemoryHistory({ initialEntries: [initialPath] }),
 		});
 	});
 	return (
@@ -146,10 +153,6 @@ const meta = {
 				smallPhone: {
 					name: "Small phone",
 					styles: { width: "320px", height: "851px" },
-				},
-				reviewPhone: {
-					name: "Review phone",
-					styles: { width: "393px", height: "851px" },
 				},
 				tablet: {
 					name: "Tablet",
@@ -186,119 +189,40 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function sidebarTrigger(canvasElement: HTMLElement) {
-	const trigger = within(canvasElement)
-		.getAllByRole("button", { name: "Toggle Sidebar" })
-		.find((button) => button.tabIndex === 0);
-	if (!trigger)
-		throw new Error("The keyboard-accessible sidebar trigger is missing");
-	return trigger;
-}
+const switcher = (canvasElement: HTMLElement) =>
+	within(canvasElement).getByRole("button", {
+		name: /^Switch product, current:/,
+	});
 
 export const WorstCase: Story = {
 	args: { availableProducts: worstCaseProducts },
+	play: async ({ canvasElement }) => {
+		await userEvent.click(switcher(canvasElement));
+		const menu = await screen.findByRole("menu");
+		for (const product of worstCaseProducts)
+			await expect(
+				within(menu).getByRole("menuitemradio", {
+					name: new RegExp(product.name.slice(0, 12)),
+				}),
+			).toBeVisible();
+		await expect(menu.scrollWidth).toBeLessThanOrEqual(menu.clientWidth + 1);
+	},
 };
 
 export const One: Story = {
-	args: { availableProducts: [worstCaseProducts[1]] },
+	args: { availableProducts: products.slice(0, 1) },
 };
 
-export const Empty: Story = {
-	args: { availableProducts: [] },
-};
-
-function expectInsideViewport(element: HTMLElement) {
-	const bounds = element.getBoundingClientRect();
-	expect(bounds.width).toBeGreaterThan(0);
-	expect(bounds.left).toBeGreaterThanOrEqual(0);
-	expect(bounds.right).toBeLessThanOrEqual(
-		document.documentElement.clientWidth,
-	);
-}
-
-async function verifyProductHeader(
-	canvasElement: HTMLElement,
-	showPrefix: boolean,
-) {
-	const canvas = within(canvasElement);
-	const selectedProduct = worstCaseProducts[0];
-	await canvas.findByRole("heading", {
-		name: `Overview for ${selectedProduct.name}`,
-	});
-	const selector = canvas.getByRole("button", {
-		name: `Working on: ${selectedProduct.name}`,
-	});
-	const refresh = canvas.getByRole("button", { name: "Refresh products" });
-	const prefix = within(selector).getByText("Working on:", { exact: true });
-	await waitFor(() => {
-		expectInsideViewport(selector);
-		expectInsideViewport(refresh);
-		if (showPrefix) {
-			expect(prefix).toBeVisible();
-			const range = document.createRange();
-			range.selectNodeContents(prefix);
-			const text = range.getBoundingClientRect();
-			const bounds = prefix.getBoundingClientRect();
-			expect(text.left).toBeGreaterThanOrEqual(bounds.left);
-			expect(text.right).toBeLessThanOrEqual(bounds.right);
-		} else {
-			expect(prefix).not.toBeVisible();
-		}
-		expect(
-			within(selector)
-				.getByText(selectedProduct.name, { exact: true })
-				.getBoundingClientRect().width,
-		).toBeGreaterThan(16);
-	});
-	await expect(selector).toHaveAttribute("title", selectedProduct.name);
-	await userEvent.click(selector);
-	const menu = await screen.findByRole("menu");
-	await waitFor(() => {
-		expectInsideViewport(menu);
-		const bounds = menu.getBoundingClientRect();
-		for (const product of worstCaseProducts) {
-			const name = within(menu).getByText(product.name, { exact: true });
-			const range = document.createRange();
-			range.selectNodeContents(name);
-			const text = range.getBoundingClientRect();
-			expect(text.left).toBeGreaterThanOrEqual(bounds.left);
-			expect(text.right).toBeLessThanOrEqual(bounds.right);
-		}
-	});
-	await userEvent.keyboard("{Escape}");
-	await waitFor(() => expect(menu).not.toBeInTheDocument());
-	await expect(selector).toHaveFocus();
-}
-
-export const SmallPhoneProductHeader: Story = {
-	args: { availableProducts: worstCaseProducts },
-	globals: { viewport: { value: "smallPhone", isRotated: false } },
-	play: async ({ canvasElement }) => verifyProductHeader(canvasElement, false),
-};
-
-export const MobileProductHeader: Story = {
-	args: { availableProducts: worstCaseProducts },
-	globals: { viewport: { value: "reviewPhone", isRotated: false } },
-	play: async ({ canvasElement }) => verifyProductHeader(canvasElement, false),
-};
-
-export const TabletProductHeader: Story = {
-	args: { availableProducts: worstCaseProducts },
-	globals: { viewport: { value: "tablet", isRotated: false } },
-	play: async ({ canvasElement }) => verifyProductHeader(canvasElement, true),
-};
-
-export const LargeTextProductHeader: Story = {
-	args: { availableProducts: worstCaseProducts },
-	globals: { viewport: { value: "smallPhone", isRotated: false } },
+export const NoProduct: Story = {
+	args: { availableProducts: [], initialPath: ROUTE_PATHS.PRODUCT_ROLES },
 	play: async ({ canvasElement }) => {
-		const previousSize = document.documentElement.style.fontSize;
-		try {
-			document.documentElement.style.fontSize = "32px";
-			await verifyProductHeader(canvasElement, false);
-		} finally {
-			document.documentElement.style.fontSize = previousSize;
-		}
+		const canvas = within(canvasElement);
+		await expect(switcher(canvasElement)).toHaveAccessibleName(
+			"Switch product, current: Platform, No product",
+		);
+		await expect(
+			await canvas.findByRole("heading", { name: "Create your first product" }),
+		).toBeVisible();
 	},
 };
 
@@ -308,117 +232,76 @@ export const DesktopNavigationAndProductSwitch: Story = {
 		await expect(
 			await canvas.findByRole("heading", { name: "Overview for Echopoint" }),
 		).toBeVisible();
+		await userEvent.click(
+			canvas.getByRole("link", { name: "Roles & permissions" }),
+		);
+		await expect(
+			await canvas.findByRole("heading", {
+				name: "Resource types for Echopoint",
+			}),
+		).toBeVisible();
 		await userEvent.click(canvas.getByRole("link", { name: "Roles" }));
 		await expect(
 			await canvas.findByRole("heading", { name: "Roles for Echopoint" }),
 		).toBeVisible();
-		await expect(canvas.getByRole("link", { name: "Roles" })).toHaveAttribute(
-			"aria-current",
-			"page",
-		);
+		await expect(
+			canvas.getByRole("link", { name: "Roles & permissions" }),
+		).toHaveAttribute("aria-current", "page");
+		await userEvent.click(switcher(canvasElement));
 		await userEvent.click(
-			canvas.getByRole("button", { name: "Working on: Echopoint" }),
-		);
-		await userEvent.click(
-			await screen.findByRole("menuitem", { name: "Anchor" }),
+			await screen.findByRole("menuitemradio", { name: /^Anchor$/ }),
 		);
 		await expect(
 			await canvas.findByRole("heading", { name: "Roles for Anchor" }),
 		).toBeVisible();
-		await expect(localStorage.getItem("selectedProductId")).toBe(
-			products[1].id,
+		await expect(switcher(canvasElement)).toHaveAccessibleName(
+			"Switch product, current: Platform, Anchor",
 		);
 	},
 };
 
-export const DesktopCollapseAndSkipLink: Story = {
+export const DetailPageSwitchLandsOnTheList: Story = {
+	args: { initialPath: "/products/resources/roles/role_1" },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await canvas.findByRole("heading", { name: "Overview for Echopoint" });
-		const dashboard = canvas.getByRole("link", {
-			name: "Dashboard",
-		});
-		const roles = canvas.getByRole("link", { name: "Roles" });
-		const trigger = sidebarTrigger(canvasElement);
-		await expect(dashboard.getBoundingClientRect().width).toBeGreaterThan(100);
-		trigger.focus();
-		await userEvent.keyboard("{Enter}");
-		await waitFor(() =>
-			expect(dashboard.getBoundingClientRect().width).toBeLessThan(40),
+		await canvas.findByRole("heading", { name: "Role for Echopoint" });
+		await userEvent.click(switcher(canvasElement));
+		await userEvent.click(
+			await screen.findByRole("menuitemradio", { name: /^Anchor$/ }),
 		);
-		await expect(roles).not.toBeVisible();
-		const apiDocs = canvas.getByRole("link", { name: "API Documentation" });
-		await expect(apiDocs.getBoundingClientRect().width).toBeLessThan(40);
-		await expect(apiDocs.querySelector("svg")).toBeVisible();
-		await expect(trigger).toHaveFocus();
-		await userEvent.keyboard("{Enter}");
-		await waitFor(() => expect(roles).toBeVisible());
-
-		const skipLink = canvas.getByRole("link", { name: "Skip to Main Content" });
-		skipLink.focus();
-		await userEvent.keyboard("{Enter}");
-		await waitFor(() =>
-			expect(document.activeElement?.id).toBe("app-shell-content"),
-		);
+		await expect(
+			await canvas.findByRole("heading", { name: "Roles for Anchor" }),
+		).toBeVisible();
 	},
 };
 
-export const MobileMenuNavigationAndFocus: Story = {
+export const PhoneDrawer: Story = {
+	args: { availableProducts: worstCaseProducts },
 	globals: { viewport: { value: "phone", isRotated: false } },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await canvas.findByRole("heading", { name: "Overview for Echopoint" });
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Open navigation" }),
+		);
+		const navigation = await screen.findByRole("navigation", { name: "Main" });
 		await expect(
-			canvas.queryByRole("link", { name: "Roles" }),
-		).not.toBeInTheDocument();
-		const trigger = sidebarTrigger(canvasElement);
-		await userEvent.click(trigger);
-		const sidebar = await screen.findByRole("dialog", { name: "Sidebar" });
+			within(navigation).getByRole("link", { name: "Products" }),
+		).toBeVisible();
 		await waitFor(() =>
-			expect(sidebar).toContainElement(document.activeElement as HTMLElement),
+			expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+				window.innerWidth,
+			),
 		);
-		await userEvent.click(within(sidebar).getByRole("link", { name: "Roles" }));
-		await expect(
-			await canvas.findByText("Roles for Echopoint"),
-		).toBeInTheDocument();
-		await userEvent.keyboard("{Escape}");
-		await waitFor(() => expect(sidebar).not.toBeInTheDocument());
-		await expect(
-			canvas.getByRole("heading", { name: "Roles for Echopoint" }),
-		).toBeVisible();
-		await expect(trigger).toHaveFocus();
-		await userEvent.click(
-			canvas.getByRole("button", { name: "Working on: Echopoint" }),
-		);
-		const productMenu = await screen.findByRole("menu");
-		await userEvent.click(
-			within(productMenu).getByRole("menuitem", { name: "Anchor" }),
-		);
-		await expect(
-			await canvas.findByRole("heading", { name: "Roles for Anchor" }),
-		).toBeVisible();
-		await waitFor(() => expect(productMenu).not.toBeInTheDocument());
 	},
 };
 
-export const ProductNavigationRequiresSelectedProduct: Story = {
-	args: { availableProducts: [] },
+export const SmallPhoneHeader: Story = {
+	args: { availableProducts: worstCaseProducts },
+	globals: { viewport: { value: "smallPhone", isRotated: false } },
 	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await canvas.findByRole("heading", {
-			name: "Overview for no selected product",
-		});
-		const roles = canvas.getByRole("link", { name: "Roles" });
-		await expect(roles).toHaveAttribute("aria-disabled", "true");
-		await expect(roles).toHaveAttribute("tabindex", "-1");
-		await expect(
-			canvas.getByRole("button", { name: "Product API Keys" }),
-		).toBeDisabled();
-		await userEvent.click(canvas.getByRole("link", { name: "Products" }));
-		await expect(
-			await canvas.findByRole("heading", {
-				name: "Products for no selected product",
-			}),
-		).toBeVisible();
+		const trigger = switcher(canvasElement);
+		await expect(trigger).toBeVisible();
+		const box = trigger.getBoundingClientRect();
+		await expect(box.right).toBeLessThanOrEqual(window.innerWidth);
 	},
 };

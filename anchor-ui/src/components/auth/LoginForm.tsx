@@ -1,22 +1,23 @@
 import { loginMutation } from "@/client/@tanstack/react-query.gen";
-import { FormValidationError } from "@/components/common/FormValidationError";
-import { Button } from "@nanostackorg/design-system/components/button";
-import { Card, CardContent } from "@nanostackorg/design-system/components/card";
-import { Heading } from "@nanostackorg/design-system/components/heading";
-import { Input } from "@nanostackorg/design-system/components/input";
-import { Label } from "@nanostackorg/design-system/components/label";
-
+import { fieldErrorMessage } from "@/components/common/FormValidationError";
 import { type AuthClaims, useAuth } from "@/context/auth/AuthContext";
 import { loginRoute } from "@/routes/platform/login";
 import { registerRoute } from "@/routes/platform/register";
-import { TextLink } from "@nanostackorg/design-system/components/text-link";
-import { toast } from "@nanostackorg/design-system/components/toast";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+import {
+	Button,
+	Card,
+	Field,
+	Heading,
+	Input,
+	Link,
+	Stack,
+	Text,
+	useToast,
+} from "@nanostackorg/design-system";
 import { useForm } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
 import { jwtDecode } from "jwt-decode";
-import { useId } from "react";
 import { flushSync } from "react-dom";
 import { z } from "zod";
 
@@ -28,7 +29,7 @@ const loginFormSchema = z.object({
 type LoginFormData = z.infer<typeof loginFormSchema>;
 
 export function LoginForm() {
-	const formId = useId();
+	const toast = useToast();
 	const { login, handleSuccessfulAuth } = useAuth();
 	const searchParams = useSearch({ from: loginRoute.id });
 
@@ -55,24 +56,30 @@ export function LoginForm() {
 			credentials: "include",
 		}),
 		onSuccess: (data) => {
-			toast.add({ type: "success", title: "Login successful!" });
+			toast.show({ tone: "success", title: "Login successful!" });
 			try {
 				const claims = jwtDecode(data.accessToken);
 				flushSync(() => login(data.accessToken, claims as AuthClaims));
 				handleSuccessfulAuth(searchParams.redirect);
 			} catch (e) {
-				toast.add({ type: "error", title: "Failed to decode login token." });
+				toast.show({
+					tone: "critical",
+					title: "Failed to decode login token.",
+				});
 				return;
 			}
 		},
 		onError: (err) => {
 			if (err.errors && err.errors.length > 0) {
 				const errorMessage = err.errors[0].message;
-				toast.add({ type: "error", title: errorMessage });
+				toast.show({ tone: "critical", title: errorMessage });
 				return;
 			}
 
-			toast.add({ type: "error", title: "An error occurred during login." });
+			toast.show({
+				tone: "critical",
+				title: "An error occurred during login.",
+			});
 		},
 	});
 
@@ -86,60 +93,54 @@ export function LoginForm() {
 	};
 
 	return (
-		<Card variant="outline">
-			<CardContent>
-				<Stack space="lg">
-					<div className="mb-6">
-						<Heading level={1}>Login to your account</Heading>
-						<p className="text-sm text-fg-muted">
-							Enter your email below to login to your account
-						</p>
-					</div>
+		<Card>
+			<Stack gap={6}>
+				<Stack gap={2}>
+					<Heading level={1}>Login to your account</Heading>
+					<Text tone="muted" size="sm">
+						Enter your email below to login to your account
+					</Text>
+				</Stack>
 
-					<form
-						onSubmit={(e) => {
-							e.preventDefault();
-							e.stopPropagation();
-							form.handleSubmit();
-						}}
-						className="space-y-6"
-					>
+				<form
+					onSubmit={(e) => {
+						e.preventDefault();
+						e.stopPropagation();
+						form.handleSubmit();
+					}}
+				>
+					<Stack gap={6}>
 						<form.Field name="email">
 							{(field) => (
-								<div className="space-y-2">
-									<Label htmlFor={`${formId}-email`}>Email</Label>
+								<Field label="Email" error={fieldErrorMessage(field)}>
 									<Input
-										id={`${formId}-email`}
 										type="email"
 										placeholder="m@example.com"
 										value={field.state.value}
-										onChange={(e) => field.handleChange(e.target.value)}
+										onValueChange={(value) => field.handleChange(value)}
 										onBlur={field.handleBlur}
 										disabled={isLoggingIn}
 									/>
-									<FormValidationError field={field} />
-								</div>
+								</Field>
 							)}
 						</form.Field>
 
 						<form.Field name="password">
 							{(field) => (
-								<div className="space-y-2">
-									<div className="flex items-center justify-between">
-										<Label htmlFor={`${formId}-password`}>Password</Label>
-										<TextLink href="/login">Forgot your password?</TextLink>
-									</div>
+								<Field
+									label="Password"
+									description={<Link href="/login">Forgot your password?</Link>}
+									error={fieldErrorMessage(field)}
+								>
 									<Input
-										id={`${formId}-password`}
 										type="password"
 										placeholder="••••••••"
 										value={field.state.value}
-										onChange={(e) => field.handleChange(e.target.value)}
+										onValueChange={(value) => field.handleChange(value)}
 										onBlur={field.handleBlur}
 										disabled={isLoggingIn}
 									/>
-									<FormValidationError field={field} />
-								</div>
+								</Field>
 							)}
 						</form.Field>
 
@@ -155,7 +156,7 @@ export function LoginForm() {
 							{([canSubmit, isSubmitting, isDirty, isValidating, isValid]) => (
 								<Button
 									variant="solid"
-									tone="brand"
+									tone="accent"
 									type="submit"
 									disabled={
 										!canSubmit ||
@@ -172,18 +173,18 @@ export function LoginForm() {
 								</Button>
 							)}
 						</form.Subscribe>
-					</form>
+					</Stack>
+				</form>
 
-					<div className="text-center text-sm mt-6">
-						Don't have an account?{" "}
-						<TextLink
-							href={`${registerRoute.fullPath}${searchParams.redirect ? `?${new URLSearchParams({ redirect: searchParams.redirect })}` : ""}`}
-						>
-							Sign up
-						</TextLink>
-					</div>
-				</Stack>
-			</CardContent>
+				<Text size="sm" tone="muted">
+					Don&apos;t have an account?{" "}
+					<Link
+						href={`${registerRoute.fullPath}${searchParams.redirect ? `?${new URLSearchParams({ redirect: searchParams.redirect })}` : ""}`}
+					>
+						Sign up
+					</Link>
+				</Text>
+			</Stack>
 		</Card>
 	);
 }

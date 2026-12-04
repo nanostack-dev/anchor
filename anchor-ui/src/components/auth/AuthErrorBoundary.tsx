@@ -1,20 +1,19 @@
 import type { AuthError } from "@/context/auth/AuthContext";
 import {
 	Alert,
-	AlertDescription,
-	AlertTitle,
-} from "@nanostackorg/design-system/components/alert";
-import { Button } from "@nanostackorg/design-system/components/button";
-import {
+	Button,
 	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-} from "@nanostackorg/design-system/components/card";
-import { Heading } from "@nanostackorg/design-system/components/heading";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
-import { AlertTriangle, LogIn, LogOut, RefreshCw, WifiOff } from "lucide-react";
+	Heading,
+	Stack,
+	Text,
+} from "@nanostackorg/design-system";
+import {
+	ArrowClockwiseIcon,
+	SignInIcon,
+	SignOutIcon,
+	WarningIcon,
+	WifiSlashIcon,
+} from "@phosphor-icons/react";
 import type React from "react";
 
 interface AuthErrorBoundaryProps {
@@ -30,20 +29,12 @@ export const AuthErrorBoundary: React.FC<AuthErrorBoundaryProps> = ({
 	onLogout,
 	children,
 }) => {
-	const getErrorIcon = () => {
-		switch (error.type) {
-			case "network":
-				return <WifiOff className="size-4" />;
-			case "auth":
-				return <AlertTriangle className="size-4" />;
-			case "tenantservice":
-				return <AlertTriangle className="size-4" />;
-			case "token":
-				return <AlertTriangle className="size-4" />;
-			default:
-				return <AlertTriangle className="size-4" />;
-		}
-	};
+	const getErrorIcon = () =>
+		error.type === "network" ? (
+			<WifiSlashIcon size={20} />
+		) : (
+			<WarningIcon size={20} />
+		);
 
 	const getErrorTitle = () => {
 		switch (error.type) {
@@ -84,58 +75,62 @@ export const AuthErrorBoundary: React.FC<AuthErrorBoundaryProps> = ({
 
 	return (
 		<div className="flex min-h-screen items-center justify-center bg-subtle px-4 py-12 sm:px-6 lg:px-8">
-			<Box className="w-full max-w-md">
-				<Card variant="outline">
-					<CardHeader>
-						<div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-critical-soft text-critical-text">
-							{getErrorIcon()}
-						</div>
-						<Heading level={1}>{getErrorTitle()}</Heading>
-						<CardDescription>{getErrorDescription()}</CardDescription>
-					</CardHeader>
-					<CardContent>
-						<Stack space="md">
-							<Alert tone="critical">
-								<AlertTriangle className="size-4" />
-								<AlertTitle>Error Details</AlertTitle>
-								<AlertDescription>
-									{error.message}
-									<br />
-									<span className="text-fg-muted break-words">
-										Occurred at: {new Date(error.timestamp).toLocaleString()}
-									</span>
-								</AlertDescription>
-							</Alert>
-
-							<div className="flex flex-col gap-2">
-								{shouldShowRetry && (
-									<Button
-										onClick={onRetry}
-										width="fill"
-										variant="solid"
-										tone="brand"
-									>
-										<RefreshCw data-icon="inline-start" />
-										Try Again
-									</Button>
-								)}
-
-								<Button onClick={onLogout} variant="outline" width="fill">
-									<LogOut data-icon="inline-start" />
-									Logout
-								</Button>
-
-								{error.type === "auth" && (
-									<Button onClick={goToLogin} variant="soft" width="fill">
-										<LogIn data-icon="inline-start" />
-										Go to Login
-									</Button>
-								)}
+			<div className="w-full max-w-md">
+				<Card>
+					<Stack gap={6}>
+						<Stack gap={3} align="center">
+							<div className="flex size-12 items-center justify-center rounded-full bg-critical-soft text-critical-text">
+								{getErrorIcon()}
 							</div>
+							<Heading level={1}>{getErrorTitle()}</Heading>
+							<Text tone="muted" size="sm">
+								{getErrorDescription()}
+							</Text>
 						</Stack>
-					</CardContent>
+						<Alert tone="critical" title="Error Details">
+							{error.message}
+							<br />
+							<Text as="span" tone="muted" size="sm">
+								Occurred at: {new Date(error.timestamp).toLocaleString()}
+							</Text>
+						</Alert>
+
+						<Stack gap={2}>
+							{shouldShowRetry && (
+								<Button
+									onClick={onRetry}
+									width="fill"
+									variant="solid"
+									tone="accent"
+									leading={<ArrowClockwiseIcon />}
+								>
+									Try Again
+								</Button>
+							)}
+
+							<Button
+								onClick={onLogout}
+								variant="outline"
+								width="fill"
+								leading={<SignOutIcon />}
+							>
+								Logout
+							</Button>
+
+							{error.type === "auth" && (
+								<Button
+									onClick={goToLogin}
+									variant="soft"
+									width="fill"
+									leading={<SignInIcon />}
+								>
+									Go to Login
+								</Button>
+							)}
+						</Stack>
+					</Stack>
 				</Card>
-			</Box>
+			</div>
 
 			{children}
 		</div>

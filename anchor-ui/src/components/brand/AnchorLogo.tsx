@@ -1,4 +1,4 @@
-import { Box } from "@nanostackorg/design-system/layout/box";
+import { Box } from "@nanostackorg/design-system";
 
 const ANCHOR_PATTERN = ["..X..", ".XXX.", "..X..", "X.X.X", ".XXX."];
 const SQUARE = 10;

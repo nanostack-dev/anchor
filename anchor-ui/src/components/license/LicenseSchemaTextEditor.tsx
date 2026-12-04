@@ -1,15 +1,16 @@
-import { Button } from "@nanostackorg/design-system/components/button";
-import { Label } from "@nanostackorg/design-system/components/label";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Textarea } from "@nanostackorg/design-system/components/textarea";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Spread } from "@nanostackorg/design-system/layout/spread";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+import {
+	Box,
+	Button,
+	Field,
+	Stack,
+	Text,
+	Textarea,
+} from "@nanostackorg/design-system";
 import {
 	CheckIcon as Check,
 	WarningIcon as TriangleAlert,
 } from "@phosphor-icons/react";
-import { type ReactNode, useId, useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
 
 import type { FieldRow } from "./license-schema-draft";
 import { parseSchemaDsl } from "./license-schema-dsl";
@@ -29,8 +30,6 @@ interface LicenseSchemaTextEditorProps {
 	/** Fires on every parse, so the parent can hold the draft the form submits. */
 	onParsed?: (rows: FieldRow[], hasErrors: boolean) => void;
 	disabled?: boolean;
-	/** Rendered at the right of the header row. */
-	headerAction?: ReactNode;
 }
 
 /**
@@ -47,9 +46,7 @@ export function LicenseSchemaTextEditor({
 	onValueChange,
 	onParsed,
 	disabled,
-	headerAction,
 }: LicenseSchemaTextEditorProps) {
-	const editorId = useId();
 	const textareaRef = useRef<HTMLTextAreaElement>(null);
 
 	const { rows, errors } = useMemo(() => parseSchemaDsl(value), [value]);
@@ -77,30 +74,26 @@ export function LicenseSchemaTextEditor({
 	};
 
 	return (
-		<Stack space="sm">
-			<Spread space="md">
-				<Label htmlFor={editorId}>Fields</Label>
-				{headerAction}
-			</Spread>
-
-			<Textarea
-				id={editorId}
-				ref={textareaRef}
-				value={value}
-				onChange={(e) => emit(e.target.value)}
-				font="mono"
-				wrap="off"
-				spellCheck={false}
-				autoCapitalize="off"
-				autoCorrect="off"
-				rows={Math.max(lines.length, MIN_ROWS)}
-				placeholder={SCHEMA_DSL_PLACEHOLDER}
-				disabled={disabled}
-				aria-invalid={errors.length > 0}
-			/>
+		<Stack gap={2}>
+			<Field label="Fields" labelHidden>
+				<Textarea
+					ref={textareaRef}
+					value={value}
+					onValueChange={emit}
+					mono
+					wrap="off"
+					spellCheck={false}
+					autoCapitalize="off"
+					autoCorrect="off"
+					rows={Math.max(lines.length, MIN_ROWS)}
+					placeholder={SCHEMA_DSL_PLACEHOLDER}
+					disabled={disabled}
+					aria-invalid={errors.length > 0}
+				/>
+			</Field>
 
 			{errors.length > 0 ? (
-				<Stack space="xs" as="ul">
+				<Stack gap={1} as="ul">
 					{errors.map((error) => (
 						<li key={`${error.line}-${error.message}`}>
 							<Button
@@ -108,11 +101,11 @@ export function LicenseSchemaTextEditor({
 								variant="ghost"
 								tone="critical"
 								size="sm"
-								icon={TriangleAlert}
+								leading={<TriangleAlert />}
 								type="button"
 								onClick={() => focusLine(error.line)}
 							>
-								<Text as="span" size="xs" font="mono" tabular>
+								<Text as="span" size="xs" mono tabular>
 									{error.line}
 								</Text>
 								<Box as="span" className="min-w-0 flex-1">
@@ -128,7 +121,7 @@ export function LicenseSchemaTextEditor({
 						as="p"
 						className="flex items-center gap-1.5 text-sm text-fg-muted"
 					>
-						<Check className="size-3.5 text-success-text" />
+						<Check aria-hidden className="size-3.5 text-success-text" />
 						{rows.length === 0
 							? "Nothing declared yet."
 							: `${rows.length} ${rows.length === 1 ? "field" : "fields"} parsed.`}

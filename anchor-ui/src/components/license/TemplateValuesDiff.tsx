@@ -1,7 +1,5 @@
 import { LicenseFieldType } from "@/client";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+import { Box, Stack, Text } from "@nanostackorg/design-system";
 import { ArrowRightIcon as ArrowRight } from "@phosphor-icons/react";
 import { formatFieldValue } from "./license-field-format";
 import type { ValueChange } from "./license-migration-format";
@@ -34,15 +32,15 @@ export function TemplateValuesDiff({
 	}
 
 	return (
-		<Stack space="sm">
+		<Stack gap={2}>
 			<Box className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 px-3 text-xs font-medium uppercase tracking-wide text-fg-muted">
-				<Text as="span" truncate>
+				<Box as="span" className="truncate">
 					{fromLabel}
-				</Text>
+				</Box>
 				<Box as="span" aria-hidden className="w-4" />
-				<Text as="span" truncate align="end">
+				<Box as="span" className="truncate text-right">
 					{toLabel}
-				</Text>
+				</Box>
 			</Box>
 
 			<Box
@@ -56,7 +54,7 @@ export function TemplateValuesDiff({
 						className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-baseline gap-x-3 px-3 py-2.5"
 					>
 						<Box className="min-w-0">
-							<Text as="span" size="xs" tone="muted" font="mono" truncate>
+							<Text as="span" size="xs" tone="muted" mono truncate>
 								{change.field}
 							</Text>
 							{/* A selection spread over several tiers has no single value

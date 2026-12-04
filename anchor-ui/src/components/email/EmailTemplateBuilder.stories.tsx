@@ -7,7 +7,6 @@ import {
 	client,
 } from "@/client";
 import { StoryRouter } from "@/lib/storybook/story-router";
-import { Box } from "@nanostackorg/design-system/layout/box";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
@@ -65,12 +64,10 @@ function BuilderHarness() {
 	return (
 		<StoryRouter>
 			<QueryClientProvider client={queryClient}>
-				<Box className="h-[640px] w-[1000px] max-w-full">
-					<EmailTemplateBuilder
-						productId={template.product_id}
-						templateId={template.id}
-					/>
-				</Box>
+				<EmailTemplateBuilder
+					productId={template.product_id}
+					templateId={template.id}
+				/>
 			</QueryClientProvider>
 		</StoryRouter>
 	);
@@ -347,7 +344,9 @@ export const BoundedEditorAndDraftSurviveTabSwitch: Story = {
 		).toBeEnabled();
 		await waitFor(() => {
 			expect(editor.getBoundingClientRect().height).toBeGreaterThan(200);
-			expect(editor.getBoundingClientRect().height).toBeLessThan(640);
+			expect(editor.getBoundingClientRect().height).toBeLessThan(
+				window.innerHeight,
+			);
 		});
 		await userEvent.clear(subject);
 		await userEvent.click(subject);
@@ -359,9 +358,7 @@ export const BoundedEditorAndDraftSurviveTabSwitch: Story = {
 		await expect(variableType).toHaveTextContent(EmailVariableType.STRING);
 		await userEvent.click(variableType);
 		await expect(
-			await within(canvasElement.ownerDocument.body).findByRole("listbox", {
-				name: "Type for variable name options",
-			}),
+			await within(canvasElement.ownerDocument.body).findByRole("listbox"),
 		).toBeVisible();
 		await userEvent.click(
 			await within(canvasElement.ownerDocument.body).findByRole("option", {

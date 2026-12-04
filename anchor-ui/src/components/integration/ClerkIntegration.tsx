@@ -33,43 +33,27 @@ import {
 } from "@/components/integration/IntegrationDetailPage";
 import { useProduct } from "@/hooks/useProduct";
 import { productIntegrationClerkRoute } from "@/routes/platform/$productId.integration-clerk";
-import { CopyIconButton } from "@nanostackorg/design-system/blocks/copy-button";
-import { EmptyState } from "@nanostackorg/design-system/blocks/empty-state";
+import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
 	Alert,
-	AlertDescription,
-	AlertTitle,
-} from "@nanostackorg/design-system/components/alert";
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-	AlertDialogTrigger,
-} from "@nanostackorg/design-system/components/alert-dialog";
-import { Badge } from "@nanostackorg/design-system/components/badge";
-import { Button } from "@nanostackorg/design-system/components/button";
-import {
+	Badge,
+	Button,
 	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@nanostackorg/design-system/components/card";
-import { Input } from "@nanostackorg/design-system/components/input";
-import { Label } from "@nanostackorg/design-system/components/label";
-import { Skeleton } from "@nanostackorg/design-system/components/skeleton";
-import { Spinner } from "@nanostackorg/design-system/components/spinner";
-import { Switch } from "@nanostackorg/design-system/components/switch";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Inline } from "@nanostackorg/design-system/layout/inline";
-import { Spread } from "@nanostackorg/design-system/layout/spread";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
-import { PlugsIcon } from "@phosphor-icons/react";
+	ConfirmDialog,
+	CopyButton,
+	DescriptionItem,
+	DescriptionList,
+	EmptyState,
+	Field,
+	FormSection,
+	Inline,
+	Input,
+	Skeleton,
+	Stack,
+	Switch,
+	Text,
+} from "@nanostackorg/design-system";
+import { PlugsIcon, TrashIcon } from "@phosphor-icons/react";
 import {
 	useInfiniteQuery,
 	useMutation,
@@ -77,7 +61,6 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import dayjs from "dayjs";
-import { Info, Plug, Shield, Trash2, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 interface IntegrationFormState {
@@ -158,7 +141,6 @@ export default function ClerkIntegrationPage() {
 	}, [routeProduct, currentProduct, selectProduct]);
 
 	const [form, setForm] = useState<IntegrationFormState>(EMPTY_FORM);
-	const [isEditingWebhookSecret, setIsEditingWebhookSecret] = useState(false);
 	const [formErrors, setFormErrors] = useState<
 		Partial<Record<keyof IntegrationFormState, string>>
 	>({});
@@ -237,7 +219,6 @@ export default function ClerkIntegrationPage() {
 			apiKey: "",
 			enabled: clerkInstance.is_enabled,
 		});
-		setIsEditingWebhookSecret(false);
 		setFormErrors({});
 	}, [clerkInstance]);
 
@@ -374,7 +355,6 @@ export default function ClerkIntegrationPage() {
 			apiKey: "",
 			enabled: clerkInstance.is_enabled,
 		});
-		setIsEditingWebhookSecret(false);
 		setFormErrors({});
 	}, [clerkInstance]);
 
@@ -401,36 +381,37 @@ export default function ClerkIntegrationPage() {
 				title="Clerk Integration"
 				description="Configure identity integration instances for a specific product"
 			>
-				<Card variant="outline">
-					<CardContent>
-						<Stack space="md">
-							<p className="max-w-sm text-sm text-fg-muted">
-								Product not found or unavailable.
-							</p>
-						</Stack>
-					</CardContent>
-				</Card>
+				<EmptyState
+					title="Product not found"
+					description="Product not found or unavailable."
+				/>
 			</Page>
 		);
 	}
 
+	const webhookUrl = clerkInstance
+		? getWebhookUrl(clerkInstance.product_id, clerkInstance.provider_type)
+		: "";
+
 	return (
 		<IntegrationDetailPage
-			breadCrumbLabels={{
-				...(activeProduct ? { [productId]: activeProduct.name } : {}),
-				"integration-clerk": "Clerk",
-			}}
+			breadcrumb={[
+				{
+					label: "Integrations",
+					href: ROUTE_PATHS.PRODUCT_INTEGRATIONS.replace(
+						"$productId",
+						productId,
+					),
+				},
+				{ label: "Clerk" },
+			]}
 			title="Clerk Authentication"
 			description="Configure webhook security, sync controls, and runtime behavior for Clerk identity events."
-			backLink={
+			meta={
 				<Inline>
-					<Badge variant="soft">
-						Product {activeProduct?.name ?? productId}
-					</Badge>
-					<Badge variant="soft">Provider Clerk</Badge>
-					{clerkInstance?.id ? (
-						<Badge variant="soft">{clerkInstance.id}</Badge>
-					) : null}
+					<Badge>Product {activeProduct?.name ?? productId}</Badge>
+					<Badge>Provider Clerk</Badge>
+					{clerkInstance?.id ? <Badge>{clerkInstance.id}</Badge> : null}
 				</Inline>
 			}
 			summary={[
@@ -473,292 +454,191 @@ export default function ClerkIntegrationPage() {
 			auditTotal={auditData?.pages[0]?.total}
 		>
 			{clerkInstance?.last_error ? (
-				<Alert tone="critical">
-					<TriangleAlert className="size-4" />
-					<AlertTitle>Clerk reported a recent failure</AlertTitle>
-					<AlertDescription>{clerkInstance.last_error}</AlertDescription>
+				<Alert tone="critical" title="Clerk reported a recent failure">
+					{clerkInstance.last_error}
 				</Alert>
 			) : null}
 
 			{isLoading ? (
-				<Card>
-					<CardHeader>
-						<Skeleton height="md" />
-						<Skeleton height="sm" />
-					</CardHeader>
-					<CardContent>
-						<Stack space="md">
-							<Skeleton height="lg" />
-							<Skeleton height="lg" />
-							<Skeleton height="lg" />
-						</Stack>
-					</CardContent>
+				<Card aria-busy="true">
+					<Stack gap={4}>
+						<Skeleton height="lg" />
+						<Skeleton height="lg" />
+						<Skeleton height="lg" />
+					</Stack>
 				</Card>
 			) : null}
 
 			{!isLoading && !clerkInstance ? (
-				<Card variant="outline">
-					<CardContent>
-						<EmptyState
-							icon={PlugsIcon}
-							title="No Clerk instance configured"
-							description="Create an instance to activate Clerk webhook ingestion and user sync."
-						>
+				<Card>
+					<EmptyState
+						icon={<PlugsIcon />}
+						title="No Clerk instance configured"
+						description="Create an instance to activate Clerk webhook ingestion and user sync."
+						actions={
 							<Button
 								variant="solid"
-								tone="brand"
+								tone="accent"
 								onClick={handleCreate}
-								disabled={createMutation.isPending}
+								loading={createMutation.isPending}
 							>
-								{createMutation.isPending ? (
-									<Spinner />
-								) : (
-									<Plug className="mr-1 size-3.5" />
-								)}
 								Create Clerk Instance
 							</Button>
-							{createMutation.isError ? (
-								<Text size="xs" tone="critical" role="alert">
-									Failed to create instance. It may already exist.
-								</Text>
-							) : null}
-						</EmptyState>
-					</CardContent>
+						}
+					/>
+					{createMutation.isError ? (
+						<Text size="xs" tone="critical" role="alert">
+							Failed to create instance. It may already exist.
+						</Text>
+					) : null}
 				</Card>
 			) : null}
 
 			{clerkInstance ? (
 				<>
-					<Card>
-						<CardHeader>
-							<CardTitle>Instance Details</CardTitle>
-							<CardDescription>
-								Identity sync endpoint and runtime state.
-							</CardDescription>
-						</CardHeader>
-						<CardContent>
-							<Stack space="md">
-								<Spread>
-									<Text tone="muted">Connection</Text>
-									<Badge tone={form.enabled ? "success" : "neutral"}>
-										{form.enabled ? "Live" : "Paused"}
-									</Badge>
-								</Spread>
-								<Spread>
-									<Text tone="muted">Instance ID</Text>
-									<Inline space="xs" wrap={false}>
-										<Text size="xs" font="mono" truncate>
-											{clerkInstance.id}
-										</Text>
-										<CopyIconButton
-											value={clerkInstance.id}
-											label="Copy Clerk instance ID"
-											size="sm"
-										/>
-									</Inline>
-								</Spread>
-								<Stack space="xs">
-									<Spread>
-										<Text tone="muted">Webhook URL</Text>
-										<CopyIconButton
-											label="Copy webhook URL"
-											size="sm"
-											value={getWebhookUrl(
-												clerkInstance.product_id,
-												clerkInstance.provider_type,
-											)}
-										/>
-									</Spread>
-									<Text size="xs" tone="muted" font="mono" truncate>
-										{getWebhookUrl(
-											clerkInstance.product_id,
-											clerkInstance.provider_type,
-										)}
+					<Card
+						title="Instance Details"
+						description="Identity sync endpoint and runtime state."
+					>
+						<DescriptionList layout="inline">
+							<DescriptionItem term="Connection">
+								<Badge tone={form.enabled ? "success" : "neutral"}>
+									{form.enabled ? "Live" : "Paused"}
+								</Badge>
+							</DescriptionItem>
+							<DescriptionItem term="Instance ID">
+								<Inline gap={1} wrap={false}>
+									<Text size="sm" mono truncate>
+										{clerkInstance.id}
 									</Text>
-								</Stack>
-							</Stack>
-						</CardContent>
+									<CopyButton
+										value={clerkInstance.id}
+										label="Copy Clerk instance ID"
+										size="sm"
+									/>
+								</Inline>
+							</DescriptionItem>
+							<DescriptionItem term="Webhook URL">
+								<Inline gap={1} wrap={false}>
+									<Text size="sm" mono truncate>
+										{webhookUrl}
+									</Text>
+									<CopyButton
+										label="Copy webhook URL"
+										size="sm"
+										value={webhookUrl}
+									/>
+								</Inline>
+							</DescriptionItem>
+						</DescriptionList>
 					</Card>
 
-					<Card>
-						<CardHeader>
-							<CardTitle>Configuration</CardTitle>
-							<CardDescription>
-								Update runtime settings and credentials for Clerk.
-							</CardDescription>
-						</CardHeader>
-						<CardContent>
-							<Stack space="md">
-								<Stack space="xs">
-									<Inline space="xs" wrap={false}>
-										<Shield className="size-3.5 shrink-0 text-fg-muted" />
-										<Text size="sm" weight="medium">
-											Credential visibility
-										</Text>
-									</Inline>
-									<Text size="xs" tone="muted">
-										Secrets are write-only once persisted. Leave secret fields
-										blank to keep existing values unchanged.
-									</Text>
-								</Stack>
+					<FormSection
+						title="Configuration"
+						description="Update runtime settings and credentials for Clerk. Secrets are write-only once persisted: leave secret fields blank to keep existing values unchanged."
+						footer={
+							<>
+								<Button
+									variant="ghost"
+									onClick={handleReset}
+									disabled={isMutating || !isDirty}
+								>
+									Reset
+								</Button>
+								<Button
+									variant="solid"
+									tone="accent"
+									onClick={handleSave}
+									disabled={!isDirty}
+									loading={isMutating}
+								>
+									Update Configuration
+								</Button>
+							</>
+						}
+					>
+						<Field label="Enabled">
+							<Switch
+								description="Turn off to pause webhook processing without deleting setup."
+								checked={form.enabled}
+								onCheckedChange={(checked) =>
+									setForm((prev) => ({ ...prev, enabled: checked }))
+								}
+							/>
+						</Field>
 
-								<Spread>
-									<Stack space="xs">
-										<Label htmlFor="integration-enabled">Enabled</Label>
-										<Text size="xs" tone="muted" id="enabled-description">
-											Turn off to pause webhook processing without deleting
-											setup.
-										</Text>
-									</Stack>
-									<Switch
-										id="integration-enabled"
-										aria-describedby="enabled-description"
-										checked={form.enabled}
-										onCheckedChange={(checked) =>
-											setForm((prev) => ({ ...prev, enabled: checked }))
-										}
-									/>
-								</Spread>
+						<Field
+							label="Webhook Secret"
+							description={`From Clerk dashboard webhook settings.${
+								clerkInstance.webhook_secret_obfuscated
+									? ` Current secret: ${clerkInstance.webhook_secret_obfuscated}.`
+									: ""
+							} Leave blank to keep unchanged.`}
+							error={formErrors.webhookSecret}
+						>
+							<Input
+								type="password"
+								autoComplete="off"
+								mono
+								placeholder="whsec_..."
+								value={form.webhookSecret}
+								onChange={(event) =>
+									setForm((prev) => ({
+										...prev,
+										webhookSecret: event.target.value,
+									}))
+								}
+							/>
+						</Field>
 
-								<div className="flex flex-col gap-2">
-									<Label htmlFor="webhook-secret">Webhook Secret</Label>
-									<Input
-										id="webhook-secret"
-										type={isEditingWebhookSecret ? "password" : "text"}
-										placeholder="whsec_..."
-										value={
-											isEditingWebhookSecret
-												? form.webhookSecret
-												: (clerkInstance.webhook_secret_obfuscated ?? "")
-										}
-										onChange={(event) =>
-											setForm((prev) => ({
-												...prev,
-												webhookSecret: event.target.value,
-											}))
-										}
-										onFocus={() => setIsEditingWebhookSecret(true)}
-										onBlur={() => {
-											if (form.webhookSecret.trim().length === 0) {
-												setIsEditingWebhookSecret(false);
-											}
-										}}
-										aria-invalid={Boolean(formErrors.webhookSecret)}
-									/>
-									<p className="text-[11px] text-fg-muted">
-										From Clerk dashboard webhook settings. Leave blank to keep
-										unchanged.
-									</p>
-									{formErrors.webhookSecret ? (
-										<p className="text-xs text-critical-text" role="alert">
-											{formErrors.webhookSecret}
-										</p>
-									) : null}
-								</div>
+						<Field
+							label="Clerk API Key"
+							description="Optional. Used for Clerk reconciliation and backfill flows."
+							error={formErrors.apiKey}
+						>
+							<Input
+								type="password"
+								autoComplete="off"
+								mono
+								placeholder="sk_live_..."
+								value={form.apiKey}
+								onChange={(event) =>
+									setForm((prev) => ({
+										...prev,
+										apiKey: event.target.value,
+									}))
+								}
+							/>
+						</Field>
 
-								<div className="flex flex-col gap-2">
-									<Label htmlFor="api-key">Clerk API Key</Label>
-									<Input
-										id="api-key"
-										type="password"
-										placeholder="sk_live_..."
-										value={form.apiKey}
-										onChange={(event) =>
-											setForm((prev) => ({
-												...prev,
-												apiKey: event.target.value,
-											}))
-										}
-										aria-invalid={Boolean(formErrors.apiKey)}
-									/>
-									<p className="text-[11px] text-fg-muted">
-										Optional. Used for Clerk reconciliation and backfill flows.
-									</p>
-									{formErrors.apiKey ? (
-										<p className="text-xs text-critical-text" role="alert">
-											{formErrors.apiKey}
-										</p>
-									) : null}
-								</div>
+						{updateMutation.isError ? (
+							<Alert tone="critical" title="Update failed">
+								Failed to update Clerk integration settings.
+							</Alert>
+						) : null}
+					</FormSection>
 
-								<div className="flex flex-wrap items-center gap-2 border-t pt-4">
-									<Button
-										variant="solid"
-										tone="brand"
-										onClick={handleSave}
-										disabled={isMutating || !isDirty}
-									>
-										{isMutating ? <Spinner /> : null}
-										Update Configuration
-									</Button>
-									<Button
-										variant="ghost"
-										onClick={handleReset}
-										disabled={isMutating || !isDirty}
-									>
-										Reset
-									</Button>
-								</div>
-
-								{updateMutation.isError ? (
-									<Alert tone="critical">
-										<Info className="size-4" />
-										<AlertTitle>Update failed</AlertTitle>
-										<AlertDescription>
-											Failed to update Clerk integration settings.
-										</AlertDescription>
-									</Alert>
-								) : null}
-							</Stack>
-						</CardContent>
-					</Card>
-
-					<Card variant="outline">
-						<CardHeader>
-							<CardTitle>Danger Zone</CardTitle>
-							<CardDescription>
-								Delete this integration instance and stop Clerk ingestion.
-							</CardDescription>
-						</CardHeader>
-						<CardContent>
-							<Stack space="md">
-								<AlertDialog>
-									<AlertDialogTrigger
-										render={
-											<Button
-												variant="outline"
-												tone="critical"
-												disabled={deleteMutation.isPending}
-											/>
-										}
-									>
-										{deleteMutation.isPending ? (
-											<Spinner />
-										) : (
-											<Trash2 className="mr-2 size-4" />
-										)}
-										Delete Instance
-									</AlertDialogTrigger>
-									<AlertDialogContent>
-										<AlertDialogHeader>
-											<AlertDialogTitle>
-												Delete Clerk integration instance?
-											</AlertDialogTitle>
-											<AlertDialogDescription>
-												This action removes provider configuration and stops
-												webhook processing for Clerk.
-											</AlertDialogDescription>
-										</AlertDialogHeader>
-										<AlertDialogFooter>
-											<AlertDialogCancel>Cancel</AlertDialogCancel>
-											<AlertDialogAction tone="critical" onClick={handleDelete}>
-												Delete instance
-											</AlertDialogAction>
-										</AlertDialogFooter>
-									</AlertDialogContent>
-								</AlertDialog>
-							</Stack>
-						</CardContent>
+					<Card
+						title="Danger Zone"
+						description="Delete this integration instance and stop Clerk ingestion."
+					>
+						<ConfirmDialog
+							trigger={
+								<Button
+									variant="outline"
+									tone="critical"
+									leading={<TrashIcon />}
+									loading={deleteMutation.isPending}
+								>
+									Delete Instance
+								</Button>
+							}
+							title="Delete Clerk integration instance?"
+							description="This action removes provider configuration and stops webhook processing for Clerk."
+							confirmLabel="Delete instance"
+							tone="critical"
+							onConfirm={handleDelete}
+						/>
 					</Card>
 				</>
 			) : null}

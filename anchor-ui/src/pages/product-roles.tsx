@@ -2,12 +2,7 @@ import { Page } from "@/components/common/Page";
 import { ProductRoleDatatable } from "@/components/product/roles/ProductRoleDatatable";
 import { useProduct } from "@/hooks/useProduct";
 import { ROUTE_PATHS } from "@/routes/routePaths";
-import {
-	Empty,
-	EmptyDescription,
-	EmptyHeader,
-	EmptyTitle,
-} from "@nanostackorg/design-system/components/empty";
+import { EmptyState } from "@nanostackorg/design-system";
 import { useNavigate } from "@tanstack/react-router";
 
 interface ProductRolesPageProps {
@@ -44,14 +39,10 @@ export default function ProductRolesPage({
 					}
 				/>
 			) : (
-				<Empty>
-					<EmptyHeader>
-						<EmptyTitle>Select a product</EmptyTitle>
-						<EmptyDescription>
-							Please select a product to manage roles.
-						</EmptyDescription>
-					</EmptyHeader>
-				</Empty>
+				<EmptyState
+					title="Select a product"
+					description="Please select a product to manage roles."
+				/>
 			)}
 		</Page>
 	);

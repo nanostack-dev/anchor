@@ -295,11 +295,11 @@ test("event subscriptions filter, persist and deliver a verifiable signed webhoo
 		await expect(
 			page.getByRole("checkbox", { name: /organization\.created/ }),
 		).toBeVisible();
-		await page.getByRole("button", { name: /^Integrations \(/ }).click();
+		await page.getByRole("radio", { name: /^Integrations \(/ }).click();
 		await expect(
 			page.getByRole("checkbox", { name: /organization\.created/ }),
 		).toHaveCount(0);
-		await page.getByRole("button", { name: /^Internal \(/ }).click();
+		await page.getByRole("radio", { name: /^Internal \(/ }).click();
 		await filter.fill("does-not-exist");
 		await expect(
 			page.getByText("No events found", { exact: true }),

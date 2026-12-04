@@ -1,7 +1,8 @@
 import { Page } from "@/components/common/Page";
 import { ProductApiKeyForm } from "@/components/product/apikey/ProductApiKeyForm";
 import { useProduct } from "@/hooks/useProduct";
-import { EmptyState } from "@nanostackorg/design-system/blocks/empty-state";
+import { EmptyState } from "@nanostackorg/design-system";
+import { KeyIcon } from "@phosphor-icons/react";
 
 interface ProductApiKeyFormPageProps {
 	mode: "create" | "edit";
@@ -18,6 +19,7 @@ export default function ProductApiKeyFormPage({
 		return (
 			<Page>
 				<EmptyState
+					icon={<KeyIcon />}
 					title="No product selected"
 					description="Please select a product to manage API keys."
 				/>
@@ -26,13 +28,11 @@ export default function ProductApiKeyFormPage({
 	}
 
 	return (
-		<Page variant="wide" breadCrumbs={false}>
-			<ProductApiKeyForm
-				productId={currentProduct.id}
-				productName={currentProduct.name}
-				mode={mode}
-				apiKeyId={apiKeyId}
-			/>
-		</Page>
+		<ProductApiKeyForm
+			productId={currentProduct.id}
+			productName={currentProduct.name}
+			mode={mode}
+			apiKeyId={apiKeyId}
+		/>
 	);
 }

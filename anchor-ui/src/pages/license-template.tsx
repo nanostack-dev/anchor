@@ -12,15 +12,12 @@ import { useProduct } from "@/context/product/ProductContext";
 import { getErrorDetail } from "@/lib/api-error";
 import { isHttpQueryError, unwrapQuery } from "@/lib/http-query-error";
 import { ROUTE_PATHS } from "@/routes/routePaths";
-import { Button } from "@nanostackorg/design-system/components/button";
 import {
-	Empty,
-	EmptyDescription,
-	EmptyHeader,
-	EmptyTitle,
-} from "@nanostackorg/design-system/components/empty";
-import { Skeleton } from "@nanostackorg/design-system/components/skeleton";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+	Button,
+	EmptyState,
+	Skeleton,
+	Stack,
+} from "@nanostackorg/design-system";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
@@ -57,26 +54,22 @@ export default function LicenseTemplatePage({
 
 	if (!currentProduct)
 		return (
-			<Page breadCrumbs={false}>
-				<Empty>
-					<EmptyHeader>
-						<EmptyTitle>No product selected</EmptyTitle>
-						<EmptyDescription>
-							Pick a product to view its license templates.
-						</EmptyDescription>
-					</EmptyHeader>
-					<LicenseTemplateBackLink />
-				</Empty>
+			<Page breadcrumb={false}>
+				<EmptyState
+					title="No product selected"
+					description="Pick a product to view its license templates."
+					actions={<LicenseTemplateBackLink />}
+				/>
 			</Page>
 		);
 	if (schemaQuery.isLoading || (templateId && templateQuery.isLoading))
 		return (
-			<Page breadCrumbs={false} title="Loading template">
-				<Stack space="xl">
+			<Page breadcrumb={false} title="Loading template">
+				<Stack gap={6}>
 					<div>
 						<LicenseTemplateBackLink />
 					</div>
-					<Skeleton height="xxl" />
+					<Skeleton shape="rect" height="xl" />
 				</Stack>
 			</Page>
 		);
@@ -84,35 +77,35 @@ export default function LicenseTemplatePage({
 	if (error) {
 		const notFound = isHttpQueryError(error) && error.status === 404;
 		return (
-			<Page breadCrumbs={false}>
-				<Empty>
-					<EmptyHeader>
-						<EmptyTitle>
-							{notFound
-								? templateQuery.error
-									? "Template not found"
-									: "No license schema declared yet"
-								: "Couldn’t load this template"}
-						</EmptyTitle>
-						<EmptyDescription>
-							{notFound
-								? "Check the selected product and return to its license templates."
-								: (getErrorDetail(
-										isHttpQueryError(error) ? error.body : error,
-									) ?? "The request failed. Try again.")}
-						</EmptyDescription>
-					</EmptyHeader>
-					<Button
-						variant="outline"
-						onClick={() => {
-							void schemaQuery.refetch();
-							if (templateId) void templateQuery.refetch();
-						}}
-					>
-						Try again
-					</Button>
-					<LicenseTemplateBackLink />
-				</Empty>
+			<Page breadcrumb={false}>
+				<EmptyState
+					title={
+						notFound
+							? templateQuery.error
+								? "Template not found"
+								: "No license schema declared yet"
+							: "Couldn’t load this template"
+					}
+					description={
+						notFound
+							? "Check the selected product and return to its license templates."
+							: (getErrorDetail(isHttpQueryError(error) ? error.body : error) ??
+								"The request failed. Try again.")
+					}
+					actions={
+						<>
+							<Button
+								onClick={() => {
+									void schemaQuery.refetch();
+									if (templateId) void templateQuery.refetch();
+								}}
+							>
+								Try again
+							</Button>
+							<LicenseTemplateBackLink />
+						</>
+					}
+				/>
 			</Page>
 		);
 	}

@@ -1,7 +1,11 @@
 import type { ProductApiKeyResponse } from "@/client";
 import { deleteProductApiKeyMutation } from "@/client/@tanstack/react-query.gen";
-import { DeleteDialog } from "@/components/common/dialogs/DeleteDialog";
-import { toast } from "@nanostackorg/design-system/components/toast";
+import {
+	ConfirmDialog,
+	IconButton,
+	useToast,
+} from "@nanostackorg/design-system";
+import { TrashIcon } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 interface DeleteProductAPIKeyDialogProps {
@@ -16,60 +20,46 @@ export function DeleteProductAPIKeyDialog({
 	onDeleted,
 }: DeleteProductAPIKeyDialogProps) {
 	const queryClient = useQueryClient();
+	const toast = useToast();
 
 	const deleteMutation = useMutation({
 		...deleteProductApiKeyMutation(),
 	});
 
-	const handleDelete = async () => {
-		await deleteMutation.mutateAsync({
-			path: {
-				product_id: productId,
-				api_key_id: apiKey.id,
-			},
-		});
-
-		void queryClient.invalidateQueries({
-			predicate: (query) =>
-				(query.queryKey[0] as { _id?: string } | undefined)?._id ===
-				"searchProductApiKeys",
-		});
-
-		toast.add({
-			type: "success",
-			title: "🗑️ API Key deleted successfully!",
-			...{
-				description: `${apiKey.name} has been permanently removed`,
-			},
-		});
-	};
-
 	return (
-		<DeleteDialog
-			entityType="API Key"
-			entityName={apiKey.name}
-			displayFields={[
-				{ label: "Name", value: apiKey.name },
-				{
-					label: "Description",
-					value: apiKey.description,
-					condition: !!apiKey.description,
-				},
-				{ label: "Key ID", value: apiKey.id },
-				{
-					label: "Created At",
-					value: new Date(apiKey.created_at).toLocaleString(),
-				},
-				{
-					label: "Permissions",
-					value:
-						apiKey.permissions.map((v) => v.permission_name).join(", ") ||
-						"None",
-				},
-			]}
-			warningMessage="This will permanently delete the API key and revoke all access."
-			onDelete={handleDelete}
-			onDeleted={onDeleted}
+		<ConfirmDialog
+			trigger={
+				<IconButton
+					icon={<TrashIcon />}
+					label="Delete API Key"
+					tone="critical"
+					disabled={deleteMutation.isPending}
+				/>
+			}
+			title={`Delete ${apiKey.name}?`}
+			description="This permanently deletes the API key and revokes all access. It cannot be undone."
+			confirmLabel="Delete API Key"
+			onConfirm={async () => {
+				await deleteMutation.mutateAsync({
+					path: {
+						product_id: productId,
+						api_key_id: apiKey.id,
+					},
+				});
+
+				void queryClient.invalidateQueries({
+					predicate: (query) =>
+						(query.queryKey[0] as { _id?: string } | undefined)?._id ===
+						"searchProductApiKeys",
+				});
+
+				toast.show({
+					tone: "success",
+					title: "API key deleted",
+					description: `${apiKey.name} has been permanently removed`,
+				});
+				onDeleted?.();
+			}}
 		/>
 	);
 }

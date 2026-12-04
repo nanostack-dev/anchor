@@ -1,12 +1,11 @@
 import { type LicenseFieldUsageResponse, LicenseUsageStatus } from "@/client";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { cn } from "@/lib/utils";
-import { DataTableFrame } from "@nanostackorg/design-system/blocks/data-table-frame";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Box } from "@nanostackorg/design-system/layout/box";
+import { Box, Card, Text } from "@nanostackorg/design-system";
 import { SlidersHorizontalIcon as SlidersHorizontal } from "@phosphor-icons/react";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
+import type { CSSProperties } from "react";
 import {
 	formatExactNumber,
 	formatUsageNumber,
@@ -49,7 +48,7 @@ export function OrganizationLicenseLimits({
 	}
 
 	return (
-		<DataTableFrame aria-label="License limits">
+		<Card padding="none" aria-label="License limits">
 			<Box as="ul" className="divide-y divide-border">
 				{limits.map(([field, fieldUsage]) => {
 					const isSelected = field === selectedField;
@@ -63,7 +62,7 @@ export function OrganizationLicenseLimits({
 						<li key={field}>
 							<button
 								className={cn(
-									"flex w-full flex-col gap-2 px-5 py-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-border-focus focus-visible:ring-inset",
+									"flex w-full flex-col gap-2 px-5 py-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus focus-visible:ring-inset",
 									isSelected
 										? "bg-hover"
 										: isCustomized
@@ -133,10 +132,10 @@ export function OrganizationLicenseLimits({
 								>
 									<Box
 										className={cn(
-											"h-full rounded-full transition-[width] duration-200",
+											"h-full w-[var(--bar-width)] rounded-full transition-[width] duration-200",
 											barToneClasses[fieldUsage.status],
 										)}
-										style={{ width: `${barPercent}%` }}
+										style={{ "--bar-width": `${barPercent}%` } as CSSProperties}
 									/>
 								</Box>
 
@@ -157,6 +156,6 @@ export function OrganizationLicenseLimits({
 					);
 				})}
 			</Box>
-		</DataTableFrame>
+		</Card>
 	);
 }

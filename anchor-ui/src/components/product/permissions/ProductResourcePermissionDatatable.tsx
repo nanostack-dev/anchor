@@ -12,17 +12,14 @@ import { typeName } from "@/components/product/resource-types/resource-type-scop
 import { useRolesHolding } from "@/components/product/roles/role-queries";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { Badge } from "@nanostackorg/design-system/components/badge";
-import { ButtonLink } from "@nanostackorg/design-system/components/button";
-import { Skeleton } from "@nanostackorg/design-system/components/skeleton";
-import { Box } from "@nanostackorg/design-system/layout/box";
+import { Badge, Box, ButtonLink, Skeleton } from "@nanostackorg/design-system";
+import { EyeIcon, PencilSimpleIcon, PlusIcon } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
 import dayjs from "dayjs";
-import { Eye, PenLine, Plus } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { AnchorDataTable } from "../../common/datatable/AnchorDataTable";
 
@@ -72,7 +69,7 @@ function HoldingRoles({
 		>
 			{listed.map((role) => (
 				<Box as="li" key={role.id} className="max-w-full">
-					<Badge variant="outline">
+					<Badge variant="outline" size="sm">
 						<Box
 							as="span"
 							className="block max-w-[10rem] truncate"
@@ -241,10 +238,11 @@ export function ProductResourcePermissionDatatable({
 								"$permissionName",
 								encodeURIComponent(row.original.name),
 							)}
-							variant="outline"
-							tone="neutral"
+							leading={<EyeIcon />}
 						>
-							<Eye />
+							<Box as="span" className="sr-only">
+								View
+							</Box>
 						</ButtonLink>
 						<ButtonLink
 							aria-label={`Edit ${row.original.name}`}
@@ -252,10 +250,11 @@ export function ProductResourcePermissionDatatable({
 								"$permissionName",
 								encodeURIComponent(row.original.name),
 							)}?${new URLSearchParams({ edit: "true" }).toString()}`}
-							variant="outline"
-							tone="neutral"
+							leading={<PencilSimpleIcon />}
 						>
-							<PenLine />
+							<Box as="span" className="sr-only">
+								Edit
+							</Box>
 						</ButtonLink>
 						<DeleteProductResourcePermissionDialog
 							productId={productId}
@@ -288,8 +287,12 @@ export function ProductResourcePermissionDatatable({
 	return (
 		<>
 			<Box className="mb-4 flex items-center justify-between">
-				<ButtonLink href={createHref} variant="solid" tone="brand">
-					<Plus />
+				<ButtonLink
+					href={createHref}
+					variant="solid"
+					tone="accent"
+					leading={<PlusIcon />}
+				>
 					Create Permission
 				</ButtonLink>
 			</Box>

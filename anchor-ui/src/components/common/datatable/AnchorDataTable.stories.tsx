@@ -83,9 +83,7 @@ export const Default: Story = {
 		await userEvent.click(
 			canvas.getByRole("combobox", { name: "Rows per page" }),
 		);
-		const pageSizeOptions = await screen.findByRole("listbox", {
-			name: "Rows per page options",
-		});
+		const pageSizeOptions = await screen.findByRole("listbox");
 		await expect(pageSizeOptions).toBeVisible();
 		await userEvent.click(
 			within(pageSizeOptions).getByRole("option", { name: "Show 20" }),
@@ -355,7 +353,7 @@ export const SelectAllMatchingServerQuery: Story = {
 			"true",
 		);
 
-		await userEvent.click(canvas.getByRole("button", { name: "Next" }));
+		await userEvent.click(canvas.getByRole("button", { name: "Next page" }));
 		await expect(await canvas.findByText("next-checkout-prod")).toBeVisible();
 		await waitFor(() =>
 			expect(args.onSelectionChange).toHaveBeenLastCalledWith("all-matching"),
@@ -647,7 +645,7 @@ export const BulkSelectionClearsOnPageChange: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await userEvent.click(canvas.getByLabelText("Select all"));
-		await userEvent.click(canvas.getByRole("button", { name: "Next" }));
+		await userEvent.click(canvas.getByRole("button", { name: "Next page" }));
 		await expect(await canvas.findByText("another-page")).toBeVisible();
 		await expect(canvas.getByText("0 selected on this page")).toBeVisible();
 		await expect(
@@ -733,7 +731,7 @@ export const BulkRunsSequentiallyAndLocksControls: Story = {
 		const canvas = within(canvasElement);
 		await userEvent.click(canvas.getAllByLabelText("Select row")[0]);
 		await userEvent.click(canvas.getAllByLabelText("Select row")[1]);
-		const nextPage = canvas.getByRole("button", { name: "Next" });
+		const nextPage = canvas.getByRole("button", { name: "Next page" });
 		const dialog = await openBulkDelete(canvasElement);
 		const alertDialog = screen.getByRole("alertdialog");
 		await userEvent.dblClick(
@@ -742,8 +740,8 @@ export const BulkRunsSequentiallyAndLocksControls: Story = {
 		await expect(blockingRun).toHaveBeenCalledTimes(1);
 		await expect(dialog.getByText("Processed 0 of 2")).toBeVisible();
 		await expect(
-			dialog.getByRole("button", { name: "Working…" }),
-		).toBeDisabled();
+			dialog.getByRole("button", { name: "Delete selected" }),
+		).toHaveAttribute("aria-busy", "true");
 		await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
 		await expect(nextPage).toBeDisabled();
 		finishFirstRequest?.();

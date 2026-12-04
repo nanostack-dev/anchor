@@ -12,15 +12,14 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { DeleteProductAPIKeyDialog } from "@/components/product/apikey/DeleteProductApiKeyDialog";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { ButtonLink } from "@nanostackorg/design-system/components/button";
-import { Box } from "@nanostackorg/design-system/layout/box";
+import { ButtonLink } from "@nanostackorg/design-system";
+import { PencilSimpleIcon, PlusIcon } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
 import dayjs from "dayjs";
-import { PenLine, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { AnchorDataTable } from "../../common/datatable/AnchorDataTable";
 
@@ -132,12 +131,9 @@ export function ProductApiKeyDatatable({
 			columnHelper.accessor("name", {
 				header: () => <span>Name</span>,
 				cell: (info) => (
-					<Box
-						as="span"
-						className="block min-w-0 max-w-[16rem] whitespace-normal break-words"
-					>
+					<span className="block min-w-0 max-w-[16rem] whitespace-normal break-words">
 						{info.getValue()}
-					</Box>
+					</span>
 				),
 				enableSorting: true,
 			}),
@@ -146,12 +142,9 @@ export function ProductApiKeyDatatable({
 				cell: (info) => {
 					const description = info.getValue();
 					return (
-						<Box
-							as="span"
-							className="text-sm text-fg-muted max-w-[200px] truncate block"
-						>
+						<span className="block max-w-[200px] truncate text-sm text-fg-muted">
 							{description || "No description"}
-						</Box>
+						</span>
 					);
 				},
 				enableSorting: false,
@@ -198,25 +191,22 @@ export function ProductApiKeyDatatable({
 				id: "actions",
 				header: () => <span>Actions</span>,
 				cell: ({ row }) => (
-					<Box className={"flex gap-2"}>
+					<div className="flex gap-2">
 						<ButtonLink
-							variant="outline"
-							size="md"
 							href={ROUTE_PATHS.PRODUCT_API_KEY_EDIT.replace(
 								"$apiKeyId",
 								encodeURIComponent(row.original.id),
 							)}
+							leading={<PencilSimpleIcon />}
+							aria-label="Edit API key"
 						>
-							<Box as="span" className="sr-only">
-								Edit API key
-							</Box>
-							<PenLine className="h-4 w-4" />
+							Edit
 						</ButtonLink>
 						<DeleteProductAPIKeyDialog
 							productId={productId}
 							apiKey={row.original}
 						/>
-					</Box>
+					</div>
 				),
 			}),
 		],
@@ -241,18 +231,16 @@ export function ProductApiKeyDatatable({
 
 	return (
 		<>
-			<Box className="flex items-center justify-between mb-4">
-				<Box className="flex items-center gap-2">
-					<ButtonLink
-						variant="solid"
-						tone="brand"
-						href={ROUTE_PATHS.PRODUCT_API_KEY_NEW}
-					>
-						<Plus />
-						Create API Key
-					</ButtonLink>
-				</Box>
-			</Box>
+			<div className="mb-4 flex items-center justify-between">
+				<ButtonLink
+					variant="solid"
+					tone="accent"
+					leading={<PlusIcon />}
+					href={ROUTE_PATHS.PRODUCT_API_KEY_NEW}
+				>
+					Create API Key
+				</ButtonLink>
+			</div>
 			<AnchorDataTable<ProductApiKeyResponse, ProductApiKeyFilters>
 				columns={columns}
 				data={items}

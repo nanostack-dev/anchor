@@ -1,6 +1,5 @@
 import { ROUTE_PATHS } from "@/routes/routePaths";
-import { ButtonLink } from "@nanostackorg/design-system/components/button";
-import { Inline } from "@nanostackorg/design-system/layout/inline";
+import { Tab, TabList, Tabs } from "@nanostackorg/design-system";
 
 export type OrganizationSection = "license" | "roles";
 
@@ -21,21 +20,21 @@ export function OrganizationSectionTabs({
 	active: OrganizationSection;
 }) {
 	return (
-		<Inline as="nav" space="xs" aria-label="Organization sections">
-			{sections.map((section) => (
-				<ButtonLink
-					key={section.id}
-					href={section.path.replace(
-						"$organizationId",
-						encodeURIComponent(organizationId),
-					)}
-					variant={active === section.id ? "solid" : "outline"}
-					tone={active === section.id ? "brand" : "neutral"}
-					aria-current={active === section.id ? "page" : undefined}
-				>
-					{section.label}
-				</ButtonLink>
-			))}
-		</Inline>
+		<Tabs value={active}>
+			<TabList label="Organization sections">
+				{sections.map((section) => (
+					<Tab
+						key={section.id}
+						value={section.id}
+						href={section.path.replace(
+							"$organizationId",
+							encodeURIComponent(organizationId),
+						)}
+					>
+						{section.label}
+					</Tab>
+				))}
+			</TabList>
+		</Tabs>
 	);
 }

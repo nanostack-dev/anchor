@@ -11,9 +11,9 @@ describe("navigation", () => {
 		expect(productSwitchTarget("/products/resources/roles/role_1")).toBe(
 			"/products/resources/roles",
 		);
-		expect(
-			productSwitchTarget("/organizations/license/org_1/usage"),
-		).toBe("/organizations/license");
+		expect(productSwitchTarget("/organizations/license/org_1/usage")).toBe(
+			"/organizations/license",
+		);
 		expect(productSwitchTarget("/platform/prod_1/integration-smtp")).toBe(
 			"/platform/$productId/integrations",
 		);

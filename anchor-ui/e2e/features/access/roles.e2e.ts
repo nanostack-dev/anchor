@@ -189,7 +189,7 @@ test("access.role-lifecycle: create role wizard, change grants, cancel edit, rel
 			response.url().endsWith(`/roles/${savedRole.id}`),
 	);
 	await page
-		.getByRole("dialog", { name: "Delete Product Role", exact: true })
+		.getByRole("alertdialog", { name: "Delete Product Role", exact: true })
 		.getByRole("button", { name: "Delete Product Role", exact: true })
 		.click();
 	expect((await deletion).status()).toBe(204);
@@ -223,7 +223,7 @@ test("access.role-list: sorting, pagination, name facets and empty search recove
 		.getByRole("button")
 		.click();
 	await expect(row(page, roles[0].name)).toBeVisible();
-	await page.getByRole("button", { name: "Next", exact: true }).click();
+	await page.getByRole("button", { name: "Next page", exact: true }).click();
 	await expect(row(page, roles[11].name)).toBeVisible();
 	await page.getByRole("textbox").fill(roles[0].name);
 	await expect(row(page, roles[0].name)).toBeVisible();
@@ -296,7 +296,7 @@ test("access.role-in-use: assigned roles show a deletion error and bulk deletion
 	await row(page, assigned.name)
 		.getByRole("button", { name: "Delete role", exact: true })
 		.click();
-	const confirmation = page.getByRole("dialog", {
+	const confirmation = page.getByRole("alertdialog", {
 		name: "Delete Product Role",
 		exact: true,
 	});

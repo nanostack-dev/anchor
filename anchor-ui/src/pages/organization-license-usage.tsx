@@ -7,7 +7,7 @@ import {
 	organizationLicenseDetailRoute,
 	organizationLicenseUsageRoute,
 } from "@/routes/organizations/organization-license.$organizationId";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+import { Stack } from "@nanostackorg/design-system";
 import { useNavigate } from "@tanstack/react-router";
 
 export default function OrganizationLicenseUsagePage() {
@@ -29,8 +29,8 @@ export default function OrganizationLicenseUsagePage() {
 	const chartedField = field && usage[field] ? field : limitFields[0];
 
 	return (
-		<Stack space="xl">
-			<Stack space="md" as="section">
+		<Stack gap={8}>
+			<Stack gap={3} as="section">
 				<LicenseSectionIntro>
 					Latest reported usage against what this organization is allowed.
 					Anchor records usage past a limit and never blocks on it. Select a

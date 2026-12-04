@@ -2,10 +2,9 @@ import { getProductResourcePermissionOptions } from "@/client/@tanstack/react-qu
 import { Page } from "@/components/common/Page";
 import { ProductResourcePermissionDetailView } from "@/components/product/permissions/ProductResourcePermissionDetailView";
 import { useProduct } from "@/hooks/useProduct";
-import { apiErrorHasCode } from "@/lib/api-error";
+import { apiErrorHasCode, getApiErrorMessage } from "@/lib/api-error";
 import { ROUTE_PATHS } from "@/routes/routePaths";
-import { ButtonLink } from "@nanostackorg/design-system/components/button";
-import { Button } from "@nanostackorg/design-system/components/button";
+import { Alert, Button, Skeleton, Stack } from "@nanostackorg/design-system";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
@@ -47,7 +46,12 @@ export default function ProductResourcePermissionDetailPage({
 		return (
 			<Page
 				variant="default"
-				breadCrumbs={false}
+				breadcrumb={[
+					{
+						label: "All resource permissions",
+						href: ROUTE_PATHS.PRODUCT_RESOURCES_PERMISSIONS,
+					},
+				]}
 				title={
 					!currentProduct
 						? "Select a product"
@@ -55,24 +59,26 @@ export default function ProductResourcePermissionDetailPage({
 							? "Loading resource permission"
 							: "Could not load resource permission"
 				}
-				actions={
-					<ButtonLink
-						href={ROUTE_PATHS.PRODUCT_RESOURCES_PERMISSIONS}
-						variant="outline"
-						tone="neutral"
-					>
-						All resource permissions
-					</ButtonLink>
-				}
 			>
+				{permissionQuery.isPending && currentProduct && (
+					<Stack gap={3} aria-busy="true">
+						<Skeleton shape="text" width="1/2" />
+						<Skeleton shape="rect" height="lg" />
+					</Stack>
+				)}
 				{permissionQuery.isError && (
-					<Button
-						variant="solid"
-						tone="brand"
-						onClick={() => void permissionQuery.refetch()}
+					<Alert
+						tone="critical"
+						title="The permission did not load"
+						action={
+							<Button size="sm" onClick={() => void permissionQuery.refetch()}>
+								Try again
+							</Button>
+						}
 					>
-						Try again
-					</Button>
+						{getApiErrorMessage(permissionQuery.error) ??
+							"Try again in a moment."}
+					</Alert>
 				)}
 			</Page>
 		);

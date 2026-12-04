@@ -3,10 +3,9 @@ import {
 	deleteProductRoleMutation,
 	searchProductRolesQueryKey,
 } from "@/client/@tanstack/react-query.gen";
-import { Button } from "@nanostackorg/design-system/components/button";
-import { Box } from "@nanostackorg/design-system/layout/box";
+import { Box, IconButton } from "@nanostackorg/design-system";
+import { TrashIcon } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Trash2 } from "lucide-react";
 import type { ReactElement } from "react";
 import { DeleteDialog } from "../../common/dialogs/DeleteDialog";
 
@@ -46,21 +45,12 @@ export function DeleteProductRoleDialog({
 	};
 
 	const defaultTrigger = (
-		<Button
+		<IconButton
 			tone="critical"
-			size="md"
-			variant="outline"
-			disabled={deleteMutation.isPending}
-		>
-			<Box as="span" className="sr-only">
-				Delete role
-			</Box>
-			{deleteMutation.isPending ? (
-				<Loader2 className="h-4 w-4 animate-spin" />
-			) : (
-				<Trash2 className="h-4 w-4" />
-			)}
-		</Button>
+			icon={<TrashIcon />}
+			label="Delete role"
+			loading={deleteMutation.isPending}
+		/>
 	);
 
 	const warningMessage =

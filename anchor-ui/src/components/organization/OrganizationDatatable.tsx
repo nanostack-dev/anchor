@@ -8,7 +8,8 @@ import { SortDirection } from "@/client";
 import { searchProductOrganizationsOptions } from "@/client/@tanstack/react-query.gen";
 import { useProduct } from "@/context/product/ProductContext";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { Box } from "@nanostackorg/design-system/layout/box";
+import { Box, EmptyState } from "@nanostackorg/design-system";
+import { BuildingsIcon } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
@@ -169,13 +170,11 @@ export function OrganizationDatatable() {
 
 	if (!currentProduct) {
 		return (
-			<Box className="flex items-center justify-center p-8">
-				<Box className="text-center">
-					<Box as="p" className="text-fg-muted">
-						Please select a product to view organizations
-					</Box>
-				</Box>
-			</Box>
+			<EmptyState
+				icon={<BuildingsIcon />}
+				title="No product selected"
+				description="Select a product to view its organizations."
+			/>
 		);
 	}
 

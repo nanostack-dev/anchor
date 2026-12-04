@@ -1,4 +1,4 @@
-import { Box } from "@nanostackorg/design-system/layout/box";
+import { Badge, Box, Code } from "@nanostackorg/design-system";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
@@ -17,7 +17,6 @@ import {
 import { searchOrganizationApiKeysOptions } from "@/client/@tanstack/react-query.gen";
 import { useProduct } from "@/context/product/ProductContext";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { Badge } from "@nanostackorg/design-system/components/badge";
 import { AnchorDataTable } from "../../common/datatable/AnchorDataTable";
 
 const columnHelper = createColumnHelper<OrganizationApiKeyResponse>();
@@ -123,7 +122,7 @@ export function OrganizationApiKeyDatatable({
 			}),
 			columnHelper.accessor("obfuscated_value", {
 				header: "Key",
-				cell: (info) => <code className="text-xs">{info.getValue()}</code>,
+				cell: (info) => <Code>{info.getValue()}</Code>,
 				enableSorting: false,
 			}),
 			columnHelper.accessor("permissions", {
@@ -149,12 +148,15 @@ export function OrganizationApiKeyDatatable({
 									tone="neutral"
 									key={permission.permission_name}
 									variant="soft"
+									size="sm"
 								>
 									{permission.permission_name}
 								</Badge>
 							))}
 							{remainingCount > 0 ? (
-								<Badge variant="outline">+{remainingCount} more</Badge>
+								<Badge variant="outline" size="sm">
+									+{remainingCount} more
+								</Badge>
 							) : null}
 						</Box>
 					);
@@ -170,8 +172,11 @@ export function OrganizationApiKeyDatatable({
 
 					return (
 						<Badge
-							variant={
-								status === OrganizationApiKeyStatus.ACTIVE ? "solid" : "soft"
+							size="sm"
+							tone={
+								status === OrganizationApiKeyStatus.ACTIVE
+									? "success"
+									: "neutral"
 							}
 						>
 							{label}

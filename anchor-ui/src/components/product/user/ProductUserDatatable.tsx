@@ -10,7 +10,8 @@ import { searchProductUsersOptions } from "@/client/@tanstack/react-query.gen";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { useProduct } from "@/context/product/ProductContext";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { Box } from "@nanostackorg/design-system/layout/box";
+import { EmptyState } from "@nanostackorg/design-system";
+import { UsersIcon } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
@@ -104,12 +105,9 @@ export function ProductUserDatatable() {
 			columnHelper.accessor("email", {
 				header: () => <span>Email</span>,
 				cell: (info) => (
-					<Box
-						as="span"
-						className="block min-w-0 max-w-[18rem] text-sm font-medium break-all"
-					>
+					<span className="block min-w-0 max-w-[18rem] break-all text-sm font-medium">
 						{info.getValue()}
-					</Box>
+					</span>
 				),
 				enableSorting: true,
 			}),
@@ -118,9 +116,7 @@ export function ProductUserDatatable() {
 				cell: (info) => {
 					const name = info.getValue();
 					return (
-						<Box as="span" className="text-sm text-fg-muted">
-							{name || "No name"}
-						</Box>
+						<span className="text-sm text-fg-muted">{name || "No name"}</span>
 					);
 				},
 				enableSorting: true,
@@ -144,12 +140,9 @@ export function ProductUserDatatable() {
 			columnHelper.accessor("id", {
 				header: () => <span>ID</span>,
 				cell: (info) => (
-					<Box
-						as="span"
-						className="text-sm font-mono text-fg-muted max-w-[150px] truncate block"
-					>
+					<span className="block max-w-[150px] truncate font-mono text-sm text-fg-muted">
 						{info.getValue()}
-					</Box>
+					</span>
 				),
 				enableSorting: false,
 			}),
@@ -196,13 +189,11 @@ export function ProductUserDatatable() {
 
 	if (!currentProduct) {
 		return (
-			<Box className="flex items-center justify-center p-8">
-				<Box className="text-center">
-					<Box as="p" className="text-fg-muted">
-						Please select a product to view users
-					</Box>
-				</Box>
-			</Box>
+			<EmptyState
+				icon={<UsersIcon />}
+				title="No product selected"
+				description="Please select a product to view users"
+			/>
 		);
 	}
 

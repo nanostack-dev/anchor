@@ -4,25 +4,21 @@ import {
 } from "@/client";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { cn } from "@/lib/utils";
-import { DataTableFrame } from "@nanostackorg/design-system/blocks/data-table-frame";
-import { Button } from "@nanostackorg/design-system/components/button";
 import {
-	Empty,
-	EmptyDescription,
-	EmptyHeader,
-	EmptyMedia,
-	EmptyTitle,
-} from "@nanostackorg/design-system/components/empty";
-import { Skeleton } from "@nanostackorg/design-system/components/skeleton";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Spread } from "@nanostackorg/design-system/layout/spread";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+	Alert,
+	Box,
+	Button,
+	Card,
+	EmptyState,
+	Inline,
+	Skeleton,
+	Stack,
+	Text,
+} from "@nanostackorg/design-system";
 import {
 	ArrowRightIcon as ArrowRight,
 	ClockCounterClockwiseIcon as History,
 	SlidersHorizontalIcon as SlidersHorizontal,
-	WarningIcon as TriangleAlert,
 } from "@phosphor-icons/react";
 import dayjs from "dayjs";
 import {
@@ -62,43 +58,40 @@ export function OrganizationLicenseHistoryView({
 }: OrganizationLicenseHistoryViewProps) {
 	if (isLoading) {
 		return (
-			<Stack space="sm">
-				<Skeleton height="xl" />
-				<Skeleton height="xl" />
-				<Skeleton height="xl" />
+			<Stack gap={2}>
+				<Skeleton shape="rect" height="xl" />
+				<Skeleton shape="rect" height="xl" />
+				<Skeleton shape="rect" height="xl" />
 			</Stack>
 		);
 	}
 
 	if (errorMessage) {
 		return (
-			<Empty>
-				<EmptyHeader>
-					<EmptyMedia icon={TriangleAlert} />
-					<EmptyTitle>Couldn&rsquo;t load license history</EmptyTitle>
-					<EmptyDescription>{errorMessage}</EmptyDescription>
-				</EmptyHeader>
-				{onRetry && (
-					<Button variant="outline" size="sm" onClick={onRetry}>
-						Try again
-					</Button>
-				)}
-			</Empty>
+			<Alert
+				tone="critical"
+				title="Couldn’t load license history"
+				action={
+					onRetry ? (
+						<Button size="sm" onClick={onRetry}>
+							Try again
+						</Button>
+					) : undefined
+				}
+			>
+				{errorMessage}
+			</Alert>
 		);
 	}
 
 	if (items.length === 0) {
 		return (
-			<Empty>
-				<EmptyHeader>
-					<EmptyMedia icon={History} />
-					<EmptyTitle>No changes yet</EmptyTitle>
-					<EmptyDescription>
-						Nothing has been written to this organization&rsquo;s license.
-						Instantiation and later adjustments appear here, newest first.
-					</EmptyDescription>
-				</EmptyHeader>
-			</Empty>
+			<EmptyState
+				icon={<History />}
+				size="sm"
+				title="No changes yet"
+				description="Nothing has been written to this organization’s license. Instantiation and later adjustments appear here, newest first."
+			/>
 		);
 	}
 
@@ -106,8 +99,8 @@ export function OrganizationLicenseHistoryView({
 	const hasMore = Boolean(onLoadMore);
 
 	return (
-		<Stack space="md">
-			<DataTableFrame aria-label="License changes">
+		<Stack gap={3}>
+			<Card padding="none" aria-label="License changes">
 				<Box as="ol" className="divide-y divide-border">
 					{moments.map((group) => (
 						<HistoryMoment
@@ -117,9 +110,9 @@ export function OrganizationLicenseHistoryView({
 						/>
 					))}
 				</Box>
-			</DataTableFrame>
+			</Card>
 			{hasMore && (
-				<Spread space="md">
+				<Inline gap={3} justify="between">
 					{loadMoreErrorMessage ? (
 						<Text size="xs" tone="critical" role="alert">
 							{loadMoreErrorMessage}
@@ -129,15 +122,10 @@ export function OrganizationLicenseHistoryView({
 							Showing {items.length} of {total}
 						</Text>
 					)}
-					<Button
-						variant="outline"
-						size="sm"
-						onClick={onLoadMore}
-						disabled={isLoadingMore}
-					>
-						{isLoadingMore ? "Loading…" : "Load older changes"}
+					<Button size="sm" onClick={onLoadMore} loading={isLoadingMore}>
+						Load older changes
 					</Button>
-				</Spread>
+				</Inline>
 			)}
 		</Stack>
 	);
@@ -221,7 +209,7 @@ function InstantiationBody({
 		: [];
 
 	return (
-		<Stack space="sm">
+		<Stack gap={2}>
 			{entry.previous_template_id && (
 				<Text>
 					<Text as="span" tone="muted">
@@ -246,7 +234,7 @@ function InstantiationBody({
 				<dl className={fieldGridClass}>
 					{names.map((name) => (
 						<Box key={name} className={fieldRowClass}>
-							<Text as="dt" font="mono" tone="muted">
+							<Text as="dt" mono tone="muted">
 								{name}
 							</Text>
 							<Text as="dd" tabular>
@@ -267,7 +255,7 @@ function AdjustmentRow({
 }) {
 	return (
 		<Box as="li" className={fieldRowClass}>
-			<Text as="span" font="mono" tone="muted">
+			<Text as="span" mono tone="muted">
 				{entry.field ?? "—"}
 			</Text>
 			<Box
@@ -277,10 +265,7 @@ function AdjustmentRow({
 				<Text as="span" tone="muted">
 					{formatHistoryValue(entry.old_value)}
 				</Text>
-				<ArrowRight
-					aria-hidden
-					className="size-3.5 shrink-0 text-fg-muted"
-				/>
+				<ArrowRight aria-hidden className="size-3.5 shrink-0 text-fg-muted" />
 				<Text as="span" weight="medium">
 					{formatHistoryValue(entry.new_value)}
 				</Text>

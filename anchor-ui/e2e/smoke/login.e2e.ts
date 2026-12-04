@@ -79,7 +79,7 @@ test("admin can log in, browse Products, keep the session after reload, and log 
 		page.getByRole("columnheader", { name: "Name", exact: true }),
 	).toBeVisible();
 	await expect(
-		page.getByRole("button", { name: "Create Product", exact: true }),
+		page.getByRole("button", { name: "Create product", exact: true }),
 	).toBeEnabled();
 
 	const search = page.getByRole("textbox");

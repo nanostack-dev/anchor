@@ -13,27 +13,27 @@ test(
 		try {
 			await page.goto("/products");
 			await page
-				.getByRole("button", { name: "Create Product", exact: true })
+				.getByRole("button", { name: "Create product", exact: true })
 				.click();
 			const dialog = page.getByRole("dialog");
 			await expect(
-				dialog.getByRole("button", { name: "Create Product", exact: true }),
+				dialog.getByRole("button", { name: "Create product", exact: true }),
 			).toBeDisabled();
-			await dialog.getByLabel("Product Name").fill("x");
+			await dialog.getByLabel("Product name").fill("x");
 			await expect(
 				dialog.getByText("Product name must be at least 2 characters"),
 			).toBeVisible();
 			await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
 			await expect(dialog).toHaveCount(0);
 			await page
-				.getByRole("button", { name: "Create Product", exact: true })
+				.getByRole("button", { name: "Create product", exact: true })
 				.click();
-			await expect(dialog.getByLabel("Product Name")).toHaveValue("");
-			await dialog.getByLabel("Product Name").fill(name);
+			await expect(dialog.getByLabel("Product name")).toHaveValue("");
+			await dialog.getByLabel("Product name").fill(name);
 			await dialog
 				.getByLabel("Description", { exact: true })
 				.fill("Created in the browser");
-			await expect(dialog.getByLabel("Product Name")).toHaveValue(name);
+			await expect(dialog.getByLabel("Product name")).toHaveValue(name);
 			await captureReviewCheckpoint(page, testInfo, "create-product-ready");
 			const response = page.waitForResponse(
 				(r) =>
@@ -41,7 +41,7 @@ test(
 					r.request().method() === "POST",
 			);
 			await dialog
-				.getByRole("button", { name: "Create Product", exact: true })
+				.getByRole("button", { name: "Create product", exact: true })
 				.click();
 			const result = await response;
 			expect(result.status()).toBe(201);
@@ -60,7 +60,6 @@ test(
 			await page
 				.getByLabel("Description", { exact: true })
 				.fill("Saved browser edit");
-			await page.getByRole("tab", { name: "Config", exact: true }).click();
 			await page.getByLabel("Organization API key prefix").fill("browser");
 			await page
 				.getByRole("switch", { name: "Protected product", exact: true })
@@ -85,7 +84,6 @@ test(
 			await expect(page.getByLabel("Product Name")).toHaveValue(
 				`${name}-edited`,
 			);
-			await page.getByRole("tab", { name: "Config", exact: true }).click();
 			await expect(page.getByLabel("Organization API key prefix")).toHaveValue(
 				"browser",
 			);
@@ -123,7 +121,7 @@ test(
 				.getByRole("button", { name: "Delete product", exact: true })
 				.click();
 			await page
-				.getByRole("dialog")
+				.getByRole("alertdialog")
 				.getByRole("button", { name: "Cancel", exact: true })
 				.click();
 			await expect(
@@ -140,7 +138,7 @@ test(
 					response.request().method() === "DELETE",
 			);
 			await page
-				.getByRole("dialog")
+				.getByRole("alertdialog")
 				.getByRole("button", { name: "Delete Product", exact: true })
 				.click();
 			expect((await deletion).status()).toBe(204);
@@ -182,17 +180,23 @@ test(
 			await selectProduct(page, world.product);
 			await page.reload();
 			await expect(
-				page.getByRole("button", { name: /Working on:/ }),
-			).toContainText(world.product.name);
+				page.getByRole("button", { name: /^Switch product, current:/ }),
+			).toHaveAccessibleName(
+				`Switch product, current: Platform, ${world.product.name}`,
+			);
 			await searchTable(page, "Search products", "/v1/products/search", prefix);
 			await expect(
 				page.getByRole("row").filter({ hasText: prefix }),
 			).toHaveCount(10);
-			await page.getByRole("button", { name: "Next", exact: true }).click();
+			await page
+				.getByRole("button", { name: "Next page", exact: true })
+				.click();
 			await expect(
 				page.getByRole("row").filter({ hasText: prefix }),
 			).toHaveCount(2);
-			await page.getByRole("button", { name: "Previous", exact: true }).click();
+			await page
+				.getByRole("button", { name: "Previous page", exact: true })
+				.click();
 			await expect(
 				page.getByRole("row").filter({ hasText: prefix }),
 			).toHaveCount(10);

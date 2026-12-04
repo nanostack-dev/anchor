@@ -1,17 +1,11 @@
-import { Button } from "@nanostackorg/design-system/components/button";
 import {
+	Button,
 	Combobox,
-	ComboboxContent,
-	ComboboxEmpty,
-	ComboboxInput,
-	ComboboxItem,
-	ComboboxList,
-} from "@nanostackorg/design-system/components/combobox";
-import { Spinner } from "@nanostackorg/design-system/components/spinner";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Inline } from "@nanostackorg/design-system/layout/inline";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+	type ComboboxOption,
+	Inline,
+	Stack,
+	Text,
+} from "@nanostackorg/design-system";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 
@@ -48,7 +42,6 @@ export interface SearchPickerProps<T> {
 export function SearchPicker<T>({
 	id,
 	placeholder,
-	listLabel,
 	value,
 	onChange,
 	queryKey,
@@ -62,7 +55,6 @@ export function SearchPicker<T>({
 	failure,
 	disabled,
 }: SearchPickerProps<T>) {
-	const [open, setOpen] = useState(false);
 	const [term, setTerm] = useState("");
 	const settled = useDebounced(term.trim());
 	const results = useQuery({
@@ -77,87 +69,56 @@ export function SearchPicker<T>({
 			return found;
 		return [value, ...found];
 	}, [results.data, value, itemKey]);
-	const searching = results.isFetching || settled !== term.trim();
+	const options = useMemo(
+		() =>
+			items.map((item): ComboboxOption => {
+				const blocked = itemBlocked?.(item);
+				return {
+					value: itemKey(item),
+					label: itemLabel(item),
+					description: blocked ?? itemDetail?.(item),
+					disabled: Boolean(blocked),
+				};
+			}),
+		[items, itemKey, itemLabel, itemBlocked, itemDetail],
+	);
 	const emptyCatalog =
 		!disabled && results.isSuccess && settled === "" && !results.data.length;
 
 	return (
-		<Stack space="xs">
-			<Combobox<T>
-				items={items}
-				value={value}
-				filter={null}
+		<Stack gap={2}>
+			<Combobox
+				id={id}
+				placeholder={placeholder}
+				items={options}
+				clientFilter={false}
+				value={value ? itemKey(value) : null}
+				selectedOption={
+					value ? { value: itemKey(value), label: itemLabel(value) } : undefined
+				}
 				disabled={disabled}
-				itemToStringLabel={itemLabel}
-				isItemEqualToValue={(item, other) => itemKey(item) === itemKey(other)}
+				emptyText={
+					results.isPending ? "Searching…" : settled ? noMatch : nothing
+				}
 				onValueChange={(next) => {
 					setTerm("");
-					onChange(next);
+					onChange(
+						next === null
+							? null
+							: (items.find((item) => itemKey(item) === next) ?? null),
+					);
 				}}
-				onInputValueChange={(next, details) => {
-					if (details.reason === "input-change") setTerm(next);
+				onInputValueChange={(next) => {
+					if (value && next === itemLabel(value)) return;
+					setTerm(next);
 				}}
-				onOpenChange={(next) => {
-					setOpen(next);
-					if (!next) setTerm("");
-				}}
-			>
-				<ComboboxInput
-					id={id}
-					placeholder={placeholder}
-					disabled={disabled}
-					triggerLabel={`Show ${listLabel.toLowerCase()}`}
-					aria-busy={open && searching ? true : undefined}
-				/>
-				<ComboboxContent>
-					{results.isPending ? (
-						<Box className="flex items-center gap-2 px-4 py-3">
-							<Spinner size="sm" />
-							<Text tone="muted" size="sm">
-								Searching…
-							</Text>
-						</Box>
-					) : (
-						<ComboboxEmpty>{settled ? noMatch : nothing}</ComboboxEmpty>
-					)}
-					<ComboboxList aria-label={listLabel}>
-						{(item: T) => {
-							const blocked = itemBlocked?.(item);
-							const detail = blocked ?? itemDetail?.(item);
-							return (
-								<ComboboxItem
-									key={itemKey(item)}
-									value={item}
-									disabled={Boolean(blocked)}
-								>
-									<Box className="flex min-w-0 flex-col">
-										<Box
-											as="span"
-											className="[overflow-wrap:anywhere] text-fg"
-										>
-											{itemLabel(item)}
-										</Box>
-										{detail && (
-											<Box
-												as="span"
-												className="[overflow-wrap:anywhere] font-normal text-fg-muted text-xs"
-											>
-												{detail}
-											</Box>
-										)}
-									</Box>
-								</ComboboxItem>
-							);
-						}}
-					</ComboboxList>
-				</ComboboxContent>
-			</Combobox>
+			/>
 			{results.isError && (
-				<Inline space="sm" alignY="center">
+				<Inline gap={3}>
 					<Text tone="critical" size="sm">
 						{failure}
 					</Text>
-					<Button size="sm" variant="outline" onClick={() => results.refetch()}>
+					<Button size="sm" onClick={() => results.refetch()}>
 						Try again
 					</Button>
 				</Inline>

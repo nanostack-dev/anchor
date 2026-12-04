@@ -18,7 +18,7 @@ const meta = {
 	args: {
 		title: "Clerk Authentication",
 		description: "Configure identity events for your product.",
-		backLink: null,
+		meta: null,
 		summary: [{ label: "Provider", value: "Clerk" }],
 		children: null,
 		auditEntries: [],

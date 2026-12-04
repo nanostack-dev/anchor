@@ -1,5 +1,4 @@
-import { RouterLink } from "@/components/layout/router-link";
-import { DesignSystemProvider } from "@nanostackorg/design-system/provider";
+import { AppDesignSystemProvider } from "@/components/layout/theme/AppDesignSystemProvider";
 import {
 	RouterProvider,
 	createMemoryHistory,
@@ -25,9 +24,7 @@ export function StoryRouter({
 }) {
 	const rootRoute = createRootRoute({
 		component: () => (
-			<DesignSystemProvider linkComponent={RouterLink} material="glass">
-				{children}
-			</DesignSystemProvider>
+			<AppDesignSystemProvider>{children}</AppDesignSystemProvider>
 		),
 	});
 	const router = createRouter({

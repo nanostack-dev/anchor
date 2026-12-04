@@ -4,10 +4,8 @@ import { PlatformUserDatatable } from "@/components/platform/PlatformUserDatatab
 export default function PlatformUsersPage() {
 	return (
 		<Page
-			title={"Platform Users"}
-			description={
-				"Manage and review platform-level users. Search, filter, and take actions."
-			}
+			title="Users"
+			description="Platform users sign in to this console and manage the whole platform."
 		>
 			<PlatformUserDatatable />
 		</Page>

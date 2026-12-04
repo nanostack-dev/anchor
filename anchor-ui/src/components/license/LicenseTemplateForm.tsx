@@ -11,21 +11,16 @@ import {
 } from "@/client/@tanstack/react-query.gen";
 import { FormAlert } from "@/components/common/FormAlert";
 import { getApiErrorMessage, getApiFieldErrors } from "@/lib/api-error";
-import { Button } from "@nanostackorg/design-system/components/button";
-import { Card, CardContent } from "@nanostackorg/design-system/components/card";
 import {
+	Button,
 	Field,
-	FieldError,
-	FieldGroup,
-	FieldLabel,
-} from "@nanostackorg/design-system/components/field";
-import { Heading } from "@nanostackorg/design-system/components/heading";
-import { Input } from "@nanostackorg/design-system/components/input";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Textarea } from "@nanostackorg/design-system/components/textarea";
-import { toast } from "@nanostackorg/design-system/components/toast";
-import { Inline } from "@nanostackorg/design-system/layout/inline";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+	FormActions,
+	FormSection,
+	Input,
+	Stack,
+	Textarea,
+	useToast,
+} from "@nanostackorg/design-system";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { LicenseValueFields } from "./LicenseValueFields";
@@ -47,6 +42,7 @@ export function LicenseTemplateForm({
 	onSaved,
 }: LicenseTemplateFormProps) {
 	const queryClient = useQueryClient();
+	const toast = useToast();
 	const [name, setName] = useState(template?.name ?? "");
 	const [description, setDescription] = useState(template?.description ?? "");
 	const [values, setValues] = useState<LicenseTemplateValues>(() => ({
@@ -66,8 +62,8 @@ export function LicenseTemplateForm({
 				(query.queryKey[0] as { _id?: string } | undefined)?._id ===
 				"searchLicenseTemplates",
 		});
-		toast.add({
-			type: "success",
+		toast.show({
+			tone: "success",
 			title: template ? "License template updated" : "License template created",
 			description: saved.name,
 		});
@@ -145,90 +141,71 @@ export function LicenseTemplateForm({
 	};
 
 	return (
-		<Stack onSubmit={handleSubmit} space="xl" as="form">
-			<FormAlert message={generalError} />
-			<Card>
-				<CardContent>
-					<FieldGroup>
-						<Field invalid={!!fieldErrors.name} disabled={isSubmitting}>
-							<FieldLabel htmlFor="template-name">Name</FieldLabel>
+		<form onSubmit={handleSubmit}>
+			<Stack gap={8}>
+				<FormAlert message={generalError} />
+				<FormSection
+					title="Template"
+					description="A name operators recognise the tier by, and what it is for."
+				>
+					<Stack gap={4}>
+						<Field
+							label="Name"
+							error={fieldErrors.name}
+							disabled={isSubmitting}
+						>
 							<Input
-								id="template-name"
 								value={name}
-								onChange={(event) => setName(event.target.value)}
+								onValueChange={setName}
 								placeholder="Pro"
 								maxLength={120}
-								disabled={isSubmitting}
-								aria-invalid={!!fieldErrors.name}
-								aria-describedby={
-									fieldErrors.name ? "template-name-error" : undefined
-								}
 							/>
-							{fieldErrors.name && (
-								<FieldError id="template-name-error">
-									{fieldErrors.name}
-								</FieldError>
-							)}
 						</Field>
-						<Field disabled={isSubmitting}>
-							<FieldLabel htmlFor="template-description">
-								Description
-							</FieldLabel>
+						<Field
+							label="Description"
+							description="Optional."
+							disabled={isSubmitting}
+						>
 							<Textarea
-								id="template-description"
 								value={description}
-								onChange={(event) => setDescription(event.target.value)}
-								placeholder="Optional"
+								onValueChange={setDescription}
 								rows={2}
-								disabled={isSubmitting}
 							/>
 						</Field>
-					</FieldGroup>
-				</CardContent>
-			</Card>
-			<Stack aria-labelledby="template-values-heading" space="md" as="section">
-				<Stack space="xs">
-					<Heading id="template-values-heading" level={2}>
-						License values
-					</Heading>
-					<Text tone="muted">
-						{template
+					</Stack>
+				</FormSection>
+				<FormSection
+					title="License values"
+					description={
+						template
 							? "Changes propagate to organizations following this template. Their adjusted fields stay unchanged."
-							: "Set a value for every field in this product’s license schema."}
-					</Text>
-				</Stack>
-				<LicenseValueFields
-					fields={schema.fields}
-					values={values}
-					onChange={(fieldName, value) =>
-						setValues((previous) => ({ ...previous, [fieldName]: value }))
+							: "Set a value for every field in this product’s license schema."
 					}
-					errors={fieldErrors}
-					disabled={isSubmitting}
-				/>
+				>
+					<LicenseValueFields
+						fields={schema.fields}
+						values={values}
+						onChange={(fieldName, value) =>
+							setValues((previous) => ({ ...previous, [fieldName]: value }))
+						}
+						errors={fieldErrors}
+						disabled={isSubmitting}
+					/>
+				</FormSection>
+				<FormActions>
+					<Button type="button" onClick={onCancel} disabled={isSubmitting}>
+						Cancel
+					</Button>
+					<Button
+						variant="solid"
+						tone="accent"
+						type="submit"
+						loading={isSubmitting}
+					>
+						{template ? "Save Template" : "Create Template"}
+					</Button>
+				</FormActions>
 			</Stack>
-			<Inline space="sm" align="end" wrap={false}>
-				<Button
-					type="button"
-					variant="outline"
-					onClick={onCancel}
-					disabled={isSubmitting}
-				>
-					Cancel
-				</Button>
-				<Button
-					variant="solid"
-					tone="brand"
-					type="submit"
-					disabled={isSubmitting}
-				>
-					{isSubmitting
-						? "Saving…"
-						: template
-							? "Save Template"
-							: "Create Template"}
-				</Button>
-			</Inline>
-		</Stack>
+		</form>
 	);
 }

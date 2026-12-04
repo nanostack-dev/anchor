@@ -2,7 +2,7 @@ import { Page } from "@/components/common/Page";
 import { ProductPermissionDatatable } from "@/components/product/permissions/ProductPermissionDatatable";
 import { useProduct } from "@/hooks/useProduct";
 import { ROUTE_PATHS } from "@/routes/routePaths";
-import { Inline, Text } from "@nanostackorg/design-system";
+import { EmptyState } from "@nanostackorg/design-system";
 
 export default function PermissionsPage() {
 	const { currentProduct } = useProduct();
@@ -10,11 +10,10 @@ export default function PermissionsPage() {
 	if (!currentProduct) {
 		return (
 			<Page>
-				<Inline space="xs" align="center">
-					<Text tone="muted">
-						Please select a product to manage permissions.
-					</Text>
-				</Inline>
+				<EmptyState
+					title="Select a product"
+					description="Please select a product to manage permissions."
+				/>
 			</Page>
 		);
 	}

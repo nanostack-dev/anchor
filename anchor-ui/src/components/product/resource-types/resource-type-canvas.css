@@ -38,7 +38,7 @@
 
 @media (hover: hover) and (pointer: fine) {
 	.resource-type-node:hover .resource-type-card:not([data-selected="true"]) {
-		border-color: var(--ring);
+		border-color: var(--ns-color-border-strong);
 	}
 }
 
@@ -57,9 +57,9 @@
 }
 
 .resource-type-canvas .react-flow__attribution {
-	background: var(--card);
+	background: var(--ns-color-bg-surface);
 }
 
 .resource-type-canvas .react-flow__attribution a {
-	color: var(--muted-foreground);
+	color: var(--ns-color-fg-muted);
 }

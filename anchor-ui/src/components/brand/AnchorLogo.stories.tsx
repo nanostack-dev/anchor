@@ -1,7 +1,4 @@
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Inline } from "@nanostackorg/design-system/layout/inline";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+import { Box, Inline, Stack, Text } from "@nanostackorg/design-system";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 import { AnchorIcon, AnchorLogo } from "./AnchorLogo";
@@ -16,8 +13,8 @@ type Story = StoryObj<typeof meta>;
 
 export const Sizes: Story = {
 	render: () => (
-		<Stack space="lg">
-			<Inline space="lg">
+		<Stack gap={6}>
+			<Inline gap={6}>
 				<Box className="text-accent-text">
 					<AnchorLogo size="hero" label="Anchor" />
 				</Box>
@@ -34,7 +31,7 @@ export const Sizes: Story = {
 					<AnchorLogo size="sm" />
 				</Box>
 			</Inline>
-			<Inline space="md">
+			<Inline gap={4}>
 				<AnchorIcon size="lg" />
 				<AnchorIcon size="md" />
 				<AnchorIcon size="sm" />

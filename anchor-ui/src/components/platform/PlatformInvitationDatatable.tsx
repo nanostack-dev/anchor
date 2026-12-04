@@ -12,13 +12,8 @@ import {
 } from "@/client/@tanstack/react-query.gen";
 import { generateInvitationLink } from "@/components/platform/invitationUtils";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { Button } from "@nanostackorg/design-system/components/button";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from "@nanostackorg/design-system/components/tooltip";
-import { Box } from "@nanostackorg/design-system/layout/box";
+import { Box, Button, CopyButton } from "@nanostackorg/design-system";
+import { PlusIcon } from "@phosphor-icons/react";
 import {
 	keepPreviousData,
 	useQuery,
@@ -28,8 +23,7 @@ import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
 import dayjs from "dayjs";
-import { Copy } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnchorDataTable } from "../common/datatable/AnchorDataTable";
 import { PlatformAddInvitationDialog } from "./PlatformAddInvitationDialog";
 import { PlatformDeleteInvitationDialog } from "./PlatformDeleteInvitationDialog";
@@ -115,15 +109,6 @@ export function PlatformInvitationDatatable() {
 		});
 	}, [pagination, sorting, debouncedFullTextSearch, debouncedEmail]);
 
-	const handleCopy = useCallback(
-		(code: string, tenantId: string, email: string) => {
-			void navigator.clipboard.writeText(
-				generateInvitationLink(tenantId, email, code),
-			);
-		},
-		[],
-	);
-
 	const columns = useMemo(
 		() => [
 			columnHelper.accessor("email", {
@@ -146,26 +131,15 @@ export function PlatformInvitationDatatable() {
 				header: () => <span>Actions</span>,
 				cell: ({ row }) => (
 					<Box className={"flex gap-2"}>
-						<Tooltip>
-							<TooltipTrigger
-								render={
-									<Button
-										size="md"
-										variant={"outline"}
-										onClick={() =>
-											handleCopy(
-												row.original.code,
-												row.original.tenant_id,
-												row.original.email,
-											)
-										}
-									/>
-								}
-							>
-								<Copy />
-							</TooltipTrigger>
-							<TooltipContent>Copy invitation link</TooltipContent>
-						</Tooltip>
+						<CopyButton
+							variant="outline"
+							label="Copy invitation link"
+							value={generateInvitationLink(
+								row.original.tenant_id,
+								row.original.email,
+								row.original.code,
+							)}
+						/>
 						<PlatformDeleteInvitationDialog
 							invitationId={row.original.id}
 							onDeleted={async () => {
@@ -179,7 +153,7 @@ export function PlatformInvitationDatatable() {
 				),
 			}),
 		],
-		[handleCopy, queryClient, searchParams],
+		[queryClient, searchParams],
 	);
 
 	// Build email options from current data
@@ -247,7 +221,12 @@ export function PlatformInvitationDatatable() {
 					await refetch({ throwOnError: true });
 				}}
 			>
-				<Button variant="outline" onClick={() => setInviteOpen(true)}>
+				<Button
+					variant="solid"
+					tone="accent"
+					leading={<PlusIcon />}
+					onClick={() => setInviteOpen(true)}
+				>
 					Add Invitation
 				</Button>
 			</AnchorDataTable>
