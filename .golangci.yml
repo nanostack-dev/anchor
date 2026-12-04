@@ -280,6 +280,24 @@ linters:
         - ^google.golang.org/protobuf/.+Options$
         - ^gopkg.in/yaml.v3.Node$
 
+    forbidigo:
+      # Needed to match methods (t.Setenv) and package-qualified names by type.
+      analyze-types: true
+      forbid:
+        # forbidigo's defaults, kept: a service logs through slog.
+        - pattern: ^(fmt\.Print(|f|ln)|print|println)$
+        # The next three apply to cmd/it/ct only (exclusions below).
+        - pattern: ^time\.Sleep$
+          msg: a CT waits with require.Eventually or EventSink.WaitFor on its own row or event, never a fixed sleep
+        - pattern: ^os\.Setenv$
+          msg: a CT runs in parallel with the others in one process, so it must not change the environment
+        - pattern: ^\(\*?testing\.(T|TB)\)\.Setenv$
+          msg: a CT runs in parallel with the others in one process, so it must not change the environment
+        # Applies everywhere except the 503 in internal/access/service/evaluator.go.
+        - pattern: ^fault\.(NewWithStatus|New|NewBadRequest|NewBadRequestWithMetadata)$
+          pkg: ^github\.com/nanostack-dev/nanostack-framework/pkg/fault$
+          msg: use the semantic constructor fault.BadRequest, Unauthorized, Forbidden, NotFound, Conflict, Unprocessable, TooManyRequests or Internal
+
     funcorder:
       # Checks if the exported methods of a structure are placed before the non-exported ones.
       # Default: true
@@ -468,6 +486,23 @@ linters:
       - text: 'var-naming: avoid package names that conflict with Go standard library package names'
         path: 'internal/domain/product/user/'
         linters: [ revive ]
+      # forbidigo: the CT rules (sleep, environment) hold in cmd/it/ct only.
+      - path-except: 'cmd/it/ct/'
+        text: 'time\.Sleep|os\.Setenv|\.Setenv'
+        linters: [ forbidigo ]
+      # Existing fixed sleeps in CTs, allowed per file. Do not add a file: wait
+      # with require.Eventually or EventSink.WaitFor, and remove a file once fixed.
+      - path: 'cmd/it/ct/(license_organization_template_sync|integration_clerk_reconcile_disabled|organization_api_key_validate|integration_reconcile_lifecycle|email_send_create|integration_smtp_password_rebind|email_send_required_vars|integration_smtp_verification_error|email_send_client_hangup)_test\.go$'
+        text: 'time\.Sleep'
+        linters: [ forbidigo ]
+      # The 503 is the one fault.NewWithStatus that stays: no semantic constructor has that status.
+      - path: 'internal/access/service/evaluator\.go$'
+        text: 'fault\.NewWithStatus'
+        linters: [ forbidigo ]
+      # Existing test of the error envelope with an arbitrary status.
+      - path: 'internal/middleware/error_envelope_test\.go$'
+        text: 'fault\.NewWithStatus'
+        linters: [ forbidigo ]
       - path: '.*_test\.go$'
         linters:
           - bodyclose

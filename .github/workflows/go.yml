@@ -17,6 +17,8 @@ on:
       - '.golangci.yml'
       - 'scripts/lint.sh'
       - 'scripts/test_lint.py'
+      - 'scripts/check-migrations.py'
+      - 'scripts/test_check_migrations.py'
       - 'scripts/go-test-part.sh'
       - 'scripts/go-test-times.txt'
       - '.github/actions/install-go/**'
@@ -122,6 +124,8 @@ jobs:
         .golangci.yml
         scripts/lint.sh
         scripts/test_lint.py
+        scripts/check-migrations.py
+        scripts/test_check_migrations.py
         scripts/go-test-part.sh
         scripts/go-test-times.txt
         .github/actions/install-go/**
@@ -268,52 +272,52 @@ jobs:
           # database, and Go's default of one per CPU left a part at 45 s
           # where 16 took 32 s (part 4 of 5 on a laptop, 2026-11-11).
           - group: component-tests-a
-            native: scripts/go-test-part.sh apps/anchor/cmd/it/ct 0 16
+            native: GO_TEST_FLAGS="$GO_TEST_FLAGS -shuffle=on" scripts/go-test-part.sh apps/anchor/cmd/it/ct 0 16
             containers: true
           - group: component-tests-b
-            native: scripts/go-test-part.sh apps/anchor/cmd/it/ct 1 16
+            native: GO_TEST_FLAGS="$GO_TEST_FLAGS -shuffle=on" scripts/go-test-part.sh apps/anchor/cmd/it/ct 1 16
             containers: true
           - group: component-tests-c
-            native: scripts/go-test-part.sh apps/anchor/cmd/it/ct 2 16
+            native: GO_TEST_FLAGS="$GO_TEST_FLAGS -shuffle=on" scripts/go-test-part.sh apps/anchor/cmd/it/ct 2 16
             containers: true
           - group: component-tests-d
-            native: scripts/go-test-part.sh apps/anchor/cmd/it/ct 3 16
+            native: GO_TEST_FLAGS="$GO_TEST_FLAGS -shuffle=on" scripts/go-test-part.sh apps/anchor/cmd/it/ct 3 16
             containers: true
           - group: component-tests-e
-            native: scripts/go-test-part.sh apps/anchor/cmd/it/ct 4 16
+            native: GO_TEST_FLAGS="$GO_TEST_FLAGS -shuffle=on" scripts/go-test-part.sh apps/anchor/cmd/it/ct 4 16
             containers: true
           - group: component-tests-f
-            native: scripts/go-test-part.sh apps/anchor/cmd/it/ct 5 16
+            native: GO_TEST_FLAGS="$GO_TEST_FLAGS -shuffle=on" scripts/go-test-part.sh apps/anchor/cmd/it/ct 5 16
             containers: true
           - group: component-tests-g
-            native: scripts/go-test-part.sh apps/anchor/cmd/it/ct 6 16
+            native: GO_TEST_FLAGS="$GO_TEST_FLAGS -shuffle=on" scripts/go-test-part.sh apps/anchor/cmd/it/ct 6 16
             containers: true
           - group: component-tests-h
-            native: scripts/go-test-part.sh apps/anchor/cmd/it/ct 7 16
+            native: GO_TEST_FLAGS="$GO_TEST_FLAGS -shuffle=on" scripts/go-test-part.sh apps/anchor/cmd/it/ct 7 16
             containers: true
           - group: component-tests-i
-            native: scripts/go-test-part.sh apps/anchor/cmd/it/ct 8 16
+            native: GO_TEST_FLAGS="$GO_TEST_FLAGS -shuffle=on" scripts/go-test-part.sh apps/anchor/cmd/it/ct 8 16
             containers: true
           - group: component-tests-j
-            native: scripts/go-test-part.sh apps/anchor/cmd/it/ct 9 16
+            native: GO_TEST_FLAGS="$GO_TEST_FLAGS -shuffle=on" scripts/go-test-part.sh apps/anchor/cmd/it/ct 9 16
             containers: true
           - group: component-tests-k
-            native: scripts/go-test-part.sh apps/anchor/cmd/it/ct 10 16
+            native: GO_TEST_FLAGS="$GO_TEST_FLAGS -shuffle=on" scripts/go-test-part.sh apps/anchor/cmd/it/ct 10 16
             containers: true
           - group: component-tests-l
-            native: scripts/go-test-part.sh apps/anchor/cmd/it/ct 11 16
+            native: GO_TEST_FLAGS="$GO_TEST_FLAGS -shuffle=on" scripts/go-test-part.sh apps/anchor/cmd/it/ct 11 16
             containers: true
           - group: component-tests-m
-            native: scripts/go-test-part.sh apps/anchor/cmd/it/ct 12 16
+            native: GO_TEST_FLAGS="$GO_TEST_FLAGS -shuffle=on" scripts/go-test-part.sh apps/anchor/cmd/it/ct 12 16
             containers: true
           - group: component-tests-n
-            native: scripts/go-test-part.sh apps/anchor/cmd/it/ct 13 16
+            native: GO_TEST_FLAGS="$GO_TEST_FLAGS -shuffle=on" scripts/go-test-part.sh apps/anchor/cmd/it/ct 13 16
             containers: true
           - group: component-tests-o
-            native: scripts/go-test-part.sh apps/anchor/cmd/it/ct 14 16
+            native: GO_TEST_FLAGS="$GO_TEST_FLAGS -shuffle=on" scripts/go-test-part.sh apps/anchor/cmd/it/ct 14 16
             containers: true
           - group: component-tests-p
-            native: scripts/go-test-part.sh apps/anchor/cmd/it/ct 15 16
+            native: GO_TEST_FLAGS="$GO_TEST_FLAGS -shuffle=on" scripts/go-test-part.sh apps/anchor/cmd/it/ct 15 16
             containers: true
           # The service suite in two parts, balanced like the component parts:
           # 30 s of tests in one.
@@ -324,11 +328,11 @@ jobs:
             native: scripts/go-test-part.sh apps/anchor/cmd/it/service 1 2
             containers: true
           - group: unit-and-wiring-tests
-            native: cd apps/anchor && go run gotest.tools/gotestsum@v1.13.0 --format pkgname-and-test-fails ./internal/... ./cmd/app/...
+            native: cd apps/anchor && go run gotest.tools/gotestsum@v1.13.0 --format pkgname-and-test-fails ./internal/... ./cmd/app/... ./cmd/it/ctrules/...
           # The generated-code and lint-tooling Dagger checks, natively: a
           # fresh database, `nanostack gen -check`, and the lint script tests.
           - group: generated-code
-            native: scripts/check-generated.sh && python3 scripts/test_lint.py && python3 scripts/ci/embedded-backend-paths.py
+            native: scripts/check-generated.sh && python3 scripts/test_lint.py && python3 scripts/ci/embedded-backend-paths.py && python3 scripts/test_check_migrations.py
           # The Dockerfile's build from source. publish packages a binary it
           # built natively, so this leg checks the builder stage: for pull
           # requests from forks (no publish), and when a file only that stage
@@ -555,6 +559,24 @@ jobs:
       migrations_dir: apps/anchor/migrations
       pg_version: '18'
 
+  # A migration already on the base branch is append-only, and a new one keeps
+  # business rules out of SQL (scripts/check-migrations.py).
+  migration-rules:
+    needs: detect_changes
+    if: github.event_name == 'pull_request' && needs.detect_changes.outputs.backend_changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+      - name: Check the migrations the pull request changes
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: python3 scripts/check-migrations.py --base "origin/$BASE_REF"
+
   # One status summarizing the run. A context that lives under a skipped job
   # never materializes, so reading "publish" directly would say
   # nothing on a backend-only PR. This passes when each verification job either
@@ -567,7 +589,7 @@ jobs:
   # this job only; the others are skipped, which counts as passing here.
   ci-ok:
     name: ci-ok
-    needs: [last_success, detect_changes, frontend, backend, publish, migration-lint]
+    needs: [last_success, detect_changes, frontend, backend, publish, migration-lint, migration-rules]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -612,13 +634,14 @@ jobs:
           BACKEND_RESULT: ${{ needs.backend.result }}
           PUBLISH_RESULT: ${{ needs.publish.result }}
           MIGRATION_LINT_RESULT: ${{ needs.migration-lint.result }}
+          MIGRATION_RULES_RESULT: ${{ needs.migration-rules.result }}
         run: |
           set -euo pipefail
-          echo "last_success=$LAST_SUCCESS_RESULT detect_changes=$DETECT_RESULT frontend=$FRONTEND_RESULT backend=$BACKEND_RESULT publish=$PUBLISH_RESULT migration-lint=$MIGRATION_LINT_RESULT"
+          echo "last_success=$LAST_SUCCESS_RESULT detect_changes=$DETECT_RESULT frontend=$FRONTEND_RESULT backend=$BACKEND_RESULT publish=$PUBLISH_RESULT migration-lint=$MIGRATION_LINT_RESULT migration-rules=$MIGRATION_RULES_RESULT"
           # last_success never skips: its failure would skip every job gated on
           # detect_changes, which this loop would count as passed.
           [[ "$LAST_SUCCESS_RESULT" == 'success' ]] || exit 1
-          for result in "$DETECT_RESULT" "$FRONTEND_RESULT" "$BACKEND_RESULT" "$PUBLISH_RESULT" "$MIGRATION_LINT_RESULT"; do
+          for result in "$DETECT_RESULT" "$FRONTEND_RESULT" "$BACKEND_RESULT" "$PUBLISH_RESULT" "$MIGRATION_LINT_RESULT" "$MIGRATION_RULES_RESULT"; do
             [[ "$result" == 'success' || "$result" == 'skipped' ]] || exit 1
           done
 
