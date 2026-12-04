@@ -54,7 +54,7 @@ export function TemplateValuesDiff({
 						className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-baseline gap-x-3 px-3 py-2.5"
 					>
 						<Box className="min-w-0">
-							<Text as="span" size="xs" tone="muted" mono truncate>
+							<Text as="div" size="xs" tone="muted" mono truncate>
 								{change.field}
 							</Text>
 							{/* A selection spread over several tiers has no single value
@@ -80,13 +80,13 @@ export function TemplateValuesDiff({
 
 						<Box className="min-w-0 text-right">
 							{change.carried ? (
-								<Text as="span" size="xs" tone="warning" truncate>
+								<Text as="div" size="xs" tone="warning" truncate>
 									kept for this customer
 								</Text>
 							) : (
 								<Box as="span" aria-hidden className="block h-4" />
 							)}
-							<Text as="span" weight="medium" tabular truncate>
+							<Text as="div" weight="medium" tabular truncate>
 								{formatFieldValue(
 									change.type ?? LicenseFieldType.STRING,
 									change.to,

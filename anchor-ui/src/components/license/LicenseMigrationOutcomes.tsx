@@ -100,7 +100,7 @@ export function LicenseMigrationOutcomes({
 								className="flex items-start justify-between gap-3 px-3 py-2.5"
 							>
 								<Box className="min-w-0">
-									<Text as="span" weight="medium" truncate>
+									<Text as="div" weight="medium" truncate>
 										{organizationNames[result.organization_id] ??
 											result.organization_id}
 									</Text>

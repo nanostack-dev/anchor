@@ -51,6 +51,13 @@ declare module "@tanstack/react-table" {
 	interface ColumnMeta<TData extends RowData, TValue> {
 		/** The column's width when the table uses `layout="fixed"`. */
 		width?: TableColumnWidth;
+		/**
+		 * Show the cell on one line, ending with an ellipsis, in the `auto`
+		 * layout. The text keeps its wrapping sizes, so the column still gets its
+		 * share of the table width (never less than 10rem) and cannot spill into
+		 * the next column. Give the cell a `title` with the full value.
+		 */
+		truncate?: boolean;
 	}
 }
 
@@ -715,7 +722,13 @@ export function AnchorDataTable<
 											<TableCell key={cell.id}>
 												{layout === "auto" &&
 												!UTILITY_COLUMNS.has(cell.column.id) ? (
-													<div className="min-w-40 md:min-w-0">
+													<div
+														className={
+															cell.column.columnDef.meta?.truncate
+																? "line-clamp-1 min-w-40"
+																: "min-w-40 md:min-w-0"
+														}
+													>
 														{flexRender(
 															cell.column.columnDef.cell,
 															cell.getContext(),

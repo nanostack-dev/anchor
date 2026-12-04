@@ -6,6 +6,7 @@ import type {
 	SearchEmailSendsData,
 } from "@/client";
 import { searchEmailSendsOptions } from "@/client/@tanstack/react-query.gen";
+import { DateTime } from "@/components/common/DateTime";
 import { StatusBadge, type StatusTone } from "@/components/common/StatusBadge";
 import { AnchorDataTable } from "@/components/common/datatable/AnchorDataTable";
 import { useProduct } from "@/context/product/ProductContext";
@@ -13,7 +14,6 @@ import { EmptyState, Text } from "@nanostackorg/design-system";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
-import dayjs from "dayjs";
 import { useMemo, useState } from "react";
 
 const columnHelper = createColumnHelper<EmailSendRecordResponse>();
@@ -75,18 +75,19 @@ export function EmailSendsDatatable() {
 		() => [
 			columnHelper.accessor("to_address", {
 				header: () => <span>To</span>,
-				cell: (info) => <Text as="span">{info.getValue()}</Text>,
+				cell: (info) => (
+					<span className="whitespace-nowrap">{info.getValue()}</span>
+				),
 				enableSorting: false,
 			}),
 			columnHelper.accessor("subject", {
 				header: () => <span>Subject</span>,
 				cell: (info) => (
-					<div className="max-w-[200px]">
-						<Text as="span" tone="muted" truncate title={info.getValue()}>
-							{info.getValue()}
-						</Text>
-					</div>
+					<Text as="span" tone="muted" title={info.getValue()}>
+						{info.getValue()}
+					</Text>
 				),
+				meta: { truncate: true },
 				enableSorting: false,
 			}),
 			columnHelper.accessor("status", {
@@ -101,28 +102,29 @@ export function EmailSendsDatatable() {
 			columnHelper.accessor("from_address", {
 				header: () => <span>From</span>,
 				cell: (info) => (
-					<Text as="span" tone="muted">
+					<span className="whitespace-nowrap text-fg-muted">
 						{info.getValue()}
-					</Text>
+					</span>
 				),
 				enableSorting: false,
 			}),
 			columnHelper.accessor("sent_at", {
 				header: () => <span>Sent at</span>,
-				cell: (info) => (
-					<Text as="span" tone="muted">
-						{info.getValue()
-							? dayjs(info.getValue()).format("D MMM YYYY H:mm")
-							: "—"}
-					</Text>
-				),
+				cell: (info) => {
+					const sentAt = info.getValue();
+					return (
+						<Text as="span" tone="muted">
+							{sentAt ? <DateTime value={sentAt} /> : "—"}
+						</Text>
+					);
+				},
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
 				header: () => <span>Created</span>,
 				cell: (info) => (
 					<Text as="span" tone="muted">
-						{dayjs(info.getValue()).format("D MMM YYYY H:mm")}
+						<DateTime value={info.getValue()} />
 					</Text>
 				),
 				enableSorting: false,
