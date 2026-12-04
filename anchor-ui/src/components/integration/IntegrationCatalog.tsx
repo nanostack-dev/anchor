@@ -269,8 +269,7 @@ export default function PlatformIntegrationsPage() {
 						}
 						footer={
 							<Button
-								variant="solid"
-								tone="accent"
+								variant="outline"
 								leading={<PlugIcon />}
 								onClick={handleConnectClerk}
 								loading={createMutation.isPending}
@@ -309,8 +308,7 @@ export default function PlatformIntegrationsPage() {
 						smtpInstance ? undefined : (
 							<ButtonLink
 								href={smtpHref}
-								variant="solid"
-								tone="accent"
+								variant="outline"
 								leading={<PlugIcon />}
 							>
 								Set up SMTP
