@@ -4,8 +4,8 @@ import { OrganizationDatatable } from "@/components/organization/OrganizationDat
 export default function OrganizationsPage() {
 	return (
 		<Page
-			title={"Product Organizations"}
-			description={"View and manage organizations within the selected product."}
+			title="Organizations"
+			description="Every organization in the selected product."
 		>
 			<OrganizationDatatable />
 		</Page>

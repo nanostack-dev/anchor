@@ -21,13 +21,13 @@ test("legacy integration routes redirect to the selected product", async ({
 	await selectProduct(page, world.product);
 	await page.goto("/platform/integrations");
 	await expect(page).toHaveURL(`/platform/${world.product.id}/integrations`);
-	await expect(page.getByText("SMTP Email", { exact: true })).toBeVisible();
+	await expect(page.getByText("SMTP email", { exact: true })).toBeVisible();
 	await page.goto("/platform/integration-clerk");
 	await expect(page).toHaveURL(
 		`/platform/${world.product.id}/integration-clerk`,
 	);
 	await expect(
-		page.getByRole("button", { name: "Create Clerk Instance", exact: true }),
+		page.getByRole("button", { name: "Create Clerk instance", exact: true }),
 	).toBeVisible();
 });
 
@@ -39,19 +39,19 @@ test("Clerk setup preserves its secret through pause, reset, resume and signed i
 	await selectProduct(page, world.product);
 	await page.goto(`/platform/${world.product.id}/integration-clerk`);
 	await page
-		.getByRole("button", { name: "Create Clerk Instance", exact: true })
+		.getByRole("button", { name: "Create Clerk instance", exact: true })
 		.click();
 	const secret = webhookSecret();
-	await page.getByLabel("Webhook Secret", { exact: true }).fill(secret);
+	await page.getByLabel("Webhook secret", { exact: true }).fill(secret);
 	await page
-		.getByRole("button", { name: "Update Configuration", exact: true })
+		.getByRole("button", { name: "Update configuration", exact: true })
 		.click();
 	await expect(
-		page.getByRole("button", { name: "Update Configuration", exact: true }),
+		page.getByRole("button", { name: "Update configuration", exact: true }),
 	).toBeDisabled();
-	await expect(page.getByLabel("Clerk API Key", { exact: true })).toHaveValue(
-		"",
-	);
+	await expect(
+		page.getByLabel("Clerk API key (optional)", { exact: true }),
+	).toHaveValue("");
 	await page.getByRole("switch", { name: "Enabled", exact: true }).uncheck();
 	await page.getByRole("button", { name: "Reset", exact: true }).click();
 	await expect(
@@ -59,7 +59,7 @@ test("Clerk setup preserves its secret through pause, reset, resume and signed i
 	).toBeChecked();
 	await page.getByRole("switch", { name: "Enabled", exact: true }).uncheck();
 	await page
-		.getByRole("button", { name: "Update Configuration", exact: true })
+		.getByRole("button", { name: "Update configuration", exact: true })
 		.click();
 	await expect
 		.poll(async () => (await integrations(world))[0]?.is_enabled)
@@ -70,7 +70,7 @@ test("Clerk setup preserves its secret through pause, reset, resume and signed i
 	).not.toBeChecked();
 	await page.getByRole("switch", { name: "Enabled", exact: true }).check();
 	await page
-		.getByRole("button", { name: "Update Configuration", exact: true })
+		.getByRole("button", { name: "Update configuration", exact: true })
 		.click();
 	await expect
 		.poll(async () => (await integrations(world))[0]?.status)
@@ -139,7 +139,7 @@ test("Clerk setup preserves its secret through pause, reset, resume and signed i
 		page.getByText(/user created|webhook received|event processed/i).first(),
 	).toBeVisible();
 	await page
-		.getByRole("button", { name: "Delete Instance", exact: true })
+		.getByRole("button", { name: "Delete instance", exact: true })
 		.click();
 	await page
 		.getByRole("alertdialog")
@@ -166,8 +166,8 @@ test("Clerk audit activity loads older entries beyond the first fifty", async ({
 		});
 	await selectProduct(page, world.product);
 	await page.goto(`/platform/${world.product.id}/integration-clerk`);
-	const updated = page.getByText("CONFIG UPDATED", { exact: true });
-	const created = page.getByText("INTEGRATION CREATED", { exact: true });
+	const updated = page.getByText("Config updated", { exact: true });
+	const created = page.getByText("Integration created", { exact: true });
 	const loadOlder = page.getByRole("button", {
 		name: "Load older activity",
 		exact: true,
@@ -209,39 +209,43 @@ test("SMTP settings validate, connect to Mailpit, preserve blank passwords and p
 }) => {
 	await page.goto(`/platform/${world.product.id}/integration-smtp`);
 	await page
-		.getByRole("button", { name: "Create SMTP Integration", exact: true })
+		.getByRole("button", { name: "Create SMTP integration", exact: true })
 		.click();
 	await expect(
 		page.getByText("Host is required", { exact: true }),
 	).toBeVisible();
 	await fillSMTP(page, world);
 	await page
-		.getByRole("button", { name: "Create SMTP Integration", exact: true })
+		.getByRole("button", { name: "Create SMTP integration", exact: true })
 		.click();
 	await expect(
-		page.getByRole("button", { name: "Delete Integration", exact: true }),
+		page.getByRole("button", { name: "Delete integration", exact: true }),
 	).toBeVisible();
 	await expect
 		.poll(async () => (await integrations(world))[0]?.status)
 		.toBe("ACTIVE");
-	await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
+	await expect(
+		page.getByLabel("Password (optional)", { exact: true }),
+	).toHaveValue("");
 	await page
-		.getByLabel("From Name", { exact: true })
+		.getByLabel("From name (optional)", { exact: true })
 		.fill("Updated E2E Sender");
 	await page
-		.getByRole("button", { name: "Update Configuration", exact: true })
+		.getByRole("button", { name: "Update configuration", exact: true })
 		.click();
 	await expect(
 		page.getByText("Configuration updated.", { exact: true }),
 	).toBeVisible();
 	await page.reload();
-	await expect(page.getByLabel("From Name", { exact: true })).toHaveValue(
-		"Updated E2E Sender",
-	);
-	await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
+	await expect(
+		page.getByLabel("From name (optional)", { exact: true }),
+	).toHaveValue("Updated E2E Sender");
+	await expect(
+		page.getByLabel("Password (optional)", { exact: true }),
+	).toHaveValue("");
 	await page.getByRole("switch", { name: "Enabled", exact: true }).uncheck();
 	await page
-		.getByRole("button", { name: "Update Configuration", exact: true })
+		.getByRole("button", { name: "Update configuration", exact: true })
 		.click();
 	await expect
 		.poll(async () => (await integrations(world))[0]?.is_enabled)
@@ -252,30 +256,30 @@ test("SMTP settings validate, connect to Mailpit, preserve blank passwords and p
 	).not.toBeChecked();
 	await page.getByRole("switch", { name: "Enabled", exact: true }).check();
 	await page
-		.getByRole("button", { name: "Update Configuration", exact: true })
+		.getByRole("button", { name: "Update configuration", exact: true })
 		.click();
 	await expect
 		.poll(async () => (await integrations(world))[0]?.is_enabled)
 		.toBe(true);
 	await page
-		.getByRole("button", { name: "Delete Integration", exact: true })
+		.getByRole("button", { name: "Delete integration", exact: true })
 		.click();
 	await page
 		.getByRole("alertdialog")
 		.getByRole("button", { name: "Cancel", exact: true })
 		.click();
 	await expect(
-		page.getByRole("button", { name: "Delete Integration", exact: true }),
+		page.getByRole("button", { name: "Delete integration", exact: true }),
 	).toBeVisible();
 	await page
-		.getByRole("button", { name: "Delete Integration", exact: true })
+		.getByRole("button", { name: "Delete integration", exact: true })
 		.click();
 	await page
 		.getByRole("alertdialog")
 		.getByRole("button", { name: "Delete", exact: true })
 		.click();
 	await expect(
-		page.getByRole("button", { name: "Create SMTP Integration", exact: true }),
+		page.getByRole("button", { name: "Create SMTP integration", exact: true }),
 	).toBeVisible();
 });
 
@@ -324,18 +328,18 @@ test("event subscriptions filter, persist and deliver a verifiable signed webhoo
 		const secret = updated.config.events?.signing_secret;
 		expect(secret).toMatch(/^whsec_/);
 		await expect(
-			page.getByText("New Signing Secret Minted", { exact: true }),
+			page.getByText("New signing secret minted", { exact: true }),
 		).toBeVisible();
 		const secretToast = page.getByRole("dialog", {
 			name: "Store the event signing secret now. It is not shown again.",
 			exact: true,
 		});
 		await expect(secretToast).toBeVisible();
-		// Base UI hides Close toast from assistive tech until the stack expands.
+		// Base UI hides Dismiss from assistive tech until the stack expands.
 		// Hovering the notification expands it, as it does for a person.
 		await secretToast.hover();
 		await secretToast
-			.getByRole("button", { name: "Close toast", exact: true })
+			.getByRole("button", { name: "Dismiss", exact: true })
 			.press("Enter");
 		await expect(secretToast).toHaveCount(0);
 		await page
@@ -353,7 +357,7 @@ test("event subscriptions filter, persist and deliver a verifiable signed webhoo
 			page.getByRole("checkbox", { name: /organization\.created/ }),
 		).toBeChecked();
 		await expect(
-			page.getByText("New Signing Secret Minted", { exact: true }),
+			page.getByText("New signing secret minted", { exact: true }),
 		).toHaveCount(0);
 		await productClient.post(`${world.productPath}/organizations`, {
 			name: world.name("event-org"),

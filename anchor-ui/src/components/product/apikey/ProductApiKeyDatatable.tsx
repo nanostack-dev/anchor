@@ -12,16 +12,25 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { DeleteProductAPIKeyDialog } from "@/components/product/apikey/DeleteProductApiKeyDialog";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { ButtonLink } from "@nanostackorg/design-system/components/button";
-import { Box } from "@nanostackorg/design-system/layout/box";
+import {
+	IconButton,
+	Menu,
+	MenuItem,
+	MenuLinkItem,
+	MenuSeparator,
+} from "@nanostackorg/design-system";
+import {
+	DotsThreeIcon,
+	PencilSimpleIcon,
+	TrashIcon,
+} from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
-import dayjs from "dayjs";
-import { PenLine, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { DateTime } from "../../common/DateTime";
 import { AnchorDataTable } from "../../common/datatable/AnchorDataTable";
 
 const columnHelper = createColumnHelper<ProductApiKeyResponse>();
@@ -40,6 +49,8 @@ export function ProductApiKeyDatatable({
 }: ProductApiKeyDatatableProps) {
 	const navigate = useNavigate();
 	const [total, setTotal] = useState(0);
+	const [pendingDelete, setPendingDelete] =
+		useState<ProductApiKeyResponse | null>(null);
 
 	const [pagination, setPagination] = useState<PaginationState>({
 		pageIndex: 0,
@@ -132,12 +143,9 @@ export function ProductApiKeyDatatable({
 			columnHelper.accessor("name", {
 				header: () => <span>Name</span>,
 				cell: (info) => (
-					<Box
-						as="span"
-						className="block min-w-0 max-w-[16rem] whitespace-normal break-words"
-					>
+					<span className="block min-w-0 max-w-[16rem] whitespace-normal break-words">
 						{info.getValue()}
-					</Box>
+					</span>
 				),
 				enableSorting: true,
 			}),
@@ -146,28 +154,23 @@ export function ProductApiKeyDatatable({
 				cell: (info) => {
 					const description = info.getValue();
 					return (
-						<Box
-							as="span"
-							className="text-sm text-muted-foreground max-w-[200px] truncate block"
-						>
+						<span className="block min-w-0 max-w-[32rem] whitespace-normal break-words text-sm text-fg-muted">
 							{description || "No description"}
-						</Box>
+						</span>
 					);
 				},
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created At</span>,
-				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
+				header: () => <span>Created at</span>,
+				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.accessor("last_used_at", {
-				header: () => <span>Last Used</span>,
+				header: () => <span>Last used</span>,
 				cell: (info) => {
 					const lastUsed = info.getValue();
-					return lastUsed
-						? dayjs(lastUsed).format("D MMMM YYYY H:mm")
-						: "Never";
+					return lastUsed ? <DateTime value={lastUsed} /> : "Never";
 				},
 				enableSorting: true,
 			}),
@@ -197,30 +200,42 @@ export function ProductApiKeyDatatable({
 			columnHelper.display({
 				id: "actions",
 				header: () => <span>Actions</span>,
-				cell: ({ row }) => (
-					<Box className={"flex gap-2"}>
-						<ButtonLink
-							variant="outline"
-							size="md"
-							href={ROUTE_PATHS.PRODUCT_API_KEY_EDIT.replace(
-								"$apiKeyId",
-								encodeURIComponent(row.original.id),
-							)}
+				cell: ({ row }) => {
+					const apiKey = row.original;
+					return (
+						<Menu
+							align="end"
+							trigger={
+								<IconButton
+									variant="outline"
+									icon={<DotsThreeIcon />}
+									label={`Actions for ${apiKey.name}`}
+								/>
+							}
 						>
-							<Box as="span" className="sr-only">
+							<MenuLinkItem
+								href={ROUTE_PATHS.PRODUCT_API_KEY_EDIT.replace(
+									"$apiKeyId",
+									encodeURIComponent(apiKey.id),
+								)}
+								icon={<PencilSimpleIcon />}
+							>
 								Edit API key
-							</Box>
-							<PenLine className="h-4 w-4" />
-						</ButtonLink>
-						<DeleteProductAPIKeyDialog
-							productId={productId}
-							apiKey={row.original}
-						/>
-					</Box>
-				),
+							</MenuLinkItem>
+							<MenuSeparator />
+							<MenuItem
+								tone="critical"
+								icon={<TrashIcon />}
+								onClick={() => setPendingDelete(apiKey)}
+							>
+								Delete API key
+							</MenuItem>
+						</Menu>
+					);
+				},
 			}),
 		],
-		[productId],
+		[],
 	);
 
 	const nameOptions = useMemo(
@@ -241,18 +256,6 @@ export function ProductApiKeyDatatable({
 
 	return (
 		<>
-			<Box className="flex items-center justify-between mb-4">
-				<Box className="flex items-center gap-2">
-					<ButtonLink
-						variant="solid"
-						tone="brand"
-						href={ROUTE_PATHS.PRODUCT_API_KEY_NEW}
-					>
-						<Plus />
-						Create API Key
-					</ButtonLink>
-				</Box>
-			</Box>
 			<AnchorDataTable<ProductApiKeyResponse, ProductApiKeyFilters>
 				columns={columns}
 				data={items}
@@ -264,6 +267,10 @@ export function ProductApiKeyDatatable({
 				}}
 				loading={isLoading || isFetching}
 				resourceName="API keys"
+				empty={{
+					description:
+						"An API key lets your services call Anchor for this product. Use Create API key above to add the first one.",
+				}}
 				error={error}
 				onRetry={() => {
 					void refetch();
@@ -323,6 +330,17 @@ export function ProductApiKeyDatatable({
 					await refetch({ throwOnError: true });
 				}}
 			/>
+			{pendingDelete ? (
+				<DeleteProductAPIKeyDialog
+					productId={productId}
+					apiKey={pendingDelete}
+					open
+					onOpenChange={(open) => {
+						if (!open) setPendingDelete(null);
+					}}
+					onDeleted={() => setPendingDelete(null)}
+				/>
+			) : null}
 		</>
 	);
 }

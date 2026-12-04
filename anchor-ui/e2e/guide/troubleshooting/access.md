@@ -31,8 +31,8 @@ both the UI and the persisted API resource.
   draft built with the `+` handle and the keyboard, publish, reload, discard
   and a refused publish that names the blocking role. The API publishes the
   starting tree and its scoped permissions and roles.
-- `access.scoped-*` covers scoped roles (ADR-0022 DR-F4): the wizard refuses to
-  continue without a resource type, offers only permissions at or below it,
+- `access.scoped-*` covers scoped roles (ADR-0022 DR-F4): the create form
+  refuses to create a role without a resource type, offers only permissions at or below it,
   grouped top down, keeps the scope fixed on edit, and explains an empty scope
   with a link to a pre-scoped permission. `access.scoped-tables` checks the scope
   column, permission counts, the roles holding each
@@ -111,15 +111,15 @@ state. The bulk helper waits for the explicit completed success/failure summary.
 Verification: `access.permission-lifecycle` and `access.role-lifecycle` passed
 after this repair without a timeout increase or fixed sleep.
 
-## Wizard transitions produce two Continue buttons
+## Role form sections repeat permission names
 
-Symptom: a role wizard locator for `Continue` fails strict mode during the step
-animation because both outgoing and incoming panels are mounted.
+Symptom: a role form locator for a permission name fails strict mode because
+the Permissions section and the Summary section both show it.
 
-Repair: scope interactions to named `tabpanel` roles: `1. Basic Info`,
-`2. Permissions` and `3. Review`. Scope grant text to the permissions panel;
-the selected summary can repeat the permission name alongside its selectable
-row. Keep review assertions in the review panel.
+Repair: the role form is one page of `FormSection`s, each a `group` named by
+its title (`Scope`, `Details`, `Permissions`, `Summary`). Scope checkbox
+interactions to the `Permissions` group and summary assertions to the
+`Summary` group; submit through the `Form actions` group.
 
 Verification: `access.role-lifecycle` creates a role, replaces its grants,
 reloads the persisted detail and deletes it through the shipped UI.
@@ -133,7 +133,7 @@ toolbar precedes the table. Sorting actions instead scope to the named
 verify both operations rather than adding CSS selectors.
 
 Read-only assertions must name mutation actions accurately: an unanchored
-`/Create/` also matches the sorting button `Created At`. Anchor action prefixes
+`/Create/` also matches the sorting button `Created at`. Anchor action prefixes
 or use complete names so a valid sorting control does not cause a false failure.
 
 ## Search inputs change while server results stay unchanged

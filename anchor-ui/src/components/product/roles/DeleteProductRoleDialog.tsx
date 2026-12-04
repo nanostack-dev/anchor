@@ -3,17 +3,27 @@ import {
 	deleteProductRoleMutation,
 	searchProductRolesQueryKey,
 } from "@/client/@tanstack/react-query.gen";
-import { Button } from "@nanostackorg/design-system/components/button";
-import { Box } from "@nanostackorg/design-system/layout/box";
+import { getApiErrorMessage } from "@/lib/api-error";
+import {
+	Alert,
+	ConfirmDialog,
+	DescriptionItem,
+	DescriptionList,
+	IconButton,
+	Stack,
+	useToast,
+} from "@nanostackorg/design-system";
+import { TrashIcon } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Trash2 } from "lucide-react";
-import type { ReactElement } from "react";
-import { DeleteDialog } from "../../common/dialogs/DeleteDialog";
+import { type ReactElement, useState } from "react";
 
 interface DeleteProductRoleDialogProps {
 	productId: string;
 	role: ProductRoleResponse;
+	/** Opens the dialog itself. Omit it and pass `open` to control the dialog. */
 	trigger?: ReactElement;
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
 	onDeleted?: () => void;
 }
 
@@ -21,47 +31,38 @@ export function DeleteProductRoleDialog({
 	productId,
 	role,
 	trigger,
+	open: openProp,
+	onOpenChange,
 	onDeleted,
 }: DeleteProductRoleDialogProps) {
 	const queryClient = useQueryClient();
+	const toast = useToast();
+	const [localOpen, setLocalOpen] = useState(false);
+	const controlled = openProp !== undefined;
+	const open = controlled ? openProp : localOpen;
+	const setOpen = (next: boolean) => {
+		if (!controlled) setLocalOpen(next);
+		onOpenChange?.(next);
+	};
 	const rolePermissions = role.permissions ?? [];
 
 	const deleteMutation = useMutation({
 		...deleteProductRoleMutation(),
+		onSuccess: () => {
+			void queryClient.invalidateQueries({
+				queryKey: searchProductRolesQueryKey({
+					path: { product_id: productId },
+					body: {},
+				}),
+			});
+			toast.show({
+				tone: "success",
+				title: "Role deleted",
+				description: role.name,
+			});
+			onDeleted?.();
+		},
 	});
-
-	const handleDelete = async () => {
-		await deleteMutation.mutateAsync({
-			path: {
-				product_id: productId,
-				role_id: role.id,
-			},
-		});
-		queryClient.invalidateQueries({
-			queryKey: searchProductRolesQueryKey({
-				path: { product_id: productId },
-				body: {},
-			}),
-		});
-	};
-
-	const defaultTrigger = (
-		<Button
-			tone="critical"
-			size="md"
-			variant="outline"
-			disabled={deleteMutation.isPending}
-		>
-			<Box as="span" className="sr-only">
-				Delete role
-			</Box>
-			{deleteMutation.isPending ? (
-				<Loader2 className="h-4 w-4 animate-spin" />
-			) : (
-				<Trash2 className="h-4 w-4" />
-			)}
-		</Button>
-	);
 
 	const warningMessage =
 		rolePermissions.length > 0
@@ -69,34 +70,52 @@ export function DeleteProductRoleDialog({
 			: "This will fail if the role is currently assigned to any users.";
 
 	return (
-		<DeleteDialog
-			trigger={trigger || defaultTrigger}
-			entityType="Product Role"
-			entityName={role.name}
-			displayFields={[
-				{ label: "Role Name", value: role.name },
-				{
-					label: "Description",
-					value: (
-						<Box as="span" className="text-right max-w-[200px] truncate">
+		<ConfirmDialog
+			open={open}
+			onOpenChange={setOpen}
+			trigger={
+				controlled
+					? undefined
+					: (trigger ?? (
+							<IconButton
+								tone="critical"
+								variant="outline"
+								icon={<TrashIcon />}
+								label="Delete role"
+								loading={deleteMutation.isPending}
+							/>
+						))
+			}
+			title={`Delete the role ${role.name}?`}
+			description="This cannot be undone and permanently removes the role."
+			confirmLabel="Delete role"
+			onConfirm={async () => {
+				try {
+					await deleteMutation.mutateAsync({
+						path: { product_id: productId, role_id: role.id },
+					});
+				} catch (error) {
+					throw new Error(
+						getApiErrorMessage(error) ?? "The role was not deleted.",
+					);
+				}
+			}}
+		>
+			<Stack gap={3}>
+				<DescriptionList layout="inline">
+					<DescriptionItem term="Name">{role.name}</DescriptionItem>
+					{role.description ? (
+						<DescriptionItem term="Description">
 							{role.description}
-						</Box>
-					),
-					condition: !!role.description,
-				},
-				{
-					label: "Permissions",
-					value: (
-						<Box as="span" className="text-sm text-muted-foreground">
-							{rolePermissions.length} permission
-							{rolePermissions.length !== 1 ? "s" : ""}
-						</Box>
-					),
-				},
-			]}
-			warningMessage={warningMessage}
-			onDelete={handleDelete}
-			onDeleted={onDeleted}
-		/>
+						</DescriptionItem>
+					) : null}
+					<DescriptionItem term="Permissions">
+						{rolePermissions.length} permission
+						{rolePermissions.length !== 1 ? "s" : ""}
+					</DescriptionItem>
+				</DescriptionList>
+				<Alert tone="warning" title={warningMessage} />
+			</Stack>
+		</ConfirmDialog>
 	);
 }

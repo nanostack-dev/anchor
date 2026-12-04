@@ -23,65 +23,42 @@ import {
 	updateEmailTemplateDraftMutation,
 	updateEmailTemplateMutation,
 } from "@/client/@tanstack/react-query.gen";
+import { Page } from "@/components/common/Page";
 import { StatusBadge } from "@/components/common/StatusBadge";
-import { useIsMobile } from "@/hooks/use-mobile";
-import { ROUTE_PATHS } from "@/routes/routePaths";
-import { CopyButton } from "@nanostackorg/design-system/blocks/copy-button";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import {
 	Alert,
-	AlertDescription,
-	AlertTitle,
-} from "@nanostackorg/design-system/components/alert";
-import {
+	Box,
 	Button,
-	IconButton,
-} from "@nanostackorg/design-system/components/button";
-import { Card, CardContent } from "@nanostackorg/design-system/components/card";
-import { Checkbox } from "@nanostackorg/design-system/components/checkbox";
-import {
+	Card,
+	Checkbox,
+	CopyButton,
 	Dialog,
-	DialogContent,
-	DialogHeader,
-	DialogTitle,
-} from "@nanostackorg/design-system/components/dialog";
-import { Input } from "@nanostackorg/design-system/components/input";
-import { Label } from "@nanostackorg/design-system/components/label";
-import { ScrollArea } from "@nanostackorg/design-system/components/scroll-area";
-import {
+	DialogClose,
+	EmptyState,
+	Field,
+	IconButton,
+	Inline,
+	Input,
 	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@nanostackorg/design-system/components/select";
-import { Separator } from "@nanostackorg/design-system/components/separator";
-import {
+	Skeleton,
+	Stack,
+	Tab,
+	TabList,
+	TabPanel,
 	Tabs,
-	TabsContent,
-	TabsList,
-	TabsTrigger,
-} from "@nanostackorg/design-system/components/tabs";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { TextLink } from "@nanostackorg/design-system/components/text-link";
-import { Textarea } from "@nanostackorg/design-system/components/textarea";
-import {
+	Text,
+	Textarea,
 	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from "@nanostackorg/design-system/components/tooltip";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Inline } from "@nanostackorg/design-system/layout/inline";
-import { Spread } from "@nanostackorg/design-system/layout/spread";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+} from "@nanostackorg/design-system";
 import {
-	WarningCircleIcon as AlertCircle,
-	CheckIcon as Check,
-	CodeIcon as Code2,
-	FileTextIcon as FileText,
-	LayoutIcon as LayoutTemplate,
-	PlusIcon as Plus,
-	FloppyDiskIcon as Save,
-	TrashIcon as Trash2,
+	CheckIcon,
+	CodeIcon,
+	FileTextIcon,
+	FloppyDiskIcon,
+	PlusIcon,
+	TrashIcon,
+	WarningCircleIcon,
 } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Editor from "./LocalEditor";
@@ -315,24 +292,15 @@ function TypeSelect({
 		[options],
 	);
 	return (
-		<Box className="w-28 shrink-0">
+		<div className="w-28 shrink-0">
 			<Select
 				items={items}
 				value={value}
 				onValueChange={(v) => onChange(v as EmailVariableType)}
-			>
-				<SelectTrigger aria-label={label} size="sm" width="fill">
-					<SelectValue />
-				</SelectTrigger>
-				<SelectContent aria-label={`${label} options`}>
-					{items.map((item) => (
-						<SelectItem key={item.value} value={item.value}>
-							{item.label}
-						</SelectItem>
-					))}
-				</SelectContent>
-			</Select>
-		</Box>
+				aria-label={label}
+				size="sm"
+			/>
+		</div>
 	);
 }
 
@@ -364,12 +332,12 @@ function PropertyListEditor({
 	}
 
 	return (
-		<Stack space="xs">
+		<Stack gap={2}>
 			{properties.map((p, i) => (
-				<Inline key={propertyKeysRef.current[i]} space="xs" wrap={false}>
+				<Inline key={propertyKeysRef.current[i]} gap={2} wrap={false}>
 					<Input
 						aria-label={`Property name ${i + 1}`}
-						font="mono"
+						mono
 						size="sm"
 						value={p.name}
 						onChange={(e) => updateProp(i, { name: e.target.value })}
@@ -386,14 +354,20 @@ function PropertyListEditor({
 						tone="critical"
 						size="sm"
 						type="button"
-						icon={Trash2}
+						icon={<TrashIcon />}
 						label={`Remove field ${p.name || i + 1}`}
 						onClick={() => removeProp(i)}
 					/>
 				</Inline>
 			))}
-			<Button variant="ghost" size="sm" type="button" onClick={addProp}>
-				+ field
+			<Button
+				variant="ghost"
+				size="sm"
+				type="button"
+				leading={<PlusIcon />}
+				onClick={addProp}
+			>
+				Add field
 			</Button>
 		</Stack>
 	);
@@ -457,15 +431,15 @@ function VariableEditor({
 	}
 
 	return (
-		<Stack space="sm">
+		<Stack gap={3}>
 			{variables.map((v, i) => (
-				<Card key={variableKeysRef.current[i]} size="sm">
-					<CardContent>
+				<Card key={variableKeysRef.current[i]} padding="sm">
+					<div>
 						{/* Main row */}
 						<Box className="flex items-center gap-2">
 							<Input
 								aria-label={`Variable name ${i + 1}`}
-								font="mono"
+								mono
 								size="sm"
 								placeholder="variable_name"
 								value={v.name}
@@ -477,21 +451,17 @@ function VariableEditor({
 								options={VARIABLE_TYPES}
 								onChange={(t) => update(i, { type: t })}
 							/>
-							<Label>
-								<Checkbox
-									checked={v.required ?? false}
-									onCheckedChange={(checked) =>
-										update(i, { required: checked })
-									}
-								/>
-								Req
-							</Label>
+							<Checkbox
+								label="Req"
+								checked={v.required ?? false}
+								onCheckedChange={(checked) => update(i, { required: checked })}
+							/>
 							<IconButton
 								variant="ghost"
 								tone="critical"
 								size="sm"
 								type="button"
-								icon={Trash2}
+								icon={<TrashIcon />}
 								label={`Remove variable ${v.name || i + 1}`}
 								onClick={() => remove(i)}
 							/>
@@ -500,7 +470,7 @@ function VariableEditor({
 						{/* LIST sub-schema */}
 						{v.type === EmailVariableType.LIST && (
 							<Box className="pt-3 flex flex-col gap-2">
-								<Inline space="sm" wrap={false}>
+								<Inline gap={3} wrap={false}>
 									<Text as="span" size="xs" tone="muted">
 										Each item is
 									</Text>
@@ -547,20 +517,20 @@ function VariableEditor({
 								/>
 							</Box>
 						)}
-					</CardContent>
+					</div>
 				</Card>
 			))}
-			<Button variant="outline" size="sm" onClick={add}>
-				+ Add Variable
+			<Button variant="outline" size="sm" leading={<PlusIcon />} onClick={add}>
+				Add variable
 			</Button>
 			{variables.length > 0 && (
 				<Text size="xs" tone="muted">
 					Use in template:{" "}
-					<code className="font-mono bg-muted px-1 rounded">
+					<code className="font-mono bg-sunken px-1 rounded">
 						{"{{ .variable_name }}"}
 					</code>
 					{" · "}list:{" "}
-					<code className="font-mono bg-muted px-1 rounded">
+					<code className="font-mono bg-sunken px-1 rounded">
 						{"{{ range .list }}{{ .field }}{{ end }}"}
 					</code>
 				</Text>
@@ -627,7 +597,7 @@ function ListObjectInput({
 	if (properties.length === 0) {
 		return (
 			<Textarea
-				font="mono"
+				mono
 				value={value}
 				onChange={(e) => onChange(e.target.value)}
 				placeholder='[{"field": "value"}, ...]'
@@ -637,17 +607,17 @@ function ListObjectInput({
 	}
 
 	return (
-		<Stack space="xs">
-			<Box className="rounded-md border border-border overflow-hidden">
+		<Stack gap={2}>
+			<div className="overflow-hidden rounded-md border border-border">
 				{/* Header */}
-				<Box
+				<div
 					className="grid border-b border-border"
 					style={{
 						gridTemplateColumns: `repeat(${properties.length}, minmax(0, 1fr)) 32px`,
 					}}
 				>
 					{properties.map((p) => (
-						<Box key={p.name} className="px-2 py-1 truncate">
+						<div key={p.name} className="truncate px-2 py-1">
 							<Text as="span" size="xs" tone="muted" weight="medium">
 								{p.name}
 							</Text>
@@ -655,20 +625,20 @@ function ListObjectInput({
 								{" "}
 								{p.type.toLowerCase()}
 							</Text>
-						</Box>
+						</div>
 					))}
 					<div />
-				</Box>
+				</div>
 				{/* Rows */}
 				{rows.length === 0 ? (
-					<Box className="px-2 py-3 text-xs text-muted-foreground text-center">
-						No items — click + Add row
-					</Box>
+					<div className="px-2 py-3 text-center text-xs text-fg-muted">
+						No items yet. Add a row.
+					</div>
 				) : (
 					rows.map((row, i) => (
-						<Box
+						<div
 							key={rowKeysRef.current[i]}
-							className={`grid items-center ${i < rows.length - 1 ? "border-b border-border" : ""}`}
+							className={`grid items-center gap-1 p-1 ${i < rows.length - 1 ? "border-b border-border" : ""}`}
 							style={{
 								gridTemplateColumns: `repeat(${properties.length}, minmax(0, 1fr)) 32px`,
 							}}
@@ -678,9 +648,8 @@ function ListObjectInput({
 									key={p.name}
 									value={row[p.name] ?? ""}
 									onChange={(e) => updateCell(i, p.name, e.target.value)}
-									variant="ghost"
 									size="sm"
-									font="mono"
+									mono
 									placeholder="—"
 								/>
 							))}
@@ -689,16 +658,22 @@ function ListObjectInput({
 								tone="critical"
 								size="sm"
 								type="button"
-								icon={Trash2}
+								icon={<TrashIcon />}
 								label={`Remove row ${i + 1}`}
 								onClick={() => removeRow(i)}
 							/>
-						</Box>
+						</div>
 					))
 				)}
-			</Box>
-			<Button variant="ghost" size="sm" type="button" onClick={addRow}>
-				+ Add row
+			</div>
+			<Button
+				variant="ghost"
+				size="sm"
+				type="button"
+				leading={<PlusIcon />}
+				onClick={addRow}
+			>
+				Add row
 			</Button>
 		</Stack>
 	);
@@ -738,7 +713,7 @@ function ObjectInput({
 	if (properties.length === 0) {
 		return (
 			<Textarea
-				font="mono"
+				mono
 				value={value}
 				onChange={(e) => onChange(e.target.value)}
 				placeholder='{"field": "value"}'
@@ -748,29 +723,29 @@ function ObjectInput({
 	}
 
 	return (
-		<Box className="rounded-md border border-border overflow-hidden">
+		<div className="overflow-hidden rounded-md border border-border">
 			{properties.map((p, i) => (
-				<Box
+				<div
 					key={p.name}
-					className={`grid items-center ${i < properties.length - 1 ? "border-b border-border" : ""}`}
+					className={`grid items-center gap-1 p-1 ${i < properties.length - 1 ? "border-b border-border" : ""}`}
 					style={{ gridTemplateColumns: "120px 1fr" }}
 				>
-					<Box className="px-2 py-1.5 border-r border-border">
-						<Text as="span" size="xs" tone="muted" font="mono">
+					<div className="px-1">
+						<Text as="span" size="xs" tone="muted" mono>
 							{p.name}
 						</Text>
-					</Box>
+					</div>
 					<Input
 						value={obj[p.name] ?? ""}
 						onChange={(e) => updateField(p.name, e.target.value)}
-						variant="ghost"
 						size="sm"
-						font="mono"
+						mono
 						placeholder="—"
+						aria-label={p.name}
 					/>
-				</Box>
+				</div>
 			))}
-		</Box>
+		</div>
 	);
 }
 
@@ -809,18 +784,15 @@ function ExampleVarInput({
 	}
 
 	return (
-		<Stack space="xs">
-			<Inline space="xs" wrap={false}>
-				<Text as="span" size="xs" font="mono">
+		<Stack gap={2}>
+			<Inline gap={2} wrap={false}>
+				<Text as="span" size="xs" mono>
 					{name}
 				</Text>
 				{typeLabel() && (
-					<Box
-						as="span"
-						className="text-[10px] text-muted-foreground bg-muted px-1.5 rounded"
-					>
+					<span className="rounded bg-sunken px-1.5 text-[10px] text-fg-muted">
 						{typeLabel()}
-					</Box>
+					</span>
 				)}
 			</Inline>
 			{isListOfObject ? (
@@ -837,7 +809,7 @@ function ExampleVarInput({
 				/>
 			) : isListPrimitive || isComplexNoSchema ? (
 				<Textarea
-					font="mono"
+					mono
 					value={value}
 					onChange={(e) => onChange(e.target.value)}
 					placeholder={
@@ -849,7 +821,7 @@ function ExampleVarInput({
 				/>
 			) : (
 				<Input
-					font="mono"
+					mono
 					size="sm"
 					value={value}
 					onChange={(e) => onChange(e.target.value)}
@@ -936,7 +908,7 @@ function ExampleManager({
 		for (const name of detectedVarNames) prefilled[name] = "";
 		const newEx: TemplateExample = {
 			id,
-			name: "New Example",
+			name: "New example",
 			variables: prefilled,
 		};
 		const updated = [...examples, newEx];
@@ -1036,48 +1008,42 @@ function ExampleManager({
 	}, [activeId, hydrated, onActiveChange, schemaNames]);
 
 	return (
-		<Stack space="lg">
+		<Stack gap={6}>
 			{/* Header */}
-			<Spread space="md">
-				<Inline space="sm" wrap={false}>
-					<LayoutTemplate className="size-4 text-muted-foreground" />
-					<Text tone="muted">
-						Named variable sets for preview and test sends
-					</Text>
-				</Inline>
+			<Inline justify="between" gap={4}>
+				<Text tone="muted">Named variable sets for preview and test sends</Text>
 				<Button
-					icon={Plus}
+					leading={<PlusIcon />}
 					variant="outline"
 					size="sm"
 					onClick={handleNewExample}
 					disabled={!hydrated}
 				>
-					New Example
+					New example
 				</Button>
-			</Spread>
+			</Inline>
 
 			{!hydrated || examples.length === 0 ? (
-				<Box className="p-8 text-center">
-					<FileText
-						className="size-8 text-muted-foreground mx-auto mb-3"
-						aria-hidden
-					/>
-					<Box as="p" className="text-sm text-muted-foreground mb-1">
-						{hydrated
+				<EmptyState
+					size="sm"
+					headingLevel={2}
+					icon={<FileTextIcon />}
+					title={
+						hydrated
 							? "No examples yet"
 							: isError
 								? "Could not load examples."
-								: "Loading examples…"}
-					</Box>
-					<Text size="xs" tone="muted">
-						{hydrated
+								: "Loading examples…"
+					}
+					description={
+						hydrated
 							? "Create an example to pre-fill variables for preview and test sends"
 							: isError
 								? "Retry to load your saved examples before editing"
-								: "Saved examples will be available once loading completes"}
-					</Text>
-					{!hydrated && isError && (
-						<Box className="mt-3">
+								: "Saved examples will be available once loading completes"
+					}
+					actions={
+						!hydrated && isError ? (
 							<Button
 								variant="outline"
 								size="sm"
@@ -1085,31 +1051,29 @@ function ExampleManager({
 							>
 								Retry
 							</Button>
-						</Box>
-					)}
-				</Box>
+						) : undefined
+					}
+				/>
 			) : (
 				<Box className="flex flex-col gap-3 sm:flex-row">
 					{/* Example list sidebar */}
 					<Box className="w-full sm:w-44 sm:shrink-0">
-						<Box className="text-xs font-medium text-muted-foreground mb-1.5 px-1">
+						<Box className="text-xs font-medium text-fg-muted mb-1.5 px-1">
 							Examples ({examples.length})
 						</Box>
-						<Stack space="xxs">
+						<Stack gap={1}>
 							{examples.map((ex) => (
 								<Button
 									variant={activeId === ex.id ? "soft" : "ghost"}
-									tone={activeId === ex.id ? "brand" : "neutral"}
+									tone={activeId === ex.id ? "accent" : "neutral"}
 									aria-pressed={activeId === ex.id}
 									size="sm"
 									type="button"
 									key={ex.id}
+									leading={<FileTextIcon />}
 									onClick={() => handleSelectExample(ex.id)}
 								>
-									<FileText className="size-3.5 shrink-0 opacity-70" />
-									<Text as="span" truncate>
-										{ex.name || "Unnamed"}
-									</Text>
+									{ex.name || "Unnamed"}
 								</Button>
 							))}
 						</Stack>
@@ -1119,7 +1083,7 @@ function ExampleManager({
 					{activeExample && (
 						<Box className="flex-1 flex flex-col gap-3">
 							{/* Editor toolbar */}
-							<Inline space="sm" wrap={false}>
+							<Inline gap={3} wrap={false}>
 								<Input
 									size="sm"
 									value={activeExample.name}
@@ -1129,7 +1093,7 @@ function ExampleManager({
 									placeholder="Example name"
 								/>
 								<Button
-									icon={Code2}
+									leading={<CodeIcon />}
 									variant="ghost"
 									size="sm"
 									onClick={() => toggleRawMode(!rawMode)}
@@ -1138,7 +1102,7 @@ function ExampleManager({
 								</Button>
 								<IconButton
 									tone="critical"
-									icon={Trash2}
+									icon={<TrashIcon />}
 									label="Delete example"
 									variant="ghost"
 									size="sm"
@@ -1148,17 +1112,17 @@ function ExampleManager({
 
 							{/* Editor content */}
 							{rawMode ? (
-								<Stack space="xs">
+								<Stack gap={2}>
 									<Textarea
-										font="mono"
+										mono
 										value={rawText}
 										onChange={(e) => handleRawChange(e.target.value)}
 										spellCheck={false}
 										placeholder='{"userName": "Alice", "orderTotal": 99.99}'
 									/>
 									{rawError && (
-										<Alert tone="critical">
-											<AlertDescription>{rawError}</AlertDescription>
+										<Alert tone="critical" title="Invalid example JSON">
+											{rawError}
 										</Alert>
 									)}
 								</Stack>
@@ -1166,14 +1130,14 @@ function ExampleManager({
 								<Box className="py-6 text-center">
 									<Text size="xs" tone="muted">
 										No variables detected yet. Add{" "}
-										<code className="font-mono bg-muted px-1 rounded">
+										<code className="font-mono bg-sunken px-1 rounded">
 											{"{{ .varName }}"}
 										</code>{" "}
 										to your template.
 									</Text>
 								</Box>
 							) : (
-								<Stack space="md">
+								<Stack gap={4}>
 									{varNames.map((name) => {
 										const schema = variables.find((v) => v.name === name);
 										return (
@@ -1194,25 +1158,26 @@ function ExampleManager({
 			)}
 
 			{/* Footer actions */}
-			<Inline space="sm" wrap={false}>
+			<Inline gap={3} wrap={false}>
 				<Button
 					variant="solid"
-					tone="brand"
-					icon={Save}
+					tone="accent"
+					leading={<FloppyDiskIcon />}
 					size="sm"
 					onClick={handleSave}
-					disabled={!hydrated || saveStatus === "saving"}
+					disabled={!hydrated}
+					loading={saveStatus === "saving"}
 				>
-					{saveStatus === "saving" ? "Saving…" : "Save Examples"}
+					Save examples
 				</Button>
 				{saveStatus === "saved" && (
 					<Text as="span" size="sm" tone="success">
-						<Check className="size-3 inline" /> Saved
+						<CheckIcon aria-hidden /> Saved
 					</Text>
 				)}
 				{saveStatus === "error" && (
 					<Text as="span" size="sm" tone="critical">
-						<AlertCircle className="size-3 inline" /> Save failed
+						<WarningCircleIcon aria-hidden /> Save failed
 					</Text>
 				)}
 			</Inline>
@@ -1293,65 +1258,77 @@ function TestSendDialog({
 		});
 	}
 
-	return (
-		<Dialog
-			open={open}
-			onOpenChange={(o) => {
-				setOpen(o);
-				if (!o) {
-					setResult(null);
-					setError(null);
-				}
-			}}
+	const trigger = (
+		<Button
+			variant="outline"
+			size="sm"
+			aria-disabled={!hasEmailIntegration || undefined}
+			onClick={() => hasEmailIntegration && setOpen(true)}
 		>
-			<Tooltip>
-				<TooltipTrigger
-					render={<span tabIndex={!hasEmailIntegration ? 0 : undefined} />}
+			Send test
+		</Button>
+	);
+
+	return (
+		<>
+			{hasEmailIntegration ? (
+				trigger
+			) : (
+				<Tooltip
+					side="bottom"
+					content="No active SMTP integration. Go to Integrations → SMTP email to configure one."
 				>
-					<Button
-						variant="outline"
-						size="sm"
-						disabled={!hasEmailIntegration}
-						onClick={() => hasEmailIntegration && setOpen(true)}
-					>
-						Send Test
-					</Button>
-				</TooltipTrigger>
-				{!hasEmailIntegration && (
-					<TooltipContent side="bottom">
-						No active SMTP integration. Go to Integrations → SMTP Email to
-						configure one.
-					</TooltipContent>
-				)}
-			</Tooltip>
-			<DialogContent size="lg">
-				<DialogHeader>
-					<DialogTitle>Send Test Email</DialogTitle>
-				</DialogHeader>
-				<Stack onSubmit={handleSend} space="lg" as="form">
-					<Stack space="xs">
-						<Label htmlFor="to">Recipient</Label>
+					{trigger}
+				</Tooltip>
+			)}
+			<Dialog
+				open={open}
+				onOpenChange={(o) => {
+					setOpen(o);
+					if (!o) {
+						setResult(null);
+						setError(null);
+					}
+				}}
+				size="lg"
+				title="Send test email"
+				onSubmit={handleSend}
+				footer={
+					<>
+						<DialogClose>Cancel</DialogClose>
+						<Button
+							variant="solid"
+							tone="accent"
+							type="submit"
+							loading={isPending}
+						>
+							Send
+						</Button>
+					</>
+				}
+			>
+				<Stack gap={4}>
+					<Field label="Recipient">
 						<Input
-							id="to"
 							type="email"
 							required
 							value={toAddress}
 							onChange={(e) => setToAddress(e.target.value)}
 							placeholder="you@example.com"
 						/>
-					</Stack>
+					</Field>
 					{variables.length > 0 && (
-						<Stack space="sm">
-							<Label>Variables</Label>
+						<Stack gap={3}>
+							<Text as="span" weight="medium">
+								Variables
+							</Text>
 							{variables.map((v) => (
-								<Inline key={v.name} space="sm" wrap={false}>
-									<Box
-										as="span"
-										className="font-mono text-xs text-muted-foreground w-24 shrink-0"
-									>
+								<Inline key={v.name} gap={3} wrap={false}>
+									<Text as="span" size="xs" tone="muted" mono>
 										{v.name}
-									</Box>
+									</Text>
 									<Input
+										aria-label={`Value for ${v.name}`}
 										placeholder={v.required ? "required" : "optional"}
 										value={varValues[v.name] ?? ""}
 										onChange={(e) =>
@@ -1365,25 +1342,23 @@ function TestSendDialog({
 							))}
 						</Stack>
 					)}
-					{error && <Text tone="critical">{error}</Text>}
-					{result && (
-						<Text tone="success">
-							Sent — status: <strong>{result.status}</strong> (ID: {result.id})
-						</Text>
-					)}
-					<Inline space="md" align="end" wrap={false}>
-						<Button
-							variant="solid"
-							tone="brand"
-							type="submit"
-							disabled={isPending}
+					{error && (
+						<Alert
+							tone="critical"
+							live="assertive"
+							title="The test email was not sent"
 						>
-							{isPending ? "Sending…" : "Send"}
-						</Button>
-					</Inline>
+							{error}
+						</Alert>
+					)}
+					{result && (
+						<Alert tone="success" title="Test email sent">
+							Sent — status: <strong>{result.status}</strong> (ID: {result.id})
+						</Alert>
+					)}
 				</Stack>
-			</DialogContent>
-		</Dialog>
+			</Dialog>
+		</>
 	);
 }
 
@@ -1505,95 +1480,91 @@ function PreviewPane({
 		);
 	})();
 
+	const frame = (html: string) => (
+		<Card padding="sm">
+			<div className="h-[60dvh] min-h-96 overflow-hidden rounded-md">
+				<iframe
+					title="Email preview"
+					srcDoc={html}
+					className="h-full w-full"
+					style={{ backgroundColor: "#fff" }}
+					sandbox="allow-same-origin"
+				/>
+			</div>
+		</Card>
+	);
+
 	return (
-		<Box className="flex flex-col gap-4">
-			<Spread space="md">
+		<Stack gap={4}>
+			<Inline justify="between" gap={4}>
 				<Button
 					onClick={handlePreview}
-					disabled={isPreviewing}
 					size="sm"
 					variant="outline"
+					loading={isPreviewing}
 				>
-					{isPreviewing ? "Rendering…" : "Refresh Preview"}
+					Refresh preview
 				</Button>
 				{isPreviewing && (
-					<Box as="span" className="text-xs text-muted-foreground">
+					<Text as="span" size="xs" tone="muted">
 						Rendering…
-					</Box>
+					</Text>
 				)}
-			</Spread>
+			</Inline>
 			{previewError && (
-				<Alert tone="critical">
-					<AlertDescription>{previewError}</AlertDescription>
+				<Alert
+					tone="critical"
+					live="assertive"
+					title="The preview was not rendered"
+				>
+					{previewError}
 				</Alert>
 			)}
 			{preview ? (
-				<Box className="flex flex-col gap-2">
-					<Box className="text-sm">
+				<Stack gap={3}>
+					<Text as="div" size="sm">
 						<Text as="span" weight="medium">
 							Subject:{" "}
 						</Text>
 						<Text as="span" tone="muted">
 							{preview.subject}
 						</Text>
-					</Box>
+					</Text>
 					{preview.warnings.length > 0 && (
-						<Alert tone="warning">
-							<AlertTitle>
-								{preview.warnings.length} render warning
-								{preview.warnings.length > 1 ? "s" : ""}
-							</AlertTitle>
-							<AlertDescription>
-								<Stack space="xxs" as="ul">
-									{preview.warnings.map((w, i) => (
-										<Box
-											as="li"
-											key={previewWarningKeys[i] ?? `${w}-${i}`}
-											className="font-mono"
-										>
-											· {w}
-										</Box>
-									))}
-								</Stack>
-							</AlertDescription>
+						<Alert
+							tone="warning"
+							title={`${preview.warnings.length} render warning${
+								preview.warnings.length > 1 ? "s" : ""
+							}`}
+						>
+							<Stack gap={1} as="ul">
+								{preview.warnings.map((w, i) => (
+									<Text
+										as="span"
+										key={previewWarningKeys[i] ?? `${w}-${i}`}
+										mono
+									>
+										· {w}
+									</Text>
+								))}
+							</Stack>
 						</Alert>
 					)}
-					<Card size="sm">
-						<CardContent>
-							<Box className="h-[60dvh] min-h-96 overflow-hidden rounded-xl">
-								<iframe
-									title="Email Preview"
-									srcDoc={preview.body_html}
-									className="w-full h-full"
-									sandbox="allow-same-origin"
-								/>
-							</Box>
-						</CardContent>
-					</Card>
-				</Box>
+					{frame(preview.body_html)}
+				</Stack>
 			) : draftVersion ? (
-				<Card size="sm">
-					<CardContent>
-						<Box className="h-[60dvh] min-h-96 overflow-hidden rounded-xl">
-							<iframe
-								title="Email Preview"
-								srcDoc={draftVersion.body_html}
-								className="w-full h-full"
-								sandbox="allow-same-origin"
-							/>
-						</Box>
-					</CardContent>
-				</Card>
+				frame(draftVersion.body_html)
 			) : (
-				<Card size="sm">
-					<CardContent>
-						<Box className="flex h-[60dvh] min-h-96 items-center justify-center">
-							<Text tone="muted">Click "Refresh Preview" to render</Text>
-						</Box>
-					</CardContent>
+				<Card>
+					<EmptyState
+						size="sm"
+						headingLevel={2}
+						title="No preview yet"
+						description="Refresh the preview to render the template with the selected example."
+					/>
 				</Card>
 			)}
-		</Box>
+		</Stack>
 	);
 }
 
@@ -1605,7 +1576,7 @@ export function EmailTemplateBuilder({
 	templateId: string;
 }) {
 	const queryClient = useQueryClient();
-	const isMobile = useIsMobile();
+	const isMobile = !useMediaQuery("(min-width: 768px)");
 
 	const { data: template, isLoading: templateLoading } = useQuery(
 		getEmailTemplateOptions({
@@ -1754,48 +1725,133 @@ export function EmailTemplateBuilder({
 
 	if (templateLoading || draftLoading) {
 		return (
-			<Box className="p-8 text-muted-foreground text-sm">Loading template…</Box>
+			<Page title="Email template" variant="full">
+				<Stack gap={3} aria-busy="true">
+					<Skeleton width="1/2" />
+					<Skeleton height="xl" />
+				</Stack>
+			</Page>
 		);
 	}
 
 	if (!template) {
 		return (
-			<Box className="p-8 text-destructive text-sm">Template not found.</Box>
+			<Page title="Email template" variant="full">
+				<Alert tone="critical" title="Template not found">
+					This email template does not exist or was deleted.
+				</Alert>
+			</Page>
 		);
 	}
 
+	const detectedPanel = (() => {
+		const schemaNames = new Set(variables.map((v) => v.name));
+		const unpushed = detectedSchemas.filter((s) => !schemaNames.has(s.name));
+		if (unpushed.length === 0) return null;
+
+		const toVariable = (s: DetectedSchema): EmailVariableSchema => ({
+			name: s.name,
+			type: s.type,
+			required: false,
+			items: s.items,
+		});
+
+		return (
+			<Card
+				padding="sm"
+				title="Detected in template"
+				headingLevel={2}
+				actions={
+					<Button
+						variant="outline"
+						size="sm"
+						onClick={() =>
+							handleVariablesChange([...variables, ...unpushed.map(toVariable)])
+						}
+					>
+						Push all ({unpushed.length})
+					</Button>
+				}
+			>
+				<Stack gap={1}>
+					{unpushed.map((s) => {
+						const isListObj =
+							s.type === EmailVariableType.LIST &&
+							s.items?.type === EmailVariableType.OBJECT;
+						const fields = isListObj ? (s.items?.properties ?? []) : [];
+						return (
+							<Button
+								width="fill"
+								variant="ghost"
+								size="sm"
+								type="button"
+								key={s.name}
+								leading={<PlusIcon />}
+								onClick={() =>
+									handleVariablesChange([...variables, toVariable(s)])
+								}
+							>
+								<Inline gap={2} wrap>
+									<Text as="span" size="xs" mono>
+										{s.name}
+									</Text>
+									<span className="rounded border border-border bg-sunken px-1.5 text-[10px] text-fg-muted">
+										{s.type === EmailVariableType.LIST && s.items
+											? `LIST · ${s.items.type}`
+											: s.type}
+									</span>
+									{fields.map((f) => (
+										<span
+											key={f.name}
+											className="rounded bg-sunken px-1 font-mono text-[10px] text-fg-muted"
+										>
+											{f.name}
+										</span>
+									))}
+								</Inline>
+							</Button>
+						);
+					})}
+				</Stack>
+			</Card>
+		);
+	})();
+
+	const preview = (
+		<PreviewPane
+			productId={productId}
+			templateId={templateId}
+			variables={variables}
+			draftVersion={draft ?? null}
+			activeVarValues={activeVarValues}
+		/>
+	);
+
 	return (
-		<Box className="flex flex-col gap-0">
-			{/* Header */}
-			<Box className="flex flex-col gap-3 px-4 py-3 shrink-0 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-				<Box className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
-					<TextLink href={ROUTE_PATHS.EMAIL_TEMPLATES}>← Templates</TextLink>
-					<Separator orientation="vertical" length="short" />
-					<Box className="w-56 max-w-full shrink-0">
-						<Input
-							value={name}
-							onChange={(e) => handleNameChange(e.target.value)}
-							variant="ghost"
-							size="sm"
-							aria-label="Template name"
-							placeholder="Template name"
-						/>
-					</Box>
-					<Text as="span" size="sm" tone="muted" font="mono" truncate>
-						/{template.slug}
-					</Text>
+		<Page
+			title={template.name || "Email template"}
+			description={
+				<Text as="span" mono>
+					/{template.slug}
+				</Text>
+			}
+			variant="full"
+			meta={
+				<Inline gap={3}>
 					{template.published_version_id ? (
 						<StatusBadge tone="info">Published</StatusBadge>
 					) : (
 						<StatusBadge tone="warning">Draft only</StatusBadge>
 					)}
-				</Box>
-				<Box className="flex items-center gap-2 sm:justify-end">
-					<Text as="span" size="sm" tone="muted">
+					<Text as="span" size="sm" tone="muted" aria-live="polite">
 						{saveState === "saving" && "Saving…"}
 						{saveState === "saved" && "Saved"}
 						{saveState === "error" && "Save failed"}
 					</Text>
+				</Inline>
+			}
+			actions={
+				<>
 					<TestSendDialog
 						productId={productId}
 						templateId={templateId}
@@ -1805,79 +1861,83 @@ export function EmailTemplateBuilder({
 					/>
 					<Button
 						variant="solid"
-						tone="brand"
+						tone="accent"
 						size="sm"
 						onClick={() =>
 							publish({
 								path: { product_id: productId, email_template_id: templateId },
 							})
 						}
-						disabled={isPublishing}
+						loading={isPublishing}
 					>
-						{isPublishing ? "Publishing…" : "Publish"}
+						Publish
 					</Button>
-				</Box>
-			</Box>
+				</>
+			}
+		>
 			{publishError && (
-				<Box className="px-4 sm:px-6">
-					<Alert tone="critical">
-						<AlertDescription>{publishError}</AlertDescription>
-					</Alert>
-				</Box>
+				<Alert
+					tone="critical"
+					live="assertive"
+					title="The template was not published"
+				>
+					{publishError}
+				</Alert>
 			)}
 
-			{/* Body — split editor / preview on desktop, tabbed on mobile */}
-			<Box className="flex">
-				{/* Left: editor */}
-				<Box
-					className={`grid min-w-0 grid-cols-1 p-4 ${
-						isMobile ? "w-full" : "w-1/2"
-					}`}
-				>
-					<Tabs defaultValue="content">
-						<TabsList>
-							<TabsTrigger value="content">Content</TabsTrigger>
-							<TabsTrigger value="variables">
-								Variables ({variables.length})
-							</TabsTrigger>
-							<TabsTrigger value="examples">Examples</TabsTrigger>
-							{isMobile && <TabsTrigger value="preview">Preview</TabsTrigger>}
-						</TabsList>
+			{/* Split editor / preview on desktop, tabbed on mobile */}
+			<div
+				className={
+					isMobile ? "grid grid-cols-1 gap-6" : "grid grid-cols-2 gap-6"
+				}
+			>
+				<div className="min-w-0">
+					<Stack gap={4}>
+						<Field label="Template name">
+							<Input
+								value={name}
+								onChange={(e) => handleNameChange(e.target.value)}
+								placeholder="Template name"
+							/>
+						</Field>
+						<Tabs defaultValue="content">
+							<TabList label="Template sections">
+								<Tab value="content">Content</Tab>
+								<Tab value="variables">Variables ({variables.length})</Tab>
+								<Tab value="examples">Examples</Tab>
+								{isMobile && <Tab value="preview">Preview</Tab>}
+							</TabList>
 
-						<TabsContent value="content">
-							<Box className="flex flex-col gap-4">
-								<Box className="flex flex-col gap-1 shrink-0">
-									<Label htmlFor="subject">Subject</Label>
-									<Input
-										font="mono"
-										id="subject"
-										value={subject}
-										onChange={(e) => handleSubjectChange(e.target.value)}
-										placeholder="Hello {{ .name }}"
-									/>
-								</Box>
-								<Box className="flex flex-col gap-1">
-									<Box className="flex items-center justify-between shrink-0">
-										<Label>HTML Body</Label>
-										<CopyButton
-											value={bodyHtml}
-											label="Copy HTML"
-											copiedLabel="Copied"
-											type="button"
-											variant="ghost"
-											size="sm"
-											disabled={!bodyHtml}
+							<TabPanel value="content">
+								<Stack gap={4}>
+									<Field label="Subject">
+										<Input
+											mono
+											value={subject}
+											onChange={(e) => handleSubjectChange(e.target.value)}
+											placeholder="Hello {{ .name }}"
 										/>
-									</Box>
-									<Box as="section" aria-label="HTML editor">
-										<Card size="sm">
-											<CardContent>
-												<Box className="overflow-hidden rounded-xl">
+									</Field>
+									<Stack gap={2}>
+										<Inline justify="between">
+											<Text as="span" weight="medium">
+												HTML body
+											</Text>
+											{bodyHtml ? (
+												<CopyButton
+													value={bodyHtml}
+													label="Copy HTML"
+													size="sm"
+												/>
+											) : null}
+										</Inline>
+										<section aria-label="HTML editor">
+											<Card padding="sm">
+												<div className="overflow-hidden rounded-md">
 													<Editor
 														language="html"
 														value={bodyHtml}
 														onChange={(val) => handleBodyHtmlChange(val ?? "")}
-														theme="vs-light"
 														height="60dvh"
 														options={{
 															minimap: { enabled: false },
@@ -1889,142 +1949,28 @@ export function EmailTemplateBuilder({
 															automaticLayout: true,
 														}}
 													/>
-												</Box>
-											</CardContent>
-										</Card>
-									</Box>
-								</Box>
-							</Box>
-						</TabsContent>
+												</div>
+											</Card>
+										</section>
+									</Stack>
+								</Stack>
+							</TabPanel>
 
-						<TabsContent value="variables">
-							<ScrollArea height="fill">
-								<Stack space="lg">
+							<TabPanel value="variables">
+								<Stack gap={6}>
 									<Text tone="muted">
 										Define the variables your template expects. These appear in
 										the preview and test-send panels.
 									</Text>
-									{(() => {
-										const schemaNames = new Set(variables.map((v) => v.name));
-										const unpushed = detectedSchemas.filter(
-											(s) => !schemaNames.has(s.name),
-										);
-										if (unpushed.length === 0) return null;
-
-										function pushOne(s: DetectedSchema) {
-											handleVariablesChange([
-												...variables,
-												{
-													name: s.name,
-													type: s.type,
-													required: false,
-													items: s.items,
-												},
-											]);
-										}
-
-										function pushAll() {
-											handleVariablesChange([
-												...variables,
-												...unpushed.map((s) => ({
-													name: s.name,
-													type: s.type,
-													required: false,
-													items: s.items,
-												})),
-											]);
-										}
-
-										return (
-											<Card size="sm">
-												<CardContent>
-													<Box className="flex flex-col gap-2">
-														<Spread space="md">
-															<Text
-																as="p"
-																size="sm"
-																tone="muted"
-																weight="medium"
-															>
-																Detected in template
-															</Text>
-															<Button
-																variant="outline"
-																size="sm"
-																onClick={pushAll}
-															>
-																Push all ({unpushed.length})
-															</Button>
-														</Spread>
-														<Stack space="xs">
-															{unpushed.map((s) => {
-																const isListObj =
-																	s.type === EmailVariableType.LIST &&
-																	s.items?.type === EmailVariableType.OBJECT;
-																const fields = isListObj
-																	? (s.items?.properties ?? [])
-																	: [];
-																return (
-																	<Button
-																		width="fill"
-																		variant="ghost"
-																		size="sm"
-																		type="button"
-																		key={s.name}
-																		onClick={() => pushOne(s)}
-																	>
-																		<Box
-																			as="span"
-																			className="font-mono text-xs text-foreground group-hover:text-foreground mt-0.5"
-																		>
-																			+ {s.name}
-																		</Box>
-																		<Box className="flex flex-wrap items-center gap-1 mt-0.5">
-																			<Box
-																				as="span"
-																				className={`text-[10px] px-1.5 py-0 rounded font-medium ${
-																					s.type === EmailVariableType.LIST
-																						? "bg-accent text-accent-foreground border border-border"
-																						: s.type ===
-																								EmailVariableType.OBJECT
-																							? "bg-secondary text-secondary-foreground border border-border"
-																							: "bg-muted text-muted-foreground border border-border"
-																				}`}
-																			>
-																				{s.type === EmailVariableType.LIST &&
-																				s.items
-																					? `LIST · ${s.items.type}`
-																					: s.type}
-																			</Box>
-																			{fields.map((f) => (
-																				<Box
-																					as="span"
-																					key={f.name}
-																					className="text-[10px] font-mono text-muted-foreground bg-muted px-1 rounded"
-																				>
-																					{f.name}
-																				</Box>
-																			))}
-																		</Box>
-																	</Button>
-																);
-															})}
-														</Stack>
-													</Box>
-												</CardContent>
-											</Card>
-										);
-									})()}
+									{detectedPanel}
 									<VariableEditor
 										variables={variables}
 										onChange={handleVariablesChange}
 									/>
 								</Stack>
-							</ScrollArea>
-						</TabsContent>
+							</TabPanel>
 
-						<TabsContent value="examples">
-							<ScrollArea height="fill">
+							<TabPanel value="examples">
 								<ExampleManager
 									productId={productId}
 									templateId={templateId}
@@ -2033,42 +1979,22 @@ export function EmailTemplateBuilder({
 									activeVarValues={activeVarValues}
 									onActiveChange={setActiveVarValues}
 								/>
-							</ScrollArea>
-						</TabsContent>
+							</TabPanel>
 
-						{/* Mobile-only preview tab (desktop renders the split panel below) */}
-						{isMobile && (
-							<TabsContent value="preview">
-								<Box className="flex flex-col gap-4">
-									<PreviewPane
-										productId={productId}
-										templateId={templateId}
-										variables={variables}
-										draftVersion={draft ?? null}
-										activeVarValues={activeVarValues}
-									/>
-								</Box>
-							</TabsContent>
-						)}
-					</Tabs>
-				</Box>
+							{isMobile && <TabPanel value="preview">{preview}</TabPanel>}
+						</Tabs>
+					</Stack>
+				</div>
 
-				{/* Right: preview (desktop split view) */}
 				{!isMobile && (
-					<Box className="flex flex-col w-1/2 p-4 gap-3">
+					<Stack gap={3}>
 						<Text as="p" size="sm" tone="muted" weight="medium">
 							Live preview
 						</Text>
-						<PreviewPane
-							productId={productId}
-							templateId={templateId}
-							variables={variables}
-							draftVersion={draft ?? null}
-							activeVarValues={activeVarValues}
-						/>
-					</Box>
+						{preview}
+					</Stack>
 				)}
-			</Box>
-		</Box>
+			</div>
+		</Page>
 	);
 }

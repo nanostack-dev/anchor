@@ -12,8 +12,8 @@ import {
 	searchPlatformUsersQueryKey,
 } from "@/client/@tanstack/react-query.gen";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { Badge } from "@nanostackorg/design-system/components/badge";
-import { Box } from "@nanostackorg/design-system/layout/box";
+import { Badge, IconButton, Menu, MenuItem } from "@nanostackorg/design-system";
+import { DotsThreeIcon, TrashIcon } from "@phosphor-icons/react";
 import {
 	keepPreviousData,
 	useQuery,
@@ -22,16 +22,27 @@ import {
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
-import dayjs from "dayjs";
 import { useEffect, useMemo, useState } from "react";
+import { DateTime } from "../common/DateTime";
 import { AnchorDataTable } from "../common/datatable/AnchorDataTable";
 import { PlatformDeleteUserDialog } from "./PlatformDeleteUserDialog";
 
 const columnHelper = createColumnHelper<PlatformUserResponse>();
 
+const ROLE_LABELS: Record<PlatformUserRole, string> = {
+	[PlatformUserRole.OWNER]: "Owner",
+	[PlatformUserRole.ADMIN]: "Admin",
+};
+
+/** A platform role as people read it: "Owner", "Admin". */
+export const platformRoleLabel = (role: PlatformUserRole) =>
+	ROLE_LABELS[role] ?? role;
+
 export function PlatformUserDatatable() {
 	const queryClient = useQueryClient();
 	const [total, setTotal] = useState(0);
+	const [pendingDelete, setPendingDelete] =
+		useState<PlatformUserResponse | null>(null);
 
 	const [pagination, setPagination] = useState<PaginationState>({
 		pageIndex: 0,
@@ -120,7 +131,9 @@ export function PlatformUserDatatable() {
 		() => [
 			columnHelper.accessor("email", {
 				header: () => <span>Email</span>,
-				cell: (info) => info.getValue(),
+				cell: (info) => (
+					<span className="whitespace-nowrap">{info.getValue()}</span>
+				),
 				enableSorting: true,
 			}),
 			columnHelper.accessor("role", {
@@ -128,44 +141,58 @@ export function PlatformUserDatatable() {
 				cell: (info) => {
 					const role = info.getValue();
 					return (
-						<Badge variant={role === PlatformUserRole.OWNER ? "solid" : "soft"}>
-							{role}
+						<Badge
+							size="sm"
+							tone={role === PlatformUserRole.OWNER ? "accent" : "neutral"}
+						>
+							{platformRoleLabel(role)}
 						</Badge>
 					);
 				},
 				enableSorting: true,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created At</span>,
-				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
+				header: () => <span>Created at</span>,
+				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.accessor("updated_at", {
-				header: () => <span>Updated At</span>,
-				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
+				header: () => <span>Updated at</span>,
+				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.display({
 				id: "actions",
 				header: () => <span>Actions</span>,
-				cell: ({ row }) => (
-					<Box className={"flex gap-2"}>
-						<PlatformDeleteUserDialog
-							userId={row.original.id}
-							userEmail={row.original.email}
-							disabled={row.original.role === PlatformUserRole.OWNER}
-							onDeleted={async () => {
-								await queryClient.invalidateQueries({
-									queryKey: searchPlatformUsersQueryKey(searchParams),
-								});
-								setPagination((p) => ({ ...p }));
-							}}
-						/>
-					</Box>
-				),
+				cell: ({ row }) => {
+					const user = row.original;
+					const isOwner = user.role === PlatformUserRole.OWNER;
+					return (
+						<Menu
+							align="end"
+							trigger={
+								<IconButton
+									variant="outline"
+									icon={<DotsThreeIcon />}
+									label={`Actions for ${user.email}`}
+								/>
+							}
+						>
+							<MenuItem
+								tone="critical"
+								icon={<TrashIcon />}
+								disabled={isOwner}
+								hint={isOwner ? "The owner can't be deleted" : undefined}
+								onClick={() => setPendingDelete(user)}
+							>
+								Delete platform user
+							</MenuItem>
+						</Menu>
+					);
+				},
 			}),
 		],
-		[queryClient, searchParams],
+		[],
 	);
 
 	// Build email options from current data
@@ -182,7 +209,7 @@ export function PlatformUserDatatable() {
 		() =>
 			Array.from(
 				new Set((items as PlatformUserResponse[]).map((item) => item.role)),
-			).map((role) => ({ label: role, value: role })),
+			).map((role) => ({ label: platformRoleLabel(role), value: role })),
 		[items],
 	);
 
@@ -256,6 +283,23 @@ export function PlatformUserDatatable() {
 					await refetch({ throwOnError: true });
 				}}
 			/>
+			{pendingDelete ? (
+				<PlatformDeleteUserDialog
+					userId={pendingDelete.id}
+					userEmail={pendingDelete.email}
+					open
+					onOpenChange={(open) => {
+						if (!open) setPendingDelete(null);
+					}}
+					onDeleted={async () => {
+						setPendingDelete(null);
+						await queryClient.invalidateQueries({
+							queryKey: searchPlatformUsersQueryKey(searchParams),
+						});
+						setPagination((p) => ({ ...p }));
+					}}
+				/>
+			) : null}
 		</>
 	);
 }

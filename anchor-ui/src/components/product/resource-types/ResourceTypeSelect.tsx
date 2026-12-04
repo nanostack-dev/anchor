@@ -3,16 +3,7 @@ import {
 	searchProductResourceTypesOptions,
 	searchProductResourceTypesQueryKey,
 } from "@/client/@tanstack/react-query.gen";
-import { Button } from "@nanostackorg/design-system/components/button";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@nanostackorg/design-system/components/select";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+import { Button, Combobox, Stack, Text } from "@nanostackorg/design-system";
 import { useQuery } from "@tanstack/react-query";
 
 import { type ScopeType, treeOrder } from "./resource-type-scope";
@@ -46,12 +37,12 @@ export function useScopeTypes(productId: string) {
 }
 
 interface ResourceTypeSelectProps {
-	id: string;
+	id?: string;
 	productId: string;
 	value: string;
+	/** Called with the chosen slug, or "" when the person clears the field. */
 	onChange: (slug: string) => void;
 	disabled?: boolean;
-	invalid?: boolean;
 	placeholder?: string;
 }
 
@@ -61,7 +52,6 @@ export function ResourceTypeSelect({
 	value,
 	onChange,
 	disabled,
-	invalid,
 	placeholder = "Choose a resource type",
 }: ResourceTypeSelectProps) {
 	const {
@@ -73,32 +63,29 @@ export function ResourceTypeSelect({
 	const items = types.map((type) => ({ value: type.slug, label: type.name }));
 
 	return (
-		<Stack space="xs">
-			<Select
+		<Stack gap={2}>
+			<Combobox
+				id={id}
+				aria-label="Resource type"
 				items={items}
 				value={value || null}
-				onValueChange={(next) => next && onChange(next)}
+				onValueChange={(next) => onChange(next ?? "")}
+				placeholder={
+					isPending
+						? "Loading resource types"
+						: isError
+							? "Couldn't load resource types"
+							: placeholder
+				}
+				emptyText="No resource types match"
 				disabled={disabled || isPending || isError}
-			>
-				<SelectTrigger id={id} width="fill" aria-invalid={invalid || undefined}>
-					<SelectValue
-						placeholder={isError ? "Couldn't load resource types" : placeholder}
-					/>
-				</SelectTrigger>
-				<SelectContent aria-label="Resource types">
-					{items.map((item) => (
-						<SelectItem key={item.value} value={item.value}>
-							{item.label}
-						</SelectItem>
-					))}
-				</SelectContent>
-			</Select>
+			/>
 			{isError && (
-				<Stack space="xs" align="start">
+				<Stack gap={2} align="start">
 					<Text tone="critical" size="sm">
 						Anchor didn't return the resource types.
 					</Text>
-					<Button size="sm" variant="outline" onClick={() => refetch()}>
+					<Button size="sm" onClick={() => refetch()}>
 						Try again
 					</Button>
 				</Stack>

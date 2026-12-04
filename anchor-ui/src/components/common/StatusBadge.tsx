@@ -1,6 +1,6 @@
 import type * as React from "react";
 
-import { Badge } from "@nanostackorg/design-system/components/badge";
+import { Badge } from "@nanostackorg/design-system";
 
 /**
  * Semantic status tones. Use these instead of hard-coded palette classes
@@ -84,8 +84,17 @@ export function StatusBadge({ tone, children, ...props }: StatusBadgeProps) {
 	const resolvedTone =
 		tone ?? (typeof children === "string" ? inferStatusTone(children) : "info");
 	return (
-		<Badge variant="soft" tone={badgeTone[resolvedTone]} {...props}>
-			{children}
+		<Badge tone={badgeTone[resolvedTone]} {...props}>
+			{typeof children === "string" ? statusLabel(children) : children}
 		</Badge>
 	);
+}
+
+/** Shows a raw enum value ("ACTIVE_PLAN", "suspended") in sentence case ("Active plan"). */
+export function statusLabel(status: string): string {
+	if (!/^[A-Z0-9_]+$/.test(status) && !/^[a-z0-9_]+$/.test(status)) {
+		return status;
+	}
+	const words = status.toLowerCase().replaceAll("_", " ");
+	return words.charAt(0).toUpperCase() + words.slice(1);
 }

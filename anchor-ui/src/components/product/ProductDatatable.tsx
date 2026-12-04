@@ -12,13 +12,18 @@ import {
 } from "@/client/@tanstack/react-query.gen";
 import { useProduct } from "@/context/product/ProductContext";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { Button } from "@nanostackorg/design-system/components/button";
 import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from "@nanostackorg/design-system/components/tooltip";
-import { Box } from "@nanostackorg/design-system/layout/box";
+	IconButton,
+	Menu,
+	MenuItem,
+	MenuLinkItem,
+	MenuSeparator,
+} from "@nanostackorg/design-system";
+import {
+	DotsThreeIcon,
+	PencilSimpleIcon,
+	TrashIcon,
+} from "@phosphor-icons/react";
 import {
 	keepPreviousData,
 	useQuery,
@@ -28,20 +33,31 @@ import { useNavigate } from "@tanstack/react-router";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
-import dayjs from "dayjs";
-import { PenLine, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { DateTime } from "../common/DateTime";
 import { AnchorDataTable } from "../common/datatable/AnchorDataTable";
 import { ProductCreateDialog } from "./ProductCreateDialog";
 import { ProductDeleteDialog } from "./ProductDeleteDialog";
 
 const columnHelper = createColumnHelper<ProductResponse>();
 
-export function ProductDatatable() {
+interface ProductDatatableProps {
+	/** The create dialog's open state; the page owns its "Create product" button. */
+	createOpen: boolean;
+	onCreateOpenChange: (open: boolean) => void;
+}
+
+export function ProductDatatable({
+	createOpen,
+	onCreateOpenChange,
+}: ProductDatatableProps) {
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();
 	const { refreshProducts } = useProduct();
 	const [total, setTotal] = useState(0);
+	const [pendingDelete, setPendingDelete] = useState<ProductResponse | null>(
+		null,
+	);
 
 	const [pagination, setPagination] = useState<PaginationState>({
 		pageIndex: 0,
@@ -120,12 +136,9 @@ export function ProductDatatable() {
 			columnHelper.accessor("name", {
 				header: () => <span>Name</span>,
 				cell: (info) => (
-					<Box
-						as="span"
-						className="block min-w-0 max-w-[16rem] whitespace-normal break-words"
-					>
+					<span className="block min-w-0 max-w-[16rem] whitespace-normal break-words">
 						{info.getValue()}
-					</Box>
+					</span>
 				),
 				enableSorting: true,
 			}),
@@ -134,67 +147,65 @@ export function ProductDatatable() {
 				cell: (info) => {
 					const description = info.getValue();
 					return (
-						<Box
-							as="span"
-							className="text-sm text-muted-foreground max-w-[200px] truncate block"
-						>
+						<span className="block min-w-0 max-w-[32rem] whitespace-normal break-words text-sm text-fg-muted">
 							{description || "No description"}
-						</Box>
+						</span>
 					);
 				},
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created At</span>,
-				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
+				header: () => <span>Created at</span>,
+				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.accessor("updated_at", {
-				header: () => <span>Updated At</span>,
-				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
+				header: () => <span>Updated at</span>,
+				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.display({
 				id: "actions",
 				header: () => <span>Actions</span>,
-				cell: ({ row }) => (
-					<Box className={"flex gap-2"}>
-						<Tooltip>
-							<TooltipTrigger
-								render={
-									<Button
-										size="md"
-										variant="outline"
-										onClick={() => {
-											navigate({
-												to: "/products/$productId/edit",
-												params: { productId: row.original.id },
-											});
-										}}
-									/>
-								}
+				cell: ({ row }) => {
+					const product = row.original;
+					return (
+						<Menu
+							align="end"
+							trigger={
+								<IconButton
+									variant="outline"
+									icon={<DotsThreeIcon />}
+									label={`Actions for ${product.name}`}
+								/>
+							}
+						>
+							<MenuLinkItem
+								href={`/products/${encodeURIComponent(product.id)}/edit`}
+								icon={<PencilSimpleIcon />}
 							>
-								<Box as="span" className="sr-only">
-									Edit product
-								</Box>
-								<PenLine className="h-4 w-4" />
-							</TooltipTrigger>
-							<TooltipContent>Edit product</TooltipContent>
-						</Tooltip>
-						<ProductDeleteDialog
-							product={row.original}
-							onDeleted={async () => {
-								await queryClient.invalidateQueries({
-									queryKey: searchProductsQueryKey(searchProductsOptionsParams),
-								});
-								setPagination((p) => ({ ...p }));
-							}}
-						/>
-					</Box>
-				),
+								Edit product
+							</MenuLinkItem>
+							<MenuSeparator />
+							<MenuItem
+								tone="critical"
+								icon={<TrashIcon />}
+								disabled={product.config.protected}
+								hint={
+									product.config.protected
+										? "Turn off protection first"
+										: undefined
+								}
+								onClick={() => setPendingDelete(product)}
+							>
+								Delete product
+							</MenuItem>
+						</Menu>
+					);
+				},
 			}),
 		],
-		[queryClient, navigate, searchProductsOptionsParams],
+		[],
 	);
 
 	// Build name options from current data
@@ -208,25 +219,17 @@ export function ProductDatatable() {
 
 	return (
 		<>
-			<Box className="flex items-center justify-between mb-4">
-				<Box className="flex items-center gap-2">
-					<ProductCreateDialog
-						trigger={
-							<Button variant="solid" tone="brand">
-								<Plus />
-								Create Product
-							</Button>
-						}
-						onCreated={async () => {
-							await queryClient.invalidateQueries({
-								queryKey: searchProductsQueryKey(searchProductsOptionsParams),
-							});
-							setPagination((p) => ({ ...p }));
-							refreshProducts();
-						}}
-					/>
-				</Box>
-			</Box>
+			<ProductCreateDialog
+				open={createOpen}
+				onOpenChange={onCreateOpenChange}
+				onCreated={async () => {
+					await queryClient.invalidateQueries({
+						queryKey: searchProductsQueryKey(searchProductsOptionsParams),
+					});
+					setPagination((p) => ({ ...p }));
+					refreshProducts();
+				}}
+			/>
 			<AnchorDataTable
 				columns={columns}
 				data={items}
@@ -238,6 +241,10 @@ export function ProductDatatable() {
 				}}
 				loading={isLoading || isFetching}
 				resourceName="products"
+				empty={{
+					description:
+						"A product owns its permission catalog, roles, email templates and license schema. Use Create product above to add the first one.",
+				}}
 				error={error}
 				onRetry={() => {
 					void refetch();
@@ -287,6 +294,23 @@ export function ProductDatatable() {
 					refreshProducts();
 				}}
 			/>
+			{pendingDelete ? (
+				<ProductDeleteDialog
+					product={pendingDelete}
+					open
+					onOpenChange={(open) => {
+						if (!open) setPendingDelete(null);
+					}}
+					onDeleted={async () => {
+						setPendingDelete(null);
+						await queryClient.invalidateQueries({
+							queryKey: searchProductsQueryKey(searchProductsOptionsParams),
+						});
+						setPagination((p) => ({ ...p }));
+						refreshProducts();
+					}}
+				/>
+			) : null}
 		</>
 	);
 }

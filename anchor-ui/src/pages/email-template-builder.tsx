@@ -1,10 +1,7 @@
+import { Page } from "@/components/common/Page";
 import { EmailTemplateBuilder } from "@/components/email/EmailTemplateBuilder";
 import { useProduct } from "@/context/product/ProductContext";
-import {
-	Empty,
-	EmptyHeader,
-	EmptyTitle,
-} from "@nanostackorg/design-system/components/empty";
+import { EmptyState } from "@nanostackorg/design-system";
 
 interface EmailTemplateBuilderPageProps {
 	templateId: string;
@@ -17,11 +14,12 @@ export default function EmailTemplateBuilderPage({
 
 	if (!currentProduct) {
 		return (
-			<Empty>
-				<EmptyHeader>
-					<EmptyTitle>Select a product to edit templates</EmptyTitle>
-				</EmptyHeader>
-			</Empty>
+			<Page title="Email template" variant="full">
+				<EmptyState
+					title="No product selected"
+					description="Pick a product from the top bar to edit its email templates."
+				/>
+			</Page>
 		);
 	}
 

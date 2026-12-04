@@ -12,31 +12,28 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { AnchorDataTable } from "@/components/common/datatable/AnchorDataTable";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { ButtonLink } from "@nanostackorg/design-system/components/button";
 import {
-	Empty,
-	EmptyDescription,
-	EmptyHeader,
-	EmptyMedia,
-	EmptyTitle,
-} from "@nanostackorg/design-system/components/empty";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { TextLink } from "@nanostackorg/design-system/components/text-link";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Inline } from "@nanostackorg/design-system/layout/inline";
+	Box,
+	ButtonLink,
+	EmptyState,
+	IconButton,
+	Menu,
+	MenuLinkItem,
+	Text,
+} from "@nanostackorg/design-system";
 import {
+	DotsThreeIcon,
 	EyeIcon as Eye,
 	LayoutIcon as LayoutTemplate,
-	PencilLineIcon as PenLine,
-	PlusIcon as Plus,
+	PencilSimpleIcon as PenLine,
 } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
-import dayjs from "dayjs";
 import { useMemo, useState } from "react";
+import { DateTime } from "../common/DateTime";
 
 const columnHelper = createColumnHelper<LicenseTemplateResponse>();
 
@@ -107,19 +104,12 @@ export function LicenseTemplateDatatable({
 			columnHelper.accessor("name", {
 				header: () => <span>Name</span>,
 				cell: (info) => (
-					<TextLink
-						href={ROUTE_PATHS.PRODUCT_LICENSE_TEMPLATE_DETAIL.replace(
-							"$templateId",
-							encodeURIComponent(info.row.original.id),
-						)}
+					<Box
+						as="span"
+						className="block min-w-0 max-w-[16rem] whitespace-normal break-words font-medium"
 					>
-						<Box
-							as="span"
-							className="inline-block min-w-0 max-w-[16rem] whitespace-normal break-words"
-						>
-							{info.getValue()}
-						</Box>
-					</TextLink>
+						{info.getValue()}
+					</Box>
 				),
 				enableSorting: true,
 			}),
@@ -143,7 +133,7 @@ export function LicenseTemplateDatatable({
 				cell: (info) => (
 					<Box
 						as="span"
-						className="block max-w-[220px] truncate text-sm text-muted-foreground"
+						className="block max-w-[220px] truncate text-sm text-fg-muted"
 					>
 						{info.getValue() || "No description"}
 					</Box>
@@ -161,38 +151,44 @@ export function LicenseTemplateDatatable({
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created At</span>,
-				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
+				header: () => <span>Created at</span>,
+				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.display({
 				id: "actions",
 				header: () => <span>Actions</span>,
-				cell: ({ row }) => (
-					<Inline space="sm" wrap={false}>
-						<ButtonLink
-							href={ROUTE_PATHS.PRODUCT_LICENSE_TEMPLATE_DETAIL.replace(
-								"$templateId",
-								encodeURIComponent(row.original.id),
-							)}
-							variant="outline"
-							icon={Eye}
-							aria-label={`View ${row.original.name}`}
+				cell: ({ row }) => {
+					const detailHref =
+						ROUTE_PATHS.PRODUCT_LICENSE_TEMPLATE_DETAIL.replace(
+							"$templateId",
+							encodeURIComponent(row.original.id),
+						);
+					return (
+						<Menu
+							align="end"
+							trigger={
+								<IconButton
+									variant="outline"
+									icon={<DotsThreeIcon />}
+									label={`Actions for ${row.original.name}`}
+								/>
+							}
 						>
-							View
-						</ButtonLink>
-						{row.original.status === LicenseTemplateStatus.ACTIVE && (
-							<ButtonLink
-								href={`${ROUTE_PATHS.PRODUCT_LICENSE_TEMPLATE_DETAIL.replace("$templateId", encodeURIComponent(row.original.id))}?edit=true`}
-								variant="outline"
-								icon={PenLine}
-								aria-label={`Edit ${row.original.name}`}
-							>
-								Edit
-							</ButtonLink>
-						)}
-					</Inline>
-				),
+							<MenuLinkItem href={detailHref} icon={<Eye />}>
+								View template
+							</MenuLinkItem>
+							{row.original.status === LicenseTemplateStatus.ACTIVE && (
+								<MenuLinkItem
+									href={`${detailHref}?edit=true`}
+									icon={<PenLine />}
+								>
+									Edit template
+								</MenuLinkItem>
+							)}
+						</Menu>
+					);
+				},
 			}),
 		],
 		[],
@@ -200,37 +196,21 @@ export function LicenseTemplateDatatable({
 
 	if (!schemaQuery.isLoading && !schema) {
 		return (
-			<Empty>
-				<EmptyHeader>
-					<EmptyMedia icon={LayoutTemplate} />
-					<EmptyTitle>No license schema declared yet</EmptyTitle>
-					<EmptyDescription>
-						A template is a set of values checked against this product&rsquo;s
-						license schema. Declare the schema first.
-					</EmptyDescription>
-				</EmptyHeader>
-				<ButtonLink href={ROUTE_PATHS.PRODUCT_LICENSE_SCHEMA} variant="outline">
-					Go to License Schema
-				</ButtonLink>
-			</Empty>
+			<EmptyState
+				icon={<LayoutTemplate />}
+				title="No license schema declared yet"
+				description="A template is a set of values checked against this product’s license schema. Declare the schema first."
+				actions={
+					<ButtonLink href={ROUTE_PATHS.PRODUCT_LICENSE_SCHEMA}>
+						Go to license schema
+					</ButtonLink>
+				}
+			/>
 		);
 	}
 
 	return (
 		<>
-			<Box className="mb-4 flex items-center justify-between">
-				<div />
-				{schema && (
-					<ButtonLink
-						href={ROUTE_PATHS.PRODUCT_LICENSE_TEMPLATE_NEW}
-						variant="solid"
-						tone="brand"
-						icon={Plus}
-					>
-						Create Template
-					</ButtonLink>
-				)}
-			</Box>
 			<AnchorDataTable
 				columns={columns}
 				data={pageItems}
@@ -246,6 +226,10 @@ export function LicenseTemplateDatatable({
 				}
 				loading={templatesQuery.isLoading || schemaQuery.isLoading}
 				resourceName="license templates"
+				empty={{
+					description:
+						"A template is a named tier of license values that organizations are instantiated onto. Use Create template to add the first one.",
+				}}
 				error={templatesQuery.error}
 				onRetry={() => void templatesQuery.refetch()}
 				total={templatesQuery.data?.total ?? 0}

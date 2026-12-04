@@ -44,10 +44,15 @@ test("organization license search distinguishes matched, customized and unlicens
 		page.getByRole("row").filter({ hasText: matching.name }),
 	).toHaveCount(0);
 	await page
-		.getByRole("link", {
-			name: `Open ${unlicensed.name}’s license`,
+		.getByRole("row")
+		.filter({ hasText: unlicensed.name })
+		.getByRole("button", {
+			name: `Actions for ${unlicensed.name}`,
 			exact: true,
 		})
+		.click();
+	await page
+		.getByRole("menuitem", { name: "View license", exact: true })
 		.click();
 	await expect(
 		page.getByRole("heading", { name: unlicensed.name, exact: true }),
@@ -65,11 +70,12 @@ test("organization license search distinguishes matched, customized and unlicens
 	await expect(
 		page.getByText("No such organization", { exact: true }),
 	).toBeVisible();
-	await page
-		.getByRole("link", { name: "All organizations", exact: true })
-		.click();
+	await page.getByRole("link", { name: "All licenses", exact: true }).click();
 	await page.getByRole("button", { name: "Tier", exact: true }).click();
-	await page.getByRole("option", { name: "Unlicensed", exact: true }).click();
+	await page
+		.getByRole("dialog", { name: "Filter by tier", exact: true })
+		.getByRole("checkbox", { name: "Unlicensed", exact: true })
+		.check();
 	await page.keyboard.press("Escape");
 	await expect(
 		page.getByRole("row").filter({ hasText: unlicensed.name }),
@@ -297,7 +303,8 @@ test("customer value adjustments validate omissions and server rules, discard dr
 		"Custom limit",
 	);
 	await page
-		.getByRole("link", { name: "All organizations", exact: true })
+		.getByRole("navigation", { name: "Breadcrumb", exact: true })
+		.getByRole("link", { name: "Licenses", exact: true })
 		.click();
 	await expect(
 		page.getByRole("row").filter({ hasText: organization.name }),
@@ -476,25 +483,33 @@ test("organization licenses name a tier listed after the first hundred templates
 		.toBeGreaterThanOrEqual(160);
 	await captureReviewCheckpoint(page, testInfo, "organizations-last-tier");
 	await page.getByRole("button", { name: "Tier", exact: true }).click();
-	await page.getByRole("option", { name: lastTier.name, exact: true }).click();
+	await page
+		.getByRole("dialog", { name: "Filter by tier", exact: true })
+		.getByRole("checkbox", { name: lastTier.name, exact: true })
+		.check();
 	await page.keyboard.press("Escape");
 	await expect(page.getByText("2 total", { exact: true })).toBeVisible();
-	const tierChip = page.getByRole("button", {
-		name: `Remove ${lastTier.name}`,
+	const tierFilter = page.getByRole("button", {
+		name: `Tier: ${lastTier.name}`,
 		exact: true,
 	});
 	await expect
 		.poll(async () => {
-			const box = await tierChip.boundingBox();
+			const box = await tierFilter.boundingBox();
 			return box ? box.x + box.width : Number.POSITIVE_INFINITY;
 		})
 		.toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
 	await captureReviewCheckpoint(page, testInfo, "organizations-tier-filtered");
 	await page
-		.getByRole("link", {
-			name: `Open ${customized.name}’s license`,
+		.getByRole("row")
+		.filter({ hasText: customized.name })
+		.getByRole("button", {
+			name: `Actions for ${customized.name}`,
 			exact: true,
 		})
+		.click();
+	await page
+		.getByRole("menuitem", { name: "View license", exact: true })
 		.click();
 	await expect(
 		page.getByRole("heading", { name: customized.name, exact: true }),

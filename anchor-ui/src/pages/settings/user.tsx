@@ -1,23 +1,24 @@
 import { Page } from "@/components/common/Page";
-import { EmptyState } from "@nanostackorg/design-system/blocks/empty-state";
-import { Card, CardContent } from "@nanostackorg/design-system/components/card";
+import { EmptyState, FormSection } from "@nanostackorg/design-system";
 import { UserIcon } from "@phosphor-icons/react";
 
 export default function UserSettingsPage() {
 	return (
 		<Page
-			title="User Settings"
-			description="Manage your profile and account settings here."
+			title="Account settings"
+			description="Your profile and how you sign in to this console."
 		>
-			<Card>
-				<CardContent>
-					<EmptyState
-						icon={UserIcon}
-						title="Settings are coming soon"
-						description="There are no additional settings to configure yet."
-					/>
-				</CardContent>
-			</Card>
+			<FormSection
+				title="Profile"
+				description="How you appear to other platform users."
+			>
+				<EmptyState
+					size="sm"
+					icon={<UserIcon />}
+					title="Settings are coming soon"
+					description="There is nothing to configure here yet. Log out from the account menu in the top bar."
+				/>
+			</FormSection>
 		</Page>
 	);
 }

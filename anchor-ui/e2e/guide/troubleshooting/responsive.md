@@ -2,6 +2,14 @@
 
 ## A passing product test clipped the Refresh button
 
+Superseded by the Field shell ([ADR-0027](../../../../docs/adr/0027-admin-ui-scopes-pages-by-product-like-echopoint-workspaces.md)):
+`ProductTopBar`, its **Working on:** prefix and the Refresh button are gone. The
+scope switcher in the top bar keeps the lesson: it truncates the Product name,
+not the fixed parts, hides `Platform /` on a narrow bar, keeps the full name in
+its accessible name ("Switch product, current: Platform, <Product>") and in a
+`title`, and the `SmallPhoneHeader` and `WorstCase` AppShell stories assert it
+stays inside the viewport. The record below stays for its method.
+
 The independent review at `6ec4ae24` passed all 19 selected executions, including
 six mobile cases, but the mobile saved-product-config screenshot cut off part of
 **Refresh products**. The existing visible-result assertions did not establish
@@ -59,7 +67,7 @@ binds the shared recording, playback and attachment procedure to this setup.
 ## Table search collapsed beside a wide toolbar action
 
 The cursor-search review at mobile (393 px) and tablet (768 px) widths showed
-the Organization Licenses search field reduced to its first two or three
+the Organization licenses search field reduced to its first two or three
 placeholder letters. Its assertions still passed. The `AnchorDataTable` search
 wrapper used `flex-1`, a zero flex basis, so it never forced **Move all
 matching** onto the next line of the wrapping toolbar and shrank instead.

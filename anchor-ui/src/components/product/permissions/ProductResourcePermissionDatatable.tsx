@@ -12,18 +12,29 @@ import { typeName } from "@/components/product/resource-types/resource-type-scop
 import { useRolesHolding } from "@/components/product/roles/role-queries";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { Badge } from "@nanostackorg/design-system/components/badge";
-import { ButtonLink } from "@nanostackorg/design-system/components/button";
-import { Skeleton } from "@nanostackorg/design-system/components/skeleton";
-import { Box } from "@nanostackorg/design-system/layout/box";
+import {
+	Badge,
+	Box,
+	IconButton,
+	Menu,
+	MenuItem,
+	MenuLinkItem,
+	MenuSeparator,
+	Skeleton,
+} from "@nanostackorg/design-system";
+import {
+	DotsThreeIcon,
+	EyeIcon,
+	PencilSimpleIcon,
+	TrashIcon,
+} from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
-import dayjs from "dayjs";
-import { Eye, PenLine, Plus } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
+import { DateTime } from "../../common/DateTime";
 import { AnchorDataTable } from "../../common/datatable/AnchorDataTable";
 
 const columnHelper = createColumnHelper<ProductResourcePermissionResponse>();
@@ -52,14 +63,14 @@ function HoldingRoles({
 		);
 	if (holding.status === "error")
 		return (
-			<Box as="span" className="text-muted-foreground text-sm">
+			<Box as="span" className="text-fg-muted text-sm">
 				Couldn't load roles
 			</Box>
 		);
 	const roles = holding.roles.get(permission.toLowerCase()) ?? [];
 	if (roles.length === 0)
 		return (
-			<Box as="span" className="text-muted-foreground text-sm">
+			<Box as="span" className="text-fg-muted text-sm">
 				No roles
 			</Box>
 		);
@@ -72,7 +83,7 @@ function HoldingRoles({
 		>
 			{listed.map((role) => (
 				<Box as="li" key={role.id} className="max-w-full">
-					<Badge variant="outline">
+					<Badge variant="outline" size="sm">
 						<Box
 							as="span"
 							className="block max-w-[10rem] truncate"
@@ -84,7 +95,7 @@ function HoldingRoles({
 				</Box>
 			))}
 			{roles.length > LISTED_ROLES && (
-				<Box as="li" className="text-muted-foreground text-xs">
+				<Box as="li" className="text-fg-muted text-xs">
 					+{roles.length - LISTED_ROLES} more
 				</Box>
 			)}
@@ -121,6 +132,9 @@ export function ProductResourcePermissionDatatable({
 	const types = scopeTypes.data ?? [];
 	const typesRef = useRef(types);
 	typesRef.current = types;
+	const [pendingDelete, setPendingDelete] =
+		useState<ProductResourcePermissionResponse | null>(null);
+	const [deleteOpen, setDeleteOpen] = useState(false);
 
 	const searchOptions = useMemo(
 		() => ({
@@ -218,7 +232,7 @@ export function ProductResourcePermissionDatatable({
 				cell: (info) => (
 					<Box
 						as="span"
-						className="block max-w-[200px] truncate text-muted-foreground text-sm"
+						className="block max-w-[200px] truncate text-fg-muted text-sm"
 					>
 						{info.getValue() || "No description"}
 					</Box>
@@ -226,46 +240,55 @@ export function ProductResourcePermissionDatatable({
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created At</span>,
-				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
+				header: () => <span>Created at</span>,
+				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.display({
 				id: "actions",
 				header: () => <span>Actions</span>,
-				cell: ({ row }) => (
-					<Box className="flex gap-2">
-						<ButtonLink
-							aria-label={`View ${row.original.name}`}
-							href={ROUTE_PATHS.PRODUCT_RESOURCE_PERMISSION_DETAIL.replace(
-								"$permissionName",
-								encodeURIComponent(row.original.name),
-							)}
-							variant="outline"
-							tone="neutral"
+				cell: ({ row }) => {
+					const detail = ROUTE_PATHS.PRODUCT_RESOURCE_PERMISSION_DETAIL.replace(
+						"$permissionName",
+						encodeURIComponent(row.original.name),
+					);
+					return (
+						<Menu
+							align="end"
+							trigger={
+								<IconButton
+									variant="outline"
+									icon={<DotsThreeIcon />}
+									label={`Actions for ${row.original.name}`}
+								/>
+							}
 						>
-							<Eye />
-						</ButtonLink>
-						<ButtonLink
-							aria-label={`Edit ${row.original.name}`}
-							href={`${ROUTE_PATHS.PRODUCT_RESOURCE_PERMISSION_DETAIL.replace(
-								"$permissionName",
-								encodeURIComponent(row.original.name),
-							)}?${new URLSearchParams({ edit: "true" }).toString()}`}
-							variant="outline"
-							tone="neutral"
-						>
-							<PenLine />
-						</ButtonLink>
-						<DeleteProductResourcePermissionDialog
-							productId={productId}
-							permission={row.original}
-						/>
-					</Box>
-				),
+							<MenuLinkItem href={detail} icon={<EyeIcon />}>
+								View permission
+							</MenuLinkItem>
+							<MenuLinkItem
+								href={`${detail}?${new URLSearchParams({ edit: "true" }).toString()}`}
+								icon={<PencilSimpleIcon />}
+							>
+								Edit permission
+							</MenuLinkItem>
+							<MenuSeparator />
+							<MenuItem
+								tone="critical"
+								icon={<TrashIcon />}
+								onClick={() => {
+									setPendingDelete(row.original);
+									setDeleteOpen(true);
+								}}
+							>
+								Delete permission
+							</MenuItem>
+						</Menu>
+					);
+				},
 			}),
 		],
-		[productId],
+		[],
 	);
 
 	const nameOptions = useMemo(
@@ -280,19 +303,8 @@ export function ProductResourcePermissionDatatable({
 		() => types.map((type) => ({ label: type.name, value: type.slug })),
 		[types],
 	);
-	const createHref =
-		typeFilter.length === 1
-			? `${ROUTE_PATHS.PRODUCT_RESOURCE_PERMISSION_NEW}?resource_type=${encodeURIComponent(typeFilter[0])}`
-			: ROUTE_PATHS.PRODUCT_RESOURCE_PERMISSION_NEW;
-
 	return (
 		<>
-			<Box className="mb-4 flex items-center justify-between">
-				<ButtonLink href={createHref} variant="solid" tone="brand">
-					<Plus />
-					Create Permission
-				</ButtonLink>
-			</Box>
 			<AnchorDataTable
 				columns={columns}
 				data={items}
@@ -305,6 +317,10 @@ export function ProductResourcePermissionDatatable({
 				}}
 				loading={isLoading || isFetching}
 				resourceName="resource permissions"
+				empty={{
+					description:
+						"Resource permissions name the actions roles can grant on a resource type. Use Create permission to add the first one.",
+				}}
 				error={error}
 				onRetry={() => {
 					void refetch();
@@ -368,6 +384,14 @@ export function ProductResourcePermissionDatatable({
 					await refetch({ throwOnError: true });
 				}}
 			/>
+			{pendingDelete && (
+				<DeleteProductResourcePermissionDialog
+					productId={productId}
+					permission={pendingDelete}
+					open={deleteOpen}
+					onOpenChange={setDeleteOpen}
+				/>
+			)}
 		</>
 	);
 }

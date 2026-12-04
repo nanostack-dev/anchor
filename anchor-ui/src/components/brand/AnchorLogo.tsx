@@ -1,4 +1,4 @@
-import { Box } from "@nanostackorg/design-system/layout/box";
+import { Box } from "@nanostackorg/design-system";
 
 const ANCHOR_PATTERN = ["..X..", ".XXX.", "..X..", "X.X.X", ".XXX."];
 const SQUARE = 10;
@@ -62,7 +62,7 @@ export function AnchorIcon({
 }) {
 	return (
 		<Box
-			className={`grid shrink-0 place-items-center rounded-[23%] bg-primary text-primary-foreground ${iconSizeClasses[size]}`}
+			className={`grid shrink-0 place-items-center rounded-[23%] bg-accent-solid text-accent-on-solid ${iconSizeClasses[size]}`}
 		>
 			<AnchorLogo />
 		</Box>

@@ -11,6 +11,7 @@ import {
 	permission,
 	role,
 	row,
+	rowAction,
 	selectOrganization,
 	user,
 } from "./helpers";
@@ -28,12 +29,12 @@ test("access.product-users: scoped users support search, status filtering and pa
 	await selectProduct(page, world.product);
 	await page.goto("/products/users");
 	await expect(
-		page.getByRole("heading", { name: "Users", exact: true }),
+		page.getByRole("heading", { name: "Product users", exact: true }),
 	).toBeVisible();
 	await expect(page.getByText("12 total", { exact: true })).toBeVisible();
-	await page.getByRole("button", { name: "Next", exact: true }).click();
+	await page.getByRole("button", { name: "Next page", exact: true }).click();
 	await expect(
-		page.getByRole("button", { name: "Previous", exact: true }),
+		page.getByRole("button", { name: "Previous page", exact: true }),
 	).toBeEnabled();
 	await page.getByRole("textbox").fill(users[0].email);
 	await expect(row(page, users[0].email)).toBeVisible();
@@ -71,12 +72,12 @@ test("access.organizations: overview search, facets, sorting and pagination show
 		.getByRole("button")
 		.click();
 	await expect(row(page, organizations[0].name)).toBeVisible();
-	await page.getByRole("button", { name: "Next", exact: true }).click();
+	await page.getByRole("button", { name: "Next page", exact: true }).click();
 	await expect(row(page, organizations[11].name)).toBeVisible();
 	await page.getByRole("textbox").fill(organizations[0].name);
 	await expect(row(page, organizations[0].name)).toBeVisible();
 	await expect(page.getByText("1 total", { exact: true })).toBeVisible();
-	await facet(page, "Name", organizations[0].name);
+	await facet(page, "ID", organizations[0].id, "Filter by ID");
 	await expect(row(page, organizations[0].name)).toBeVisible();
 	await expect(page.getByRole("checkbox")).toHaveCount(0);
 	await expect(
@@ -113,15 +114,17 @@ test("access.organization-members: organization selection scopes pagination and 
 	await selectProduct(page, world.product);
 	await page.goto("/organization-memberships");
 	await expect(
-		page.getByText("No Organization Selected", { exact: true }),
+		page.getByText("No organization selected", { exact: true }),
 	).toBeVisible();
 	await selectOrganization(page, organizations[0].name);
 	await expect(page.getByText("12 total", { exact: true })).toBeVisible();
-	await page.getByRole("button", { name: "Next", exact: true }).click();
+	await page.getByRole("button", { name: "Next page", exact: true }).click();
 	await expect(
 		page.getByRole("row").filter({ has: page.getByRole("cell") }),
 	).toHaveCount(2);
-	await page.getByRole("button", { name: "Previous", exact: true }).click();
+	await page
+		.getByRole("button", { name: "Previous page", exact: true })
+		.click();
 	await expect(
 		page.getByRole("row").filter({ has: page.getByRole("cell") }),
 	).toHaveCount(10);
@@ -175,23 +178,13 @@ test("access.organization-invitations: status filter, cancel, single and bulk de
 	await expect(row(page, unrelated.email)).toHaveCount(0);
 	await facet(page, "Status", "Pending");
 	await expect(row(page, invitations[0].email)).toBeVisible();
-	await row(page, invitations[0].email)
-		.getByRole("button", {
-			name: `Delete invitation for ${invitations[0].email}`,
-			exact: true,
-		})
-		.click();
+	await rowAction(page, invitations[0].email, "Delete invitation");
 	await page
 		.getByRole("alertdialog")
 		.getByRole("button", { name: "Cancel", exact: true })
 		.click();
 	await expect(row(page, invitations[0].email)).toBeVisible();
-	await row(page, invitations[0].email)
-		.getByRole("button", {
-			name: `Delete invitation for ${invitations[0].email}`,
-			exact: true,
-		})
-		.click();
+	await rowAction(page, invitations[0].email, "Delete invitation");
 	await page
 		.getByRole("alertdialog")
 		.getByRole("button", { name: "Delete", exact: true })
@@ -233,7 +226,7 @@ test("access.organization-keys: organization selection, search and status show o
 	await selectProduct(page, world.product);
 	await page.goto("/organizations/api-keys");
 	await expect(
-		page.getByText("No Organization Selected", { exact: true }),
+		page.getByText("No organization selected", { exact: true }),
 	).toBeVisible();
 	await selectOrganization(page, organizations[0].name);
 	await expect(row(page, keys[0].name)).toContainText(keys[0].obfuscated_value);

@@ -1,6 +1,4 @@
 import { type ProductRoleResponse, ProductRoleType } from "@/client";
-import { RouterLink } from "@/components/layout/router-link";
-import { ProductRoleDatatable } from "@/components/product/roles/ProductRoleDatatable";
 import { ProductProvider } from "@/context/product/ProductContext";
 import {
 	mockAccessBackend,
@@ -8,7 +6,6 @@ import {
 	storyType,
 } from "@/lib/storybook/access-backend";
 import { ROUTE_PATHS } from "@/routes/routePaths";
-import { DesignSystemProvider } from "@nanostackorg/design-system/provider";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -20,8 +17,9 @@ import {
 	createRouter,
 } from "@tanstack/react-router";
 import { useState } from "react";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import ProductRoleDetailPage from "./product-role-detail";
+import ProductRolesPage from "./product-roles";
 
 const ROLE: ProductRoleResponse = {
 	id: "role_test",
@@ -51,17 +49,15 @@ function RoleRouteHarness({ initialPath }: { initialPath: string }) {
 	const [router] = useState(() => {
 		const root = createRootRoute({
 			component: () => (
-				<DesignSystemProvider linkComponent={RouterLink}>
-					<ProductProvider>
-						<Outlet />
-					</ProductProvider>
-				</DesignSystemProvider>
+				<ProductProvider>
+					<Outlet />
+				</ProductProvider>
 			),
 		});
 		const list = createRoute({
 			getParentRoute: () => root,
 			path: LIST_PATH,
-			component: () => <ProductRoleDatatable productId="prd_2Nq8xKf3pLmR" />,
+			component: () => <ProductRolesPage />,
 		});
 		const detail = createRoute({
 			getParentRoute: () => root,
@@ -113,14 +109,28 @@ export const RowAndActionsNavigate: Story = {
 			await canvas.findByRole("heading", { name: "Edit Editor", level: 1 }),
 		).toBeVisible();
 		await userEvent.click(
-			canvas.getByRole("button", { name: "Cancel editing" }),
+			within(canvas.getByRole("group", { name: "Form actions" })).getByRole(
+				"button",
+				{ name: "Cancel" },
+			),
 		);
 		await expect(
 			await canvas.findByRole("heading", { name: "Editor", level: 1 }),
 		).toBeVisible();
-		await userEvent.click(canvas.getByRole("link", { name: "All roles" }));
 		await userEvent.click(
-			await canvas.findByRole("link", { name: "View Editor" }),
+			within(canvas.getByRole("navigation", { name: "Breadcrumb" })).getByRole(
+				"link",
+				{ name: "Roles" },
+			),
+		);
+		await expect(
+			await canvas.findByRole("link", { name: "Create role" }),
+		).toHaveAttribute("href", "/products/resources/roles/new");
+		await userEvent.click(
+			await canvas.findByRole("button", { name: "Actions for Editor" }),
+		);
+		await userEvent.click(
+			await screen.findByRole("menuitem", { name: "View role" }),
 		);
 		await expect(
 			await canvas.findByRole("heading", { name: "Editor", level: 1 }),
@@ -136,17 +146,11 @@ export const Edit: Story = {
 	args: { initialPath: `${DETAIL_PATH}?edit=true` },
 };
 
-async function advanceToReview(canvasElement: HTMLElement) {
-	const canvas = within(canvasElement);
-	await userEvent.click(
-		await canvas.findByRole("button", { name: "Continue" }),
-	);
-	await userEvent.click(
-		await canvas.findByRole("button", { name: "Continue" }),
-	);
-	await expect(
-		await canvas.findByRole("button", { name: "Save changes" }),
-	).toBeVisible();
+async function waitUntilSavable(canvasElement: HTMLElement) {
+	const save = await within(canvasElement).findByRole("button", {
+		name: "Save changes",
+	});
+	await waitFor(() => expect(save).toBeEnabled());
 }
 
 export const SaveReturnsToView: Story = {
@@ -156,7 +160,7 @@ export const SaveReturnsToView: Story = {
 		const name = await canvas.findByRole("textbox", { name: "Name" });
 		await userEvent.clear(name);
 		await userEvent.type(name, "Senior Editor");
-		await advanceToReview(canvasElement);
+		await waitUntilSavable(canvasElement);
 		await userEvent.click(canvas.getByRole("button", { name: "Save changes" }));
 		await waitFor(() =>
 			expect(
@@ -175,12 +179,19 @@ export const FailedSaveKeepsDraft: Story = {
 		const name = await canvas.findByRole("textbox", { name: "Name" });
 		await userEvent.clear(name);
 		await userEvent.type(name, "Unsent Editor");
-		await advanceToReview(canvasElement);
+		await waitUntilSavable(canvasElement);
 		await userEvent.click(canvas.getByRole("button", { name: "Save changes" }));
 		await expect(await canvas.findByRole("alert")).toBeVisible();
 		await expect(
 			canvas.getByRole("heading", { name: "Edit Editor", level: 1 }),
 		).toBeVisible();
-		await expect(canvas.getByText("Unsent Editor")).toBeVisible();
+		await expect(canvas.getByRole("textbox", { name: "Name" })).toHaveValue(
+			"Unsent Editor",
+		);
+		await expect(
+			within(canvas.getByRole("group", { name: "Summary" })).getByText(
+				"Unsent Editor",
+			),
+		).toBeVisible();
 	},
 };

@@ -1,22 +1,17 @@
-import { Toaster } from "@nanostackorg/design-system/components/toast";
-import { DesignSystemProvider } from "@nanostackorg/design-system/provider";
 import type { Preview } from "@storybook/react-vite";
 import { createElement } from "react";
+import { StoryProvider } from "../src/lib/storybook/story-provider";
 
 import "../src/styles.css";
 
 /**
- * anchor-ui is light-only — there is no theme toolbar here on purpose, and
- * stories must never author `dark:` classes. See `anchor-ui/AGENTS.md`.
+ * Stories render in the light theme through an in-memory theme setting; the
+ * app's light, dark and higher-contrast themes come from Field's tokens, so
+ * stories never author `dark:` classes. See `anchor-ui/AGENTS.md`.
  */
 const preview: Preview = {
 	decorators: [
-		(Story) =>
-			createElement(
-				DesignSystemProvider,
-				null,
-				createElement(Toaster, null, createElement(Story)),
-			),
+		(Story) => createElement(StoryProvider, null, createElement(Story)),
 	],
 	parameters: {
 		layout: "centered",

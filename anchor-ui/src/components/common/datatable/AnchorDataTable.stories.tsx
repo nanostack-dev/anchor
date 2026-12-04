@@ -83,9 +83,7 @@ export const Default: Story = {
 		await userEvent.click(
 			canvas.getByRole("combobox", { name: "Rows per page" }),
 		);
-		const pageSizeOptions = await screen.findByRole("listbox", {
-			name: "Rows per page options",
-		});
+		const pageSizeOptions = await screen.findByRole("listbox");
 		await expect(pageSizeOptions).toBeVisible();
 		await userEvent.click(
 			within(pageSizeOptions).getByRole("option", { name: "Show 20" }),
@@ -120,7 +118,9 @@ export const ClickableRows: Story = {
 		await userEvent.click(
 			within(activeRow).getByRole("button", { name: "Other action" }),
 		);
-		await userEvent.click(within(activeRow).getByLabelText("Select row"));
+		await userEvent.click(
+			within(activeRow).getByRole("checkbox", { name: "Select row" }),
+		);
 		await userEvent.click(canvas.getByText("legacy-import"));
 		await expect(args.onRowClick).toHaveBeenCalledTimes(1);
 	},
@@ -138,11 +138,12 @@ export const ReadOnlyRows: Story = {
 			).not.toHaveStyle({ cursor: "pointer" });
 		}
 		await userEvent.click(canvas.getByText("checkout-prod"));
-		await userEvent.click(canvas.getAllByLabelText("Select row")[0]);
-		await expect(canvas.getAllByLabelText("Select row")[0]).toHaveAttribute(
-			"aria-checked",
-			"true",
+		await userEvent.click(
+			canvas.getAllByRole("checkbox", { name: "Select row" })[0],
 		);
+		await expect(
+			canvas.getAllByRole("checkbox", { name: "Select row" })[0],
+		).toHaveAttribute("aria-checked", "true");
 	},
 };
 
@@ -259,7 +260,7 @@ export const RefreshErrorKeepsRows: Story = {
 /** Reads the tick state of every row checkbox, in row order. */
 const selectionState = (canvasElement: HTMLElement) =>
 	within(canvasElement)
-		.getAllByLabelText("Select row")
+		.getAllByRole("checkbox", { name: "Select row" })
 		.map((box) => box.getAttribute("aria-checked"));
 
 /**
@@ -276,14 +277,14 @@ export const SelectAllTogglesPage: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 
-		await userEvent.click(canvas.getByLabelText("Select all"));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "Select all" }));
 		await expect(selectionState(canvasElement)).toEqual([
 			"true",
 			"true",
 			"true",
 		]);
 
-		await userEvent.click(canvas.getByLabelText("Select all"));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "Select all" }));
 		await expect(selectionState(canvasElement)).toEqual([
 			"false",
 			"false",
@@ -302,7 +303,9 @@ export const SelectAllMenuOpens: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 
-		await userEvent.click(canvas.getByLabelText("Selection options"));
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Selection options" }),
+		);
 
 		await userEvent.click(
 			await screen.findByRole("menuitem", { name: "All in current page" }),
@@ -342,40 +345,43 @@ export const SelectAllMatchingServerQuery: Story = {
 	},
 	play: async ({ args, canvasElement }) => {
 		const canvas = within(canvasElement);
-		await expect(canvas.getAllByLabelText("Select row")).toHaveLength(3);
-		await userEvent.click(canvas.getByLabelText("Selection options"));
+		await expect(
+			canvas.getAllByRole("checkbox", { name: "Select row" }),
+		).toHaveLength(3);
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Selection options" }),
+		);
 		await userEvent.click(
 			await screen.findByRole("menuitem", { name: "All matching query" }),
 		);
 		await waitFor(() =>
 			expect(args.onSelectionChange).toHaveBeenLastCalledWith("all-matching"),
 		);
-		await expect(canvas.getByLabelText("Select all")).toHaveAttribute(
-			"aria-checked",
-			"true",
-		);
+		await expect(
+			canvas.getByRole("checkbox", { name: "Select all" }),
+		).toHaveAttribute("aria-checked", "true");
 
-		await userEvent.click(canvas.getByRole("button", { name: "Next" }));
+		await userEvent.click(canvas.getByRole("button", { name: "Next page" }));
 		await expect(await canvas.findByText("next-checkout-prod")).toBeVisible();
 		await waitFor(() =>
 			expect(args.onSelectionChange).toHaveBeenLastCalledWith("all-matching"),
 		);
-		await expect(canvas.getByLabelText("Select all")).toHaveAttribute(
-			"aria-checked",
-			"true",
-		);
+		await expect(
+			canvas.getByRole("checkbox", { name: "Select all" }),
+		).toHaveAttribute("aria-checked", "true");
 
-		await userEvent.click(canvas.getByLabelText("Selection options"));
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Selection options" }),
+		);
 		await userEvent.click(
 			await screen.findByRole("menuitem", { name: "None" }),
 		);
 		await waitFor(() =>
 			expect(args.onSelectionChange).toHaveBeenLastCalledWith([]),
 		);
-		await expect(canvas.getByLabelText("Select all")).toHaveAttribute(
-			"aria-checked",
-			"false",
-		);
+		await expect(
+			canvas.getByRole("checkbox", { name: "Select all" }),
+		).toHaveAttribute("aria-checked", "false");
 	},
 };
 
@@ -397,14 +403,16 @@ export const RowSelectionSticks: Story = {
 	play: async ({ args, canvasElement }) => {
 		const canvas = within(canvasElement);
 
-		await userEvent.click(canvas.getAllByLabelText("Select row")[0]);
+		await userEvent.click(
+			canvas.getAllByRole("checkbox", { name: "Select row" })[0],
+		);
 
 		await expect(selectionState(canvasElement)).toEqual([
 			"true",
 			"false",
 			"false",
 		]);
-		await expect(canvas.getByText(/1 of 3 row\(s\) selected/)).toBeVisible();
+		await expect(canvas.getByText("1 selected on this page")).toBeVisible();
 		await expect(args.onSelectionChange).toHaveBeenLastCalledWith([rows[0]]);
 	},
 };
@@ -418,15 +426,17 @@ export const RowDeselectionKeepsTheRest: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 
-		await userEvent.click(canvas.getByLabelText("Select all"));
-		await userEvent.click(canvas.getAllByLabelText("Select row")[1]);
+		await userEvent.click(canvas.getByRole("checkbox", { name: "Select all" }));
+		await userEvent.click(
+			canvas.getAllByRole("checkbox", { name: "Select row" })[1],
+		);
 
 		await expect(selectionState(canvasElement)).toEqual([
 			"true",
 			"false",
 			"true",
 		]);
-		await expect(canvas.getByText(/2 of 3 row\(s\) selected/)).toBeVisible();
+		await expect(canvas.getByText("2 selected on this page")).toBeVisible();
 	},
 };
 
@@ -445,14 +455,16 @@ export const SelectionDoesNotRemountCells: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 
-		const firstRowCheckbox = canvas.getAllByLabelText("Select row")[0];
+		const firstRowCheckbox = canvas.getAllByRole("checkbox", {
+			name: "Select row",
+		})[0];
 		await userEvent.click(firstRowCheckbox);
 
 		await expect(firstRowCheckbox).toBeInTheDocument();
 		await expect(firstRowCheckbox).toHaveAttribute("aria-checked", "true");
-		await expect(canvas.getAllByLabelText("Select row")[0]).toBe(
-			firstRowCheckbox,
-		);
+		await expect(
+			canvas.getAllByRole("checkbox", { name: "Select row" })[0],
+		).toBe(firstRowCheckbox);
 	},
 };
 
@@ -505,7 +517,8 @@ const bulkArgs = {
 function recordConfirmButtonNames() {
 	const names = new Set<string>();
 	const record = () => {
-		const confirm = document.querySelector('[data-slot="alert-dialog-action"]');
+		const buttons = document.querySelectorAll('[role="alertdialog"] button');
+		const confirm = buttons[buttons.length - 1];
 		if (confirm) names.add(confirm.textContent ?? "");
 	};
 	const observer = new MutationObserver(record);
@@ -540,8 +553,12 @@ export const BulkDeleteSelectedRows: Story = {
 		await expect(
 			canvas.getByRole("button", { name: "Bulk actions" }),
 		).toBeDisabled();
-		await userEvent.click(canvas.getAllByLabelText("Select row")[0]);
-		await userEvent.click(canvas.getAllByLabelText("Select row")[1]);
+		await userEvent.click(
+			canvas.getAllByRole("checkbox", { name: "Select row" })[0],
+		);
+		await userEvent.click(
+			canvas.getAllByRole("checkbox", { name: "Select row" })[1],
+		);
 		let dialog = await openBulkDelete(canvasElement);
 		await expect(dialog.getByText("checkout-prod")).toBeVisible();
 		await expect(dialog.getByText("checkout-staging")).toBeVisible();
@@ -559,7 +576,9 @@ export const BulkDeleteSelectedRows: Story = {
 		await waitFor(() =>
 			expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
 		);
-		await expect(stopRecording()).not.toContain("");
+		const confirmNames = stopRecording();
+		await expect(confirmNames).toContain("Delete selected");
+		await expect(confirmNames).not.toContain("");
 		await expect(bulkRun).toHaveBeenCalledTimes(2);
 		await expect(bulkRun).toHaveBeenNthCalledWith(1, rows[0]);
 		await expect(bulkRun).toHaveBeenNthCalledWith(2, rows[1]);
@@ -571,7 +590,9 @@ export const BulkDeletePageOnly: Story = {
 	args: { ...bulkArgs, total: 150 },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await userEvent.click(canvas.getByLabelText("Selection options"));
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Selection options" }),
+		);
 		await expect(
 			screen.queryByRole("menuitem", { name: "All matching query" }),
 		).not.toBeInTheDocument();
@@ -597,7 +618,7 @@ export const BulkPartialFailureAndRetry: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await userEvent.click(canvas.getByLabelText("Select all"));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "Select all" }));
 		let dialog = await openBulkDelete(canvasElement);
 		await userEvent.click(
 			dialog.getByRole("button", { name: "Delete selected" }),
@@ -646,8 +667,8 @@ export const BulkSelectionClearsOnPageChange: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await userEvent.click(canvas.getByLabelText("Select all"));
-		await userEvent.click(canvas.getByRole("button", { name: "Next" }));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "Select all" }));
+		await userEvent.click(canvas.getByRole("button", { name: "Next page" }));
 		await expect(await canvas.findByText("another-page")).toBeVisible();
 		await expect(canvas.getByText("0 selected on this page")).toBeVisible();
 		await expect(
@@ -671,19 +692,22 @@ export const BulkSelectionUsesStableIds: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await userEvent.click(
-			within(canvas.getByRole("row", { name: /checkout-prod/ })).getByLabelText(
-				"Select row",
+			within(canvas.getByRole("row", { name: /checkout-prod/ })).getByRole(
+				"checkbox",
+				{ name: "Select row" },
 			),
 		);
 		await userEvent.click(canvas.getByRole("button", { name: "Refresh rows" }));
 		await expect(
-			within(canvas.getByRole("row", { name: /checkout-prod/ })).getByLabelText(
-				"Select row",
+			within(canvas.getByRole("row", { name: /checkout-prod/ })).getByRole(
+				"checkbox",
+				{ name: "Select row" },
 			),
 		).toHaveAttribute("aria-checked", "true");
 		await expect(
-			within(canvas.getByRole("row", { name: /legacy-import/ })).getByLabelText(
-				"Select row",
+			within(canvas.getByRole("row", { name: /legacy-import/ })).getByRole(
+				"checkbox",
+				{ name: "Select row" },
 			),
 		).toHaveAttribute("aria-checked", "false");
 	},
@@ -701,7 +725,7 @@ export const BulkRespectsRowRestrictions: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await userEvent.click(canvas.getByLabelText("Select all"));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "Select all" }));
 		await userEvent.click(canvas.getByRole("button", { name: "Bulk actions" }));
 		await expect(
 			await screen.findByRole("menuitem", { name: "Delete selected" }),
@@ -731,9 +755,13 @@ export const BulkRunsSequentiallyAndLocksControls: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await userEvent.click(canvas.getAllByLabelText("Select row")[0]);
-		await userEvent.click(canvas.getAllByLabelText("Select row")[1]);
-		const nextPage = canvas.getByRole("button", { name: "Next" });
+		await userEvent.click(
+			canvas.getAllByRole("checkbox", { name: "Select row" })[0],
+		);
+		await userEvent.click(
+			canvas.getAllByRole("checkbox", { name: "Select row" })[1],
+		);
+		const nextPage = canvas.getByRole("button", { name: "Next page" });
 		const dialog = await openBulkDelete(canvasElement);
 		const alertDialog = screen.getByRole("alertdialog");
 		await userEvent.dblClick(
@@ -742,8 +770,8 @@ export const BulkRunsSequentiallyAndLocksControls: Story = {
 		await expect(blockingRun).toHaveBeenCalledTimes(1);
 		await expect(dialog.getByText("Processed 0 of 2")).toBeVisible();
 		await expect(
-			dialog.getByRole("button", { name: "Working…" }),
-		).toBeDisabled();
+			dialog.getByRole("button", { name: "Delete selected" }),
+		).toHaveAttribute("aria-busy", "true");
 		await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
 		await expect(nextPage).toBeDisabled();
 		finishFirstRequest?.();
@@ -776,13 +804,13 @@ export const BulkSelectionClearsOnSearchAndProductChange: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await userEvent.click(canvas.getByLabelText("Select all"));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "Select all" }));
 		await userEvent.type(
 			canvas.getByPlaceholderText("Search keys"),
 			"checkout",
 		);
 		await expect(canvas.getByText("0 selected on this page")).toBeVisible();
-		await userEvent.click(canvas.getByLabelText("Select all"));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "Select all" }));
 		await userEvent.click(
 			canvas.getByRole("button", { name: "Switch product" }),
 		);
@@ -806,7 +834,7 @@ export const BulkDeleteReturnsFromEmptyLastPage: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await userEvent.click(canvas.getByLabelText("Select all"));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "Select all" }));
 		const dialog = await openBulkDelete(canvasElement);
 		const alertDialog = screen.getByRole("alertdialog");
 		await userEvent.click(

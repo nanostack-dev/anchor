@@ -1,7 +1,7 @@
 import "@xyflow/react/dist/base.css";
 import "./resource-type-canvas.css";
 
-import { IconButton } from "@nanostackorg/design-system/components/button";
+import { IconButton } from "@nanostackorg/design-system";
 import {
 	ArrowsInIcon,
 	MagnifyingGlassMinusIcon,
@@ -137,21 +137,21 @@ function ZoomControls() {
 	const flow = useReactFlow();
 	return (
 		<Panel position="bottom-left">
-			<div className="nodrag nopan flex gap-1 rounded-xl border border-border bg-card p-1">
+			<div className="nodrag nopan flex gap-1 rounded-xl border border-border bg-surface p-1">
 				<IconButton
-					icon={MagnifyingGlassPlusIcon}
+					icon={<MagnifyingGlassPlusIcon />}
 					label="Zoom in"
 					size="sm"
 					onClick={() => flow.zoomIn({ duration: 0 })}
 				/>
 				<IconButton
-					icon={MagnifyingGlassMinusIcon}
+					icon={<MagnifyingGlassMinusIcon />}
 					label="Zoom out"
 					size="sm"
 					onClick={() => flow.zoomOut({ duration: 0 })}
 				/>
 				<IconButton
-					icon={ArrowsInIcon}
+					icon={<ArrowsInIcon />}
 					label="Fit to view"
 					size="sm"
 					onClick={() => flow.fitView({ ...FIT, duration: 0 })}
@@ -261,8 +261,11 @@ function Canvas({
 						className: trace ? (step ? "trace-step" : "trace-dimmed") : "",
 						style: {
 							...(step
-								? { stroke: "var(--primary)", strokeWidth: 2.5 }
-								: { stroke: "var(--border-strong)", strokeWidth: 1.5 }),
+								? { stroke: "var(--ns-color-accent-solid)", strokeWidth: 2.5 }
+								: {
+										stroke: "var(--ns-color-border-strong)",
+										strokeWidth: 1.5,
+									}),
 							opacity: trace && !step ? 0.45 : 1,
 							transition: EDGE_MOTION,
 						},
@@ -303,7 +306,7 @@ function Canvas({
 					<Background
 						variant={BackgroundVariant.Dots}
 						gap={16}
-						color="var(--border-strong)"
+						color="var(--resource-type-dot)"
 					/>
 					<ZoomControls />
 				</ReactFlow>

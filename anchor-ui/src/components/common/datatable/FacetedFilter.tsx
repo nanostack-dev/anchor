@@ -1,19 +1,17 @@
-import { Badge } from "@nanostackorg/design-system/components/badge";
-import { Button } from "@nanostackorg/design-system/components/button";
 import {
-	Command,
-	CommandEmpty,
-	CommandInput,
-	CommandItem,
-	CommandList,
-} from "@nanostackorg/design-system/components/command";
-import {
+	Button,
+	Checkbox,
+	Input,
+	Menu,
+	MenuItem,
+	MenuRadioGroup,
+	MenuRadioItem,
 	Popover,
-	PopoverContent,
-	PopoverTrigger,
-} from "@nanostackorg/design-system/components/popover";
-import { Check, ChevronDown, X } from "lucide-react";
-// FacetedFilter.tsx
+	ScrollArea,
+	Stack,
+	Text,
+} from "@nanostackorg/design-system";
+import { CaretDownIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import * as React from "react";
 
 type Option = { label: string; value: string };
@@ -27,128 +25,116 @@ interface FacetedFilterProps {
 	multi?: boolean;
 }
 
+/** Above this many options the filter offers a search box. */
+const SEARCH_THRESHOLD = 8;
+
+/**
+ * One filter of a data table. A single value from a short list opens a `Menu`
+ * of radio items; several values open a `Popover` of checkboxes, with a search
+ * box once the list is long (Field `tables-and-filters` pattern).
+ */
 export function FacetedFilter({
 	label,
 	options,
 	selected,
 	onChange,
-	placeholder = "Filter...",
+	placeholder,
 	multi = true,
 }: FacetedFilterProps) {
-	const [open, setOpen] = React.useState(false);
-
-	const handleSelect = (value: string) => {
-		if (multi) {
-			if (selected.includes(value)) {
-				onChange(selected.filter((v) => v !== value));
-			} else {
-				onChange([...selected, value]);
-			}
-		} else {
-			onChange([value]);
-			setOpen(false);
-		}
-	};
-
-	const handleClear = (value: string) => {
-		onChange(selected.filter((v) => v !== value));
-	};
-
 	const [search, setSearch] = React.useState("");
-	const inputRef = React.useRef<HTMLInputElement>(null);
+	const [menuOpen, setMenuOpen] = React.useState(false);
 
-	// Filter options based on search
-	const filteredOptions = React.useMemo(() => {
-		if (!search.trim()) return options;
-		return options.filter(
-			(opt) =>
-				opt.label.toLowerCase().includes(search.toLowerCase()) ||
-				opt.value.toLowerCase().includes(search.toLowerCase()),
+	const labelOf = (value: string) =>
+		options.find((opt) => opt.value === value)?.label || value;
+
+	const trigger = (
+		<Button variant="outline" size="sm" trailing={<CaretDownIcon />}>
+			{selected.length > 0
+				? `${label}: ${selected.map(labelOf).join(", ")}`
+				: label}
+		</Button>
+	);
+
+	if (!multi) {
+		return (
+			<Menu open={menuOpen} onOpenChange={setMenuOpen} trigger={trigger}>
+				{options.length === 0 ? (
+					<MenuItem disabled>No options found.</MenuItem>
+				) : (
+					<MenuRadioGroup
+						label={`${label} filter`}
+						value={selected[0] ?? ""}
+						onValueChange={(value) => {
+							onChange([value]);
+							setMenuOpen(false);
+						}}
+					>
+						{options.map((opt) => (
+							<MenuRadioItem key={opt.value} value={opt.value}>
+								{opt.label}
+							</MenuRadioItem>
+						))}
+					</MenuRadioGroup>
+				)}
+			</Menu>
 		);
-	}, [search, options]);
+	}
 
-	// Check if search is a custom value
-	const isCustom =
-		search.trim() &&
-		!options.some(
-			(opt) =>
-				opt.value.toLowerCase() === search.trim().toLowerCase() ||
-				opt.label.toLowerCase() === search.trim().toLowerCase(),
+	const query = search.trim().toLowerCase();
+	const visible = query
+		? options.filter(
+				(opt) =>
+					opt.label.toLowerCase().includes(query) ||
+					opt.value.toLowerCase().includes(query),
+			)
+		: options;
+
+	const toggle = (value: string, checked: boolean) =>
+		onChange(
+			checked
+				? [...selected.filter((v) => v !== value), value]
+				: selected.filter((v) => v !== value),
 		);
 
 	return (
-		<div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-			<Popover open={open} onOpenChange={setOpen}>
-				<PopoverTrigger render={<Button variant="outline" size="sm" />}>
-					{selected.length > 0
-						? `${label}: ${selected
-								.map((v) => options.find((opt) => opt.value === v)?.label || v)
-								.join(", ")}`
-						: `${label}`}
-					<ChevronDown aria-hidden />
-				</PopoverTrigger>
-				<PopoverContent aria-label={`${label} filter`}>
-					<Command>
-						<CommandInput
-							ref={inputRef}
-							placeholder={placeholder}
-							aria-label={`Search ${label.toLowerCase()} options`}
-							value={search}
-							onValueChange={setSearch}
-							autoFocus
-						/>
-						<CommandList>
-							{filteredOptions.length === 0 && isCustom ? (
-								<CommandItem
-									key={`add-${search}`}
-									onSelect={() => {
-										handleSelect(search.trim());
-										setSearch("");
-										inputRef.current?.blur();
-									}}
-									value={search.trim()}
-								>
-									Add "{search.trim()}"
-								</CommandItem>
-							) : null}
-							{filteredOptions.length === 0 && !isCustom ? (
-								<CommandEmpty>No options found.</CommandEmpty>
-							) : null}
-							{filteredOptions.map((opt) => (
-								<CommandItem
+		<Popover
+			trigger={trigger}
+			title={placeholder ?? `Filter by ${label.toLowerCase()}`}
+			size="sm"
+			onOpenChange={(open) => {
+				if (!open) setSearch("");
+			}}
+		>
+			<Stack gap={3}>
+				{options.length > SEARCH_THRESHOLD && (
+					<Input
+						size="sm"
+						leading={<MagnifyingGlassIcon />}
+						aria-label={`Search ${label.toLowerCase()} options`}
+						placeholder="Search..."
+						value={search}
+						onValueChange={setSearch}
+					/>
+				)}
+				{visible.length === 0 ? (
+					<Text tone="muted" size="sm">
+						No options found.
+					</Text>
+				) : (
+					<ScrollArea label={`${label} options`} maxHeight="sm">
+						<Stack gap={2}>
+							{visible.map((opt) => (
+								<Checkbox
 									key={opt.value}
-									onSelect={() => {
-										handleSelect(opt.value);
-										setSearch("");
-										inputRef.current?.blur();
-									}}
-								>
-									<span>{opt.label}</span>
-									{selected.includes(opt.value) && (
-										<Check className="ml-auto size-4 text-primary" />
-									)}
-								</CommandItem>
+									label={opt.label}
+									checked={selected.includes(opt.value)}
+									onCheckedChange={(checked) => toggle(opt.value, checked)}
+								/>
 							))}
-						</CommandList>
-					</Command>
-				</PopoverContent>
-			</Popover>
-			{selected.map((v) => {
-				const opt = options.find((o) => o.value === v);
-				return (
-					<Badge key={v} variant="soft">
-						{opt?.label || v}
-						<button
-							type="button"
-							className="ml-1"
-							onClick={() => handleClear(v)}
-							aria-label={`Remove ${opt?.label || v}`}
-						>
-							<X className="size-3" />
-						</button>
-					</Badge>
-				);
-			})}
-		</div>
+						</Stack>
+					</ScrollArea>
+				)}
+			</Stack>
+		</Popover>
 	);
 }

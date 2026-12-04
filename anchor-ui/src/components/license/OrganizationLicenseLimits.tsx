@@ -1,12 +1,11 @@
 import { type LicenseFieldUsageResponse, LicenseUsageStatus } from "@/client";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { cn } from "@/lib/utils";
-import { DataTableFrame } from "@nanostackorg/design-system/blocks/data-table-frame";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Box } from "@nanostackorg/design-system/layout/box";
+import { Box, Card, Text } from "@nanostackorg/design-system";
 import { SlidersHorizontalIcon as SlidersHorizontal } from "@phosphor-icons/react";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
+import type { CSSProperties } from "react";
 import {
 	formatExactNumber,
 	formatUsageNumber,
@@ -25,10 +24,10 @@ export interface OrganizationLicenseLimitsProps {
 }
 
 const barToneClasses: Record<LicenseUsageStatus, string> = {
-	[LicenseUsageStatus.WITHIN_LIMIT]: "bg-success",
-	[LicenseUsageStatus.AT_LIMIT]: "bg-warning",
-	[LicenseUsageStatus.EXCEEDED]: "bg-destructive",
-	[LicenseUsageStatus.STALE]: "bg-muted-foreground/30",
+	[LicenseUsageStatus.WITHIN_LIMIT]: "bg-success-solid",
+	[LicenseUsageStatus.AT_LIMIT]: "bg-warning-solid",
+	[LicenseUsageStatus.EXCEEDED]: "bg-critical-solid",
+	[LicenseUsageStatus.STALE]: "bg-fg-subtle",
 };
 
 export function OrganizationLicenseLimits({
@@ -49,8 +48,11 @@ export function OrganizationLicenseLimits({
 	}
 
 	return (
-		<DataTableFrame aria-label="License limits">
-			<Box as="ul" className="divide-y divide-border">
+		<Card padding="none" aria-label="License limits">
+			<Box
+				as="ul"
+				className="divide-y divide-border overflow-hidden rounded-lg"
+			>
 				{limits.map(([field, fieldUsage]) => {
 					const isSelected = field === selectedField;
 					const isCustomized = adjustedFields.includes(field);
@@ -63,12 +65,12 @@ export function OrganizationLicenseLimits({
 						<li key={field}>
 							<button
 								className={cn(
-									"flex w-full flex-col gap-2 px-5 py-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:ring-inset",
+									"flex w-full flex-col gap-2 px-5 py-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus focus-visible:ring-inset",
 									isSelected
-										? "bg-accent"
+										? "bg-selected"
 										: isCustomized
-											? "bg-accent/50 hover:bg-accent"
-											: "hover:bg-accent/50",
+											? "bg-subtle hover:bg-hover"
+											: "hover:bg-hover",
 								)}
 								type="button"
 								onClick={() => onSelectField(field)}
@@ -100,9 +102,12 @@ export function OrganizationLicenseLimits({
 										</>
 									) : (
 										<>
-											<Text as="span" size="lg" tone="muted" weight="semibold">
-												—
+											<Text as="span" weight="medium">
+												No usage reported
 											</Text>
+											<span aria-hidden className="text-fg-muted">
+												·
+											</span>
 											<Text as="span" tone="muted">
 												limit {formatUsageNumber(fieldUsage.limit)}
 											</Text>
@@ -111,7 +116,7 @@ export function OrganizationLicenseLimits({
 									{isCustomized && (
 										<Box
 											as="span"
-											className="ml-auto inline-flex items-center gap-1.5 text-xs font-medium text-accent-foreground"
+											className="ml-auto inline-flex items-center gap-1.5 text-xs font-medium text-fg"
 										>
 											<SlidersHorizontal
 												aria-hidden
@@ -122,23 +127,23 @@ export function OrganizationLicenseLimits({
 									)}
 								</Box>
 
-								<Box
-									className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
-									role="img"
-									aria-label={
-										hasUsage
-											? `${formatExactNumber(fieldUsage.usage as number)} of ${formatExactNumber(fieldUsage.limit)} used`
-											: `Nothing reported against a limit of ${formatExactNumber(fieldUsage.limit)}`
-									}
-								>
+								{hasUsage && (
 									<Box
-										className={cn(
-											"h-full rounded-full transition-[width] duration-200",
-											barToneClasses[fieldUsage.status],
-										)}
-										style={{ width: `${barPercent}%` }}
-									/>
-								</Box>
+										className="h-1.5 w-full overflow-hidden rounded-full bg-border-strong"
+										role="img"
+										aria-label={`${formatExactNumber(fieldUsage.usage as number)} of ${formatExactNumber(fieldUsage.limit)} used`}
+									>
+										<Box
+											className={cn(
+												"h-full w-[var(--bar-width)] rounded-full transition-[width] duration-200",
+												barToneClasses[fieldUsage.status],
+											)}
+											style={
+												{ "--bar-width": `${barPercent}%` } as CSSProperties
+											}
+										/>
+									</Box>
+								)}
 
 								{fieldUsage.last_reported_at && (
 									<Text
@@ -157,6 +162,6 @@ export function OrganizationLicenseLimits({
 					);
 				})}
 			</Box>
-		</DataTableFrame>
+		</Card>
 	);
 }

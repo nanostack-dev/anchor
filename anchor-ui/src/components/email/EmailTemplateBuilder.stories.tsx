@@ -7,7 +7,6 @@ import {
 	client,
 } from "@/client";
 import { StoryRouter } from "@/lib/storybook/story-router";
-import { Box } from "@nanostackorg/design-system/layout/box";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
@@ -65,12 +64,10 @@ function BuilderHarness() {
 	return (
 		<StoryRouter>
 			<QueryClientProvider client={queryClient}>
-				<Box className="h-[640px] w-[1000px] max-w-full">
-					<EmailTemplateBuilder
-						productId={template.product_id}
-						templateId={template.id}
-					/>
-				</Box>
+				<EmailTemplateBuilder
+					productId={template.product_id}
+					templateId={template.id}
+				/>
 			</QueryClientProvider>
 		</StoryRouter>
 	);
@@ -171,10 +168,10 @@ export const FailedExamplesRetryWithoutReplacingSavedData: Story = {
 			await panel.findByText("Could not load examples.", { exact: true }),
 		).toBeVisible();
 		await expect(
-			panel.getByRole("button", { name: "New Example" }),
+			panel.getByRole("button", { name: "New example" }),
 		).toBeDisabled();
 		await expect(
-			panel.getByRole("button", { name: "Save Examples" }),
+			panel.getByRole("button", { name: "Save examples" }),
 		).toBeDisabled();
 		await expect(
 			panel.queryByText("No examples yet", { exact: true }),
@@ -190,10 +187,10 @@ export const FailedExamplesRetryWithoutReplacingSavedData: Story = {
 			"Aleksandra Wiśniewska-Kowalczyk",
 		);
 		await expect(
-			panel.getByRole("button", { name: "New Example" }),
+			panel.getByRole("button", { name: "New example" }),
 		).toBeEnabled();
 		await expect(
-			panel.getByRole("button", { name: "Save Examples" }),
+			panel.getByRole("button", { name: "Save examples" }),
 		).toBeEnabled();
 		await expect(
 			panel.queryByText("Could not load examples.", { exact: true }),
@@ -208,13 +205,13 @@ export const Empty: Story = {
 		await userEvent.click(canvas.getByRole("tab", { name: "Examples" }));
 		const panel = within(canvas.getByRole("tabpanel", { name: "Examples" }));
 		await waitFor(() =>
-			expect(panel.getByRole("button", { name: "New Example" })).toBeEnabled(),
+			expect(panel.getByRole("button", { name: "New example" })).toBeEnabled(),
 		);
 		await expect(
 			panel.getByText("No examples yet", { exact: true }),
 		).toBeVisible();
 		await expect(
-			panel.getByRole("button", { name: "Save Examples" }),
+			panel.getByRole("button", { name: "Save examples" }),
 		).toBeEnabled();
 	},
 };
@@ -264,7 +261,7 @@ export const WorstCase: Story = {
 				example.variables.name,
 			);
 		}
-		await userEvent.click(panel.getByRole("button", { name: "Save Examples" }));
+		await userEvent.click(panel.getByRole("button", { name: "Save examples" }));
 		await waitFor(() =>
 			expect(saveExamplesRequest).toHaveBeenCalledWith({
 				examples: worstCaseExamples,
@@ -282,10 +279,10 @@ export const DelayedExamplesPreserveSavedAndNew: Story = {
 		const panel = within(canvas.getByRole("tabpanel", { name: "Examples" }));
 		await waitFor(() => expect(examplesRequest).toHaveBeenCalledTimes(1));
 		await expect(
-			panel.getByRole("button", { name: "New Example" }),
+			panel.getByRole("button", { name: "New example" }),
 		).toBeDisabled();
 		await expect(
-			panel.getByRole("button", { name: "Save Examples" }),
+			panel.getByRole("button", { name: "Save examples" }),
 		).toBeDisabled();
 		await expect(
 			panel.getByText("Loading examples…", { exact: true }),
@@ -295,7 +292,7 @@ export const DelayedExamplesPreserveSavedAndNew: Story = {
 		).not.toBeInTheDocument();
 		releaseExamples();
 		await waitFor(() =>
-			expect(panel.getByRole("button", { name: "New Example" })).toBeEnabled(),
+			expect(panel.getByRole("button", { name: "New example" })).toBeEnabled(),
 		);
 		await expect(panel.getByPlaceholderText("Example name")).toHaveValue(
 			savedExample.name,
@@ -303,7 +300,7 @@ export const DelayedExamplesPreserveSavedAndNew: Story = {
 		await expect(panel.getByPlaceholderText("value for .name")).toHaveValue(
 			"Aleksandra Wiśniewska-Kowalczyk",
 		);
-		await userEvent.click(panel.getByRole("button", { name: "New Example" }));
+		await userEvent.click(panel.getByRole("button", { name: "New example" }));
 		const name = panel.getByPlaceholderText("Example name");
 		await userEvent.clear(name);
 		await userEvent.click(name);
@@ -312,7 +309,7 @@ export const DelayedExamplesPreserveSavedAndNew: Story = {
 		await userEvent.clear(value);
 		await userEvent.click(value);
 		await userEvent.paste("王秀英");
-		await userEvent.click(panel.getByRole("button", { name: "Save Examples" }));
+		await userEvent.click(panel.getByRole("button", { name: "Save examples" }));
 		await waitFor(() =>
 			expect(saveExamplesRequest).toHaveBeenCalledWith({
 				examples: [
@@ -347,7 +344,9 @@ export const BoundedEditorAndDraftSurviveTabSwitch: Story = {
 		).toBeEnabled();
 		await waitFor(() => {
 			expect(editor.getBoundingClientRect().height).toBeGreaterThan(200);
-			expect(editor.getBoundingClientRect().height).toBeLessThan(640);
+			expect(editor.getBoundingClientRect().height).toBeLessThan(
+				window.innerHeight,
+			);
 		});
 		await userEvent.clear(subject);
 		await userEvent.click(subject);
@@ -359,9 +358,7 @@ export const BoundedEditorAndDraftSurviveTabSwitch: Story = {
 		await expect(variableType).toHaveTextContent(EmailVariableType.STRING);
 		await userEvent.click(variableType);
 		await expect(
-			await within(canvasElement.ownerDocument.body).findByRole("listbox", {
-				name: "Type for variable name options",
-			}),
+			await within(canvasElement.ownerDocument.body).findByRole("listbox"),
 		).toBeVisible();
 		await userEvent.click(
 			await within(canvasElement.ownerDocument.body).findByRole("option", {

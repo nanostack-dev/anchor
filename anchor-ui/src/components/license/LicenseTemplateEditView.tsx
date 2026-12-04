@@ -7,21 +7,19 @@ import { Page } from "@/components/common/Page";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
+	Alert,
 	Button,
 	ButtonLink,
-} from "@nanostackorg/design-system/components/button";
-import { Card, CardContent } from "@nanostackorg/design-system/components/card";
-import { Heading } from "@nanostackorg/design-system/components/heading";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Inline } from "@nanostackorg/design-system/layout/inline";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+	Inline,
+	Stack,
+	Text,
+} from "@nanostackorg/design-system";
 import {
 	ArrowLeftIcon as ArrowLeft,
-	PencilLineIcon as PenLine,
+	PencilSimpleIcon as PenLine,
 } from "@phosphor-icons/react";
+import { DateTime } from "../common/DateTime";
 
-import dayjs from "dayjs";
 import { LicenseTemplateForm } from "./LicenseTemplateForm";
 import { LicenseValueFields } from "./LicenseValueFields";
 
@@ -39,8 +37,8 @@ export function LicenseTemplateBackLink() {
 	return (
 		<ButtonLink
 			href={ROUTE_PATHS.PRODUCT_LICENSE_TEMPLATES}
-			variant="outline"
-			icon={ArrowLeft}
+			variant="ghost"
+			leading={<ArrowLeft />}
 		>
 			All templates
 		</ButtonLink>
@@ -58,59 +56,58 @@ export function LicenseTemplateEditView({
 }: LicenseTemplateEditViewProps) {
 	const archived = template?.status === LicenseTemplateStatus.ARCHIVED;
 	const showForm = !template || (editing && !archived);
+	const title = template
+		? showForm
+			? `Edit ${template.name}`
+			: template.name
+		: "Create template";
 	return (
 		<Page
-			breadCrumbs={false}
-			title={
-				template
-					? showForm
-						? `Edit ${template.name}`
-						: template.name
-					: "Create License Template"
-			}
+			breadcrumb={[
+				{ label: "Templates", href: ROUTE_PATHS.PRODUCT_LICENSE_TEMPLATES },
+				{ label: title },
+			]}
+			title={title}
 			description={
 				showForm
 					? "A named set of values for this product’s organization licenses."
 					: template?.description || "No description."
 			}
+			variant={showForm ? "narrow" : "default"}
+			meta={
+				template && !showForm ? (
+					<Inline gap={3}>
+						<StatusBadge tone={archived ? "neutral" : "success"}>
+							{template.status}
+						</StatusBadge>
+						<Text as="span" size="sm" tone="muted">
+							Created <DateTime value={template.created_at} /> · Updated{" "}
+							<DateTime value={template.updated_at} />
+						</Text>
+					</Inline>
+				) : undefined
+			}
+			actions={
+				!showForm && !archived ? (
+					<Button
+						variant="solid"
+						tone="accent"
+						leading={<PenLine />}
+						onClick={onEdit}
+					>
+						Edit template
+					</Button>
+				) : undefined
+			}
 		>
-			<Box className="flex max-w-3xl flex-col gap-6">
-				<Inline space="md">
-					<LicenseTemplateBackLink />
-					{!showForm && !archived && (
-						<Button
-							variant="solid"
-							tone="brand"
-							icon={PenLine}
-							onClick={onEdit}
-						>
-							Edit template
-						</Button>
-					)}
-				</Inline>
-				{template && (
-					<Card>
-						<CardContent>
-							<Inline space="md">
-								<StatusBadge tone={archived ? "neutral" : "success"}>
-									{template.status}
-								</StatusBadge>
-								<Text size="xs" tone="muted">
-									Created{" "}
-									{dayjs(template.created_at).format("D MMMM YYYY H:mm")} ·
-									Updated{" "}
-									{dayjs(template.updated_at).format("D MMMM YYYY H:mm")}
-								</Text>
-							</Inline>
-						</CardContent>
-					</Card>
-				)}
+			<Stack gap={6}>
 				{archived && (
-					<Text tone="muted">
-						This template is archived and can no longer be edited.
-					</Text>
+					<Alert
+						tone="neutral"
+						title="This template is archived and can no longer be edited."
+					/>
 				)}
-				<Stack as="section" space="lg" aria-label="Template details">
+				<Stack as="section" gap={6} aria-label="Template details">
 					{showForm ? (
 						<LicenseTemplateForm
 							productId={productId}
@@ -120,18 +117,15 @@ export function LicenseTemplateEditView({
 							onSaved={onSaved}
 						/>
 					) : (
-						<Stack aria-labelledby="template-values-heading" space="md">
-							<Heading id="template-values-heading" level={2}>
-								License values
-							</Heading>
+						template && (
 							<LicenseValueFields
 								fields={schema.fields}
 								values={template.values}
 							/>
-						</Stack>
+						)
 					)}
 				</Stack>
-			</Box>
+			</Stack>
 		</Page>
 	);
 }

@@ -1,10 +1,13 @@
-import { Button } from "@nanostackorg/design-system/components/button";
-import { Label } from "@nanostackorg/design-system/components/label";
-import { Textarea } from "@nanostackorg/design-system/components/textarea";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+import {
+	Field,
+	Inline,
+	SegmentedControl,
+	Stack,
+	Text,
+	Textarea,
+} from "@nanostackorg/design-system";
 import { CodeIcon as Code2, RowsIcon as Rows3 } from "@phosphor-icons/react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { LicenseSchemaFieldsEditor } from "./LicenseSchemaFieldsEditor";
 import { LicenseSchemaTextEditor } from "./LicenseSchemaTextEditor";
@@ -12,11 +15,6 @@ import type { FieldRow } from "./license-schema-draft";
 import { serializeSchemaDsl } from "./license-schema-dsl";
 
 export type SchemaEditorMode = "visual" | "text";
-
-const MODES: { id: SchemaEditorMode; label: string; icon: typeof Rows3 }[] = [
-	{ id: "visual", label: "Visual", icon: Rows3 },
-	{ id: "text", label: "Text", icon: Code2 },
-];
 
 interface LicenseSchemaEditorProps {
 	description: string;
@@ -51,17 +49,6 @@ export function LicenseSchemaEditor({
 }: LicenseSchemaEditorProps) {
 	const [mode, setMode] = useState<SchemaEditorMode>(defaultMode);
 	const [source, setSource] = useState(() => serializeSchemaDsl(fields));
-	const activeModeButtonRef = useRef<HTMLButtonElement>(null);
-	const renderedMode = useRef(mode);
-
-	// Each mode renders its own copy of the switch, so the button that was
-	// pressed unmounts. Handing focus to its replacement keeps a keyboard
-	// operator on the switch instead of dropping them onto the dialog.
-	useLayoutEffect(() => {
-		if (renderedMode.current === mode) return;
-		renderedMode.current = mode;
-		activeModeButtonRef.current?.focus();
-	}, [mode]);
 
 	// The draft is the source of truth. Entering text mode renders it; leaving
 	// keeps whatever the last successful parse produced, which the text editor
@@ -72,63 +59,54 @@ export function LicenseSchemaEditor({
 		setMode(next);
 	};
 
-	const modeSwitch = (
-		<Box
-			as="fieldset"
-			aria-label="Editor mode"
-			className="flex items-center gap-0.5 rounded-lg bg-muted p-0.5"
-		>
-			{MODES.map(({ id, label, icon: Icon }) => (
-				<Button
-					icon={Icon}
-					key={id}
-					ref={mode === id ? activeModeButtonRef : undefined}
-					type="button"
-					variant={mode === id ? "soft" : "ghost"}
-					size="xs"
-					aria-pressed={mode === id}
-					onClick={() => switchMode(id)}
-				>
-					{label}
-				</Button>
-			))}
-		</Box>
-	);
-
 	return (
-		<Stack space="lg">
-			<Stack space="xs">
-				<Label htmlFor="schema-description">Schema description</Label>
+		<Stack gap={4}>
+			<Field label="Schema description" optional>
 				<Textarea
-					id="schema-description"
 					value={description}
-					onChange={(e) => onDescriptionChange(e.target.value)}
-					placeholder="What this product's license schema is for (optional)"
+					onValueChange={onDescriptionChange}
+					placeholder="What this product's license schema is for"
 					rows={2}
 					disabled={disabled}
 				/>
-			</Stack>
+			</Field>
 
-			{mode === "visual" ? (
-				<LicenseSchemaFieldsEditor
-					fields={fields}
-					onChange={onFieldsChange}
-					errors={errors}
-					disabled={disabled}
-					headerAction={modeSwitch}
-				/>
-			) : (
-				<LicenseSchemaTextEditor
-					value={source}
-					onValueChange={setSource}
-					headerAction={modeSwitch}
-					onParsed={(rows, hasErrors) => {
-						onFieldsChange(rows);
-						onSourceInvalidChange?.(hasErrors);
-					}}
-					disabled={disabled}
-				/>
-			)}
+			<Stack gap={2}>
+				<Inline gap={3} justify="between">
+					<Text as="span" weight="medium">
+						Fields
+					</Text>
+					<SegmentedControl
+						size="sm"
+						label="Editor mode"
+						value={mode}
+						onValueChange={(next) => switchMode(next as SchemaEditorMode)}
+						items={[
+							{ value: "visual", label: "Visual", icon: <Rows3 /> },
+							{ value: "text", label: "Text", icon: <Code2 /> },
+						]}
+					/>
+				</Inline>
+
+				{mode === "visual" ? (
+					<LicenseSchemaFieldsEditor
+						fields={fields}
+						onChange={onFieldsChange}
+						errors={errors}
+						disabled={disabled}
+					/>
+				) : (
+					<LicenseSchemaTextEditor
+						value={source}
+						onValueChange={setSource}
+						onParsed={(rows, hasErrors) => {
+							onFieldsChange(rows);
+							onSourceInvalidChange?.(hasErrors);
+						}}
+						disabled={disabled}
+					/>
+				)}
+			</Stack>
 		</Stack>
 	);
 }

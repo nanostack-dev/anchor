@@ -45,6 +45,6 @@ export const Unprotected: Story = {
 		await userEvent.click(
 			within(canvasElement).getByRole("button", { name: "Delete product" }),
 		);
-		await expect(within(document.body).getByRole("dialog")).toBeVisible();
+		await expect(within(document.body).getByRole("alertdialog")).toBeVisible();
 	},
 };

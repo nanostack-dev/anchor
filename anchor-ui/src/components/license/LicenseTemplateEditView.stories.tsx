@@ -149,8 +149,14 @@ export const View: Story = {
 		).toBeVisible();
 		await expect(canvas.getByText("21600")).toBeVisible();
 		await expect(
-			canvas.getByRole("link", { name: "All templates" }),
+			within(canvas.getByRole("navigation", { name: "Breadcrumb" })).getByRole(
+				"link",
+				{ name: "Templates" },
+			),
 		).toHaveAttribute("href", "/products/licensing/templates");
+		await expect(
+			canvas.queryByRole("link", { name: "All templates" }),
+		).not.toBeInTheDocument();
 	},
 };
 export const Edit: Story = { args: { initialEditing: true } };
@@ -204,7 +210,7 @@ export const SaveReturnsToUpdatedView: Story = {
 			await userEvent.clear(flows);
 			await userEvent.type(flows, "25000");
 			await userEvent.click(
-				canvas.getByRole("button", { name: "Save Template" }),
+				canvas.getByRole("button", { name: "Save template" }),
 			);
 			await waitFor(() =>
 				expect(requestBody).toHaveBeenCalledWith({
@@ -251,7 +257,7 @@ export const FailedSaveKeepsDraft: Story = {
 			await userEvent.clear(flows);
 			await userEvent.type(flows, "25000");
 			await userEvent.click(
-				canvas.getByRole("button", { name: "Save Template" }),
+				canvas.getByRole("button", { name: "Save template" }),
 			);
 			await waitFor(() =>
 				expect(flows).toHaveAttribute("aria-invalid", "true"),
@@ -281,7 +287,7 @@ export const ArchivedCannotEdit: Story = {
 			canvas.queryByRole("button", { name: "Edit template" }),
 		).not.toBeInTheDocument();
 		await expect(
-			canvas.queryByRole("button", { name: "Save Template" }),
+			canvas.queryByRole("button", { name: "Save template" }),
 		).not.toBeInTheDocument();
 		await expect(canvas.queryByRole("textbox")).not.toBeInTheDocument();
 	},
@@ -291,7 +297,7 @@ export const IncompleteCreateIsRejected: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await userEvent.click(
-			await canvas.findByRole("button", { name: "Create Template" }),
+			await canvas.findByRole("button", { name: "Create template" }),
 		);
 		await expect(canvas.getByText("Name is required.")).toBeVisible();
 		await expect(
@@ -352,7 +358,7 @@ export const CreateSendsAllValues: Story = {
 				}),
 			);
 			await userEvent.click(
-				canvas.getByRole("button", { name: "Create Template" }),
+				canvas.getByRole("button", { name: "Create template" }),
 			);
 			await waitFor(() =>
 				expect(requestBody).toHaveBeenCalledWith({

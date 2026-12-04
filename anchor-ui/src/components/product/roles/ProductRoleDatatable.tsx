@@ -10,19 +10,27 @@ import { typeName } from "@/components/product/resource-types/resource-type-scop
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
 import {
-	ButtonLink,
 	IconButton,
-} from "@nanostackorg/design-system/components/button";
-import { toast } from "@nanostackorg/design-system/components/toast";
-import { Box } from "@nanostackorg/design-system/layout/box";
+	Menu,
+	MenuItem,
+	MenuLinkItem,
+	MenuSeparator,
+	useToast,
+} from "@nanostackorg/design-system";
+import {
+	CopyIcon,
+	DotsThreeIcon,
+	EyeIcon,
+	PencilSimpleIcon,
+	TrashIcon,
+} from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
-import dayjs from "dayjs";
-import { Copy, Eye, PenLine, Plus, Trash2 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
+import { DateTime } from "../../common/DateTime";
 import { AnchorDataTable } from "../../common/datatable/AnchorDataTable";
 import { DeleteProductRoleDialog } from "./DeleteProductRoleDialog";
 
@@ -40,6 +48,7 @@ export function ProductRoleDatatable({
 	onResourceTypesChange,
 }: ProductRoleDatatableProps) {
 	const navigate = useNavigate();
+	const toast = useToast();
 	const [pagination, setPagination] = useState<PaginationState>({
 		pageIndex: 0,
 		pageSize: 10,
@@ -57,6 +66,9 @@ export function ProductRoleDatatable({
 	const types = scopeTypes.data ?? [];
 	const typesRef = useRef(types);
 	typesRef.current = types;
+	const [pendingDelete, setPendingDelete] =
+		useState<ProductRoleResponse | null>(null);
+	const [deleteOpen, setDeleteOpen] = useState(false);
 
 	const searchOptions = useMemo(
 		() => ({
@@ -106,24 +118,18 @@ export function ProductRoleDatatable({
 			columnHelper.accessor("name", {
 				header: () => <span>Name</span>,
 				cell: (info) => (
-					<Box
-						as="span"
-						className="block min-w-0 max-w-[16rem] whitespace-normal font-medium break-words"
-					>
+					<span className="block min-w-0 max-w-[16rem] whitespace-normal font-medium break-words">
 						{info.getValue()}
-					</Box>
+					</span>
 				),
 				enableSorting: true,
 			}),
 			columnHelper.accessor("resource_type", {
 				header: () => <span>Resource type</span>,
 				cell: (info) => (
-					<Box
-						as="span"
-						className="block max-w-[12rem] whitespace-normal break-words"
-					>
+					<span className="block max-w-[12rem] whitespace-normal break-words">
 						{typeName(typesRef.current, info.getValue())}
-					</Box>
+					</span>
 				),
 				enableSorting: false,
 			}),
@@ -131,84 +137,80 @@ export function ProductRoleDatatable({
 				id: "permissions",
 				header: () => <span>Permissions</span>,
 				cell: (info) => (
-					<Box as="span" className="whitespace-nowrap tabular-nums">
+					<span className="whitespace-nowrap tabular-nums">
 						{info.getValue()}
-					</Box>
+					</span>
 				),
 				enableSorting: false,
 			}),
 			columnHelper.accessor("description", {
 				header: () => <span>Description</span>,
 				cell: (info) => (
-					<Box
-						as="span"
-						className="block max-w-[200px] truncate text-muted-foreground text-sm"
-					>
+					<span className="block max-w-[200px] truncate text-fg-muted text-sm">
 						{info.getValue() || "No description"}
-					</Box>
+					</span>
 				),
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created At</span>,
-				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
+				header: () => <span>Created at</span>,
+				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.display({
 				id: "actions",
 				header: () => <span>Actions</span>,
-				cell: ({ row }) => (
-					<Box className="flex gap-2">
-						<IconButton
-							variant="outline"
-							size="md"
-							onClick={() => {
-								navigator.clipboard.writeText(row.original.id);
-								toast.add({ type: "success", title: "ID copied to clipboard" });
-							}}
-							icon={Copy}
-							label="Copy ID"
-						/>
-						<ButtonLink
-							aria-label={`View ${row.original.name}`}
-							href={ROUTE_PATHS.PRODUCT_ROLE_DETAIL.replace(
-								"$roleId",
-								encodeURIComponent(row.original.id),
-							)}
-							variant="outline"
-							tone="neutral"
-						>
-							<Eye />
-						</ButtonLink>
-						<ButtonLink
-							aria-label={`Edit ${row.original.name}`}
-							href={`${ROUTE_PATHS.PRODUCT_ROLE_DETAIL.replace(
-								"$roleId",
-								encodeURIComponent(row.original.id),
-							)}?${new URLSearchParams({ edit: "true" }).toString()}`}
-							variant="outline"
-							tone="neutral"
-						>
-							<PenLine />
-						</ButtonLink>
-						<DeleteProductRoleDialog
-							productId={productId}
-							role={row.original}
+				cell: ({ row }) => {
+					const detail = ROUTE_PATHS.PRODUCT_ROLE_DETAIL.replace(
+						"$roleId",
+						encodeURIComponent(row.original.id),
+					);
+					return (
+						<Menu
+							align="end"
 							trigger={
 								<IconButton
-									tone="critical"
 									variant="outline"
-									size="sm"
-									icon={Trash2}
-									label="Delete role"
+									icon={<DotsThreeIcon />}
+									label={`Actions for ${row.original.name}`}
 								/>
 							}
-						/>
-					</Box>
-				),
+						>
+							<MenuLinkItem href={detail} icon={<EyeIcon />}>
+								View role
+							</MenuLinkItem>
+							<MenuLinkItem
+								href={`${detail}?${new URLSearchParams({ edit: "true" }).toString()}`}
+								icon={<PencilSimpleIcon />}
+							>
+								Edit role
+							</MenuLinkItem>
+							<MenuItem
+								icon={<CopyIcon />}
+								onClick={() => {
+									void navigator.clipboard.writeText(row.original.id);
+									toast.show({ tone: "success", title: "ID copied" });
+								}}
+							>
+								Copy ID
+							</MenuItem>
+							<MenuSeparator />
+							<MenuItem
+								tone="critical"
+								icon={<TrashIcon />}
+								onClick={() => {
+									setPendingDelete(row.original);
+									setDeleteOpen(true);
+								}}
+							>
+								Delete role
+							</MenuItem>
+						</Menu>
+					);
+				},
 			}),
 		],
-		[productId],
+		[toast],
 	);
 
 	const nameOptions = useMemo(
@@ -226,16 +228,6 @@ export function ProductRoleDatatable({
 
 	return (
 		<>
-			<Box className="mb-4 flex items-center justify-between">
-				<ButtonLink
-					href={ROUTE_PATHS.PRODUCT_ROLE_NEW}
-					variant="solid"
-					tone="brand"
-				>
-					<Plus />
-					Create Role
-				</ButtonLink>
-			</Box>
 			<AnchorDataTable
 				columns={columns}
 				data={items}
@@ -248,6 +240,10 @@ export function ProductRoleDatatable({
 				}}
 				loading={isLoading || isFetching}
 				resourceName="roles"
+				empty={{
+					description:
+						"Roles bundle permissions that organization members hold. Use Create role to add the first one.",
+				}}
 				error={error}
 				onRetry={() => {
 					void refetch();
@@ -311,6 +307,14 @@ export function ProductRoleDatatable({
 					await refetch({ throwOnError: true });
 				}}
 			/>
+			{pendingDelete && (
+				<DeleteProductRoleDialog
+					productId={productId}
+					role={pendingDelete}
+					open={deleteOpen}
+					onOpenChange={setDeleteOpen}
+				/>
+			)}
 		</>
 	);
 }

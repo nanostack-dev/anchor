@@ -1,10 +1,7 @@
 import { type ProductResourcePermissionResponse, client } from "@/client";
-import { RouterLink } from "@/components/layout/router-link";
-import { ProductResourcePermissionDatatable } from "@/components/product/permissions/ProductResourcePermissionDatatable";
 import { ProductProvider } from "@/context/product/ProductContext";
 import { storyType } from "@/lib/storybook/access-backend";
 import { ROUTE_PATHS } from "@/routes/routePaths";
-import { DesignSystemProvider } from "@nanostackorg/design-system/provider";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -16,8 +13,9 @@ import {
 	createRouter,
 } from "@tanstack/react-router";
 import { useState } from "react";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import ProductResourcePermissionDetailPage from "./product-resource-permission-detail";
+import ProductResourcePermissionsPage from "./resource-permissions";
 
 const PERMISSION: ProductResourcePermissionResponse = {
 	product_id: "prd_test",
@@ -30,25 +28,29 @@ const PERMISSION: ProductResourcePermissionResponse = {
 const LIST_PATH = ROUTE_PATHS.PRODUCT_RESOURCES_PERMISSIONS;
 const DETAIL_PATH = "/products/resources/permissions/invoices%3Aread";
 
-function PermissionRouteHarness({ initialPath }: { initialPath: string }) {
+function PermissionRouteHarness({
+	initialPath,
+	listTypes,
+}: {
+	initialPath: string;
+	listTypes?: string[];
+}) {
 	const [queryClient] = useState(
 		() => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
 	);
 	const [router] = useState(() => {
 		const root = createRootRoute({
 			component: () => (
-				<DesignSystemProvider linkComponent={RouterLink}>
-					<ProductProvider>
-						<Outlet />
-					</ProductProvider>
-				</DesignSystemProvider>
+				<ProductProvider>
+					<Outlet />
+				</ProductProvider>
 			),
 		});
 		const list = createRoute({
 			getParentRoute: () => root,
 			path: LIST_PATH,
 			component: () => (
-				<ProductResourcePermissionDatatable productId="prd_test" />
+				<ProductResourcePermissionsPage resourceTypes={listTypes} />
 			),
 		});
 		const detail = createRoute({
@@ -147,10 +149,19 @@ export const RowAndActionsNavigate: Story = {
 			await canvas.findByRole("heading", { name: "invoices:read", level: 1 }),
 		).toBeVisible();
 		await userEvent.click(
-			canvas.getByRole("link", { name: "All resource permissions" }),
+			within(canvas.getByRole("navigation", { name: "Breadcrumb" })).getByRole(
+				"link",
+				{ name: "Resource permissions" },
+			),
+		);
+		await expect(
+			await canvas.findByRole("link", { name: "Create permission" }),
+		).toHaveAttribute("href", "/products/resources/new-permission");
+		await userEvent.click(
+			await canvas.findByRole("button", { name: "Actions for invoices:read" }),
 		);
 		await userEvent.click(
-			await canvas.findByRole("link", { name: "View invoices:read" }),
+			await screen.findByRole("menuitem", { name: "View permission" }),
 		);
 		await expect(
 			await canvas.findByRole("heading", { name: "invoices:read", level: 1 }),
@@ -164,6 +175,21 @@ export const RowAndActionsNavigate: Story = {
 	},
 };
 
+/** Filtered to one type from the canvas, Create permission keeps that type. */
+export const CreateKeepsFilteredType: Story = {
+	args: { listTypes: ["folder"] },
+	play: async ({ canvasElement }) => {
+		await expect(
+			await within(canvasElement).findByRole("link", {
+				name: "Create permission",
+			}),
+		).toHaveAttribute(
+			"href",
+			"/products/resources/new-permission?resource_type=folder",
+		);
+	},
+};
+
 export const Edit: Story = {
 	args: { initialPath: `${DETAIL_PATH}?edit=true` },
 };
@@ -173,14 +199,17 @@ export const SaveReturnsToView: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const description = await canvas.findByRole("textbox", {
-			name: "Description",
+			name: /^Description\s*\(optional\)$/,
 		});
 		await userEvent.clear(description);
 		await userEvent.type(description, "Read customer invoices");
 		await userEvent.click(canvas.getByRole("button", { name: "Save changes" }));
 		await waitFor(() =>
-			expect(canvas.getAllByText("Read customer invoices")).toHaveLength(2),
+			expect(canvas.getByText("Read customer invoices")).toBeVisible(),
 		);
+		await expect(
+			canvas.getByRole("region", { name: "Resource permission details" }),
+		).toBeVisible();
 		await expect(
 			canvas.getByRole("heading", { name: "invoices:read", level: 1 }),
 		).toBeVisible();
@@ -193,7 +222,7 @@ export const FailedSaveKeepsDraft: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const description = await canvas.findByRole("textbox", {
-			name: "Description",
+			name: /^Description\s*\(optional\)$/,
 		});
 		await userEvent.clear(description);
 		await userEvent.type(description, "Unsent draft");

@@ -67,23 +67,81 @@ async function chooseScope(canvasElement: HTMLElement, name: string) {
 	await userEvent.click(await screen.findByRole("option", { name }));
 }
 
-/** The wizard starts with no scope, and can't continue until the user names one. */
+const submit = (canvasElement: HTMLElement, name: string) =>
+	within(canvasElement).getByRole("button", { name });
+
+/** The form starts with no scope, and can't create the role until the user names one. */
 export const ScopeRequired: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const select = canvas.getByRole("combobox", { name: "Resource type" });
 		await waitFor(() => expect(select).toBeEnabled());
-		await expect(select).toHaveTextContent("Choose a resource type");
-		await expect(
-			canvas.getByRole("button", { name: "Continue" }),
-		).toBeDisabled();
+		await expect(select).toHaveValue("");
+		await expect(select).toHaveAttribute(
+			"placeholder",
+			"Choose a resource type",
+		);
+		await expect(submit(canvasElement, "Create role")).toBeDisabled();
 		await chooseScope(canvasElement, "Folder");
 		await expect(
 			canvas.getByText("Not offered: Organization, Project.", { exact: false }),
 		).toBeVisible();
+		await waitFor(() =>
+			expect(submit(canvasElement, "Create role")).toBeEnabled(),
+		);
+	},
+};
+
+/** A name is required: creating without one says so and sends nothing. */
+export const NameRequired: Story = {
+	play: async ({ canvasElement, args }) => {
+		const canvas = within(canvasElement);
+		await chooseScope(canvasElement, "Project");
+		await waitFor(() =>
+			expect(submit(canvasElement, "Create role")).toBeEnabled(),
+		);
+		await userEvent.click(submit(canvasElement, "Create role"));
 		await expect(
-			canvas.getByRole("button", { name: "Continue" }),
-		).toBeEnabled();
+			await canvas.findByText("Give the role a name of at least 2 characters."),
+		).toBeVisible();
+		await expect(args.onSaved).not.toHaveBeenCalled();
+		await expect(
+			calls.some(
+				(call) => call.method === "POST" && call.path.endsWith("/roles"),
+			),
+		).toBe(false);
+	},
+};
+
+/** Enter while searching or picking narrows the list; only the button creates the role. */
+export const EnterDoesNotSubmit: Story = {
+	play: async ({ canvasElement, args }) => {
+		const canvas = within(canvasElement);
+		await chooseScope(canvasElement, "Project");
+		await userEvent.type(
+			canvas.getByRole("textbox", { name: "Name" }),
+			"Release manager",
+		);
+		await waitFor(() =>
+			expect(submit(canvasElement, "Create role")).toBeEnabled(),
+		);
+		await userEvent.type(
+			canvas.getByRole("textbox", { name: "Search permissions" }),
+			"project{Enter}",
+		);
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Select all Project permissions" }),
+		);
+		await userEvent.type(
+			canvas.getByRole("combobox", { name: "Resource type" }),
+			"{Enter}",
+		);
+		await expect(args.onSaved).not.toHaveBeenCalled();
+		await expect(
+			calls.some(
+				(call) => call.method === "POST" && call.path.endsWith("/roles"),
+			),
+		).toBe(false);
 	},
 };
 
@@ -92,20 +150,17 @@ export const CreatesScopedRole: Story = {
 	play: async ({ canvasElement, args }) => {
 		const canvas = within(canvasElement);
 		await chooseScope(canvasElement, "Project");
-		await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 		await userEvent.type(
 			canvas.getByRole("textbox", { name: "Name" }),
 			"Release manager",
 		);
-		await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 		await userEvent.click(
 			await canvas.findByRole("checkbox", { name: "project:manage" }),
 		);
 		await userEvent.click(
 			canvas.getByRole("checkbox", { name: "document:view" }),
 		);
-		await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
-		await userEvent.click(canvas.getByRole("button", { name: "Create role" }));
+		await userEvent.click(submit(canvasElement, "Create role"));
 		await waitFor(() => expect(args.onSaved).toHaveBeenCalled());
 		const created = calls.find(
 			(call) => call.method === "POST" && call.path.endsWith("/roles"),
@@ -140,13 +195,36 @@ export const EditKeepsScope: Story = {
 		await expect(
 			canvas.queryByRole("combobox", { name: "Resource type" }),
 		).toBeNull();
-		await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 		await expect(
 			await canvas.findByRole("checkbox", { name: "folder:view" }),
 		).toBeChecked();
 		await expect(
 			canvas.queryByRole("checkbox", { name: "project:manage" }),
 		).toBeNull();
+	},
+};
+
+/** Saving waits for the offered permissions, so an early click can't drop the role's grants. */
+export const EditWaitsForPermissions: Story = {
+	args: {
+		mode: "edit",
+		existingRole: DOCUMENT_ROLES[3],
+	},
+	parameters: {
+		backend: {
+			types: DOCUMENT_TREE,
+			permissions: "pending",
+			roles: DOCUMENT_ROLES,
+		} satisfies AccessBackend,
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await waitFor(() =>
+			expect(
+				canvas.getByRole("textbox", { name: "Resource type" }),
+			).toHaveValue("Folder"),
+		);
+		await expect(submit(canvasElement, "Save changes")).toBeDisabled();
 	},
 };
 
@@ -163,19 +241,20 @@ export const CreateRefused: Story = {
 	play: async ({ canvasElement, args }) => {
 		const canvas = within(canvasElement);
 		await chooseScope(canvasElement, "Document");
-		await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 		await userEvent.type(
 			canvas.getByRole("textbox", { name: "Name" }),
 			"viewer",
 		);
-		await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
-		await userEvent.click(
-			await canvas.findByRole("button", { name: "Continue" }),
+		await waitFor(() =>
+			expect(submit(canvasElement, "Create role")).toBeEnabled(),
 		);
-		await userEvent.click(canvas.getByRole("button", { name: "Create role" }));
+		await userEvent.click(submit(canvasElement, "Create role"));
 		await expect(
 			await canvas.findByText("A role with this name already exists."),
 		).toBeVisible();
+		await expect(canvas.getByRole("textbox", { name: "Name" })).toHaveValue(
+			"viewer",
+		);
 		await expect(args.onSaved).not.toHaveBeenCalled();
 	},
 };
@@ -198,10 +277,16 @@ export const FiftyOneTypes: Story = {
 		const options = await screen.findAllByRole("option");
 		await expect(options).toHaveLength(51);
 		await expect(options[0]).toHaveTextContent("Organization");
+		// The open list hides the rest of the form from assistive technology;
+		// close it so the accessibility check reads the form, not the popup.
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(select).toHaveAttribute("aria-expanded", "false"),
+		);
 	},
 };
 
-/** While the types load, nothing can be chosen. */
+/** While the types load, nothing can be chosen or created. */
 export const TypesLoading: Story = {
 	parameters: { backend: { types: "pending" } satisfies AccessBackend },
 	play: async ({ canvasElement }) => {
@@ -209,13 +294,11 @@ export const TypesLoading: Story = {
 		await expect(
 			canvas.getByRole("combobox", { name: "Resource type" }),
 		).toBeDisabled();
-		await expect(
-			canvas.getByRole("button", { name: "Continue" }),
-		).toBeDisabled();
+		await expect(submit(canvasElement, "Create role")).toBeDisabled();
 	},
 };
 
-/** When the types fail to load, nothing is picked for the user and the wizard stays on the scope. */
+/** When the types fail to load, nothing is picked for the user and the role can't be created. */
 export const TypesFail: Story = {
 	parameters: { backend: { types: "fail" } satisfies AccessBackend },
 	play: async ({ canvasElement }) => {
@@ -223,9 +306,7 @@ export const TypesFail: Story = {
 		await expect(
 			await canvas.findByRole("button", { name: "Try again" }),
 		).toBeVisible();
-		await expect(
-			canvas.getByRole("button", { name: "Continue" }),
-		).toBeDisabled();
+		await expect(submit(canvasElement, "Create role")).toBeDisabled();
 	},
 };
 
@@ -237,20 +318,16 @@ export const NoPermissions: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await userEvent.click(
-			await canvas.findByRole("button", { name: "Continue" }),
-		);
 		await waitFor(() =>
-			expect(canvas.getByRole("button", { name: "Continue" })).toBeEnabled(),
+			expect(submit(canvasElement, "Save changes")).toBeEnabled(),
 		);
-		await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 		await expect(
 			canvas.getByText(/None\. Members holding this role/),
 		).toBeVisible();
 	},
 };
 
-/** Long type and permission names stay inside a phone-width review instead of widening the page. */
+/** Long type and permission names stay inside a phone-width form instead of widening the page. */
 export const LongNamesOnPhone: Story = {
 	parameters: {
 		backend: {
@@ -274,27 +351,23 @@ export const LongNamesOnPhone: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await chooseScope(canvasElement, LONG_NAME);
-		await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 		await userEvent.type(
 			canvas.getByRole("textbox", { name: "Name" }),
 			"Auditor",
 		);
-		await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 		await userEvent.click(
 			await canvas.findByRole("checkbox", {
 				name: `evidence:${LONG_NAME.toLowerCase()}`,
 			}),
 		);
-		await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
-		await expect(
-			canvas.getByRole("button", { name: "Create role" }),
-		).toBeVisible();
+		await expect(canvas.getByRole("group", { name: "Summary" })).toBeVisible();
+		await expect(submit(canvasElement, "Create role")).toBeVisible();
 		const frame = canvasElement.firstElementChild as HTMLElement;
 		await expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth + 1);
 	},
 };
 
-/** In edit mode, types that fail to load offer a retry instead of loading forever. */
+/** In edit mode, types that fail to load offer one retry instead of loading forever. */
 export const EditTypesFail: Story = {
 	args: { mode: "edit", existingRole: DOCUMENT_ROLES[3] },
 	parameters: {
@@ -309,12 +382,12 @@ export const EditTypesFail: Story = {
 		await expect(
 			await canvas.findByRole("button", { name: "Try again" }),
 		).toBeVisible();
-		await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 		await expect(
-			await canvas.findByText("Couldn't load the resource types"),
+			canvas.getByText("Couldn't load the resource types"),
 		).toBeVisible();
 		await expect(
-			canvas.getByRole("button", { name: "Continue" }),
-		).toBeDisabled();
+			canvas.getAllByRole("button", { name: "Try again" }),
+		).toHaveLength(1);
+		await expect(submit(canvasElement, "Save changes")).toBeDisabled();
 	},
 };

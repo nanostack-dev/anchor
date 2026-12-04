@@ -1,9 +1,5 @@
 import { type LicenseFieldRules, LicenseFieldType } from "@/client";
-import { Input } from "@nanostackorg/design-system/components/input";
-import { Label } from "@nanostackorg/design-system/components/label";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+import { Box, Field, Input, Text } from "@nanostackorg/design-system";
 
 interface LicenseFieldRulesEditorProps {
 	idPrefix: string;
@@ -26,7 +22,6 @@ function numberOrUndefined(raw: string): number | undefined {
  * inapplicable.
  */
 export function LicenseFieldRulesEditor({
-	idPrefix,
 	type,
 	rules,
 	onChange,
@@ -35,32 +30,28 @@ export function LicenseFieldRulesEditor({
 	if (type === LicenseFieldType.LIMIT || type === LicenseFieldType.NUMBER) {
 		return (
 			<Box className="grid grid-cols-2 gap-3">
-				<Stack space="xs">
-					<Label htmlFor={`${idPrefix}-min`}>Min</Label>
+				<Field label="Min">
 					<Input
-						id={`${idPrefix}-min`}
 						type="number"
 						value={rules.min ?? ""}
-						onChange={(e) =>
-							onChange({ ...rules, min: numberOrUndefined(e.target.value) })
+						onValueChange={(value) =>
+							onChange({ ...rules, min: numberOrUndefined(value) })
 						}
 						placeholder="No minimum"
 						disabled={disabled}
 					/>
-				</Stack>
-				<Stack space="xs">
-					<Label htmlFor={`${idPrefix}-max`}>Max</Label>
+				</Field>
+				<Field label="Max">
 					<Input
-						id={`${idPrefix}-max`}
 						type="number"
 						value={rules.max ?? ""}
-						onChange={(e) =>
-							onChange({ ...rules, max: numberOrUndefined(e.target.value) })
+						onValueChange={(value) =>
+							onChange({ ...rules, max: numberOrUndefined(value) })
 						}
 						placeholder="No maximum"
 						disabled={disabled}
 					/>
-				</Stack>
+				</Field>
 			</Box>
 		);
 	}
@@ -68,72 +59,56 @@ export function LicenseFieldRulesEditor({
 	if (type === LicenseFieldType.STRING) {
 		return (
 			<Box className="grid grid-cols-3 gap-3">
-				<Box className="col-span-3 space-y-1.5">
-					<Label htmlFor={`${idPrefix}-pattern`}>
-						Pattern (regular expression)
-					</Label>
-					<Input
-						font="mono"
-						id={`${idPrefix}-pattern`}
-						value={rules.pattern ?? ""}
-						onChange={(e) =>
-							onChange({ ...rules, pattern: e.target.value || undefined })
-						}
-						placeholder="No pattern"
-						disabled={disabled}
-					/>
+				<Box className="col-span-3">
+					<Field label="Pattern (regular expression)">
+						<Input
+							mono
+							value={rules.pattern ?? ""}
+							onValueChange={(value) =>
+								onChange({ ...rules, pattern: value || undefined })
+							}
+							placeholder="No pattern"
+							disabled={disabled}
+						/>
+					</Field>
 				</Box>
-				<Stack space="xs">
-					<Label htmlFor={`${idPrefix}-min-length`}>Min length</Label>
+				<Field label="Min length">
 					<Input
-						id={`${idPrefix}-min-length`}
 						type="number"
 						min={0}
 						value={rules.min_length ?? ""}
-						onChange={(e) =>
-							onChange({
-								...rules,
-								min_length: numberOrUndefined(e.target.value),
-							})
+						onValueChange={(value) =>
+							onChange({ ...rules, min_length: numberOrUndefined(value) })
 						}
 						placeholder="None"
 						disabled={disabled}
 					/>
-				</Stack>
-				<Stack space="xs">
-					<Label htmlFor={`${idPrefix}-max-length`}>Max length</Label>
+				</Field>
+				<Field label="Max length">
 					<Input
-						id={`${idPrefix}-max-length`}
 						type="number"
 						min={0}
 						value={rules.max_length ?? ""}
-						onChange={(e) =>
-							onChange({
-								...rules,
-								max_length: numberOrUndefined(e.target.value),
-							})
+						onValueChange={(value) =>
+							onChange({ ...rules, max_length: numberOrUndefined(value) })
 						}
 						placeholder="None"
 						disabled={disabled}
 					/>
-				</Stack>
+				</Field>
 			</Box>
 		);
 	}
 
 	if (type === LicenseFieldType.ENUM) {
 		return (
-			<Stack space="xs">
-				<Label htmlFor={`${idPrefix}-values`}>
-					Allowed values (comma-separated)
-				</Label>
+			<Field label="Allowed values (comma-separated)">
 				<Input
-					id={`${idPrefix}-values`}
 					value={rules.values?.join(", ") ?? ""}
-					onChange={(e) =>
+					onValueChange={(value) =>
 						onChange({
 							...rules,
-							values: e.target.value
+							values: value
 								.split(",")
 								.map((v) => v.trim())
 								.filter(Boolean),
@@ -142,7 +117,7 @@ export function LicenseFieldRulesEditor({
 					placeholder="free, pro, enterprise"
 					disabled={disabled}
 				/>
-			</Stack>
+			</Field>
 		);
 	}
 

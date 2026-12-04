@@ -7,49 +7,45 @@ import { bulkDelete, searchTable, selectProduct } from "../../support/ui";
 
 // Covers: PRODUCT_API_KEYS, PRODUCT_API_KEY_NEW, PRODUCT_API_KEY_EDIT
 test(
-	"API key wizard validates, reviews, reveals once, copies and edits mutable permissions",
+	"API key form validates, reveals once, copies and edits mutable permissions",
 	{ tag: "@products" },
 	async ({ page, world }) => {
 		await selectProduct(page, world.product);
 		await page.goto("/products/product-api-keys/new");
 		await expect(
-			page.getByRole("button", { name: "Next", exact: true }),
+			page.getByRole("button", { name: "Create API key", exact: true }),
 		).toBeDisabled();
 		const name = world.name("browser-key");
-		await page.getByRole("textbox", { name: "Name *", exact: true }).fill(name);
+		await page.getByLabel("Name", { exact: true }).fill(name);
 		await page
-			.getByLabel("Description", { exact: true })
+			.getByLabel("Description (optional)", { exact: true })
 			.fill("Browser-generated key");
 		await page.getByRole("switch", { name: "Mutable permissions" }).check();
-		await page.getByRole("button", { name: "Next", exact: true }).click();
 		await page
 			.getByPlaceholder("Search permissions…", { exact: true })
 			.fill("organization:read");
 		await page.getByRole("button", { name: "Select all visible" }).click();
 		await page.getByRole("button", { name: "Selected", exact: true }).click();
 		await expect(page.getByText("1 selected", { exact: true })).toBeVisible();
-		await page.getByRole("button", { name: "Next", exact: true }).click();
-		await expect(page.getByText(name, { exact: true })).toBeVisible();
-		await page.getByRole("button", { name: "Back", exact: true }).click();
-		await expect(page.getByText("1 selected", { exact: true })).toBeVisible();
-		await page.getByRole("button", { name: "Next", exact: true }).click();
 		const creation = page.waitForResponse(
 			(r) =>
 				new URL(r.url()).pathname === `${world.productPath}/api-keys` &&
 				r.request().method() === "POST",
 		);
 		await page
-			.getByRole("button", { name: "Create API Key", exact: true })
+			.getByRole("button", { name: "Create API key", exact: true })
 			.click();
 		const response = await creation;
 		expect(response.status()).toBe(201);
 		const key = (await response.json()) as CreatedProductApiKeyResponse;
 		await expect(
-			page.getByRole("heading", { name: "API Key Created", exact: true }),
+			page.getByRole("heading", { name: "API key created", exact: true }),
 		).toBeVisible();
-		await expect(page.getByText(key.value, { exact: true })).toHaveCount(0);
+		const secret = page.getByLabel("API key value", { exact: true });
+		await expect(secret).toHaveAttribute("type", "password");
 		await page.getByRole("button", { name: "Show value", exact: true }).click();
-		await expect(page.getByText(key.value, { exact: true })).toBeVisible();
+		await expect(secret).toHaveAttribute("type", "text");
+		await expect(secret).toHaveValue(key.value);
 		await page
 			.context()
 			.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -59,21 +55,18 @@ test(
 		);
 		await page.getByRole("button", { name: "Done", exact: true }).click();
 		await page
-			.getByRole("row")
-			.filter({ hasText: name })
-			.getByRole("link", { name: "Edit API key" })
+			.getByRole("button", { name: `Actions for ${name}`, exact: true })
 			.click();
 		await page
-			.getByRole("textbox", { name: "Name *", exact: true })
-			.fill(`${name}-updated`);
-		await page.getByRole("button", { name: "Next", exact: true }).click();
+			.getByRole("menuitem", { name: "Edit API key", exact: true })
+			.click();
+		await page.getByLabel("Name", { exact: true }).fill(`${name}-updated`);
 		await page
 			.getByPlaceholder("Search permissions…", { exact: true })
 			.fill("organization:create");
 		await page.getByRole("button", { name: "Select all visible" }).click();
-		await page.getByRole("button", { name: "Next", exact: true }).click();
 		await page
-			.getByRole("button", { name: "Update API Key", exact: true })
+			.getByRole("button", { name: "Update API key", exact: true })
 			.click();
 		await expect(page).toHaveURL(/\/products\/product-api-keys$/);
 		await expect(
@@ -86,7 +79,7 @@ test(
 			saved.permissions.map((permission) => permission.permission_name).sort(),
 		).toEqual(["organization:create", "organization:read"]);
 		await page.reload();
-		await expect(page.getByText(key.value, { exact: true })).toHaveCount(0);
+		await expect(page.locator(`input[value="${key.value}"]`)).toHaveCount(0);
 	},
 );
 
@@ -111,17 +104,14 @@ test(
 		await page.goto(`/products/product-api-keys/${keys[0].id}/edit`);
 		await expect(page.getByText(/created as immutable/)).toBeVisible();
 		await page
-			.getByLabel("Description", { exact: true })
+			.getByLabel("Description (optional)", { exact: true })
 			.fill("Immutable metadata edit");
-		await page.getByRole("button", { name: "Next", exact: true }).click();
 		await expect(
-			page.getByText("Permissions are immutable and cannot be changed.", {
-				exact: true,
-			}),
+			page.getByText("Permissions are locked", { exact: true }),
 		).toBeVisible();
 		await expect(page.getByPlaceholder("Search permissions…")).toHaveCount(0);
 		await page
-			.getByRole("button", { name: "Update API Key", exact: true })
+			.getByRole("button", { name: "Update API key", exact: true })
 			.click();
 		await expect(page).toHaveURL(/\/products\/product-api-keys$/);
 		await searchTable(
@@ -134,13 +124,14 @@ test(
 			3,
 		);
 		await page
-			.getByRole("row")
-			.filter({ hasText: keys[0].name })
-			.getByRole("button", { name: "Delete API Key", exact: true })
+			.getByRole("button", { name: `Actions for ${keys[0].name}`, exact: true })
 			.click();
 		await page
-			.getByRole("dialog")
-			.getByRole("button", { name: "Delete API Key", exact: true })
+			.getByRole("menuitem", { name: "Delete API key", exact: true })
+			.click();
+		await page
+			.getByRole("alertdialog")
+			.getByRole("button", { name: "Delete API key", exact: true })
 			.click();
 		await expect(
 			page.getByRole("row").filter({ hasText: keys[0].name }),
@@ -184,7 +175,7 @@ test(
 		).toBeVisible();
 		expect(missingReads).toBe(1);
 		await page
-			.getByRole("button", { name: "Back to API Keys", exact: true })
+			.getByRole("button", { name: "Back to API keys", exact: true })
 			.click();
 		await expect(page).toHaveURL(/\/products\/product-api-keys$/);
 	},
@@ -214,9 +205,11 @@ test(
 		);
 		const rows = page.getByRole("row").filter({ hasText: prefix });
 		await expect(rows).toHaveCount(10);
-		await page.getByRole("button", { name: "Next", exact: true }).click();
+		await page.getByRole("button", { name: "Next page", exact: true }).click();
 		await expect(rows).toHaveCount(2);
-		await page.getByRole("button", { name: "Previous", exact: true }).click();
+		await page
+			.getByRole("button", { name: "Previous page", exact: true })
+			.click();
 		await expect(rows).toHaveCount(10);
 		await page
 			.getByRole("columnheader", { name: "Name", exact: true })
@@ -228,7 +221,10 @@ test(
 			.filter({ hasNot: page.getByRole("columnheader") })
 			.first()
 			.click();
-		await page.getByRole("option", { name: keys[0].name, exact: true }).click();
+		await page
+			.getByRole("dialog", { name: "Filter by name", exact: true })
+			.getByRole("checkbox", { name: keys[0].name, exact: true })
+			.check();
 		await page.keyboard.press("Escape");
 		await expect(rows).toHaveCount(1);
 		await expect(page.getByText("1 total", { exact: true })).toBeVisible();
@@ -238,7 +234,10 @@ test(
 			.getByRole("button", { name: "Status", exact: true })
 			.first()
 			.click();
-		await page.getByRole("option", { name: "Inactive", exact: true }).click();
+		await page
+			.getByRole("dialog", { name: "Filter by status", exact: true })
+			.getByRole("checkbox", { name: "Inactive", exact: true })
+			.check();
 		await page.keyboard.press("Escape");
 		await expect(rows).toHaveCount(0);
 		await expect(
@@ -252,7 +251,10 @@ test(
 			.getByRole("button", { name: "Status", exact: true })
 			.first()
 			.click();
-		await page.getByRole("option", { name: "Active", exact: true }).click();
+		await page
+			.getByRole("dialog", { name: "Filter by status", exact: true })
+			.getByRole("checkbox", { name: "Active", exact: true })
+			.check();
 		await page.keyboard.press("Escape");
 		await expect(page.getByText("12 total", { exact: true })).toBeVisible();
 	},

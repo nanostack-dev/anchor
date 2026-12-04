@@ -15,46 +15,34 @@ import {
 	listIntegrationInstancesQueryKey,
 	updateIntegrationInstanceMutation,
 } from "@/client/@tanstack/react-query.gen";
+import { Page } from "@/components/common/Page";
 import { IntegrationDetailPage } from "@/components/integration/IntegrationDetailPage";
-import {
-	Alert,
-	AlertDescription,
-} from "@nanostackorg/design-system/components/alert";
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-	AlertDialogTrigger,
-} from "@nanostackorg/design-system/components/alert-dialog";
-import { Badge } from "@nanostackorg/design-system/components/badge";
-import { Button } from "@nanostackorg/design-system/components/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@nanostackorg/design-system/components/card";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Inline } from "@nanostackorg/design-system/layout/inline";
-import { Spread } from "@nanostackorg/design-system/layout/spread";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
-
-import { Label } from "@nanostackorg/design-system/components/label";
-
 import { useProduct } from "@/hooks/useProduct";
 import { productIntegrationSmtpRoute } from "@/routes/platform/$productId.integration-smtp";
-import { Skeleton } from "@nanostackorg/design-system/components/skeleton";
-import { Spinner } from "@nanostackorg/design-system/components/spinner";
-import { Switch } from "@nanostackorg/design-system/components/switch";
+import { ROUTE_PATHS } from "@/routes/routePaths";
+import {
+	Alert,
+	Badge,
+	Button,
+	ButtonLink,
+	Card,
+	ConfirmDialog,
+	CopyButton,
+	DescriptionItem,
+	DescriptionList,
+	EmptyState,
+	Field,
+	FormActions,
+	FormSection,
+	Inline,
+	Skeleton,
+	Stack,
+	Switch,
+	Text,
+} from "@nanostackorg/design-system";
+import { TrashIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
-import { Plug, Shield, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 
@@ -324,29 +312,35 @@ export default function SmtpIntegrationPage() {
 
 	if (!activeProduct && !isProductsLoading) {
 		return (
-			<div className="p-8 text-sm text-muted-foreground">
-				Product not found.
-			</div>
+			<Page
+				title="SMTP email"
+				description="Send a product's transactional email through your SMTP provider."
+			>
+				<EmptyState
+					title="Product not found"
+					description="The product does not exist or you no longer have access to it."
+				/>
+			</Page>
 		);
 	}
 
+	const integrationsHref = ROUTE_PATHS.PRODUCT_INTEGRATIONS.replace(
+		"$productId",
+		productId,
+	);
+
 	return (
 		<IntegrationDetailPage
-			breadCrumbLabels={{
-				...(activeProduct ? { [productId]: activeProduct.name } : {}),
-				"integration-smtp": "SMTP",
-			}}
-			title="SMTP Email"
-			description="Configure outbound email through any SMTP provider — Proton Mail, SendGrid, Mailgun, AWS SES, or self-hosted relays."
-			backLink={
+			breadcrumb={[
+				{ label: "Integrations", href: integrationsHref },
+				{ label: "SMTP email" },
+			]}
+			title="SMTP email"
+			description="Send this product's transactional email through any SMTP provider: Proton Mail, SendGrid, Mailgun, AWS SES or a self-hosted relay."
+			meta={
 				<Inline>
-					<Badge variant="soft">
-						Product {activeProduct?.name ?? productId}
-					</Badge>
-					<Badge variant="soft">Provider SMTP</Badge>
-					{smtpInstance?.id ? (
-						<Badge variant="soft">{smtpInstance.id}</Badge>
-					) : null}
+					<Badge>Product: {activeProduct?.name ?? productId}</Badge>
+					<Badge>Provider: SMTP</Badge>
 				</Inline>
 			}
 			summary={[
@@ -372,211 +366,157 @@ export default function SmtpIntegrationPage() {
 						: "Never",
 				},
 			]}
-			auditEntries={[]}
-			auditIsLoading={false}
-			auditErrorMessage={null}
-			auditTitle="Integration audit"
 		>
 			{isLoading ? (
-				<Card>
-					<CardHeader>
-						<Skeleton height="md" />
-						<Skeleton height="sm" />
-					</CardHeader>
-					<CardContent>
-						<Stack space="md">
-							<Skeleton height="lg" />
-							<Skeleton height="lg" />
-							<Skeleton height="lg" />
-						</Stack>
-					</CardContent>
+				<Card aria-busy="true">
+					<Stack gap={4}>
+						<Skeleton height="lg" />
+						<Skeleton height="lg" />
+						<Skeleton height="lg" />
+					</Stack>
 				</Card>
 			) : null}
 
 			{!isLoading && !smtpInstance ? (
-				<Card>
-					<CardHeader>
-						<CardTitle>Configure SMTP</CardTitle>
-						<CardDescription>
-							Enter your SMTP credentials to enable outbound email for this
-							product.
-						</CardDescription>
-					</CardHeader>
-					<CardContent>
-						<Stack space="md">
-							<SmtpConfigForm
-								form={form}
-								setField={setFormField}
-								errors={formErrors}
-								isNew
-							/>
-							<div className="flex items-center gap-2 border-t pt-4">
-								<Button
-									variant="solid"
-									tone="brand"
-									onClick={handleCreate}
-									disabled={isMutating}
-								>
-									{createMutation.isPending ? (
-										<Spinner />
-									) : (
-										<Plug data-icon="inline-start" className="mr-1 size-3.5" />
-									)}
-									Create SMTP Integration
-								</Button>
-							</div>
-							{createMutation.isError ? (
-								<p className="text-xs text-destructive">
-									Failed to create integration. Check credentials and try again.
-								</p>
-							) : null}
-						</Stack>
-					</CardContent>
-				</Card>
+				<>
+					<FormSection
+						title="Configure SMTP"
+						description="Enter your SMTP credentials to enable outbound email for this product."
+					>
+						<SmtpConfigForm
+							form={form}
+							setField={setFormField}
+							errors={formErrors}
+							isNew
+						/>
+						{createMutation.isError ? (
+							<Alert
+								tone="critical"
+								live="assertive"
+								title="The integration was not created"
+							>
+								Check credentials and try again.
+							</Alert>
+						) : null}
+					</FormSection>
+					<FormActions label="Create SMTP integration">
+						<ButtonLink href={integrationsHref}>Cancel</ButtonLink>
+						<Button
+							variant="solid"
+							tone="accent"
+							onClick={handleCreate}
+							loading={createMutation.isPending}
+						>
+							Create SMTP integration
+						</Button>
+					</FormActions>
+				</>
 			) : null}
 
 			{smtpInstance ? (
 				<>
-					<Card>
-						<CardHeader>
-							<CardTitle>Connection</CardTitle>
-							<CardDescription>
-								Runtime state for the SMTP integration.
-							</CardDescription>
-						</CardHeader>
-						<CardContent>
-							<Stack space="md">
-								<Spread>
-									<Text tone="muted">Status</Text>
+					<Card
+						title="Connection"
+						headingLevel={2}
+						description="Runtime state of the SMTP integration."
+					>
+						<Stack gap={4}>
+							<DescriptionList layout="inline">
+								<DescriptionItem term="Status">
 									<Badge tone={smtpInstance.is_enabled ? "success" : "neutral"}>
 										{smtpInstance.is_enabled ? "Live" : "Paused"}
 									</Badge>
-								</Spread>
-								<Spread>
-									<Text tone="muted">Instance ID</Text>
-									<Text size="xs" font="mono" truncate>
-										{smtpInstance.id}
-									</Text>
-								</Spread>
-								{smtpInstance.last_error ? (
-									<Alert tone="critical">
-										<AlertDescription>
-											{smtpInstance.last_error}
-										</AlertDescription>
-									</Alert>
-								) : null}
-							</Stack>
-						</CardContent>
-					</Card>
-
-					<Card>
-						<CardHeader>
-							<CardTitle>Configuration</CardTitle>
-							<CardDescription>
-								Update SMTP credentials and settings.
-							</CardDescription>
-						</CardHeader>
-						<CardContent>
-							<Stack space="md">
-								<Inline space="xs" wrap={false}>
-									<Shield className="size-3.5 shrink-0 text-muted-foreground" />
-									<Text size="xs" tone="muted">
-										Password is write-only once saved. Leave blank to keep the
-										existing value.
-									</Text>
-								</Inline>
-
-								<Spread>
-									<Stack space="xs">
-										<Label htmlFor="smtp-enabled">Enabled</Label>
-										<Text size="xs" tone="muted">
-											Pause without deleting configuration.
+								</DescriptionItem>
+								<DescriptionItem term="Instance ID">
+									<Inline gap={1} wrap={false}>
+										<Text size="sm" mono truncate>
+											{smtpInstance.id}
 										</Text>
-									</Stack>
-									<Switch
-										id="smtp-enabled"
-										checked={form.enabled}
-										onCheckedChange={(checked) =>
-											setForm((prev) => ({ ...prev, enabled: checked }))
-										}
-									/>
-								</Spread>
-
-								<SmtpConfigForm
-									form={form}
-									setField={setFormField}
-									errors={formErrors}
-									isNew={false}
-								/>
-
-								<div className="flex items-center gap-2 border-t pt-4">
-									<Button
-										variant="solid"
-										tone="brand"
-										onClick={handleUpdate}
-										disabled={isMutating}
-									>
-										{updateMutation.isPending ? <Spinner /> : null}
-										Update Configuration
-									</Button>
-								</div>
-								{updateMutation.isError ? (
-									<p className="text-xs text-destructive">Update failed.</p>
-								) : null}
-								{updateMutation.isSuccess ? (
-									<p className="text-xs text-success">Configuration updated.</p>
-								) : null}
-							</Stack>
-						</CardContent>
+										<CopyButton
+											value={smtpInstance.id}
+											label="Copy SMTP instance ID"
+											size="sm"
+										/>
+									</Inline>
+								</DescriptionItem>
+							</DescriptionList>
+							{smtpInstance.last_error ? (
+								<Alert tone="critical" title="SMTP reported a recent failure">
+									{smtpInstance.last_error}
+								</Alert>
+							) : null}
+						</Stack>
 					</Card>
 
-					<Card variant="outline">
-						<CardHeader>
-							<CardTitle>Danger Zone</CardTitle>
-							<CardDescription>Delete this SMTP integration.</CardDescription>
-						</CardHeader>
-						<CardContent>
-							<Stack space="md">
-								<AlertDialog>
-									<AlertDialogTrigger
-										render={
-											<Button
-												variant="outline"
-												tone="critical"
-												disabled={deleteMutation.isPending}
-											/>
-										}
-									>
-										{deleteMutation.isPending ? (
-											<Spinner data-icon="inline-start" />
-										) : (
-											<Trash2
-												data-icon="inline-start"
-												className="mr-2 size-4"
-											/>
-										)}
-										Delete Integration
-									</AlertDialogTrigger>
-									<AlertDialogContent>
-										<AlertDialogHeader>
-											<AlertDialogTitle>
-												Delete SMTP integration?
-											</AlertDialogTitle>
-											<AlertDialogDescription>
-												This removes the SMTP configuration. Emails cannot be
-												sent until a new integration is created.
-											</AlertDialogDescription>
-										</AlertDialogHeader>
-										<AlertDialogFooter>
-											<AlertDialogCancel>Cancel</AlertDialogCancel>
-											<AlertDialogAction tone="critical" onClick={handleDelete}>
-												Delete
-											</AlertDialogAction>
-										</AlertDialogFooter>
-									</AlertDialogContent>
-								</AlertDialog>
-							</Stack>
-						</CardContent>
+					<FormSection
+						title="Configuration"
+						description="Update SMTP credentials and settings. The password is write-only once saved: leave it blank to keep the existing value."
+					>
+						<Field label="Enabled">
+							<Switch
+								description="Pause without deleting configuration."
+								checked={form.enabled}
+								onCheckedChange={(checked) =>
+									setForm((prev) => ({ ...prev, enabled: checked }))
+								}
+							/>
+						</Field>
+
+						<SmtpConfigForm
+							form={form}
+							setField={setFormField}
+							errors={formErrors}
+							isNew={false}
+						/>
+
+						{updateMutation.isError ? (
+							<Alert
+								tone="critical"
+								live="assertive"
+								title="The SMTP settings were not saved"
+							>
+								Check the settings and try again.
+							</Alert>
+						) : null}
+						{updateMutation.isSuccess ? (
+							<Alert tone="success" title="Settings saved">
+								Configuration updated.
+							</Alert>
+						) : null}
+					</FormSection>
+					<FormActions label="Update SMTP integration">
+						<Button
+							variant="solid"
+							tone="accent"
+							onClick={handleUpdate}
+							loading={isMutating}
+						>
+							Update configuration
+						</Button>
+					</FormActions>
+
+					<Card
+						title="Danger zone"
+						headingLevel={2}
+						description="Delete this SMTP integration."
+					>
+						<ConfirmDialog
+							trigger={
+								<Button
+									variant="outline"
+									tone="critical"
+									leading={<TrashIcon />}
+									loading={deleteMutation.isPending}
+								>
+									Delete integration
+								</Button>
+							}
+							title="Delete SMTP integration?"
+							description="This removes the SMTP configuration. Emails cannot be sent until a new integration is created."
+							confirmLabel="Delete"
+							tone="critical"
+							onConfirm={handleDelete}
+						/>
 					</Card>
 				</>
 			) : null}

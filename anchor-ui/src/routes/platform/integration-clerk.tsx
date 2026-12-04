@@ -2,7 +2,7 @@ import { useProduct } from "@/hooks/useProduct";
 import { routeGuard } from "@/lib/route-auth";
 import { rootRoute } from "@/routes/__root";
 import { ROUTE_PATHS } from "@/routes/routePaths";
-import { EmptyState } from "@nanostackorg/design-system/blocks/empty-state";
+import { EmptyState } from "@nanostackorg/design-system";
 import { createRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 

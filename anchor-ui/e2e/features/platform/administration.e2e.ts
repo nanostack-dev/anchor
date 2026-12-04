@@ -21,12 +21,12 @@ test(
 		try {
 			await page.goto("/platform/users/invitations");
 			await page
-				.getByRole("button", { name: "Add Invitation", exact: true })
+				.getByRole("button", { name: "Create invitation", exact: true })
 				.click();
 			const dialog = page.getByRole("dialog");
 			await dialog.getByLabel("Email", { exact: true }).fill("invalid");
 			await expect(
-				dialog.getByRole("button", { name: "Send Invitation", exact: true }),
+				dialog.getByRole("button", { name: "Create invitation", exact: true }),
 			).toBeDisabled();
 			await dialog.getByLabel("Email", { exact: true }).fill(email);
 			const response = page.waitForResponse(
@@ -35,7 +35,7 @@ test(
 					new URL(r.url()).pathname === "/v1/platform-invitations",
 			);
 			await dialog
-				.getByRole("button", { name: "Send Invitation", exact: true })
+				.getByRole("button", { name: "Create invitation", exact: true })
 				.click();
 			const created = await response;
 			expect(created.status()).toBe(201);
@@ -60,14 +60,14 @@ test(
 				.getByLabel("Password", { exact: true })
 				.fill("LocalA1!invite-password");
 			await guest
-				.getByLabel("Confirm Password", { exact: true })
+				.getByLabel("Confirm password", { exact: true })
 				.fill("mismatch");
 			await expect(
 				guest.getByText("Passwords do not match", { exact: true }),
 			).toBeVisible();
 			await captureReviewCheckpoint(guest, testInfo, "signup-validation");
 			await guest
-				.getByLabel("Confirm Password", { exact: true })
+				.getByLabel("Confirm password", { exact: true })
 				.fill("LocalA1!invite-password");
 			const registration = guest.waitForResponse(
 				(r) =>
@@ -129,11 +129,15 @@ test(
 			await expect(
 				page.getByRole("row").filter({ hasText: prefix }),
 			).toHaveCount(10);
-			await page.getByRole("button", { name: "Next", exact: true }).click();
+			await page
+				.getByRole("button", { name: "Next page", exact: true })
+				.click();
 			await expect(
 				page.getByRole("row").filter({ hasText: prefix }),
 			).toHaveCount(2);
-			await page.getByRole("button", { name: "Previous", exact: true }).click();
+			await page
+				.getByRole("button", { name: "Previous page", exact: true })
+				.click();
 			await expect(
 				page.getByRole("row").filter({ hasText: prefix }),
 			).toHaveCount(10);
@@ -145,9 +149,13 @@ test(
 				page.getByRole("row").filter({ hasText: prefix }).first(),
 			).toContainText(invitations[0].email);
 			await page
-				.getByRole("row")
-				.filter({ hasText: invitations[0].email })
-				.getByRole("button", { name: "Delete invitation", exact: true })
+				.getByRole("button", {
+					name: `Actions for ${invitations[0].email}`,
+					exact: true,
+				})
+				.click();
+			await page
+				.getByRole("menuitem", { name: "Delete invitation", exact: true })
 				.click();
 			await page
 				.getByRole("alertdialog")
@@ -212,12 +220,19 @@ test(
 				"/v1/platform-users/search",
 				owner().email,
 			);
+			await page
+				.getByRole("button", {
+					name: `Actions for ${owner().email}`,
+					exact: true,
+				})
+				.click();
 			await expect(
-				page
-					.getByRole("row")
-					.filter({ hasText: owner().email })
-					.getByRole("button", { name: "Delete Platform User", exact: true }),
+				page.getByRole("menuitem", { name: /^Delete platform user/ }),
 			).toBeDisabled();
+			await expect(
+				page.getByRole("menuitem", { name: /^Delete platform user/ }),
+			).toContainText("The owner can't be deleted");
+			await page.keyboard.press("Escape");
 			await searchTable(
 				page,
 				"Search users",
@@ -227,11 +242,15 @@ test(
 			await expect(
 				page.getByRole("row").filter({ hasText: prefix }),
 			).toHaveCount(10);
-			await page.getByRole("button", { name: "Next", exact: true }).click();
+			await page
+				.getByRole("button", { name: "Next page", exact: true })
+				.click();
 			await expect(
 				page.getByRole("row").filter({ hasText: prefix }),
 			).toHaveCount(2);
-			await page.getByRole("button", { name: "Previous", exact: true }).click();
+			await page
+				.getByRole("button", { name: "Previous page", exact: true })
+				.click();
 			await expect(
 				page.getByRole("row").filter({ hasText: prefix }),
 			).toHaveCount(10);
@@ -243,13 +262,17 @@ test(
 				page.getByRole("row").filter({ hasText: prefix }).first(),
 			).toContainText(users[0].email);
 			await page
-				.getByRole("row")
-				.filter({ hasText: users[0].email })
-				.getByRole("button", { name: "Delete Platform User", exact: true })
+				.getByRole("button", {
+					name: `Actions for ${users[0].email}`,
+					exact: true,
+				})
 				.click();
 			await page
-				.getByRole("dialog")
-				.getByRole("button", { name: "Delete Platform User", exact: true })
+				.getByRole("menuitem", { name: "Delete platform user", exact: true })
+				.click();
+			await page
+				.getByRole("alertdialog")
+				.getByRole("button", { name: "Delete platform user", exact: true })
 				.click();
 			await expect(
 				page.getByRole("row").filter({ hasText: users[0].email }),

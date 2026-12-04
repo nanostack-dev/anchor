@@ -9,29 +9,17 @@ import {
 import { migrateOrganizationLicensesMutation } from "@/client/@tanstack/react-query.gen";
 import { FormAlert } from "@/components/common/FormAlert";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { Button } from "@nanostackorg/design-system/components/button";
 import {
+	Box,
+	Button,
 	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@nanostackorg/design-system/components/dialog";
-import { Label } from "@nanostackorg/design-system/components/label";
-import {
+	DialogClose,
+	Field,
 	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@nanostackorg/design-system/components/select";
-import { Spinner } from "@nanostackorg/design-system/components/spinner";
-import { Switch } from "@nanostackorg/design-system/components/switch";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { toast } from "@nanostackorg/design-system/components/toast";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+	Stack,
+	Switch,
+	useToast,
+} from "@nanostackorg/design-system";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { CarriedAdjustments } from "./CarriedAdjustments";
@@ -74,6 +62,7 @@ export function LicenseMigrationDialog({
 	onMigrated,
 }: LicenseMigrationDialogProps) {
 	const queryClient = useQueryClient();
+	const toast = useToast();
 	const [targetId, setTargetId] = useState<string | null>(null);
 	const [discardDifferences, setDiscardDifferences] = useState(false);
 	const [migration, setMigration] =
@@ -167,14 +156,15 @@ export function LicenseMigrationDialog({
 					"searchOrganizationLicenses",
 			});
 			if (result.failed > 0) {
-				toast.add({
-					type: "warning",
-					title: `${result.changed} set, ${result.failed} failed. Review the results.`,
+				toast.show({
+					tone: "warning",
+					title: `${result.changed} set, ${result.failed} failed`,
+					description: "Review the results.",
 				});
 			} else {
-				toast.add({
-					type: "success",
-					title: `${result.changed} organization${result.changed === 1 ? "" : "s"} set to ${target?.name}.`,
+				toast.show({
+					tone: "success",
+					title: `${result.changed} organization${result.changed === 1 ? "" : "s"} set to ${target?.name}`,
 				});
 			}
 			onMigrated?.();
@@ -212,127 +202,112 @@ export function LicenseMigrationDialog({
 	};
 
 	return (
-		<Dialog open={open} onOpenChange={close}>
-			<DialogContent size="lg">
-				<DialogHeader>
-					<DialogTitle>
-						{migration
-							? "Migration results"
-							: `Move ${selection.length} organization${selection.length === 1 ? "" : "s"}`}
-					</DialogTitle>
-					<DialogDescription>
-						{migration
-							? `Run at ${new Date(migration.migrated_at).toLocaleString()}. Every organization moved keeps this in its license history.`
-							: "The license takes the target tier's values and its provenance is restamped, so the record says which tier the customer is on now."}
-					</DialogDescription>
-				</DialogHeader>
-
-				{migration ? (
-					<LicenseMigrationOutcomes
-						migration={migration}
-						organizationNames={migratedNames}
-					/>
+		<Dialog
+			open={open}
+			onOpenChange={close}
+			size="lg"
+			title={
+				migration
+					? "Migration results"
+					: `Move ${selection.length} organization${selection.length === 1 ? "" : "s"}`
+			}
+			description={
+				migration
+					? `Run at ${new Date(migration.migrated_at).toLocaleString()}. Every organization moved keeps this in its license history.`
+					: "The license takes the target tier's values and its provenance is restamped, so the record says which tier the customer is on now."
+			}
+			onSubmit={
+				migration
+					? undefined
+					: (event) => {
+							event.preventDefault();
+							run();
+						}
+			}
+			footer={
+				migration ? (
+					<Button variant="solid" tone="accent" onClick={() => close(false)}>
+						Done
+					</Button>
 				) : (
-					<Box className="flex flex-col gap-5">
-						<Stack space="sm">
-							<Label htmlFor="license-migration-target">Move to tier</Label>
-							<Select
-								items={targetItems}
-								value={targetId}
-								onValueChange={setTargetId}
-							>
-								<SelectTrigger width="fill" id="license-migration-target">
-									<SelectValue placeholder="Select a tier..." />
-								</SelectTrigger>
-								<SelectContent aria-label="Target license tier options">
-									{activeTemplates.map((template) => (
-										<SelectItem key={template.id} value={template.id}>
-											{template.name}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-							<Text size="xs" tone="muted">
-								Only active tiers can be moved onto. An archived tier is
-								withdrawn, so nobody new can be put on it.
-							</Text>
-						</Stack>
-
-						{target && (
-							<TemplateValuesDiffSummary
-								target={target}
-								singleSourceName={singleSource?.name}
-								sourceCount={sourceTemplates.length}
-							>
-								<TemplateValuesDiff
-									changes={tierChanges}
-									fromLabel={singleSource?.name ?? "Current tier"}
-									toLabel={target.name}
-									emptyMessage={
-										singleSource
-											? "The two tiers grant exactly the same values."
-											: "Select organizations on a single tier to compare the two."
-									}
-								/>
-							</TemplateValuesDiffSummary>
-						)}
-
-						{target && (
-							<Box className="flex items-start justify-between gap-4 rounded-lg border border-border px-3 py-3">
-								<Stack space="xs">
-									<Label htmlFor="license-migration-discard">
-										Discard customer adjustments
-									</Label>
-									<Text size="xs" tone="muted">
-										{discardDifferences
-											? `Every selected organization takes ${target.name} exactly, adjustments included. An adjustment made for one customer is lost.`
-											: carried.length > 0
-												? `Every value moves to ${target.name}, except ${carriedCount} adjustment${carriedCount === 1 ? "" : "s"} held by ${carried.length} organization${carried.length === 1 ? "" : "s"}, which ${carriedCount === 1 ? "is" : "are"} kept.`
-												: `No organization in the selection is adjusted, so every one of them takes ${target.name} whole.`}
-									</Text>
-								</Stack>
-								<Switch
-									id="license-migration-discard"
-									checked={discardDifferences}
-									onCheckedChange={setDiscardDifferences}
-								/>
-							</Box>
-						)}
-
-						{target && !discardDifferences && (
-							<CarriedAdjustments groups={carried} tierName={target.name} />
-						)}
-
-						<FormAlert message={getApiErrorMessage(migrate.error)} />
-					</Box>
-				)}
-
-				<DialogFooter>
-					{migration ? (
-						<Button variant="solid" tone="brand" onClick={() => close(false)}>
-							Done
+					<>
+						<DialogClose>Cancel</DialogClose>
+						<Button
+							type="submit"
+							variant="solid"
+							tone={discardDifferences ? "critical" : "accent"}
+							loading={migrate.isPending}
+							disabled={!target || selection.length === 0}
+						>
+							Move {selection.length} organization
+							{selection.length === 1 ? "" : "s"}
 						</Button>
-					) : (
-						<>
-							<Button variant="outline" onClick={() => close(false)}>
-								Cancel
-							</Button>
-							<Button
-								variant="solid"
-								onClick={run}
-								disabled={
-									!target || migrate.isPending || selection.length === 0
+					</>
+				)
+			}
+		>
+			{migration ? (
+				<LicenseMigrationOutcomes
+					migration={migration}
+					organizationNames={migratedNames}
+				/>
+			) : (
+				<Stack gap={5}>
+					<Field
+						label="Move to tier"
+						description="Only active tiers can be moved onto. An archived tier is withdrawn, so nobody new can be put on it."
+					>
+						<Select
+							items={targetItems}
+							value={targetId}
+							onValueChange={setTargetId}
+							placeholder="Select a tier..."
+						/>
+					</Field>
+
+					{target && (
+						<TemplateValuesDiffSummary
+							target={target}
+							singleSourceName={singleSource?.name}
+							sourceCount={sourceTemplates.length}
+						>
+							<TemplateValuesDiff
+								changes={tierChanges}
+								fromLabel={singleSource?.name ?? "Current tier"}
+								toLabel={target.name}
+								emptyMessage={
+									singleSource
+										? "The two tiers grant exactly the same values."
+										: "Select organizations on a single tier to compare the two."
 								}
-								tone={discardDifferences ? "critical" : "brand"}
-							>
-								{migrate.isPending && <Spinner />}
-								Move {selection.length} organization
-								{selection.length === 1 ? "" : "s"}
-							</Button>
-						</>
+							/>
+						</TemplateValuesDiffSummary>
 					)}
-				</DialogFooter>
-			</DialogContent>
+
+					{target && (
+						<Box border="default" radius="lg" padding={3}>
+							<Switch
+								label="Discard customer adjustments"
+								description={
+									discardDifferences
+										? `Every selected organization takes ${target.name} exactly, adjustments included. An adjustment made for one customer is lost.`
+										: carried.length > 0
+											? `Every value moves to ${target.name}, except ${carriedCount} adjustment${carriedCount === 1 ? "" : "s"} held by ${carried.length} organization${carried.length === 1 ? "" : "s"}, which ${carriedCount === 1 ? "is" : "are"} kept.`
+											: `No organization in the selection is adjusted, so every one of them takes ${target.name} whole.`
+								}
+								checked={discardDifferences}
+								onCheckedChange={setDiscardDifferences}
+							/>
+						</Box>
+					)}
+
+					{target && !discardDifferences && (
+						<CarriedAdjustments groups={carried} tierName={target.name} />
+					)}
+
+					<FormAlert message={getApiErrorMessage(migrate.error)} />
+				</Stack>
+			)}
 		</Dialog>
 	);
 }

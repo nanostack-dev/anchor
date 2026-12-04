@@ -4,6 +4,7 @@
     "target": "ES2022",
     "module": "ESNext",
     "lib": ["ES2022", "DOM"],
+    "jsx": "react-jsx",
     "types": ["node", "vite/client"],
 
     "moduleResolution": "bundler",

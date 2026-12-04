@@ -3,22 +3,19 @@ import {
 	LicenseFieldType,
 	type LicenseTemplateValues,
 } from "@/client";
-import { DataTableFrame } from "@nanostackorg/design-system/blocks/data-table-frame";
-import { Input } from "@nanostackorg/design-system/components/input";
-import { Label } from "@nanostackorg/design-system/components/label";
 import {
+	Card,
+	DescriptionItem,
+	DescriptionList,
+	Field,
+	Input,
 	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@nanostackorg/design-system/components/select";
-import { Switch } from "@nanostackorg/design-system/components/switch";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+	Stack,
+	Switch,
+	Text,
+} from "@nanostackorg/design-system";
 import { useMemo } from "react";
-import { formatFieldValue } from "./license-field-format";
+import { formatFieldValue, summarizeRules } from "./license-field-format";
 
 interface LicenseValueFieldsProps {
 	fields: LicenseFieldResponse[];
@@ -71,116 +68,114 @@ export function LicenseValueFields({
 		);
 	}
 
-	return (
-		<DataTableFrame aria-label="License values">
-			<Box className="divide-y divide-border">
-				{fields.map((field) => {
-					const value = values[field.name];
-					const enumItems = enumItemsByField.get(field.id) ?? [];
-					const inputId = `license-value-${field.name}`;
-					const error = errors?.[field.name];
-					const errorId = `${inputId}-error`;
-					// Red text under an otherwise normal-looking control is the only
-					// signal a sighted mouse user gets, and none at all for a screen
-					// reader. Both are wired to the control that caused it.
-					const invalid = error
-						? { "aria-invalid": true, "aria-describedby": errorId }
-						: {};
+	const describe = (field: LicenseFieldResponse, withRules = false) => {
+		const rules = withRules ? ruleSummary(field) : undefined;
+		return field.description || rules || notes?.[field.name] ? (
+			<>
+				{field.description}
+				{rules ? <span className="block">{rules}</span> : null}
+				{notes?.[field.name] ? (
+					<span className="block">{notes[field.name]}</span>
+				) : null}
+			</>
+		) : undefined;
+	};
 
-					return (
-						<Box
+	if (readOnly) {
+		return (
+			<Card title="Values" headingLevel={2} aria-label="License values">
+				<DescriptionList layout="inline">
+					{fields.map((field) => (
+						<DescriptionItem
 							key={field.id}
-							className="grid gap-3 px-5 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:items-center md:gap-8"
-						>
-							<Stack space="xs">
-								<Stack space="xs">
-									<Label htmlFor={inputId}>{field.name}</Label>
-									{field.description && (
+							term={
+								<Stack gap={0.5}>
+									<Text as="span" size="md" mono>
+										{field.name}
+									</Text>
+									{describe(field) && (
 										<Text as="span" size="xs" tone="muted">
-											{field.description}
+											{describe(field)}
 										</Text>
 									)}
 								</Stack>
+							}
+						>
+							{formatFieldValue(field.type, values[field.name])}
+						</DescriptionItem>
+					))}
+				</DescriptionList>
+			</Card>
+		);
+	}
 
-								{/* A sentence, so it reads as one rather than as a status chip
-							that cannot wrap on a narrow screen. */}
-								{notes?.[field.name] && (
-									<Text size="xs" tone="muted">
-										{notes[field.name]}
-									</Text>
-								)}
-							</Stack>
+	return (
+		<div className="max-w-2xl">
+			<Card aria-label="License values">
+				<Stack gap={5}>
+					{fields.map((field) => {
+						const value = values[field.name];
+						const enumItems = enumItemsByField.get(field.id) ?? [];
+						const error = errors?.[field.name];
 
-							<Stack space="xs">
-								{readOnly ? (
-									<Text id={inputId}>
-										{formatFieldValue(field.type, value)}
+						return (
+							<Field
+								key={field.id}
+								label={
+									<Text as="span" mono>
+										{field.name}
 									</Text>
-								) : field.type === LicenseFieldType.BOOLEAN ? (
+								}
+								description={describe(field, true)}
+								error={error}
+								disabled={disabled}
+							>
+								{field.type === LicenseFieldType.BOOLEAN ? (
 									<Switch
-										id={inputId}
-										{...invalid}
 										checked={Boolean(value)}
 										onCheckedChange={(checked) => onChange(field.name, checked)}
-										disabled={disabled}
 									/>
 								) : field.type === LicenseFieldType.ENUM ? (
 									<Select
 										items={enumItems}
 										value={typeof value === "string" ? value : null}
 										onValueChange={(v) => onChange(field.name, v)}
-										disabled={disabled}
-									>
-										<SelectTrigger width="fill" id={inputId} {...invalid}>
-											<SelectValue placeholder="Select a value" />
-										</SelectTrigger>
-										<SelectContent aria-label={`${field.name} options`}>
-											{enumItems.map((option) => (
-												<SelectItem key={option.value} value={option.value}>
-													{option.label}
-												</SelectItem>
-											))}
-										</SelectContent>
-									</Select>
+										placeholder="Select a value"
+									/>
 								) : field.type === LicenseFieldType.LIMIT ||
 									field.type === LicenseFieldType.NUMBER ? (
 									<Input
-										id={inputId}
-										{...invalid}
 										type="number"
 										value={typeof value === "number" ? value : ""}
 										onWheel={(event) => event.currentTarget.blur()}
-										onChange={(e) =>
+										onValueChange={(next) =>
 											onChange(
 												field.name,
-												e.target.value === ""
-													? undefined
-													: Number(e.target.value),
+												next === "" ? undefined : Number(next),
 											)
 										}
 										min={field.type === LicenseFieldType.LIMIT ? 0 : undefined}
-										disabled={disabled}
 									/>
 								) : (
 									<Input
-										id={inputId}
-										{...invalid}
 										value={typeof value === "string" ? value : ""}
-										onChange={(e) => onChange(field.name, e.target.value)}
-										disabled={disabled}
+										onValueChange={(next) => onChange(field.name, next)}
 									/>
 								)}
-
-								{error && (
-									<Text id={errorId} tone="critical">
-										{error}
-									</Text>
-								)}
-							</Stack>
-						</Box>
-					);
-				})}
-			</Box>
-		</DataTableFrame>
+							</Field>
+						);
+					})}
+				</Stack>
+			</Card>
+		</div>
 	);
+}
+
+/** A field's validation rules as one sentence, or nothing when it has none. */
+function ruleSummary(field: LicenseFieldResponse): string | undefined {
+	const { values: _values, ...rules } = field.rules;
+	if (Object.values(rules).every((rule) => rule === undefined || rule === ""))
+		return undefined;
+	const summary = summarizeRules(field.type, rules);
+	return `${summary.charAt(0).toUpperCase()}${summary.slice(1)}.`;
 }

@@ -1,6 +1,5 @@
 import { ROUTE_PATHS } from "@/routes/routePaths";
-import { ButtonLink } from "@nanostackorg/design-system/components/button";
-import { Inline } from "@nanostackorg/design-system/layout/inline";
+import { Tab, TabList, Tabs } from "@nanostackorg/design-system";
 import { useLocation } from "@tanstack/react-router";
 
 const licenseTabs = [
@@ -15,22 +14,21 @@ export function OrganizationLicenseTabs({
 	const { pathname } = useLocation();
 	const segment = pathname.split("/").pop();
 	const activeSegment = licenseTabs.some((tab) => tab.segment === segment)
-		? segment
+		? (segment as string)
 		: "usage";
 	return (
-		<Inline as="nav" space="xs" aria-label="License sections">
-			{licenseTabs.map((tab) => (
-				<ButtonLink
-					key={tab.segment}
-					href={`${ROUTE_PATHS.ORGANIZATION_LICENSE_DETAIL.replace("$organizationId", encodeURIComponent(organizationId))}/${tab.segment}`}
-					variant={activeSegment === tab.segment ? "soft" : "ghost"}
-					size="sm"
-					tone={activeSegment === tab.segment ? "brand" : "neutral"}
-					aria-current={activeSegment === tab.segment ? "page" : undefined}
-				>
-					{tab.label}
-				</ButtonLink>
-			))}
-		</Inline>
+		<Tabs value={activeSegment}>
+			<TabList label="License sections">
+				{licenseTabs.map((tab) => (
+					<Tab
+						key={tab.segment}
+						value={tab.segment}
+						href={`${ROUTE_PATHS.ORGANIZATION_LICENSE_DETAIL.replace("$organizationId", encodeURIComponent(organizationId))}/${tab.segment}`}
+					>
+						{tab.label}
+					</Tab>
+				))}
+			</TabList>
+		</Tabs>
 	);
 }

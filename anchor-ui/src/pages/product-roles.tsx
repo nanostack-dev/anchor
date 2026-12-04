@@ -2,12 +2,8 @@ import { Page } from "@/components/common/Page";
 import { ProductRoleDatatable } from "@/components/product/roles/ProductRoleDatatable";
 import { useProduct } from "@/hooks/useProduct";
 import { ROUTE_PATHS } from "@/routes/routePaths";
-import {
-	Empty,
-	EmptyDescription,
-	EmptyHeader,
-	EmptyTitle,
-} from "@nanostackorg/design-system/components/empty";
+import { ButtonLink, EmptyState } from "@nanostackorg/design-system";
+import { PlusIcon } from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
 
 interface ProductRolesPageProps {
@@ -27,6 +23,18 @@ export default function ProductRolesPage({
 					? `Role templates of ${currentProduct.name}. Every organization gets its own copy of each, and its members hold those copies.`
 					: undefined
 			}
+			actions={
+				currentProduct ? (
+					<ButtonLink
+						href={ROUTE_PATHS.PRODUCT_ROLE_NEW}
+						variant="solid"
+						tone="accent"
+						leading={<PlusIcon />}
+					>
+						Create role
+					</ButtonLink>
+				) : undefined
+			}
 		>
 			{currentProduct ? (
 				<ProductRoleDatatable
@@ -44,14 +52,10 @@ export default function ProductRolesPage({
 					}
 				/>
 			) : (
-				<Empty>
-					<EmptyHeader>
-						<EmptyTitle>Select a product</EmptyTitle>
-						<EmptyDescription>
-							Please select a product to manage roles.
-						</EmptyDescription>
-					</EmptyHeader>
-				</Empty>
+				<EmptyState
+					title="Select a product"
+					description="Please select a product to manage roles."
+				/>
 			)}
 		</Page>
 	);

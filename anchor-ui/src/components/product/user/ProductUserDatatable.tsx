@@ -10,13 +10,14 @@ import { searchProductUsersOptions } from "@/client/@tanstack/react-query.gen";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { useProduct } from "@/context/product/ProductContext";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { Box } from "@nanostackorg/design-system/layout/box";
+import { CopyButton, EmptyState } from "@nanostackorg/design-system";
+import { UsersIcon } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
-import dayjs from "dayjs";
 import { useEffect, useMemo, useState } from "react";
+import { DateTime } from "../../common/DateTime";
 import { AnchorDataTable } from "../../common/datatable/AnchorDataTable";
 
 const columnHelper = createColumnHelper<ProductUserResponse>();
@@ -104,12 +105,9 @@ export function ProductUserDatatable() {
 			columnHelper.accessor("email", {
 				header: () => <span>Email</span>,
 				cell: (info) => (
-					<Box
-						as="span"
-						className="block min-w-0 max-w-[18rem] text-sm font-medium break-all"
-					>
+					<span className="whitespace-nowrap text-sm font-medium">
 						{info.getValue()}
-					</Box>
+					</span>
 				),
 				enableSorting: true,
 			}),
@@ -118,9 +116,7 @@ export function ProductUserDatatable() {
 				cell: (info) => {
 					const name = info.getValue();
 					return (
-						<Box as="span" className="text-sm text-muted-foreground">
-							{name || "No name"}
-						</Box>
+						<span className="text-sm text-fg-muted">{name || "No name"}</span>
 					);
 				},
 				enableSorting: true,
@@ -144,23 +140,30 @@ export function ProductUserDatatable() {
 			columnHelper.accessor("id", {
 				header: () => <span>ID</span>,
 				cell: (info) => (
-					<Box
-						as="span"
-						className="text-sm font-mono text-muted-foreground max-w-[150px] truncate block"
-					>
-						{info.getValue()}
-					</Box>
+					<span className="flex items-center gap-1">
+						<span
+							className="block max-w-[150px] truncate font-mono text-sm text-fg-muted"
+							title={info.getValue()}
+						>
+							{info.getValue()}
+						</span>
+						<CopyButton
+							value={info.getValue()}
+							label={`Copy the ID of ${info.row.original.email}`}
+							size="sm"
+						/>
+					</span>
 				),
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created At</span>,
-				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
+				header: () => <span>Created at</span>,
+				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.accessor("updated_at", {
-				header: () => <span>Updated At</span>,
-				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
+				header: () => <span>Updated at</span>,
+				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 		],
@@ -196,13 +199,11 @@ export function ProductUserDatatable() {
 
 	if (!currentProduct) {
 		return (
-			<Box className="flex items-center justify-center p-8">
-				<Box className="text-center">
-					<Box as="p" className="text-muted-foreground">
-						Please select a product to view users
-					</Box>
-				</Box>
-			</Box>
+			<EmptyState
+				icon={<UsersIcon />}
+				title="No product selected"
+				description="Please select a product to view its users."
+			/>
 		);
 	}
 
@@ -213,6 +214,10 @@ export function ProductUserDatatable() {
 				data={items}
 				loading={isLoading}
 				resourceName="users"
+				empty={{
+					description:
+						"People who sign in to this product appear here once your product adds them through the API or Clerk.",
+				}}
 				error={error}
 				onRetry={() => {
 					void refetch();

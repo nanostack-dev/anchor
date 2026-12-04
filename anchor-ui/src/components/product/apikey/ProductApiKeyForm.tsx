@@ -8,44 +8,38 @@ import {
 	getProductApiKeyOptions,
 	updateProductApiKeyMutation,
 } from "@/client/@tanstack/react-query.gen";
-import { apiErrorHasCode } from "@/lib/api-error";
-import { cn } from "@/lib/utils";
+import { Page } from "@/components/common/Page";
+import { apiErrorHasCode, getApiErrorMessage } from "@/lib/api-error";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
 	Alert,
-	AlertDescription,
-} from "@nanostackorg/design-system/components/alert";
-import { Badge } from "@nanostackorg/design-system/components/badge";
-import { Button } from "@nanostackorg/design-system/components/button";
-import { Card, CardContent } from "@nanostackorg/design-system/components/card";
-import { Input } from "@nanostackorg/design-system/components/input";
-import { Item } from "@nanostackorg/design-system/components/item";
-import { Label } from "@nanostackorg/design-system/components/label";
-import { Spinner } from "@nanostackorg/design-system/components/spinner";
-import { Switch } from "@nanostackorg/design-system/components/switch";
-import { TextLink } from "@nanostackorg/design-system/components/text-link";
-import { Textarea } from "@nanostackorg/design-system/components/textarea";
-import { toast } from "@nanostackorg/design-system/components/toast";
-import { Box } from "@nanostackorg/design-system/layout/box";
+	Badge,
+	Button,
+	ButtonLink,
+	CopyButton,
+	EmptyState,
+	Field,
+	FieldGroup,
+	FormActions,
+	FormSection,
+	IconButton,
+	Input,
+	Skeleton,
+	Stack,
+	Switch,
+	Text,
+	Textarea,
+	useToast,
+} from "@nanostackorg/design-system";
+import {
+	EyeIcon,
+	EyeSlashIcon,
+	KeyIcon,
+	WarningCircleIcon,
+} from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import {
-	AlertCircle,
-	ArrowLeft,
-	Check,
-	CheckCircle,
-	ChevronLeft,
-	ChevronRight,
-	ClipboardCheck,
-	Copy,
-	Edit,
-	Eye,
-	EyeOff,
-	Key,
-	Plus,
-	Shield,
-} from "lucide-react";
-import { type ComponentType, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiKeyPermissionSelector } from "./ApiKeyPermissionSelector";
 import { basicInfo } from "./form-type";
 
@@ -56,26 +50,9 @@ interface ProductApiKeyFormProps {
 	apiKeyId?: string;
 }
 
-type StepId = "details" | "permissions" | "review";
-
-interface StepDef {
-	id: StepId;
-	title: string;
-	icon: ComponentType<{ className?: string }>;
-}
-
-interface MutationErrorShape {
-	errors?: Array<{ message?: string }>;
-}
-
 const NAME_MIN = 2;
 const NAME_MAX = 100;
 const DESCRIPTION_MAX = 500;
-
-function getErrorMessage(error: unknown, fallback: string): string {
-	const apiError = error as MutationErrorShape;
-	return apiError?.errors?.[0]?.message ?? fallback;
-}
 
 export function ProductApiKeyForm({
 	productId,
@@ -85,6 +62,7 @@ export function ProductApiKeyForm({
 }: ProductApiKeyFormProps) {
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
+	const toast = useToast();
 	const isEditMode = mode === "edit";
 
 	const {
@@ -105,7 +83,6 @@ export function ProductApiKeyForm({
 	const [mutable, setMutable] = useState(false);
 	const [permissions, setPermissions] = useState<string[]>([]);
 	const [nameTouched, setNameTouched] = useState(false);
-	const [currentStep, setCurrentStep] = useState(0);
 	const [createdApiKey, setCreatedApiKey] =
 		useState<CreatedProductApiKeyResponse | null>(null);
 
@@ -123,17 +100,7 @@ export function ProductApiKeyForm({
 	}, [isEditMode, existingApiKey]);
 
 	const canEditPermissions = isEditMode && Boolean(existingApiKey?.mutable);
-	const includePermissionsStep = !isEditMode || canEditPermissions;
-
-	const steps: StepDef[] = [
-		{ id: "details", title: "Details", icon: Key },
-		...(includePermissionsStep
-			? [{ id: "permissions" as const, title: "Permissions", icon: Shield }]
-			: []),
-		{ id: "review", title: "Review", icon: ClipboardCheck },
-	];
-
-	const activeStep = steps[currentStep]?.id;
+	const showPermissions = !isEditMode || canEditPermissions;
 
 	const invalidateList = () => {
 		void queryClient.invalidateQueries({
@@ -148,16 +115,13 @@ export function ProductApiKeyForm({
 		onSuccess: (response: CreatedProductApiKeyResponse) => {
 			setCreatedApiKey(response);
 			invalidateList();
-			toast.add({
-				type: "success",
-				title: "API key created",
-				...{ description: `${name} is ready` },
-			});
 		},
 		onError: (error) =>
-			toast.add({
-				type: "error",
-				title: getErrorMessage(error, "Failed to create API key"),
+			toast.show({
+				tone: "critical",
+				title: "The API key was not created",
+				description:
+					getApiErrorMessage(error) ?? "The request did not finish. Try again.",
 			}),
 	});
 
@@ -165,23 +129,24 @@ export function ProductApiKeyForm({
 		...updateProductApiKeyMutation(),
 		onSuccess: () => {
 			invalidateList();
-			toast.add({
-				type: "success",
+			toast.show({
+				tone: "success",
 				title: "API key updated",
-				...{ description: `${name} was updated` },
+				description: `${name} was updated`,
 			});
 			void navigate({ to: ROUTE_PATHS.PRODUCT_API_KEYS });
 		},
 		onError: (error) =>
-			toast.add({
-				type: "error",
-				title: getErrorMessage(error, "Failed to update API key"),
+			toast.show({
+				tone: "critical",
+				title: "The API key was not updated",
+				description:
+					getApiErrorMessage(error) ?? "The request did not finish. Try again.",
 			}),
 	});
 
 	const isSubmitting = createMutation.isPending || updateMutation.isPending;
 
-	// --- Validation -----------------------------------------------------------
 	const detailsResult = basicInfo.safeParse({
 		name,
 		description: description || undefined,
@@ -193,34 +158,15 @@ export function ProductApiKeyForm({
 			: name.length > NAME_MAX
 				? `Name must be less than ${NAME_MAX} characters`
 				: null;
-	const detailsValid = detailsResult.success;
-	const permissionsValid = permissions.length > 0;
-
-	const canAdvance =
-		activeStep === "details"
-			? detailsValid
-			: activeStep === "permissions"
-				? permissionsValid
-				: true;
+	const canSubmit =
+		detailsResult.success && (!showPermissions || permissions.length > 0);
 
 	const goBackToList = () =>
 		void navigate({ to: ROUTE_PATHS.PRODUCT_API_KEYS });
 
-	const handleNext = () => {
-		if (activeStep === "details") setNameTouched(true);
-		if (!canAdvance) return;
-		setCurrentStep((s) => Math.min(s + 1, steps.length - 1));
-	};
-
-	const handleBack = () => {
-		if (currentStep === 0) {
-			goBackToList();
-			return;
-		}
-		setCurrentStep((s) => Math.max(s - 1, 0));
-	};
-
 	const handleSubmit = () => {
+		setNameTouched(true);
+		if (!canSubmit) return;
 		if (isEditMode && existingApiKey) {
 			const body: ProductApiKeyUpdateRequest = {
 				name,
@@ -242,149 +188,106 @@ export function ProductApiKeyForm({
 		}
 	};
 
-	// --- Render branches ------------------------------------------------------
 	if (isEditMode && isLoadingExisting) {
 		return (
-			<Box className="flex flex-col items-center justify-center h-64 gap-3">
-				<Spinner size="lg" />
-				<Box as="p" className="text-sm text-muted-foreground">
-					Loading API key…
-				</Box>
-			</Box>
+			<Page title="Edit API key" variant="narrow">
+				<div aria-busy="true">
+					<Stack gap={4}>
+						<Skeleton shape="text" width="1/2" />
+						<Skeleton shape="rect" height="xl" />
+					</Stack>
+				</div>
+			</Page>
 		);
 	}
 
 	if (isEditMode && (existingError || !existingApiKey)) {
 		return (
-			<Box className="flex flex-col items-center justify-center h-64 gap-3 text-center">
-				<AlertCircle className="size-8 text-destructive" />
-				<Box as="p" className="text-sm text-muted-foreground">
-					This API key could not be found.
-				</Box>
-				<Button variant="outline" onClick={goBackToList}>
-					<ArrowLeft className="mr-2 size-4" />
-					Back to API Keys
-				</Button>
-			</Box>
+			<Page title="Edit API key" variant="narrow">
+				<EmptyState
+					icon={<WarningCircleIcon />}
+					title="API key not found"
+					description="This API key could not be found."
+					actions={<Button onClick={goBackToList}>Back to API keys</Button>}
+				/>
+			</Page>
 		);
 	}
 
 	if (createdApiKey) {
-		return <SuccessPanel createdApiKey={createdApiKey} onDone={goBackToList} />;
+		return <CreatedPanel createdApiKey={createdApiKey} onDone={goBackToList} />;
 	}
 
 	return (
-		<Box className="flex flex-col gap-6">
-			{/* Header */}
-			<Box className="flex flex-col gap-2">
-				<TextLink href={ROUTE_PATHS.PRODUCT_API_KEYS}>
-					<Box className="inline-flex items-center gap-1.5 whitespace-nowrap">
-						<ArrowLeft className="size-4" />
-						API Keys
-					</Box>
-				</TextLink>
-				<Box className="flex flex-wrap items-center gap-2">
-					<h1 className="text-2xl font-semibold tracking-tight">
-						{isEditMode ? "Edit API Key" : "Create API Key"}
-					</h1>
-					{isEditMode && existingApiKey && (
-						<Badge variant="outline">{existingApiKey.name}</Badge>
-					)}
-				</Box>
-				<Box as="p" className="text-sm text-muted-foreground">
-					{isEditMode
-						? `Update the details and permissions for this API key in ${productName}.`
-						: `Create a new API key to grant programmatic access to ${productName}.`}
-				</Box>
-			</Box>
+		<Page
+			title={isEditMode ? "Edit API key" : "Create API key"}
+			description={
+				isEditMode
+					? `Update the details and permissions for this API key in ${productName}.`
+					: `Create a new API key to grant programmatic access to ${productName}.`
+			}
+			variant="narrow"
+		>
+			<form
+				onSubmit={(event) => {
+					event.preventDefault();
+					handleSubmit();
+				}}
+			>
+				<div className="flex max-w-[40rem] flex-col">
+					<FormSection
+						title="Details"
+						description="The name and purpose people see next to this key in the list."
+					>
+						<Field
+							label="Name"
+							error={nameTouched && nameError ? nameError : undefined}
+						>
+							<Input
+								value={name}
+								onValueChange={setName}
+								onBlur={() => setNameTouched(true)}
+								placeholder="billing-sync"
+							/>
+						</Field>
+						<Field
+							label="Description"
+							optional
+							description={`What the key is for, up to ${DESCRIPTION_MAX} characters.`}
+							error={
+								description.length > DESCRIPTION_MAX
+									? `Description must be less than ${DESCRIPTION_MAX} characters`
+									: undefined
+							}
+						>
+							<Textarea
+								value={description}
+								onValueChange={setDescription}
+								placeholder="Describe what this API key is used for…"
+								rows={4}
+							/>
+						</Field>
+						{!isEditMode && (
+							<Switch
+								label="Mutable permissions"
+								description="Allow this key's permissions to be changed after creation. This can't be toggled later."
+								checked={mutable}
+								onCheckedChange={setMutable}
+							/>
+						)}
+						{isEditMode && !canEditPermissions && (
+							<Alert tone="info" title="Permissions are locked">
+								This API key was created as immutable, so its permissions cannot
+								be changed. You can still update its name and description.
+							</Alert>
+						)}
+					</FormSection>
 
-			<Stepper steps={steps} current={currentStep} />
-
-			{/* Step content */}
-			<Card>
-				<CardContent>
-					{activeStep === "details" && (
-						<Box className="flex flex-col gap-6">
-							<Box className="flex flex-col gap-2">
-								<Label htmlFor="name">
-									Name{" "}
-									<Box as="span" className="text-destructive">
-										*
-									</Box>
-								</Label>
-								<Input
-									id="name"
-									value={name}
-									onChange={(e) => setName(e.target.value)}
-									onBlur={() => setNameTouched(true)}
-									placeholder="e.g. Production Key, Analytics API"
-								/>
-								{nameTouched && nameError && (
-									<Box as="p" className="text-xs text-destructive">
-										{nameError}
-									</Box>
-								)}
-							</Box>
-
-							<Box className="flex flex-col gap-2">
-								<Label htmlFor="description">Description</Label>
-								<Textarea
-									id="description"
-									value={description}
-									onChange={(e) => setDescription(e.target.value)}
-									placeholder="Describe what this API key is used for…"
-									rows={4}
-								/>
-								<Box
-									as="p"
-									className={cn(
-										"text-xs",
-										description.length > DESCRIPTION_MAX
-											? "text-destructive"
-											: "text-muted-foreground",
-									)}
-								>
-									{description.length}/{DESCRIPTION_MAX}
-								</Box>
-							</Box>
-
-							{!isEditMode && (
-								<Item variant="soft">
-									<Box className="space-y-1">
-										<Label htmlFor="mutable">Mutable permissions</Label>
-										<Box as="p" className="text-xs text-muted-foreground">
-											Allow this key's permissions to be changed after creation.
-											This can't be toggled later.
-										</Box>
-									</Box>
-									<Switch
-										id="mutable"
-										checked={mutable}
-										onCheckedChange={setMutable}
-									/>
-								</Item>
-							)}
-
-							{isEditMode && !canEditPermissions && (
-								<Alert tone="info">
-									<AlertDescription>
-										This API key was created as immutable, so its permissions
-										cannot be changed. You can still update its name and
-										description.
-									</AlertDescription>
-								</Alert>
-							)}
-						</Box>
-					)}
-
-					{activeStep === "permissions" && (
-						<Box className="flex flex-col gap-4">
-							<div>
-								<h2 className="text-sm font-semibold">Permissions</h2>
-								<Box as="p" className="text-xs text-muted-foreground mt-0.5">
-									Select at least one permission to grant this API key.
-								</Box>
-							</div>
+					{showPermissions && (
+						<FormSection
+							title="Permissions"
+							description="Select at least one permission to grant this API key."
+						>
 							<ApiKeyPermissionSelector
 								productId={productId}
 								value={permissions}
@@ -394,261 +297,38 @@ export function ProductApiKeyForm({
 									[]
 								}
 							/>
-						</Box>
+						</FormSection>
 					)}
 
-					{activeStep === "review" && (
-						<ReviewContent
-							name={name}
-							description={description}
-							mutable={
-								isEditMode ? (existingApiKey?.mutable ?? false) : mutable
-							}
-							permissions={
-								isEditMode && !canEditPermissions
-									? (existingApiKey?.permissions?.map(
-											(p) => p.permission_name,
-										) ?? [])
-									: permissions
-							}
-							isEditMode={isEditMode}
-							permissionsEditable={!isEditMode || canEditPermissions}
-						/>
+					{!isEditMode && (
+						<div className="pb-6">
+							<Alert tone="warning" title="The value is shown once">
+								The API key value is shown only once, right after creation. Make
+								sure to copy and store it securely.
+							</Alert>
+						</div>
 					)}
-				</CardContent>
-			</Card>
 
-			{/* Footer actions */}
-			<Box className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-				<Button type="button" variant="outline" onClick={handleBack}>
-					{currentStep === 0 ? (
-						"Cancel"
-					) : (
-						<>
-							<ChevronLeft className="mr-1 size-4" />
-							Back
-						</>
-					)}
-				</Button>
-
-				{activeStep === "review" ? (
-					<Button
-						variant="solid"
-						tone="brand"
-						type="button"
-						onClick={handleSubmit}
-						disabled={isSubmitting}
-					>
-						{isSubmitting ? (
-							<>
-								<Spinner data-icon="inline-start" />
-								{isEditMode ? "Updating…" : "Creating…"}
-							</>
-						) : (
-							<>
-								{isEditMode ? (
-									<Edit className="mr-1 size-4" />
-								) : (
-									<Plus className="mr-1 size-4" />
-								)}
-								{isEditMode ? "Update API Key" : "Create API Key"}
-							</>
-						)}
-					</Button>
-				) : (
-					<Button
-						variant="solid"
-						tone="brand"
-						type="button"
-						onClick={handleNext}
-						disabled={!canAdvance}
-					>
-						Next
-						<ChevronRight className="ml-1 size-4" />
-					</Button>
-				)}
-			</Box>
-		</Box>
+					<FormActions>
+						<ButtonLink href={ROUTE_PATHS.PRODUCT_API_KEYS}>Cancel</ButtonLink>
+						<Button
+							type="submit"
+							variant="solid"
+							tone="accent"
+							loading={isSubmitting}
+							disabled={!canSubmit}
+						>
+							{isEditMode ? "Update API key" : "Create API key"}
+						</Button>
+					</FormActions>
+				</div>
+			</form>
+		</Page>
 	);
 }
 
-// ---------------------------------------------------------------------------
-// Stepper — horizontal, responsive (compact on mobile, full pills on desktop)
-// ---------------------------------------------------------------------------
-function Stepper({ steps, current }: { steps: StepDef[]; current: number }) {
-	const progress = ((current + 1) / steps.length) * 100;
-
-	return (
-		<div>
-			{/* Mobile */}
-			<Box className="flex items-center gap-3 sm:hidden">
-				<Box className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm font-semibold">
-					{current + 1}
-				</Box>
-				<Box className="min-w-0 flex-1">
-					<Box as="p" className="text-xs text-muted-foreground">
-						Step {current + 1} of {steps.length}
-					</Box>
-					<Box as="p" className="text-sm font-medium truncate">
-						{steps[current]?.title}
-					</Box>
-				</Box>
-				<Box className="h-1.5 w-16 shrink-0 rounded-full bg-muted overflow-hidden">
-					<Box
-						className="h-full bg-primary transition-all duration-300"
-						style={{ width: `${progress}%` }}
-					/>
-				</Box>
-			</Box>
-
-			{/* Desktop */}
-			<Box as="ol" className="hidden sm:flex items-center">
-				{steps.map((step, i) => {
-					const state =
-						i < current ? "completed" : i === current ? "active" : "pending";
-					const Icon = step.icon;
-					return (
-						<Box as="li" key={step.id} className="flex items-center">
-							<Box className="flex items-center gap-2">
-								<Box
-									className={cn(
-										"flex size-8 items-center justify-center rounded-full border transition-colors",
-										state === "active" &&
-											"bg-primary text-primary-foreground border-primary",
-										state === "completed" &&
-											"bg-success text-success-foreground border-success",
-										state === "pending" &&
-											"bg-card text-muted-foreground border-border-strong",
-									)}
-								>
-									{state === "completed" ? (
-										<Check className="size-4" />
-									) : (
-										<Icon className="size-4" />
-									)}
-								</Box>
-								<Box
-									as="span"
-									className={cn(
-										"text-sm font-medium",
-										state === "active"
-											? "text-foreground"
-											: state === "completed"
-												? "text-success"
-												: "text-muted-foreground",
-									)}
-								>
-									{step.title}
-								</Box>
-							</Box>
-							{i < steps.length - 1 && (
-								<Box className="mx-3 h-px w-10 bg-border-strong" />
-							)}
-						</Box>
-					);
-				})}
-			</Box>
-		</div>
-	);
-}
-
-// ---------------------------------------------------------------------------
-// Review
-// ---------------------------------------------------------------------------
-function ReviewContent({
-	name,
-	description,
-	mutable,
-	permissions,
-	isEditMode,
-	permissionsEditable,
-}: {
-	name: string;
-	description: string;
-	mutable: boolean;
-	permissions: string[];
-	isEditMode: boolean;
-	permissionsEditable: boolean;
-}) {
-	return (
-		<Box className="flex flex-col gap-5">
-			<Alert tone="success">
-				<AlertDescription>
-					Review the configuration below, then{" "}
-					{isEditMode ? "update" : "create"} the API key.
-				</AlertDescription>
-			</Alert>
-
-			<Box className="grid gap-4 sm:grid-cols-2">
-				<Box className="rounded-lg bg-muted/50 p-4">
-					<Box as="p" className="text-xs font-semibold text-muted-foreground">
-						Name
-					</Box>
-					<Box as="p" className="text-base font-medium mt-1 break-words">
-						{name}
-					</Box>
-				</Box>
-				<Box className="rounded-lg bg-muted/50 p-4">
-					<Box as="p" className="text-xs font-semibold text-muted-foreground">
-						Permissions mutability
-					</Box>
-					<Box as="p" className="text-base font-medium mt-1">
-						{mutable ? "Mutable" : "Immutable"}
-					</Box>
-				</Box>
-			</Box>
-
-			{description && (
-				<Box className="rounded-lg bg-muted/50 p-4">
-					<Box as="p" className="text-xs font-semibold text-muted-foreground">
-						Description
-					</Box>
-					<Box as="p" className="text-sm mt-1 whitespace-pre-wrap break-words">
-						{description}
-					</Box>
-				</Box>
-			)}
-
-			<Box className="rounded-lg bg-muted/50 p-4">
-				<Box as="p" className="text-xs font-semibold text-muted-foreground">
-					Permissions ({permissions.length})
-				</Box>
-				{permissions.length === 0 ? (
-					<Box as="p" className="text-sm text-muted-foreground mt-1">
-						No permissions assigned
-					</Box>
-				) : (
-					<Box className="flex flex-wrap gap-2 mt-2">
-						{permissions.map((permission) => (
-							<Badge key={permission} variant="outline">
-								{permission}
-							</Badge>
-						))}
-					</Box>
-				)}
-				{isEditMode && !permissionsEditable && (
-					<Box as="p" className="text-xs text-muted-foreground mt-2">
-						Permissions are immutable and cannot be changed.
-					</Box>
-				)}
-			</Box>
-
-			{!isEditMode && (
-				<Alert tone="warning">
-					<AlertDescription>
-						The API key value is shown only once, right after creation. Make
-						sure to copy and store it securely.
-					</AlertDescription>
-				</Alert>
-			)}
-		</Box>
-	);
-}
-
-// ---------------------------------------------------------------------------
-// Success panel — shown after a key is created
-// ---------------------------------------------------------------------------
-function SuccessPanel({
+/** Shown after a key is created: the one place its secret value appears. */
+function CreatedPanel({
 	createdApiKey,
 	onDone,
 }: {
@@ -656,107 +336,64 @@ function SuccessPanel({
 	onDone: () => void;
 }) {
 	const [revealed, setRevealed] = useState(false);
-	const [copied, setCopied] = useState(false);
-
-	const copy = async () => {
-		if (!createdApiKey.value) return;
-		try {
-			await navigator.clipboard.writeText(createdApiKey.value);
-			setCopied(true);
-			toast.add({ type: "success", title: "API key copied to clipboard" });
-			setTimeout(() => setCopied(false), 2000);
-		} catch {
-			toast.add({ type: "error", title: "Failed to copy API key" });
-		}
-	};
 
 	return (
-		<Box className="flex flex-col gap-6">
-			<Box className="flex flex-col gap-2">
-				<Box className="flex items-center gap-2">
-					<CheckCircle className="size-6 text-success" />
-					<h1 className="text-2xl font-semibold tracking-tight">
-						API Key Created
-					</h1>
-				</Box>
-				<Box as="p" className="text-sm text-muted-foreground">
-					<Box as="span" className="font-medium text-foreground">
-						{createdApiKey.name}
-					</Box>{" "}
-					is ready to use.
-				</Box>
-			</Box>
-
-			<Box className="rounded-xl border border-border bg-warning/10 p-4 sm:p-6 flex flex-col gap-4">
-				<Box className="flex items-start gap-3">
-					<AlertCircle className="size-5 text-warning shrink-0 mt-0.5" />
-					<div>
-						<Box as="p" className="text-sm font-semibold text-warning-on-tint">
-							Copy your API key now
-						</Box>
-						<Box as="p" className="text-sm text-warning mt-1">
-							This is the only time the full value is shown. Store it somewhere
-							secure.
-						</Box>
-					</div>
-				</Box>
-
-				<Box className="flex flex-col gap-2 sm:flex-row sm:items-center">
-					<Box className="flex-1 min-w-0 rounded-lg border border-border bg-muted p-3 font-mono text-sm break-all">
-						{revealed ? createdApiKey.value || "No value" : "•".repeat(40)}
-					</Box>
-					<Box className="flex gap-2">
-						<Button
-							type="button"
-							variant="outline"
-							size="md"
-							onClick={() => setRevealed((v) => !v)}
-							aria-label={revealed ? "Hide value" : "Show value"}
-						>
-							{revealed ? (
-								<EyeOff className="size-4" />
-							) : (
-								<Eye className="size-4" />
-							)}
-						</Button>
-						<Button
-							type="button"
-							variant="outline"
-							size="md"
-							onClick={copy}
-							aria-label="Copy value"
-						>
-							{copied ? (
-								<Check className="size-4 text-success" />
-							) : (
-								<Copy className="size-4" />
-							)}
-						</Button>
-					</Box>
-				</Box>
-			</Box>
-
-			{createdApiKey.permissions && createdApiKey.permissions.length > 0 && (
-				<Box className="rounded-lg bg-muted/50 p-4">
-					<Box as="p" className="text-xs font-semibold text-muted-foreground">
-						Assigned permissions ({createdApiKey.permissions.length})
-					</Box>
-					<Box className="flex flex-wrap gap-2 mt-2">
-						{createdApiKey.permissions.map((permission) => (
-							<Badge key={permission.permission_name} variant="outline">
-								{permission.permission_name}
-							</Badge>
-						))}
-					</Box>
-				</Box>
-			)}
-
-			<Box className="flex justify-end">
-				<Button variant="solid" tone="brand" type="button" onClick={onDone}>
-					<Check className="mr-1 size-4" />
+		<Page
+			title="API key created"
+			description={`${createdApiKey.name} is ready to use.`}
+			variant="narrow"
+			actions={
+				<Button variant="solid" tone="accent" onClick={onDone}>
 					Done
 				</Button>
-			</Box>
-		</Box>
+			}
+		>
+			<Stack gap={6}>
+				<Alert tone="warning" title="Copy your API key now">
+					This is the only time the full value is shown. Store it somewhere
+					secure.
+				</Alert>
+
+				<Field label="API key value">
+					<Input
+						mono
+						readOnly
+						type={revealed ? "text" : "password"}
+						value={createdApiKey.value || "No value"}
+						trailing={
+							<>
+								<IconButton
+									size="sm"
+									icon={revealed ? <EyeSlashIcon /> : <EyeIcon />}
+									label={revealed ? "Hide value" : "Show value"}
+									onClick={() => setRevealed((v) => !v)}
+								/>
+								<CopyButton
+									size="sm"
+									label="Copy value"
+									value={createdApiKey.value ?? ""}
+								/>
+							</>
+						}
+					/>
+				</Field>
+
+				{createdApiKey.permissions && createdApiKey.permissions.length > 0 && (
+					<FieldGroup
+						legend={`Assigned permissions (${createdApiKey.permissions.length})`}
+					>
+						<div className="flex flex-wrap gap-2">
+							{createdApiKey.permissions.map((permission) => (
+								<Badge key={permission.permission_name} icon={<KeyIcon />}>
+									<Text as="span" mono size="sm">
+										{permission.permission_name}
+									</Text>
+								</Badge>
+							))}
+						</div>
+					</FieldGroup>
+				)}
+			</Stack>
+		</Page>
 	);
 }

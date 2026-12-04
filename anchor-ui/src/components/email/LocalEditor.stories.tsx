@@ -1,4 +1,3 @@
-import { Box } from "@nanostackorg/design-system/layout/box";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, within } from "storybook/test";
@@ -11,8 +10,7 @@ function EditorFixture({
 }: { initialValue: string; narrow?: boolean; largeText?: boolean }) {
 	const [value, setValue] = useState(initialValue);
 	return (
-		<Box
-			as="section"
+		<section
 			aria-label="HTML editor"
 			className={narrow ? "h-80 w-80" : "h-80 w-full"}
 		>
@@ -28,7 +26,7 @@ function EditorFixture({
 					scrollBeyondLastLine: false,
 				}}
 			/>
-		</Box>
+		</section>
 	);
 }
 

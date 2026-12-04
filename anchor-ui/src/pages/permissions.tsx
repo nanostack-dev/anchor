@@ -2,7 +2,7 @@ import { Page } from "@/components/common/Page";
 import { ProductPermissionDatatable } from "@/components/product/permissions/ProductPermissionDatatable";
 import { useProduct } from "@/hooks/useProduct";
 import { ROUTE_PATHS } from "@/routes/routePaths";
-import { Inline, Text } from "@nanostackorg/design-system";
+import { EmptyState } from "@nanostackorg/design-system";
 
 export default function PermissionsPage() {
 	const { currentProduct } = useProduct();
@@ -10,24 +10,24 @@ export default function PermissionsPage() {
 	if (!currentProduct) {
 		return (
 			<Page>
-				<Inline space="xs" align="center">
-					<Text tone="muted">
-						Please select a product to manage permissions.
-					</Text>
-				</Inline>
+				<EmptyState
+					title="Select a product"
+					description="Select a product in the top bar to see the Anchor permissions its API keys can hold."
+				/>
 			</Page>
 		);
 	}
 
 	return (
 		<Page
-			title="Permissions"
-			description="Available Anchor Permissions to manage your product"
+			title="Anchor permissions"
+			description="The permissions a product API key can hold to manage this product in Anchor."
 			pageInfo={{
-				title: "Product Permissions",
+				title: "System permissions",
 				description:
-					"These are system-level permissions that manage anchor itself and are managed by the software. They can only be assigned to Product API Keys and control access to core anchor functionality.",
+					"Anchor defines and maintains these permissions. They can only be assigned to product API keys and control access to Anchor itself.",
 				linkTo: ROUTE_PATHS.PRODUCT_RESOURCES_PERMISSIONS,
+				linkText: "See the permissions of your own resources",
 			}}
 		>
 			<ProductPermissionDatatable productId={currentProduct.id} />

@@ -7,18 +7,12 @@ import type {
 import { SortDirection } from "@/client";
 import { searchProductPermissionsOptions } from "@/client/@tanstack/react-query.gen";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from "@nanostackorg/design-system/components/tooltip";
-import { Box } from "@nanostackorg/design-system/layout/box";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
-import dayjs from "dayjs";
 import { useEffect, useMemo, useState } from "react";
+import { DateTime } from "../../common/DateTime";
 import { AnchorDataTable } from "../../common/datatable/AnchorDataTable";
 
 const columnHelper = createColumnHelper<ProductPermissionResponse>();
@@ -111,7 +105,9 @@ export function ProductPermissionDatatable({
 		() => [
 			columnHelper.accessor("name", {
 				header: () => <span>Name</span>,
-				cell: (info) => info.getValue(),
+				cell: (info) => (
+					<span className="font-mono text-sm">{info.getValue()}</span>
+				),
 				enableSorting: true,
 			}),
 			columnHelper.accessor("description", {
@@ -119,26 +115,16 @@ export function ProductPermissionDatatable({
 				cell: (info) => {
 					const description = info.getValue();
 					return (
-						<Tooltip>
-							<TooltipTrigger>
-								<Box
-									as="span"
-									className="text-sm text-muted-foreground max-w-[200px] truncate block"
-								>
-									{description || "No description"}
-								</Box>
-							</TooltipTrigger>
-							<TooltipContent side="top">
-								{description || "No description available"}
-							</TooltipContent>
-						</Tooltip>
+						<span className="block min-w-0 max-w-[40rem] whitespace-normal break-words text-sm text-fg-muted">
+							{description || "No description"}
+						</span>
 					);
 				},
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created At</span>,
-				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
+				header: () => <span>Created at</span>,
+				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 		],

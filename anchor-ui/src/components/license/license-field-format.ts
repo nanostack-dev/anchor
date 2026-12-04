@@ -44,17 +44,20 @@ export function sanitizeRules(
 }
 
 /** One-line human summary of a field's rules, for a read-only table row. */
+const ruleNumberFormat = new Intl.NumberFormat("en-US");
+const ruleNumber = (value: number) => ruleNumberFormat.format(value);
+
 export function summarizeRules(
 	type: LicenseFieldType,
 	rules: LicenseFieldRules,
 ): string {
 	const parts: string[] = [];
-	if (rules.min !== undefined) parts.push(`min ${rules.min}`);
-	if (rules.max !== undefined) parts.push(`max ${rules.max}`);
+	if (rules.min !== undefined) parts.push(`min ${ruleNumber(rules.min)}`);
+	if (rules.max !== undefined) parts.push(`max ${ruleNumber(rules.max)}`);
 	if (rules.min_length !== undefined)
-		parts.push(`min length ${rules.min_length}`);
+		parts.push(`min length ${ruleNumber(rules.min_length)}`);
 	if (rules.max_length !== undefined)
-		parts.push(`max length ${rules.max_length}`);
+		parts.push(`max length ${ruleNumber(rules.max_length)}`);
 	if (rules.pattern) parts.push(`pattern ${rules.pattern}`);
 	if (rules.values?.length) parts.push(`values: ${rules.values.join(", ")}`);
 

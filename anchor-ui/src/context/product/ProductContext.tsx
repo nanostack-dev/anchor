@@ -17,7 +17,7 @@ interface ProductContextType {
 	isLoading: boolean;
 	error: Error | null;
 	selectProduct: (product: ProductResponse) => void;
-	refreshProducts: () => void;
+	refreshProducts: () => Promise<{ data?: { items: ProductResponse[] } }>;
 }
 
 const ProductContext = createContext<ProductContextType | undefined>(undefined);

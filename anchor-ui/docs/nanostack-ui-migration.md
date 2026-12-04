@@ -1,42 +1,32 @@
 # Nanostack design-system adoption
 
-Tracked by [Anchor #174](https://github.com/nanostack-dev/anchor/issues/174). This supersedes the earlier standalone shadcn migration.
+Anchor's UI moved twice. The first adoption ([Anchor #174](https://github.com/nanostack-dev/anchor/issues/174)) replaced local shadcn copies with `@nanostackorg/design-system` 0.2–0.3 and the glass material. The second, recorded here, moves it to **Field**, the design system's 1.0 rebuild (`1.0.0-beta.3`), the same way Echopoint's frontend moved first (echopoint PRs #1072, #1074 and #1078). The rules that result live in [ui-system.md](ui-system.md); the design system's own guide is `docs/migration/1.0.md` in its repository.
 
-## Investigation baseline
+## What changed
 
-Anchor `f193b8a`, Echopoint current `origin/main`, and design-system `0.2.2` were inspected. The published package version and tarball integrity were verified on npm. Echopoint pins the same version.
-
-The inventory found 38 route modules, 39 ordinary page files, 29 story files, 51 local primitive source files, 31 primitives with external callers, two unit-test files, and one local-backend bulk-delete e2e test. The old app duplicated shared tokens and fonts and allowed custom classes on generic primitives.
-
-## Decisions and coverage
-
-| Area | Shared parts | Anchor retains |
+| Area | 0.3 | Field |
 | --- | --- | --- |
-| Theme | Canonical stylesheet, Tailwind source registration, Fontsource families | Light-only product policy |
-| Shell | AppShell, sidebar/navigation, menus, provider | Auth, product selection, route map, user actions |
-| Page/feedback | PageHeader, breadcrumbs, alerts, badges, empty/skeleton/spinner/toast | Domain status inference and form/API-error adaptation |
-| Tables | Table/checkbox/menu/select/input and layout | v8 controlled server sorting/pagination/filtering, visibility, all-matching and page selection, bulk operations/retry, row navigation |
-| Forms and dialogs | Field/input/textarea/select/switch, Dialog and AlertDialog | Generated Zod validation, secret lifecycle, CRUD, permissions |
-| Role wizard | Tabs, Progress and layout | Validation, step navigation and permission-tree state |
-| Licensing | Shared forms, tables, navigation, chart wrappers | Schema DSL, template/migration/value/history/usage behavior |
-| Email | Shared controls and overlays | Monaco and template domain |
-| Integrations/settings | Shared controls and surfaces | Clerk/SMTP configuration, auth and mutation state |
+| Imports | `components/*`, `blocks/*`, `layout/*`, `provider` subpaths | One entry point, `@nanostackorg/design-system`; ESLint `nanostack/no-deep-imports` |
+| Styling | Tailwind `@source` into the package, shadcn tokens, glass material, Plus Jakarta Sans and Outfit | Compiled `styles.css` and `fonts.css` (Instrument Sans, Geist Mono), Field's Tailwind theme (`tailwind.css`) behind `layers.css`, `--ns-*` tokens |
+| Theme | Light only | Light, dark and higher contrast, stored by `ThemeSettingProvider`, top-bar `ThemeMenu`, `d` shortcut, pre-paint script |
+| Shell | `AppShell` block with six sidebar groups, submenus, greyed-out Product pages, "Working on:" dropdown | Field `AppShell`, Echopoint's scope switcher (`Platform / <Product>`), Product then Platform navigation, link tabs for former submenus ([ADR-0027](../../docs/adr/0027-admin-ui-scopes-pages-by-product-like-echopoint-workspaces.md)) |
+| Components | Parts (`CardHeader`, `DialogContent`, `DropdownMenuItem`, `FieldLabel`) | Props (`<Card title>`, `<Dialog title footer onSubmit>`, `<Menu trigger>`, `<Field label error>`) |
+| Feedback | Global `toast.add`, `Toaster` | `useToast().show`, mounted by the provider |
+| Icons | lucide-react and Phosphor | Phosphor only |
 
-The generic DataTable block uses TanStack Table v9 and lacks Anchor's full controlled behavior. Replacing the adapter would lose functionality; retaining its state layer over shared Table primitives is the deliberate boundary, consistent with Echopoint. The old vertical stepper has one live role-wizard consumer; existing Tabs/Progress/layout express that workflow, so a new shared component is not required. Status badges, alerts and routed license navigation also compose existing public APIs. New common gaps should be raised with two concrete consumer uses, not copied locally.
+## Kept on purpose
 
-## Shared extension
-
-`CopyButton` and `CopyIconButton` in design-system 0.2.3 replace repeated clipboard state in Clerk identifiers, webhook URLs and email HTML. They await the clipboard result, announce errors as well as success, preserve focus and suppress duplicate pending writes. The same control applies to Echopoint endpoint URLs. The package also fixes light-theme text contrast on muted/selected surfaces, exposed by Anchor's accessibility run.
-
-Anchor pins published `0.2.4`. [Design-system #46](https://github.com/nanostack-dev/nanostack-design-system/pull/46) preserves native disabled navigation with tooltips and routes Select names to the opened listbox. Every Anchor option list has an explicit accessible name, including tested open-popup states. Both fixes live in the shared library and use its existing closed props.
+- `AnchorDataTable` keeps TanStack Table v8 for server paging, sorting, filtering, column visibility, page and all-matching selection and bulk retry. It renders Field's `Table` parts, as Echopoint's TanStack adapter does; Field's `DataTable` has no server paging or all-matching selection.
+- The selected Product stays in `localStorage`, not the URL, so routes, e2e specs and the coverage matrix keep their paths.
+- Monaco (email editor), Recharts (usage charts) and @xyflow/react (resource-type canvas) stay; their surroundings use Field parts and their colours come from Field tokens.
 
 ## Regression ledger
 
-- Authentication/register/init, sidebar collapse/mobile menu, product switch, user navigation and query/hash/external links.
-- Table filter/search/sort/visibility/page size, checkbox and selection menu, all-matching callbacks, disabled controls, clickable rows, loading/empty/load-error/stale/retry.
-- Page-only bulk selection, sequential mutations, partial failure/retry, eligibility, selection-scope resets and empty-last-page recovery.
-- Product create/edit/delete, API-key secrets and generated validation, role wizard and permission expansion/selection.
-- Schema text/visual drafts, field rules/types/errors, templates, migration outcomes, adjusted values, usage ranges and history.
-- Email builder, SMTP and Clerk settings, read-only/detail routes, breadcrumbs and mobile overflow.
+- Authentication, register and init; the sidebar collapse and phone drawer; Product switch from list and detail pages; account menu and log out; query, hash and external links.
+- Table filter, search, sort, visibility and page size; checkbox and selection menu; all-matching callbacks; loading, empty, load-error, stale and retry states.
+- Page-only bulk selection, sequential mutations, partial failure and retry.
+- Product create and edit, Product API key secrets and validation, role editor and permission selection.
+- Schema text and visual drafts, templates, migration outcomes, adjusted values, usage ranges and history.
+- Email builder, SMTP and Clerk settings, read-only and detail routes, breadcrumbs and phone overflow.
 
-Run and record actual verification in the issue/PR; a checklist here is not test evidence. The generated OpenAPI client and backend contract are unchanged.
+Run and record actual verification in the PR; this list is not test evidence.

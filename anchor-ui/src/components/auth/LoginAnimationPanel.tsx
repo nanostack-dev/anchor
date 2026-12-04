@@ -1,18 +1,18 @@
-import { Badge } from "@nanostackorg/design-system/components/badge";
-import { Heading } from "@nanostackorg/design-system/components/heading";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Inline } from "@nanostackorg/design-system/layout/inline";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+import {
+	Badge,
+	Box,
+	Heading,
+	Inline,
+	Stack,
+	Text,
+} from "@nanostackorg/design-system";
 import { motion, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
 import { AnchorLogo } from "../brand/AnchorLogo";
 
 export function AnchorAnimatedBackdrop({ children }: { children?: ReactNode }) {
 	return (
-		<Box className="absolute inset-0 overflow-hidden bg-surface-subtle">
-			{children}
-		</Box>
+		<Box className="absolute inset-0 overflow-hidden bg-subtle">{children}</Box>
 	);
 }
 export function FloatingAnchorMark({ size = "lg" }: { size?: "md" | "lg" }) {
@@ -23,7 +23,7 @@ export function FloatingAnchorMark({ size = "lg" }: { size?: "md" | "lg" }) {
 			animate={{ opacity: 1, y: 0 }}
 			transition={{ duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
 		>
-			<Box className="text-primary">
+			<Box className="text-accent-text">
 				<AnchorLogo size={size === "lg" ? "hero" : "xl"} />
 			</Box>
 		</motion.div>
@@ -33,18 +33,24 @@ export function LoginAnimationPanel() {
 	return (
 		<AnchorAnimatedBackdrop>
 			<Box className="flex h-full items-center justify-center p-12 text-center">
-				<Stack space="xl" align="center">
+				<Stack gap={8} align="center">
 					<FloatingAnchorMark />
-					<Stack space="sm" align="center">
+					<Stack gap={3} align="center">
 						<Heading level={2}>Anchor</Heading>
 						<Text tone="muted">
 							Organizations, identity &amp; access — anchored.
 						</Text>
 					</Stack>
-					<Inline space="sm" align="center">
-						<Badge variant="outline">Identity</Badge>
-						<Badge variant="outline">RBAC</Badge>
-						<Badge variant="outline">Multi-tenancy</Badge>
+					<Inline gap={2} align="center">
+						<Badge tone="neutral" variant="outline">
+							Identity
+						</Badge>
+						<Badge tone="neutral" variant="outline">
+							RBAC
+						</Badge>
+						<Badge tone="neutral" variant="outline">
+							Multi-tenancy
+						</Badge>
 					</Inline>
 				</Stack>
 			</Box>

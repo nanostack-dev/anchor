@@ -2,10 +2,9 @@ import { getProductRoleOptions } from "@/client/@tanstack/react-query.gen";
 import { Page } from "@/components/common/Page";
 import { ProductRoleDetailView } from "@/components/product/roles/ProductRoleDetailView";
 import { useProduct } from "@/hooks/useProduct";
-import { apiErrorHasCode } from "@/lib/api-error";
+import { apiErrorHasCode, getApiErrorMessage } from "@/lib/api-error";
 import { ROUTE_PATHS } from "@/routes/routePaths";
-import { ButtonLink } from "@nanostackorg/design-system/components/button";
-import { Button } from "@nanostackorg/design-system/components/button";
+import { Alert, Button, Skeleton, Stack } from "@nanostackorg/design-system";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
@@ -46,7 +45,7 @@ export default function ProductRoleDetailPage({
 		return (
 			<Page
 				variant="default"
-				breadCrumbs={false}
+				breadcrumb={[{ label: "Roles", href: ROUTE_PATHS.PRODUCT_ROLES }]}
 				title={
 					!currentProduct
 						? "Select a product"
@@ -54,24 +53,25 @@ export default function ProductRoleDetailPage({
 							? "Loading role"
 							: "Could not load role"
 				}
-				actions={
-					<ButtonLink
-						href={ROUTE_PATHS.PRODUCT_ROLES}
-						variant="outline"
-						tone="neutral"
-					>
-						All roles
-					</ButtonLink>
-				}
 			>
+				{roleQuery.isPending && currentProduct && (
+					<Stack gap={3} aria-busy="true">
+						<Skeleton shape="text" width="1/2" />
+						<Skeleton shape="rect" height="lg" />
+					</Stack>
+				)}
 				{roleQuery.isError && (
-					<Button
-						variant="solid"
-						tone="brand"
-						onClick={() => void roleQuery.refetch()}
+					<Alert
+						tone="critical"
+						title="The role did not load"
+						action={
+							<Button size="sm" onClick={() => void roleQuery.refetch()}>
+								Try again
+							</Button>
+						}
 					>
-						Try again
-					</Button>
+						{getApiErrorMessage(roleQuery.error) ?? "Try again in a moment."}
+					</Alert>
 				)}
 			</Page>
 		);

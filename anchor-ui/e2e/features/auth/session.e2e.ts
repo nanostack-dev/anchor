@@ -21,10 +21,10 @@ test(
 			/\/login\?redirect=%2Fproducts%3Fe2e%3Dguard$/,
 		);
 		await expect(
-			page.getByRole("heading", { name: "Login to your account" }),
+			page.getByRole("heading", { name: "Log in to your account" }),
 		).toBeVisible();
 		await expect(
-			page.getByRole("button", { name: "Login", exact: true }),
+			page.getByRole("button", { name: "Log in", exact: true }),
 		).toBeDisabled();
 		await page.getByLabel("Email", { exact: true }).fill("invalid-email");
 		await page.getByLabel("Password", { exact: true }).fill("short");
@@ -32,7 +32,7 @@ test(
 			page.getByText("Invalid email address", { exact: true }),
 		).toBeVisible();
 		await expect(
-			page.getByRole("button", { name: "Login", exact: true }),
+			page.getByRole("button", { name: "Log in", exact: true }),
 		).toBeDisabled();
 	},
 );
@@ -53,7 +53,7 @@ test(
 				new URL(r.url()).pathname === "/v1/auth/login" &&
 				r.request().method() === "POST",
 		);
-		await page.getByRole("button", { name: "Login", exact: true }).click();
+		await page.getByRole("button", { name: "Log in", exact: true }).click();
 		expect((await failure).status()).toBe(401);
 		await expect(
 			page.getByRole("region", { name: "Notifications" }),
@@ -87,7 +87,7 @@ test(
 			await expect(page).toHaveURL(/\/login\?redirect=%2Fproducts$/);
 			await page.getByLabel("Email", { exact: true }).fill(account.email);
 			await page.getByLabel("Password", { exact: true }).fill(account.password);
-			await page.getByRole("button", { name: "Login", exact: true }).click();
+			await page.getByRole("button", { name: "Log in", exact: true }).click();
 			await expect(page).toHaveURL(/\/products$/);
 			await page.reload();
 			await expect(
@@ -130,7 +130,7 @@ test(
 		await page
 			.getByLabel("Password", { exact: true })
 			.fill(session.account.password);
-		await page.getByRole("button", { name: "Login", exact: true }).click();
+		await page.getByRole("button", { name: "Log in", exact: true }).click();
 		await expect(page).toHaveURL("http://127.0.0.1:3015/");
 		await expect(
 			page.getByRole("heading", { name: "Dashboard", exact: true }),

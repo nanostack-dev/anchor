@@ -8,24 +8,15 @@ import {
 import { getApiErrorMessage } from "@/lib/api-error";
 import {
 	Alert,
-	AlertDescription,
-	AlertTitle,
-} from "@nanostackorg/design-system/components/alert";
-import { Button } from "@nanostackorg/design-system/components/button";
-import { Card, CardContent } from "@nanostackorg/design-system/components/card";
-import {
+	Button,
 	Field,
-	FieldDescription,
-	FieldError,
-	FieldGroup,
-	FieldLabel,
-} from "@nanostackorg/design-system/components/field";
-import { Input } from "@nanostackorg/design-system/components/input";
-import { Textarea } from "@nanostackorg/design-system/components/textarea";
-import { toast } from "@nanostackorg/design-system/components/toast";
-import { Inline } from "@nanostackorg/design-system/layout/inline";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
-import { WarningCircleIcon } from "@phosphor-icons/react";
+	FormActions,
+	FormSection,
+	Input,
+	Stack,
+	Textarea,
+	useToast,
+} from "@nanostackorg/design-system";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -45,6 +36,7 @@ export function CreateProductResourcePermissionForm({
 	onCancel,
 }: CreateProductResourcePermissionFormProps) {
 	const queryClient = useQueryClient();
+	const toast = useToast();
 	const types = useScopeTypes(productId).data;
 	const [chosenType, setResourceType] = useState(initialResourceType);
 	const resourceType =
@@ -61,8 +53,8 @@ export function CreateProductResourcePermissionForm({
 					return key?._id === "searchProductResourcePermissions";
 				},
 			});
-			toast.add({
-				type: "success",
+			toast.show({
+				tone: "success",
 				title: "Permission created",
 				description: permission.name,
 			});
@@ -91,9 +83,7 @@ export function CreateProductResourcePermissionForm({
 		: undefined;
 
 	return (
-		<Stack
-			as="form"
-			space="lg"
+		<form
 			onSubmit={(event) => {
 				event.preventDefault();
 				setSubmitted(true);
@@ -101,97 +91,75 @@ export function CreateProductResourcePermissionForm({
 				create.mutate({ path: { product_id: productId }, body: parsed.data });
 			}}
 		>
-			{create.isError && (
-				<Alert tone="critical" icon={WarningCircleIcon}>
-					<AlertTitle>Anchor didn't create the permission</AlertTitle>
-					<AlertDescription>
+			<Stack gap={6}>
+				{create.isError && (
+					<Alert
+						tone="critical"
+						title="Anchor didn't create the permission"
+						live="assertive"
+					>
 						{getApiErrorMessage(create.error) ?? "Try again in a moment."}
-					</AlertDescription>
-				</Alert>
-			)}
-			<Card>
-				<CardContent>
-					<Stack space="lg">
-						<FieldGroup>
-							<Field invalid={submitted && Boolean(typeError)}>
-								<FieldLabel htmlFor="permission-resource-type">
-									Resource type
-								</FieldLabel>
-								<ResourceTypeSelect
-									id="permission-resource-type"
-									productId={productId}
-									value={resourceType}
-									invalid={submitted && Boolean(typeError)}
-									onChange={(slug) => {
-										if (
-											!name.trim() ||
-											[prefix(resourceType), prefix(chosenType)].includes(name)
-										)
-											setName(prefix(slug));
-										setResourceType(slug);
-									}}
-								/>
-								{submitted && typeError ? (
-									<FieldError>{typeError}</FieldError>
-								) : (
-									<FieldDescription>
-										Roles scoped to this type, or to a type above it, can hold
-										the permission. It never changes after you create it.
-									</FieldDescription>
-								)}
-							</Field>
-							<Field invalid={submitted && Boolean(nameError)}>
-								<FieldLabel htmlFor="permission-name">Name</FieldLabel>
-								<Input
-									id="permission-name"
-									font="mono"
-									value={name}
-									maxLength={220}
-									placeholder="document:view"
-									aria-invalid={(submitted && Boolean(nameError)) || undefined}
-									onChange={(event) => setName(event.target.value)}
-								/>
-								{submitted && nameError ? (
-									<FieldError>{nameError}</FieldError>
-								) : (
-									<FieldDescription>
-										Unique in the product. A type:action form reads well, but
-										any name works.
-									</FieldDescription>
-								)}
-							</Field>
-							<Field invalid={Boolean(descriptionError)}>
-								<FieldLabel htmlFor="permission-description">
-									Description
-								</FieldLabel>
-								<Textarea
-									id="permission-description"
-									value={description}
-									rows={3}
-									onChange={(event) => setDescription(event.target.value)}
-								/>
-								{descriptionError && (
-									<FieldError>{descriptionError}</FieldError>
-								)}
-							</Field>
-						</FieldGroup>
-						<Inline space="sm">
-							<Button
-								type="submit"
-								variant="solid"
-								tone="brand"
-								loading={create.isPending}
-								disabled={!resourceType || !name.trim()}
-							>
-								Create permission
-							</Button>
-							<Button type="button" variant="outline" onClick={onCancel}>
-								Cancel
-							</Button>
-						</Inline>
-					</Stack>
-				</CardContent>
-			</Card>
-		</Stack>
+					</Alert>
+				)}
+				<FormSection
+					title="Permission"
+					description="Roles scoped to the resource type, or to a type above it, can hold the permission."
+				>
+					<Field
+						label="Resource type"
+						description="It never changes after you create the permission."
+						error={submitted ? typeError : undefined}
+					>
+						<ResourceTypeSelect
+							id="permission-resource-type"
+							productId={productId}
+							value={resourceType}
+							onChange={(slug) => {
+								if (
+									!name.trim() ||
+									[prefix(resourceType), prefix(chosenType)].includes(name)
+								)
+									setName(prefix(slug));
+								setResourceType(slug);
+							}}
+						/>
+					</Field>
+					<Field
+						label="Name"
+						description="Unique in the product. A type:action form reads well, but any name works."
+						error={submitted ? nameError : undefined}
+					>
+						<Input
+							mono
+							value={name}
+							maxLength={220}
+							placeholder="document:view"
+							onValueChange={setName}
+						/>
+					</Field>
+					<Field label="Description" optional error={descriptionError}>
+						<Textarea
+							value={description}
+							rows={3}
+							onValueChange={setDescription}
+						/>
+					</Field>
+				</FormSection>
+				<FormActions>
+					<Button type="button" onClick={onCancel}>
+						Cancel
+					</Button>
+					<Button
+						type="submit"
+						variant="solid"
+						tone="accent"
+						loading={create.isPending}
+						disabled={!resourceType || !name.trim()}
+					>
+						Create permission
+					</Button>
+				</FormActions>
+			</Stack>
+		</form>
 	);
 }

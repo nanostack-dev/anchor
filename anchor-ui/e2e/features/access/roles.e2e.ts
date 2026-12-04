@@ -1,3 +1,4 @@
+import type { Page } from "playwright/test";
 import type {
 	ProductRoleListResponse,
 	ProductRoleResponse,
@@ -13,8 +14,20 @@ import {
 	permission,
 	role,
 	row,
+	rowAction,
 	user,
 } from "./helpers";
+
+const section = (page: Page, name: string) =>
+	page.getByRole("group", { name, exact: true });
+
+const createRole = (page: Page) =>
+	page.getByRole("button", { name: "Create role", exact: true });
+
+const rolesCrumb = (page: Page) =>
+	page
+		.getByRole("navigation", { name: "Breadcrumb", exact: true })
+		.getByRole("link", { name: "Roles", exact: true });
 
 // Covers: PRODUCT_ROLE_DETAIL
 test("access.role-empty-update: an explicit empty API replacement persists after reload", async ({
@@ -56,59 +69,38 @@ test("access.role-lifecycle: create role wizard, change grants, cancel edit, rel
 	const name = world.name("Document reader");
 	await selectProduct(page, world.product);
 	await page.goto(paths.roles);
-	await page.getByRole("link", { name: "Create Role", exact: true }).click();
+	await page.getByRole("link", { name: "Create role", exact: true }).click();
 	await expect(page).toHaveURL(/\/products\/resources\/roles\/new$/);
-	const scopeStep = page.getByRole("tabpanel", {
-		name: "1. Scope",
+	const scopeSection = section(page, "Scope");
+	const detailsSection = section(page, "Details");
+	const grantSection = section(page, "Permissions");
+	const summarySection = section(page, "Summary");
+	const resourceType = scopeSection.getByRole("combobox", {
+		name: "Resource type",
 		exact: true,
 	});
-	const detailsStep = page.getByRole("tabpanel", {
-		name: "2. Details",
-		exact: true,
-	});
-	const grantStep = page.getByRole("tabpanel", {
-		name: "3. Permissions",
-		exact: true,
-	});
-	const reviewStep = page.getByRole("tabpanel", {
-		name: "4. Review",
-		exact: true,
-	});
-	await expect(
-		scopeStep.getByRole("combobox", { name: "Resource type", exact: true }),
-	).toContainText("Choose a resource type");
-	await expect(
-		scopeStep.getByRole("button", { name: "Continue", exact: true }),
-	).toBeDisabled();
-	await scopeStep
-		.getByRole("combobox", { name: "Resource type", exact: true })
-		.click();
+	await expect(resourceType).toHaveValue("");
+	await expect(resourceType).toHaveAttribute(
+		"placeholder",
+		"Choose a resource type",
+	);
+	await expect(createRole(page)).toBeDisabled();
+	await resourceType.click();
 	await page.getByRole("option", { name: "Organization", exact: true }).click();
 	await captureReviewCheckpoint(page, testInfo, "role-resource-type");
-	await scopeStep
-		.getByRole("button", { name: "Continue", exact: true })
-		.click();
-	await detailsStep.getByLabel("Name", { exact: true }).fill(name);
-	await detailsStep
-		.getByLabel("Description", { exact: true })
+	await detailsSection.getByLabel("Name", { exact: true }).fill(name);
+	await detailsSection
+		.getByLabel(/^Description( \(optional\))?$/)
 		.fill("Reads documents");
-	await detailsStep
-		.getByRole("button", { name: "Continue", exact: true })
-		.click();
-	await grantStep
+	await grantSection
 		.getByRole("textbox", { name: "Search permissions" })
 		.fill(grants[0].name);
-	await grantStep
+	await grantSection
 		.getByRole("checkbox", { name: grants[0].name, exact: true })
 		.check();
-	await grantStep
-		.getByRole("button", { name: "Continue", exact: true })
-		.click();
-	await expect(reviewStep).toContainText(name);
-	await expect(reviewStep).toContainText(grants[0].name);
-	await reviewStep
-		.getByRole("button", { name: "Create role", exact: true })
-		.click();
+	await expect(summarySection).toContainText(name);
+	await expect(summarySection).toContainText(grants[0].name);
+	await createRole(page).click();
 	await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 	const created = await world.api.post<ProductRoleListResponse>(
 		`${world.productPath}/roles/search`,
@@ -121,47 +113,33 @@ test("access.role-lifecycle: create role wizard, change grants, cancel edit, rel
 	expect(savedRole.permissions.map((grant) => grant.permission_name)).toEqual([
 		grants[0].name,
 	]);
-	await page.getByRole("link", { name: "All roles", exact: true }).click();
+	await rolesCrumb(page).click();
 	await expect(row(page, name)).toBeVisible();
-	await row(page, name)
-		.getByRole("link", { name: `View ${name}`, exact: true })
-		.click();
+	await rowAction(page, name, "View role");
 	await expect(
 		page.getByRole("region", { name: "Role details" }),
 	).toContainText(grants[0].name);
 	await page.getByRole("link", { name: "Edit role", exact: true }).click();
 	await page.getByLabel("Name", { exact: true }).fill("Unsaved name");
 	await page
-		.getByRole("button", { name: "Cancel editing", exact: true })
+		.getByRole("group", { name: "Form actions", exact: true })
+		.getByRole("button", { name: "Cancel", exact: true })
 		.click();
 	await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 	await page.getByRole("link", { name: "Edit role", exact: true }).click();
 	const nextName = world.name("Document editor");
 	await page.getByLabel("Name", { exact: true }).fill(nextName);
 	await page
-		.getByLabel("Description", { exact: true })
+		.getByLabel(/^Description( \(optional\))?$/)
 		.fill("Writes documents");
-	await page
-		.getByRole("tabpanel", { name: "1. Details", exact: true })
-		.getByRole("button", { name: "Continue", exact: true })
-		.click();
-	const permissionsStep = page.getByRole("tabpanel", {
-		name: "2. Permissions",
-		exact: true,
-	});
-	await permissionsStep
+	const permissionsSection = section(page, "Permissions");
+	await permissionsSection
 		.getByRole("checkbox", { name: grants[0].name, exact: true })
 		.uncheck();
-	await permissionsStep
+	await permissionsSection
 		.getByRole("checkbox", { name: grants[1].name, exact: true })
 		.check();
-	await permissionsStep
-		.getByRole("button", { name: "Continue", exact: true })
-		.click();
-	await page
-		.getByRole("tabpanel", { name: "3. Review", exact: true })
-		.getByRole("button", { name: "Save changes", exact: true })
-		.click();
+	await page.getByRole("button", { name: "Save changes", exact: true }).click();
 	await expect(
 		page.getByRole("heading", { name: nextName, exact: true }),
 	).toBeVisible();
@@ -179,18 +157,19 @@ test("access.role-lifecycle: create role wizard, change grants, cancel edit, rel
 	await expect(
 		page.getByRole("region", { name: "Role details" }),
 	).not.toContainText(grants[0].name);
-	await page.getByRole("link", { name: "All roles", exact: true }).click();
-	await row(page, nextName)
-		.getByRole("button", { name: "Delete role", exact: true })
-		.click();
+	await rolesCrumb(page).click();
+	await rowAction(page, nextName, "Delete role");
 	const deletion = page.waitForResponse(
 		(response) =>
 			response.request().method() === "DELETE" &&
 			response.url().endsWith(`/roles/${savedRole.id}`),
 	);
 	await page
-		.getByRole("dialog", { name: "Delete Product Role", exact: true })
-		.getByRole("button", { name: "Delete Product Role", exact: true })
+		.getByRole("alertdialog", {
+			name: `Delete the role ${nextName}?`,
+			exact: true,
+		})
+		.getByRole("button", { name: "Delete role", exact: true })
 		.click();
 	expect((await deletion).status()).toBe(204);
 	await expect(row(page, nextName)).toHaveCount(0);
@@ -223,7 +202,7 @@ test("access.role-list: sorting, pagination, name facets and empty search recove
 		.getByRole("button")
 		.click();
 	await expect(row(page, roles[0].name)).toBeVisible();
-	await page.getByRole("button", { name: "Next", exact: true }).click();
+	await page.getByRole("button", { name: "Next page", exact: true }).click();
 	await expect(row(page, roles[11].name)).toBeVisible();
 	await page.getByRole("textbox").fill(roles[0].name);
 	await expect(row(page, roles[0].name)).toBeVisible();
@@ -293,11 +272,9 @@ test("access.role-in-use: assigned roles show a deletion error and bulk deletion
 	);
 	await selectProduct(page, world.product);
 	await page.goto(paths.roles);
-	await row(page, assigned.name)
-		.getByRole("button", { name: "Delete role", exact: true })
-		.click();
-	const confirmation = page.getByRole("dialog", {
-		name: "Delete Product Role",
+	await rowAction(page, assigned.name, "Delete role");
+	const confirmation = page.getByRole("alertdialog", {
+		name: `Delete the role ${assigned.name}?`,
 		exact: true,
 	});
 	await expect(confirmation).toContainText(
@@ -309,7 +286,7 @@ test("access.role-in-use: assigned roles show a deletion error and bulk deletion
 			response.url().endsWith(`/roles/${assigned.id}`),
 	);
 	await confirmation
-		.getByRole("button", { name: "Delete Product Role", exact: true })
+		.getByRole("button", { name: "Delete role", exact: true })
 		.click();
 	expect((await deletion).status()).toBe(409);
 	await expect(confirmation).toContainText(
@@ -368,9 +345,7 @@ test("access.missing-details: missing role and permission show recovery links", 
 		page.getByRole("heading", { name: "Could not load role", exact: true }),
 	).toBeVisible();
 	expect(reads.get(`${world.productPath}/roles/${removedRole.id}`)).toBe(1);
-	await expect(
-		page.getByRole("link", { name: "All roles", exact: true }),
-	).toBeVisible();
+	await expect(rolesCrumb(page)).toBeVisible();
 	await page.goto(
 		`${paths.permissions}/${encodeURIComponent(removedPermission.name)}`,
 	);
@@ -386,6 +361,8 @@ test("access.missing-details: missing role and permission show recovery links", 
 		),
 	).toBe(1);
 	await expect(
-		page.getByRole("link", { name: "All resource permissions", exact: true }),
+		page
+			.getByRole("navigation", { name: "Breadcrumb", exact: true })
+			.getByRole("link", { name: "Resource permissions", exact: true }),
 	).toBeVisible();
 });

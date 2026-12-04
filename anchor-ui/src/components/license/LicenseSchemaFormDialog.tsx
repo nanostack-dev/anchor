@@ -6,19 +6,14 @@ import {
 } from "@/client/@tanstack/react-query.gen";
 import { FormAlert } from "@/components/common/FormAlert";
 import { getApiErrorMessage, getApiFieldErrors } from "@/lib/api-error";
-import { Button } from "@nanostackorg/design-system/components/button";
 import {
+	Button,
 	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-	DialogTrigger,
-} from "@nanostackorg/design-system/components/dialog";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { toast } from "@nanostackorg/design-system/components/toast";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+	DialogClose,
+	Stack,
+	Text,
+	useToast,
+} from "@nanostackorg/design-system";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactElement, useState } from "react";
 
@@ -56,6 +51,7 @@ export function LicenseSchemaFormDialog({
 	onSaved,
 }: LicenseSchemaFormDialogProps) {
 	const queryClient = useQueryClient();
+	const toast = useToast();
 	const [open, setOpen] = useState(false);
 	const isEditMode = mode === "edit" && !!existingSchema;
 
@@ -112,7 +108,7 @@ export function LicenseSchemaFormDialog({
 	const createMutation = useMutation({
 		...createLicenseSchemaMutation(),
 		onSuccess: () => {
-			toast.add({ type: "success", title: "License schema created" });
+			toast.show({ tone: "success", title: "License schema created" });
 			setOpen(false);
 			invalidate();
 			onSaved?.();
@@ -123,7 +119,7 @@ export function LicenseSchemaFormDialog({
 	const updateMutation = useMutation({
 		...updateLicenseSchemaMutation(),
 		onSuccess: () => {
-			toast.add({ type: "success", title: "License schema updated" });
+			toast.show({ tone: "success", title: "License schema updated" });
 			setOpen(false);
 			invalidate();
 			onSaved?.();
@@ -160,62 +156,45 @@ export function LicenseSchemaFormDialog({
 	};
 
 	return (
-		<Dialog open={open} onOpenChange={handleOpenChange}>
-			<DialogTrigger render={trigger} />
-			<DialogContent size="lg">
-				<Stack as="form" onSubmit={handleSubmit} space="lg">
-					<DialogHeader>
-						<DialogTitle>
-							{isEditMode ? "Edit License Schema" : "Create License Schema"}
-						</DialogTitle>
-						<DialogDescription>
-							Every field declared here becomes mandatory on every template and
-							organization license for this product.
-						</DialogDescription>
-					</DialogHeader>
+		<Dialog
+			open={open}
+			onOpenChange={handleOpenChange}
+			trigger={trigger}
+			size="lg"
+			dismissible={false}
+			title={isEditMode ? "Edit license schema" : "Create license schema"}
+			description="Every field declared here becomes mandatory on every template and organization license for this product."
+			onSubmit={handleSubmit}
+			footer={
+				<>
+					<DialogClose>Cancel</DialogClose>
+					<Button
+						variant="solid"
+						tone="accent"
+						type="submit"
+						loading={isSubmitting}
+						disabled={sourceInvalid}
+					>
+						{isEditMode ? "Save schema" : "Create schema"}
+					</Button>
+				</>
+			}
+		>
+			<Stack gap={4}>
+				<FormAlert message={generalError} />
 
-					<Stack space="lg">
-						<FormAlert message={generalError} />
+				<LicenseSchemaEditor
+					description={description}
+					onDescriptionChange={setDescription}
+					fields={fields}
+					onFieldsChange={setFields}
+					errors={rowErrors}
+					onSourceInvalidChange={setSourceInvalid}
+					disabled={isSubmitting}
+				/>
 
-						<LicenseSchemaEditor
-							description={description}
-							onDescriptionChange={setDescription}
-							fields={fields}
-							onFieldsChange={setFields}
-							errors={rowErrors}
-							onSourceInvalidChange={setSourceInvalid}
-							disabled={isSubmitting}
-						/>
-
-						{listError && <Text tone="critical">{listError}</Text>}
-					</Stack>
-
-					<DialogFooter>
-						<Button
-							type="button"
-							variant="outline"
-							onClick={() => setOpen(false)}
-							disabled={isSubmitting}
-						>
-							Cancel
-						</Button>
-						<Button
-							variant="solid"
-							tone="brand"
-							type="submit"
-							disabled={isSubmitting || sourceInvalid}
-						>
-							{isSubmitting
-								? isEditMode
-									? "Saving…"
-									: "Creating…"
-								: isEditMode
-									? "Save Schema"
-									: "Create Schema"}
-						</Button>
-					</DialogFooter>
-				</Stack>
-			</DialogContent>
+				{listError && <Text tone="critical">{listError}</Text>}
+			</Stack>
 		</Dialog>
 	);
 }

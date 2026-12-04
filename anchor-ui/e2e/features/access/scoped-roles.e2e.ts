@@ -56,8 +56,13 @@ async function chooseScope(page: Page, name: string) {
 	await page.getByRole("option", { name, exact: true }).click();
 }
 
-const step = (page: Page, name: string) =>
-	page.getByRole("tabpanel", { name, exact: true });
+const section = (page: Page, name: string) =>
+	page.getByRole("group", { name, exact: true });
+
+const submit = (page: Page, name: "Create role" | "Save changes") =>
+	page
+		.getByRole("group", { name: "Form actions", exact: true })
+		.getByRole("button", { name, exact: true });
 
 // Covers: PRODUCT_ROLE_NEW, PRODUCT_ROLE_DETAIL
 test("access.scoped-role-create: a role names its scope first and holds only permissions at or below it", async ({
@@ -69,22 +74,20 @@ test("access.scoped-role-create: a role names its scope first and holds only per
 	await selectProduct(page, world.product);
 	await page.goto(`${paths.roles}/new`);
 
-	const scope = step(page, "1. Scope");
-	await expect(
-		scope.getByRole("button", { name: "Continue", exact: true }),
-	).toBeDisabled();
-	await expect(scope).toContainText("Choose a resource type to continue.");
+	const scope = section(page, "Scope");
+	await expect(submit(page, "Create role")).toBeDisabled();
+	await expect(scope).toContainText(
+		"Choose a resource type to see the permissions the role can hold.",
+	);
 	await captureReviewCheckpoint(page, testInfo, "scope-required");
 	await chooseScope(page, "Project");
 	await expect(scope).toContainText("Not offered: Organization.");
 	await captureReviewCheckpoint(page, testInfo, "scope-project");
-	await scope.getByRole("button", { name: "Continue", exact: true }).click();
 
-	const details = step(page, "2. Details");
+	const details = section(page, "Details");
 	await details.getByLabel("Name", { exact: true }).fill(name);
-	await details.getByRole("button", { name: "Continue", exact: true }).click();
 
-	const picker = step(page, "3. Permissions");
+	const picker = section(page, "Permissions");
 	for (const type of ["Project", "Folder", "Document"])
 		await expect(
 			picker.getByRole("heading", { name: type, exact: true }),
@@ -104,15 +107,12 @@ test("access.scoped-role-create: a role names its scope first and holds only per
 		.check();
 	await expect(picker).toContainText("2 of 3 selected");
 	await captureReviewCheckpoint(page, testInfo, "grouped-permissions");
-	await picker.getByRole("button", { name: "Continue", exact: true }).click();
 
-	const review = step(page, "4. Review");
+	const review = section(page, "Summary");
 	await expect(review).toContainText("Project");
 	await expect(review).toContainText(grants.manage.name);
 	await expect(review).toContainText(grants.read.name);
-	await review
-		.getByRole("button", { name: "Create role", exact: true })
-		.click();
+	await submit(page, "Create role").click();
 	await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 	const created = await savedRole(world, name);
 	expect(created.resource_type).toBe("project");
@@ -125,24 +125,16 @@ test("access.scoped-role-create: a role names its scope first and holds only per
 	await captureReviewCheckpoint(page, testInfo, "created-role");
 
 	await page.getByRole("link", { name: "Edit role", exact: true }).click();
-	const editDetails = step(page, "1. Details");
+	const editDetails = section(page, "Details");
 	await expect(editDetails.getByLabel("Resource type")).toHaveValue("Project");
-	await editDetails
-		.getByRole("button", { name: "Continue", exact: true })
-		.click();
-	const editPicker = step(page, "2. Permissions");
+	const editPicker = section(page, "Permissions");
 	await expect(
 		editPicker.getByRole("checkbox", { name: grants.billing.name }),
 	).toHaveCount(0);
 	await editPicker
 		.getByRole("checkbox", { name: grants.view.name, exact: true })
 		.check();
-	await editPicker
-		.getByRole("button", { name: "Continue", exact: true })
-		.click();
-	await step(page, "3. Review")
-		.getByRole("button", { name: "Save changes", exact: true })
-		.click();
+	await submit(page, "Save changes").click();
 	await expect(
 		page.getByRole("region", { name: "Role details" }),
 	).toContainText(grants.view.name);
@@ -166,24 +158,15 @@ test("access.scoped-role-empty: a scope with nothing to add explains why and lin
 	await selectProduct(page, world.product);
 	await page.goto(`${paths.roles}/new`);
 	await chooseScope(page, "Document");
-	await step(page, "1. Scope")
-		.getByRole("button", { name: "Continue", exact: true })
-		.click();
-	await step(page, "2. Details").getByLabel("Name", { exact: true }).fill(name);
-	await step(page, "2. Details")
-		.getByRole("button", { name: "Continue", exact: true })
-		.click();
-	const picker = step(page, "3. Permissions");
+	await section(page, "Details").getByLabel("Name", { exact: true }).fill(name);
+	const picker = section(page, "Permissions");
 	await expect(picker).toContainText("No permissions to add");
 	await expect(picker).toContainText(
 		"Organization, Project, Folder aren't offered",
 	);
 	await captureReviewCheckpoint(page, testInfo, "empty-scope");
-	await picker.getByRole("button", { name: "Continue", exact: true }).click();
-	await expect(step(page, "4. Review")).toContainText("None.");
-	await step(page, "4. Review")
-		.getByRole("button", { name: "Create role", exact: true })
-		.click();
+	await expect(section(page, "Summary")).toContainText("None.");
+	await submit(page, "Create role").click();
 	await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 	const created = await savedRole(world, name);
 	expect(created.resource_type).toBe("document");
@@ -191,24 +174,18 @@ test("access.scoped-role-empty: a scope with nothing to add explains why and lin
 
 	await page.goto(`${paths.roles}/new`);
 	await chooseScope(page, "Document");
-	await step(page, "1. Scope")
-		.getByRole("button", { name: "Continue", exact: true })
-		.click();
-	await step(page, "2. Details")
+	await section(page, "Details")
 		.getByLabel("Name", { exact: true })
 		.fill(world.name("Unsaved"));
-	await step(page, "2. Details")
-		.getByRole("button", { name: "Continue", exact: true })
-		.click();
-	await step(page, "3. Permissions")
+	await section(page, "Permissions")
 		.getByRole("link", { name: "Create a permission", exact: true })
 		.click();
 	await expect(
-		page.getByRole("heading", { name: "New permission", exact: true }),
+		page.getByRole("heading", { name: "Create permission", exact: true }),
 	).toBeVisible();
 	await expect(
 		page.getByRole("combobox", { name: "Resource type", exact: true }),
-	).toContainText("Document");
+	).toHaveValue("Document");
 	await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
 		"document:",
 	);

@@ -10,27 +10,28 @@ import {
 	getLicenseSchemaOptions,
 	searchOrganizationLicensesOptions,
 } from "@/client/@tanstack/react-query.gen";
+import { DateTime } from "@/components/common/DateTime";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { AnchorDataTable } from "@/components/common/datatable/AnchorDataTable";
 import { allLicenseTemplatesOptions } from "@/hooks/useAllLicenseTemplates";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { ButtonLink } from "@nanostackorg/design-system/components/button";
-import { Button } from "@nanostackorg/design-system/components/button";
 import {
-	Empty,
-	EmptyDescription,
-	EmptyHeader,
-	EmptyMedia,
-	EmptyTitle,
-} from "@nanostackorg/design-system/components/empty";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { TextLink } from "@nanostackorg/design-system/components/text-link";
-import { toast } from "@nanostackorg/design-system/components/toast";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Inline } from "@nanostackorg/design-system/layout/inline";
+	Box,
+	Button,
+	ButtonLink,
+	EmptyState,
+	IconButton,
+	Inline,
+	Link,
+	Menu,
+	MenuLinkItem,
+	Text,
+	useToast,
+} from "@nanostackorg/design-system";
 import {
 	ArrowsLeftRightIcon as ArrowRightLeft,
+	DotsThreeIcon,
 	EyeIcon as Eye,
 	ScrollIcon as ScrollText,
 	SlidersHorizontalIcon as SlidersHorizontal,
@@ -40,12 +41,17 @@ import { useQuery } from "@tanstack/react-query";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
-import dayjs from "dayjs";
 import { useCallback, useMemo, useState } from "react";
 import { LicenseMigrationDialog } from "./LicenseMigrationDialog";
 import { differsFromItsTemplate } from "./license-migration-format";
 
 const columnHelper = createColumnHelper<OrganizationLicenseSummaryResponse>();
+
+const licenseHref = (summary: OrganizationLicenseSummaryResponse) =>
+	ROUTE_PATHS.ORGANIZATION_LICENSE_DETAIL.replace(
+		"$organizationId",
+		encodeURIComponent(summary.organization_id),
+	);
 
 /**
  * The cap Anchor puts on one migration run. Selecting every organization
@@ -75,6 +81,7 @@ interface OrganizationLicenseDatatableProps {
 export function OrganizationLicenseDatatable({
 	productId,
 }: OrganizationLicenseDatatableProps) {
+	const toast = useToast();
 	const [pagination, setPagination] = useState<PaginationState>({
 		pageIndex: 0,
 		pageSize: 20,
@@ -183,16 +190,18 @@ export function OrganizationLicenseDatatable({
 				},
 			});
 			if (error || !data) {
-				toast.add({
-					type: "error",
-					title: "Could not read the organizations matching this query.",
+				toast.show({
+					tone: "critical",
+					title: "The matching organizations were not read",
+					description: "Could not read the organizations matching this query.",
 				});
 				return;
 			}
 			if (data.items.length > MIGRATION_LIMIT) {
-				toast.add({
-					type: "error",
-					title: `${data.total} organizations match. At most ${MIGRATION_LIMIT} can move in one run — narrow the search first.`,
+				toast.show({
+					tone: "critical",
+					title: "Too many organizations to move at once",
+					description: `${data.total} organizations match. At most ${MIGRATION_LIMIT} can move in one run — narrow the search first.`,
 				});
 				return;
 			}
@@ -236,10 +245,10 @@ export function OrganizationLicenseDatatable({
 						return <StatusBadge tone="neutral">No license</StatusBadge>;
 					}
 					return (
-						<Inline space="sm" wrap={false}>
-							<Text as="span" weight="medium">
+						<Inline gap={2} wrap={false}>
+							<Box as="span" className="whitespace-nowrap font-medium">
 								{template?.name ?? row.original.license.template_id}
-							</Text>
+							</Box>
 							{template?.status === "ARCHIVED" && (
 								<StatusBadge tone="warning">Archived</StatusBadge>
 							)}
@@ -261,18 +270,15 @@ export function OrganizationLicenseDatatable({
 					if (customCount > 0) {
 						const label = `${customCount} custom ${customCount === 1 ? "field" : "fields"}`;
 						return (
-							<TextLink
-								href={ROUTE_PATHS.ORGANIZATION_LICENSE_DETAIL.replace(
-									"$organizationId",
-									encodeURIComponent(row.original.organization_id),
-								)}
+							<Link
+								href={licenseHref(row.original)}
 								aria-label={`${row.original.organization_name}: ${label}. Open license details`}
 							>
 								<span className="inline-flex items-center gap-1.5 whitespace-nowrap">
 									<SlidersHorizontal aria-hidden className="size-4 shrink-0" />
 									{label}
 								</span>
-							</TextLink>
+							</Link>
 						);
 					}
 					const template = templatesById.get(row.original.license.template_id);
@@ -303,7 +309,7 @@ export function OrganizationLicenseDatatable({
 				header: () => <span>On tier since</span>,
 				cell: ({ row }) =>
 					row.original.license ? (
-						dayjs(row.original.license.instantiated_at).format("D MMMM YYYY")
+						<DateTime value={row.original.license.instantiated_at} />
 					) : (
 						<Text as="span" tone="muted">
 							—
@@ -314,17 +320,20 @@ export function OrganizationLicenseDatatable({
 				id: "actions",
 				header: () => <span>Actions</span>,
 				cell: ({ row }) => (
-					<ButtonLink
-						href={ROUTE_PATHS.ORGANIZATION_LICENSE_DETAIL.replace(
-							"$organizationId",
-							encodeURIComponent(row.original.organization_id),
-						)}
-						icon={Eye}
-						variant="outline"
-						aria-label={`Open ${row.original.organization_name}’s license`}
+					<Menu
+						align="end"
+						trigger={
+							<IconButton
+								variant="outline"
+								icon={<DotsThreeIcon />}
+								label={`Actions for ${row.original.organization_name}`}
+							/>
+						}
 					>
-						View
-					</ButtonLink>
+						<MenuLinkItem href={licenseHref(row.original)} icon={<Eye />}>
+							View license
+						</MenuLinkItem>
+					</Menu>
 				),
 			}),
 		],
@@ -333,20 +342,16 @@ export function OrganizationLicenseDatatable({
 
 	if (!schemaQuery.isLoading && !schema) {
 		return (
-			<Empty>
-				<EmptyHeader>
-					<EmptyMedia icon={ScrollText} />
-					<EmptyTitle>No license schema declared yet</EmptyTitle>
-					<EmptyDescription>
-						An organization&rsquo;s license is a copy of a template&rsquo;s
-						values, and a template is checked against this product&rsquo;s
-						schema. Declare the schema first.
-					</EmptyDescription>
-				</EmptyHeader>
-				<ButtonLink href={ROUTE_PATHS.PRODUCT_LICENSE_SCHEMA} variant="outline">
-					Go to License Schema
-				</ButtonLink>
-			</Empty>
+			<EmptyState
+				icon={<ScrollText />}
+				title="No license schema declared yet"
+				description="An organization’s license is a copy of a template’s values, and a template is checked against this product’s schema. Declare the schema first."
+				actions={
+					<ButtonLink href={ROUTE_PATHS.PRODUCT_LICENSE_SCHEMA}>
+						Go to license schema
+					</ButtonLink>
+				}
+			/>
 		);
 	}
 
@@ -357,6 +362,10 @@ export function OrganizationLicenseDatatable({
 				data={items}
 				loading={licensesQuery.isLoading || schemaQuery.isLoading}
 				resourceName="organizations"
+				empty={{
+					description:
+						"Organizations appear here once the product creates them, each with the tier its license follows.",
+				}}
 				error={licensesQuery.error}
 				onRetry={() => void licensesQuery.refetch()}
 				total={licensesQuery.data?.total ?? 0}
@@ -390,8 +399,7 @@ export function OrganizationLicenseDatatable({
 				onSelectionChange={handleSelectionChange}
 			>
 				<Button
-					icon={ArrowRightLeft}
-					variant="outline"
+					leading={<ArrowRightLeft />}
 					size="sm"
 					disabled={resolvingSelection || templatesQuery.isLoading || !schema}
 					onClick={() => {

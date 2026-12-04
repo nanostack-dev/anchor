@@ -28,20 +28,18 @@ type Story = StoryObj<typeof meta>;
 export const NewConnection: Story = {
 	play: async ({ canvasElement, args }) => {
 		const canvas = within(canvasElement);
-		await expect(canvas.getByRole("textbox", { name: "Host *" })).toHaveValue(
+		await expect(canvas.getByRole("textbox", { name: "Host" })).toHaveValue(
 			"smtp.example.com",
 		);
-		await expect(canvas.getByLabelText("Password *")).toHaveValue("");
+		await expect(canvas.getByLabelText("Password")).toHaveValue("");
 		await expect(
 			canvas.getByRole("combobox", { name: "Encryption" }),
 		).toHaveTextContent("STARTTLS (587)");
 		await expect(
-			canvas.getByRole("combobox", { name: "Auth Method" }),
+			canvas.getByRole("combobox", { name: "Auth method" }),
 		).toHaveTextContent("PLAIN");
 		await userEvent.click(canvas.getByRole("combobox", { name: "Encryption" }));
-		const encryptionOptions = await screen.findByRole("listbox", {
-			name: "Encryption options",
-		});
+		const encryptionOptions = await screen.findByRole("listbox");
 		await expect(encryptionOptions).toBeVisible();
 		await userEvent.click(
 			within(encryptionOptions).getByRole("option", {
@@ -53,11 +51,9 @@ export const NewConnection: Story = {
 			expect(screen.queryByRole("listbox")).not.toBeInTheDocument(),
 		);
 		await userEvent.click(
-			canvas.getByRole("combobox", { name: "Auth Method" }),
+			canvas.getByRole("combobox", { name: "Auth method" }),
 		);
-		const authenticationOptions = await screen.findByRole("listbox", {
-			name: "Authentication method options",
-		});
+		const authenticationOptions = await screen.findByRole("listbox");
 		await expect(authenticationOptions).toBeVisible();
 		await userEvent.click(
 			within(authenticationOptions).getByRole("option", { name: "LOGIN" }),
@@ -72,7 +68,7 @@ export const ExistingSecret: Story = {
 	args: { isNew: false },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		const secret = canvas.getByLabelText("Password");
+		const secret = canvas.getByLabelText("Password (optional)");
 		await expect(secret).toHaveValue("");
 		await expect(secret).toHaveAttribute(
 			"placeholder",

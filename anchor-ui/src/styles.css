@@ -1,27 +1,30 @@
-@import "@fontsource-variable/plus-jakarta-sans";
-@import "@fontsource-variable/outfit";
-@import "@fontsource-variable/geist-mono";
-@import "tailwindcss";
-@import "@nanostackorg/design-system/styles.css";
+/* Layer order first: the first declaration of a layer fixes its place. This is
+   Field's order (@nanostackorg/design-system/layers.css), so Tailwind's
+   preflight stays below Field's components and the utilities stay above. */
+@import "@nanostackorg/design-system/layers.css";
 
-@source "../node_modules/@nanostackorg/design-system/dist";
+@import "tailwindcss";
+@import "@nanostackorg/design-system/fonts.css";
+@import "@nanostackorg/design-system/styles.css";
+@import "@nanostackorg/design-system/tailwind.css";
+
 @source "./**/*.{ts,tsx}";
 
-/* The glass brand tile in Anchor's colours, as on its favicon
-   (docs/brand/README.md): blue with a white mark. Anchor has no dark theme
-   yet; the lime pair is set for when it does. */
-:root {
-	--app-shell-brand-tile: #1f5bbd;
-	--app-shell-brand-tile-foreground: #ffffff;
-}
-
-.dark {
-	--app-shell-brand-tile: #a0e33b;
-	--app-shell-brand-tile-foreground: #090e1a;
-}
-
 @layer base {
+	/* Tailwind's preflight draws borders in the text colour. Product borders
+	   use the default border token unless a class says otherwise; Field's
+	   components set their own. */
+	*,
+	::before,
+	::after {
+		border-color: var(--ns-color-border-default);
+	}
+
+	html,
 	body {
 		margin: 0;
+		background: var(--ns-color-bg-canvas);
+		color: var(--ns-color-fg-default);
+		font-family: var(--ns-font-family-sans);
 	}
 }

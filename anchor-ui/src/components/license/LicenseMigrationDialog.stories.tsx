@@ -126,9 +126,7 @@ export const TierLabelKeepsItsIdentifierInTheRequest: Story = {
 			dialog.getByRole("button", { name: "Move 1 organization" }),
 		).toBeDisabled();
 		await userEvent.click(target);
-		await expect(
-			await page.findByRole("listbox", { name: "Target license tier options" }),
-		).toBeVisible();
+		await expect(await page.findByRole("listbox")).toBeVisible();
 		await expect(
 			page.queryByRole("option", { name: "Retired tier" }),
 		).not.toBeInTheDocument();

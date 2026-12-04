@@ -7,25 +7,18 @@ import {
 import { getApiErrorMessage } from "@/lib/api-error";
 import {
 	Alert,
-	AlertDescription,
-} from "@nanostackorg/design-system/components/alert";
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-	AlertDialogTrigger,
-} from "@nanostackorg/design-system/components/alert-dialog";
-import { Button } from "@nanostackorg/design-system/components/button";
-import { Spinner } from "@nanostackorg/design-system/components/spinner";
-import { toast } from "@nanostackorg/design-system/components/toast";
-import { Box } from "@nanostackorg/design-system/layout/box";
+	ConfirmDialog,
+	DescriptionItem,
+	DescriptionList,
+	IconButton,
+	Inline,
+	Spinner,
+	Stack,
+	Text,
+	useToast,
+} from "@nanostackorg/design-system";
+import { TrashIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Trash2, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
 const LISTED_ROLES_LIMIT = 10;
@@ -52,50 +45,52 @@ function AffectedRoles({
 
 	if (roles.isError) {
 		return (
-			<Box as="p" className="text-sm text-muted-foreground">
+			<Text tone="muted" size="sm">
 				Any roles or API keys currently using it will lose this permission
 				immediately.
-			</Box>
+			</Text>
 		);
 	}
 
 	if (!roles.data) {
 		return (
-			<Box className="flex items-center gap-2 text-sm text-muted-foreground">
+			<Inline gap={2}>
 				<Spinner />
-				Checking which roles hold it...
-			</Box>
+				<Text tone="muted" size="sm">
+					Checking which roles hold it...
+				</Text>
+			</Inline>
 		);
 	}
 
 	const { items, total } = roles.data;
 	const hiddenCount = total - items.length;
 	return (
-		<Box className="space-y-2">
+		<Stack gap={2}>
 			{items.length === 0 ? (
-				<Box as="p" className="text-sm text-muted-foreground">
+				<Text tone="muted" size="sm">
 					No role holds this permission.
-				</Box>
+				</Text>
 			) : (
-				<Alert tone="critical">
-					<TriangleAlert />
-					<AlertDescription>
-						These roles lose it: {items.map((role) => role.name).join(", ")}
-						{hiddenCount > 0 && `, and ${hiddenCount} more`}
-					</AlertDescription>
+				<Alert tone="critical" title="Roles affected">
+					These roles lose it: {items.map((role) => role.name).join(", ")}
+					{hiddenCount > 0 && `, and ${hiddenCount} more`}
 				</Alert>
 			)}
-			<Box as="p" className="text-sm text-muted-foreground">
+			<Text tone="muted" size="sm">
 				API keys currently using it will lose this permission immediately.
-			</Box>
-		</Box>
+			</Text>
+		</Stack>
 	);
 }
 
 interface DeleteProductPermissionDialogProps {
 	productId: string;
 	permission: ProductPermissionResponse;
+	/** Opens the dialog itself. Omit it and pass `open` to control the dialog. */
 	trigger?: React.ReactElement;
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
 	onDeleted?: () => void;
 }
 
@@ -103,133 +98,93 @@ export function DeleteProductResourcePermissionDialog({
 	productId,
 	permission,
 	trigger,
+	open: openProp,
+	onOpenChange,
 	onDeleted,
 }: DeleteProductPermissionDialogProps) {
 	const queryClient = useQueryClient();
-	const [open, setOpen] = useState(false);
+	const toast = useToast();
+	const [localOpen, setLocalOpen] = useState(false);
+	const controlled = openProp !== undefined;
+	const open = controlled ? openProp : localOpen;
+	const setOpen = (next: boolean) => {
+		if (!controlled) setLocalOpen(next);
+		onOpenChange?.(next);
+	};
 
 	const deleteMutation = useMutation({
 		...deleteProductResourcePermissionMutation(),
 		onSuccess: () => {
-			toast.add({
-				type: "success",
-				title: "Product resource permission deleted successfully!",
+			toast.show({
+				tone: "success",
+				title: "Permission deleted",
+				description: permission.name,
 			});
-			setOpen(false);
-
-			// Invalidate the search query for this product
 			queryClient.invalidateQueries({
 				queryKey: searchProductResourcePermissionsQueryKey({
 					path: { product_id: productId },
 					body: {},
 				}),
 			});
-
 			onDeleted?.();
 		},
 		onError: (error) => {
 			console.error("Failed to delete product permission:", error);
-			const errorMessage = getApiErrorMessage(error);
-			if (errorMessage) {
-				toast.add({ type: "error", title: errorMessage });
-			} else {
-				toast.add({
-					type: "error",
-					title: "Failed to delete product permission. Please try again.",
-				});
-			}
+			toast.show({
+				tone: "critical",
+				title: "The permission was not deleted",
+				description:
+					getApiErrorMessage(error) || "Failed to delete the permission.",
+			});
 		},
 	});
 
-	const handleDelete = () => {
-		deleteMutation.mutate({
-			path: {
-				product_id: productId,
-				permission_name: permission.name,
-			},
-		});
-	};
-
 	const defaultTrigger = (
-		<Button
+		<IconButton
 			tone="critical"
-			size="md"
 			variant="outline"
-			disabled={deleteMutation.isPending}
-		>
-			<Box as="span" className="sr-only">
-				Delete permission
-			</Box>
-			{deleteMutation.isPending ? <Spinner /> : <Trash2 className="size-4" />}
-		</Button>
+			icon={<TrashIcon />}
+			label="Delete permission"
+			loading={deleteMutation.isPending}
+		/>
 	);
 
 	return (
-		<AlertDialog open={open} onOpenChange={setOpen}>
-			<AlertDialogTrigger render={trigger || defaultTrigger} />
-			<AlertDialogContent>
-				<AlertDialogHeader>
-					<AlertDialogTitle>Delete Product Permission</AlertDialogTitle>
-					<AlertDialogDescription>
-						Are you sure you want to delete the permission "{permission.name}"?
-						This action cannot be undone and will permanently remove the
-						permission.
-					</AlertDialogDescription>
-				</AlertDialogHeader>
-
-				<Box className="my-4 p-4 bg-muted rounded-lg">
-					<Box className="space-y-2">
-						<Box className="flex justify-between">
-							<Box as="span" className="font-medium">
-								Permission Name:
-							</Box>
-							<Box as="span" className="font-mono text-sm">
-								{permission.name}
-							</Box>
-						</Box>
-						{permission.description && (
-							<Box className="flex justify-between">
-								<Box as="span" className="font-medium">
-									Description:
-								</Box>
-								<Box as="span" className="text-right max-w-[200px] truncate">
-									{permission.description}
-								</Box>
-							</Box>
-						)}
-					</Box>
-				</Box>
-
+		<ConfirmDialog
+			open={open}
+			onOpenChange={setOpen}
+			trigger={controlled ? undefined : trigger || defaultTrigger}
+			title={`Delete the permission ${permission.name}?`}
+			description="This cannot be undone and permanently removes the permission."
+			confirmLabel="Delete permission"
+			onConfirm={async () => {
+				await deleteMutation.mutateAsync({
+					path: {
+						product_id: productId,
+						permission_name: permission.name,
+					},
+				});
+			}}
+		>
+			<Stack gap={3}>
+				<DescriptionList layout="inline">
+					<DescriptionItem term="Permission name">
+						<Text as="span" mono size="sm">
+							{permission.name}
+						</Text>
+					</DescriptionItem>
+					{permission.description ? (
+						<DescriptionItem term="Description">
+							{permission.description}
+						</DescriptionItem>
+					) : null}
+				</DescriptionList>
 				<AffectedRoles
 					productId={productId}
 					permissionName={permission.name}
 					open={open}
 				/>
-
-				<AlertDialogFooter>
-					<AlertDialogCancel disabled={deleteMutation.isPending}>
-						Cancel
-					</AlertDialogCancel>
-					<AlertDialogAction
-						variant="solid"
-						tone="critical"
-						onClick={handleDelete}
-						disabled={deleteMutation.isPending}
-					>
-						{deleteMutation.isPending ? (
-							<>
-								<Spinner />
-								Deleting...
-							</>
-						) : (
-							<>
-								<Trash2 className="size-4" />
-								Delete Permission
-							</>
-						)}
-					</AlertDialogAction>
-				</AlertDialogFooter>
-			</AlertDialogContent>
-		</AlertDialog>
+			</Stack>
+		</ConfirmDialog>
 	);
 }

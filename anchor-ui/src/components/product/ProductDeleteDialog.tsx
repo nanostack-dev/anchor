@@ -1,82 +1,74 @@
 import type { ProductResponse } from "@/client";
 import { deleteProductMutation } from "@/client/@tanstack/react-query.gen";
-import { Button } from "@nanostackorg/design-system/components/button";
-import { Box } from "@nanostackorg/design-system/layout/box";
+import {
+	ConfirmDialog,
+	IconButton,
+	useToast,
+} from "@nanostackorg/design-system";
+import { TrashIcon } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
-import { Loader2, Trash2 } from "lucide-react";
-import { DeleteDialog } from "../common/dialogs/DeleteDialog";
+import type { ReactElement } from "react";
 
 interface ProductDeleteDialogProps {
 	product: ProductResponse;
-	trigger?: React.ReactElement;
+	trigger?: ReactElement;
+	/** Controlled open state; with it the dialog renders no trigger. */
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
 	onDeleted?: () => void;
 }
 
 export function ProductDeleteDialog({
 	product,
 	trigger,
+	open,
+	onOpenChange,
 	onDeleted,
 }: ProductDeleteDialogProps) {
+	const toast = useToast();
 	const deleteMutation = useMutation({
 		...deleteProductMutation(),
 	});
+	const controlled = open !== undefined;
 
-	const handleDelete = async () => {
-		await deleteMutation.mutateAsync({
-			path: { product_id: product.id },
-		});
-	};
-
-	const defaultTrigger = (
-		<Button
-			tone="critical"
-			size="md"
-			variant="outline"
-			disabled={deleteMutation.isPending || product.config.protected}
-			title={
-				product.config.protected
-					? "Turn off Protected product in configuration before deleting"
-					: undefined
-			}
-		>
-			<Box as="span" className="sr-only">
-				{product.config.protected
-					? "Product protected from deletion"
-					: "Delete product"}
-			</Box>
-			{deleteMutation.isPending ? (
-				<Loader2 className="h-4 w-4 animate-spin" />
-			) : (
-				<Trash2 className="h-4 w-4" />
-			)}
-		</Button>
-	);
-
-	if (product.config.protected) {
-		return defaultTrigger;
+	if (product.config.protected && !controlled) {
+		return (
+			<IconButton
+				icon={<TrashIcon />}
+				label="Product protected from deletion"
+				tone="critical"
+				disabled
+				title="Turn off Protected product in configuration before deleting"
+			/>
+		);
 	}
 
 	return (
-		<DeleteDialog
-			trigger={trigger || defaultTrigger}
-			entityType="Product"
-			entityName={product.name}
-			displayFields={[
-				{ label: "Product Name", value: product.name },
-				{ label: "Product ID", value: product.id },
-				{
-					label: "Description",
-					value: (
-						<Box as="span" className="text-right max-w-[200px] truncate">
-							{product.description}
-						</Box>
-					),
-					condition: !!product.description,
-				},
-			]}
-			warningMessage="This will permanently remove the product along with all associated data including API keys, users, organizations, and resources."
-			onDelete={handleDelete}
-			onDeleted={onDeleted}
+		<ConfirmDialog
+			open={open}
+			onOpenChange={onOpenChange}
+			trigger={
+				controlled
+					? undefined
+					: (trigger ?? (
+							<IconButton
+								icon={<TrashIcon />}
+								label="Delete product"
+								tone="critical"
+								disabled={deleteMutation.isPending}
+							/>
+						))
+			}
+			title={`Delete ${product.name}?`}
+			description="This permanently removes the product along with all associated data including API keys, users, organizations, and resources. It cannot be undone."
+			confirmLabel="Delete product"
+			onConfirm={async () => {
+				await deleteMutation.mutateAsync({
+					path: { product_id: product.id },
+				});
+				toast.show({ tone: "success", title: `${product.name} deleted` });
+				onDeleted?.();
+			}}
 		/>
 	);
 }

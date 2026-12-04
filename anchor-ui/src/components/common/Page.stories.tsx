@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 
 import { StoryRouter } from "@/lib/storybook/story-router";
-import { Button } from "@nanostackorg/design-system/components/button";
+import { Button } from "@nanostackorg/design-system";
 
 import { Page } from "./Page";
 
@@ -10,18 +10,23 @@ const meta = {
 	title: "Common/Page",
 	component: Page,
 	tags: ["autodocs"],
-	// Breadcrumbs are derived from the router location, so the initial path is
-	// what each story is really exercising.
+	// A detail page derives its breadcrumb from the router location, so the
+	// initial path is what each story is really exercising.
 	decorators: [
-		(Story) => (
-			<StoryRouter initialPath="/products/checkout-api/api-keys">
+		(Story, context) => (
+			<StoryRouter
+				initialPath={
+					(context.parameters.initialPath as string | undefined) ??
+					"/products/resources/roles/role_01"
+				}
+			>
 				<Story />
 			</StoryRouter>
 		),
 	],
 	args: {
-		title: "API keys",
-		description: "Keys are scoped to this product and cannot be read back.",
+		title: "Support agent",
+		description: "A role grants permissions on resources of this product.",
 		children: <p>Table goes here.</p>,
 	},
 	parameters: {
@@ -37,64 +42,69 @@ export const Default: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(
-			canvas.getByRole("heading", { name: "API keys", level: 1 }),
+			canvas.getByRole("heading", { name: "Support agent", level: 1 }),
 		).toBeInTheDocument();
-		await expect(canvas.getByTestId("page-content")).toHaveTextContent(
+		await expect(canvas.getByTestId("page-root")).toHaveTextContent(
 			"Table goes here.",
 		);
 	},
 };
 
 /**
- * Breadcrumbs come from the path: the first crumb is Dashboard, the last is the
- * current page and is a `BreadcrumbPage` rather than a link.
+ * A detail page shows the path back to the list it belongs to: the parent
+ * link, then the current page as the last, non-navigable crumb.
  */
 export const Breadcrumbs: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const nav = canvas.getByRole("navigation", { name: "Breadcrumb" });
-		const crumbs = within(nav);
 
 		await expect(
-			crumbs.getByRole("link", { name: "Dashboard" }),
-		).toHaveAttribute("href", "/");
+			within(nav).getByRole("link", { name: "Roles" }),
+		).toHaveAttribute("href", "/products/resources/roles");
+		await expect(nav).toHaveTextContent("Support agent");
 
-		// The trail for /products/checkout-api/api-keys, in order.
-		await expect(nav).toHaveTextContent("Dashboard");
-		await expect(nav).toHaveTextContent("Products");
-		await expect(nav).toHaveTextContent("Checkout Api");
-		await expect(nav).toHaveTextContent("Api Keys");
-
-		// The last crumb is the non-navigable current-page marker: role="link"
-		// with aria-disabled and no href.
-		const current = crumbs.getByText("Api Keys").closest("[data-slot]");
-		await expect(current).toHaveAttribute("aria-disabled", "true");
-		await expect(current).not.toHaveAttribute("href");
+		const current = nav.querySelectorAll('[aria-current="page"]');
+		await expect(current).toHaveLength(1);
+		await expect(current[0]).toHaveTextContent("Support agent");
+		await expect(current[0]).not.toHaveAttribute("href");
 	},
 };
 
 /**
- * A breadcrumb trail must carry exactly ONE `aria-current="page"`, on the final
- * crumb.
- *
- * This used to be a known defect: every ancestor crumb is a TanStack `<Link>`,
- * and the router marks a link active on a PREFIX match by default — so at
- * /products/checkout-api/api-keys the ancestor links each claimed
- * `aria-current="page"` on top of the `BreadcrumbPage`'s own, and a screen
- * reader was told several different elements were the current page. The crumb
- * links now pass `activeOptions={{ exact: true }}`, so the marker is left to
- * the final crumb alone. This story is the regression guard.
+ * A record with a name passes its own trail; the page title stays the heading.
  */
-export const BreadcrumbsOverclaimCurrentPage: Story = {
+export const ExplicitBreadcrumb: Story = {
+	args: {
+		breadcrumb: [
+			{ label: "Roles", href: "/products/resources/roles" },
+			{ label: "Support agent" },
+		],
+	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const nav = canvas.getByRole("navigation", { name: "Breadcrumb" });
+		await expect(nav).toHaveTextContent("Roles");
+		await expect(nav).toHaveTextContent("Support agent");
+	},
+};
 
-		const current = nav.querySelectorAll('[aria-current="page"]');
-		await expect(current).toHaveLength(1);
-
-		// ...and it is the final crumb, not one of its ancestors.
-		await expect(current[0]).toHaveTextContent("Api Keys");
+/**
+ * Top-level pages, the sidebar's and their tabs', show no breadcrumb.
+ */
+export const TopLevelPageHasNoBreadcrumb: Story = {
+	parameters: { initialPath: "/products/resources/roles" },
+	args: {
+		title: "Roles",
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			canvas.getByRole("heading", { name: "Roles", level: 1 }),
+		).toBeInTheDocument();
+		await expect(
+			canvas.queryByRole("navigation", { name: "Breadcrumb" }),
+		).not.toBeInTheDocument();
 	},
 };
 
@@ -125,7 +135,7 @@ export const WithPageInfo: Story = {
 
 export const WithoutBreadcrumbs: Story = {
 	args: {
-		breadCrumbs: false,
+		breadcrumb: false,
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);

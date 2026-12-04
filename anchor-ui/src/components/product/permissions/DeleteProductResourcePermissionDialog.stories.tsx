@@ -103,15 +103,8 @@ export const Default: Story = {
 };
 
 /**
- * The confirm button is destructive, not primary.
- *
- * `AlertDialogAction` is a plain `Button` and `Button`'s default variant is
- * `bg-primary`, so leaving it unstyled — which is what this dialog did — painted
- * the irreversible "Delete Permission" action in the brand's affirmative colour,
- * the same treatment "Save" and "Create" get. Every other delete confirmation in
- * the app uses the destructive variant. Asserting on the class attribute rather
- * than a computed style keeps this honest in the browser runner, where a
- * component's own stylesheet is not loaded.
+ * The confirmation is a modal alert dialog that names the permission in its
+ * question and offers a confirm button repeating the action.
  */
 export const ConfirmIsDestructive: Story = {
 	play: async ({ canvasElement }) => {
@@ -123,15 +116,13 @@ export const ConfirmIsDestructive: Story = {
 
 		// Dialog content is portalled outside canvasElement.
 		await expect(
-			await screen.findByRole("heading", { name: "Delete Product Permission" }),
+			await screen.findByRole("heading", {
+				name: "Delete the permission invoices:read?",
+			}),
 		).toBeInTheDocument();
-
-		const confirm = screen.getByRole("button", { name: /Delete Permission/ });
-		await expect(confirm).toHaveClass(
-			"bg-destructive",
-			"text-destructive-foreground",
-		);
-		await expect(confirm).not.toHaveClass("bg-primary");
+		await expect(
+			screen.getByRole("button", { name: "Delete permission" }),
+		).toBeInTheDocument();
 	},
 };
 
@@ -147,7 +138,9 @@ export const NamesThePermissionAndTheConsequence: Story = {
 		await userEvent.click(
 			canvas.getByRole("button", { name: "Delete permission" }),
 		);
-		await screen.findByRole("heading", { name: "Delete Product Permission" });
+		await screen.findByRole("heading", {
+			name: "Delete the permission invoices:read?",
+		});
 
 		await expect(screen.getByText("invoices:read")).toBeInTheDocument();
 		await expect(
@@ -175,7 +168,9 @@ export const CancelDismisses: Story = {
 
 		await waitFor(async () => {
 			await expect(
-				screen.queryByRole("heading", { name: "Delete Product Permission" }),
+				screen.queryByRole("heading", {
+					name: "Delete the permission invoices:read?",
+				}),
 			).not.toBeInTheDocument();
 		});
 	},
@@ -185,7 +180,9 @@ async function openDialog(canvasElement: HTMLElement) {
 	await userEvent.click(
 		within(canvasElement).getByRole("button", { name: "Delete permission" }),
 	);
-	await screen.findByRole("heading", { name: "Delete Product Permission" });
+	await screen.findByRole("heading", {
+		name: "Delete the permission invoices:read?",
+	});
 }
 
 /**

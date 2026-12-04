@@ -126,10 +126,14 @@ export const BulkDeleteUsesExistingCalls: Story = {
 		const canvas = within(canvasElement);
 		await canvas.findByText("ada@example.com");
 		await userEvent.click(
-			rowFor(canvas, "ada@example.com").getByLabelText("Select row"),
+			rowFor(canvas, "ada@example.com").getByRole("checkbox", {
+				name: "Select row",
+			}),
 		);
 		await userEvent.click(
-			rowFor(canvas, "grace@example.com").getByLabelText("Select row"),
+			rowFor(canvas, "grace@example.com").getByRole("checkbox", {
+				name: "Select row",
+			}),
 		);
 		await userEvent.click(canvas.getByRole("button", { name: "Bulk actions" }));
 		await userEvent.click(
@@ -184,8 +188,11 @@ export const DeleteRemovesRow: Story = {
 		const canvas = within(canvasElement);
 		await userEvent.click(
 			await canvas.findByRole("button", {
-				name: "Delete invitation for grace@example.com",
+				name: "Actions for grace@example.com",
 			}),
+		);
+		await userEvent.click(
+			await screen.findByRole("menuitem", { name: "Delete invitation" }),
 		);
 		await userEvent.click(
 			await screen.findByRole("button", { name: "Delete" }),
@@ -210,8 +217,11 @@ export const DeleteCancelKeepsRow: Story = {
 		const canvas = within(canvasElement);
 		await userEvent.click(
 			await canvas.findByRole("button", {
-				name: "Delete invitation for grace@example.com",
+				name: "Actions for grace@example.com",
 			}),
+		);
+		await userEvent.click(
+			await screen.findByRole("menuitem", { name: "Delete invitation" }),
 		);
 		await userEvent.click(
 			await screen.findByRole("button", { name: "Cancel" }),
@@ -235,7 +245,9 @@ export const FilterKeepsOnlyChosenStatus: Story = {
 
 		await userEvent.click(canvas.getByRole("button", { name: "Status" }));
 		await userEvent.click(
-			await screen.findByRole("option", { name: "Pending" }),
+			within(
+				await screen.findByRole("dialog", { name: "Filter by status" }),
+			).getByRole("checkbox", { name: "Pending" }),
 		);
 
 		await waitFor(() =>

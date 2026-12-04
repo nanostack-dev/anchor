@@ -84,13 +84,21 @@ export const DeletingAKeyRemovesItsRow: Story = {
 		]),
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		const row = within(
-			await canvas.findByRole("row", { name: /billing-sync/ }),
-		);
-		await userEvent.click(row.getByRole("button", { name: "Delete API Key" }));
 		await userEvent.click(
-			within(await screen.findByRole("dialog")).getByRole("button", {
-				name: "Delete API Key",
+			await canvas.findByRole("button", { name: "Actions for billing-sync" }),
+		);
+		await expect(
+			await screen.findByRole("menuitem", { name: "Edit API key" }),
+		).toHaveAttribute(
+			"href",
+			"/products/product-api-keys/pak_2Nq8xKf3pLm0/edit",
+		);
+		await userEvent.click(
+			screen.getByRole("menuitem", { name: "Delete API key" }),
+		);
+		await userEvent.click(
+			within(await screen.findByRole("alertdialog")).getByRole("button", {
+				name: "Delete API key",
 			}),
 		);
 		await waitFor(() =>

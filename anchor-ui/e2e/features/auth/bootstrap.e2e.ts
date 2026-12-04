@@ -19,11 +19,11 @@ test(
 		await expect(
 			page.getByRole("heading", { name: "Welcome to Anchor" }),
 		).toBeVisible();
-		await page.getByLabel("Organization Name").fill("E2E Platform");
-		await page.getByLabel("Administrator Email").fill(account.email);
+		await page.getByLabel("Organization name").fill("E2E Platform");
+		await page.getByLabel("Administrator email").fill(account.email);
 		await page.getByLabel("Password", { exact: true }).fill(account.password);
 		await page
-			.getByLabel("Confirm Password", { exact: true })
+			.getByLabel("Confirm password", { exact: true })
 			.fill(account.password);
 		await page.getByRole("button", { name: "Launch Anchor" }).click();
 		await expect(page).toHaveURL("http://127.0.0.1:3015/");

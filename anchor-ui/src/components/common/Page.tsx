@@ -1,151 +1,133 @@
+import { NAVIGATION, isRouteActive, tabbedPageOf } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
-import {
-	PageHeader,
-	PageHeaderActions,
-	PageHeaderContent,
-	PageHeaderDescription,
-	PageHeaderTitle,
-} from "@nanostackorg/design-system/blocks/page-header";
-import {
-	Breadcrumb,
-	BreadcrumbItem,
-	BreadcrumbLink,
-	BreadcrumbList,
-	BreadcrumbPage,
-	BreadcrumbSeparator,
-} from "@nanostackorg/design-system/components/breadcrumb";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Inline } from "@nanostackorg/design-system/layout/inline";
+import { Breadcrumb, PageHeader } from "@nanostackorg/design-system";
 import { useLocation } from "@tanstack/react-router";
-import { HomeIcon } from "lucide-react";
-import * as React from "react";
-import { useMemo } from "react";
+import type { ReactNode } from "react";
 import { PageInfo, type PageInfoProps } from "./PageInfo";
-
-function getBreadcrumbs(pathname: string) {
-	const segments = pathname.split("/").filter(Boolean);
-	const crumbs = [{ name: "Dashboard", path: "/" }];
-	let currentPath = "";
-	for (const segment of segments) {
-		currentPath += `/${segment}`;
-		crumbs.push({
-			name: segment.replace(/-/g, " ").replace(/\b\w/g, (l) => l.toUpperCase()),
-			path: currentPath,
-		});
-	}
-	return crumbs;
-}
 
 type PageVariant = "full" | "wide" | "narrow" | "default";
 
+export interface PageCrumb {
+	label: string;
+	href?: string;
+}
+
 type PageProps = {
-	children: React.ReactNode;
+	children: ReactNode;
 	title?: string;
-	description?: string;
-	actions?: React.ReactNode;
+	description?: ReactNode;
+	actions?: ReactNode;
+	/** A row under the description: status badges, the owner, dates. */
+	meta?: ReactNode;
+	/** Tabs under the header, for a detail page with link tabs. */
+	tabs?: ReactNode;
+	/**
+	 * The path back to the list on a detail or create page. Defaults to the
+	 * list the page belongs to; pass `false` for none. Top-level pages, the
+	 * sidebar's and their tabs', show none.
+	 */
+	breadcrumb?: PageCrumb[] | false;
+	/** Deprecated alias of `breadcrumb={false}`. */
 	breadCrumbs?: boolean;
 	/**
-	 * Renames crumbs, keyed by the path segment they were derived from. A
-	 * detail route's identifier segment reads `Org_3Hy...`, which names
-	 * nothing — pass the record's own name against that identifier instead.
+	 * `default` (the reading width of a form or a detail), `wide` and `full`
+	 * cap at Echopoint's standard page width; `narrow` caps a short form.
 	 */
-	breadCrumbLabels?: Record<string, string>;
 	variant?: PageVariant;
 	pageInfo?: PageInfoProps;
 };
 
+// Caps include the lg:p-6 gutter, so content stops at 1280px, as in Echopoint.
 const variantWidth: Record<PageVariant, string> = {
-	full: "",
-	wide: "mx-auto w-full max-w-[1200px]",
-	narrow: "mx-auto w-full max-w-[600px]",
-	default: "mx-auto w-full max-w-[900px]",
+	full: "max-w-[83rem]",
+	wide: "max-w-[83rem]",
+	default: "max-w-[83rem]",
+	narrow: "max-w-[83rem] *:max-w-[40rem]",
 };
 
+/** The list a detail page belongs to: its tab, or its sidebar entry. */
+function parentCrumb(pathname: string): PageCrumb | undefined {
+	if (tabbedPageOf(pathname)) return undefined;
+	for (const group of NAVIGATION) {
+		for (const item of group.items) {
+			if (item.to && isRouteActive(pathname, item.to, true)) return undefined;
+			const tab = item.tabs
+				?.filter((each) => isRouteActive(pathname, each.to))
+				.sort((a, b) => b.to.length - a.to.length)[0];
+			if (tab) return { label: tab.title, href: tab.to };
+			if (
+				item.to &&
+				!item.to.includes("$") &&
+				item.to !== "/" &&
+				isRouteActive(pathname, item.to)
+			)
+				return { label: item.title, href: item.to };
+		}
+	}
+	return undefined;
+}
+
 /**
- * Anchor route page shell. Composes the shared Nanostack page pattern
- * (heading/description/actions header + body) while keeping an Anchor-local,
- * route-aware breadcrumb adapter derived from the TanStack Router location.
+ * The frame of a route page: width cap, gutter and gap, then Field's
+ * `PageHeader` when the page has a title. The same frame as Echopoint's
+ * `Page` (apps/frontend/src/components/page.tsx).
  */
 export function Page({
 	children,
 	title,
 	description,
 	actions,
+	meta,
+	tabs,
+	breadcrumb,
 	breadCrumbs = true,
-	breadCrumbLabels,
-	variant = "full",
+	variant = "default",
 	pageInfo,
 }: PageProps) {
 	const location = useLocation();
-	const crumbs = useMemo(() => {
-		const trail = getBreadcrumbs(location.pathname);
-		if (!breadCrumbLabels) return trail;
-		return trail.map((crumb) => {
-			const segment = crumb.path.split("/").pop() ?? "";
-			const label = breadCrumbLabels[segment];
-			return label ? { ...crumb, name: label } : crumb;
-		});
-	}, [location.pathname, breadCrumbLabels]);
+	const parent = parentCrumb(location.pathname);
+	const given = breadcrumb || undefined;
+	const crumbs =
+		breadcrumb === false || !breadCrumbs
+			? undefined
+			: given
+				? given.at(-1)?.href && typeof title === "string"
+					? [...given, { label: title }]
+					: given
+				: parent && title
+					? [parent, { label: title }]
+					: undefined;
 
 	return (
-		<Box
-			as="section"
+		<section
 			data-slot="page"
 			data-testid="page-root"
 			className={cn(
-				"flex min-h-full flex-col gap-6 p-4 lg:p-6",
+				"mx-auto flex min-h-full w-full flex-col gap-6 p-4 lg:p-6",
 				variantWidth[variant],
 			)}
 		>
-			{breadCrumbs && (
-				<Breadcrumb aria-label="Breadcrumb" data-testid="breadcrumb-nav">
-					<BreadcrumbList>
-						{crumbs.map((crumb, idx) => (
-							<React.Fragment key={crumb.path}>
-								<BreadcrumbItem>
-									{idx === crumbs.length - 1 && idx !== 0 ? (
-										<BreadcrumbPage>{crumb.name}</BreadcrumbPage>
-									) : (
-										<BreadcrumbLink
-											href={crumb.path}
-											aria-label={idx === 0 ? "Dashboard" : undefined}
-										>
-											<Inline space="xs">
-												{idx === 0 && (
-													<HomeIcon aria-hidden className="size-4" />
-												)}
-												{crumb.name}
-											</Inline>
-										</BreadcrumbLink>
-									)}
-								</BreadcrumbItem>
-								{idx < crumbs.length - 1 && <BreadcrumbSeparator />}
-							</React.Fragment>
-						))}
-					</BreadcrumbList>
-				</Breadcrumb>
-			)}
-			{(title || actions) && (
-				<PageHeader>
-					<PageHeaderContent>
-						{title && (
-							<PageHeaderTitle data-testid="page-title">
-								{title}
-							</PageHeaderTitle>
-						)}
-						{description && (
-							<PageHeaderDescription data-testid="page-description">
-								{description}
-							</PageHeaderDescription>
-						)}
-					</PageHeaderContent>
-					{actions && <PageHeaderActions>{actions}</PageHeaderActions>}
-				</PageHeader>
-			)}
-			{pageInfo && <PageInfo {...pageInfo} />}
-			<Box className="min-h-0 flex-1" data-testid="page-content">
-				{children}
-			</Box>
-		</Box>
+			{title !== undefined ? (
+				<PageHeader
+					title={title}
+					description={description}
+					actions={actions}
+					meta={meta}
+					tabs={tabs}
+					breadcrumb={
+						crumbs ? (
+							<Breadcrumb
+								items={crumbs.map((crumb) => ({
+									label: crumb.label,
+									href: crumb.href,
+								}))}
+							/>
+						) : undefined
+					}
+				/>
+			) : null}
+			{pageInfo ? <PageInfo {...pageInfo} /> : null}
+			{children}
+		</section>
 	);
 }

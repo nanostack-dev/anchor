@@ -1,19 +1,13 @@
-import { Button } from "@nanostackorg/design-system/components/button";
 import {
+	Button,
 	Combobox,
-	ComboboxContent,
-	ComboboxEmpty,
-	ComboboxInput,
-	ComboboxItem,
-	ComboboxList,
-} from "@nanostackorg/design-system/components/combobox";
-import { Spinner } from "@nanostackorg/design-system/components/spinner";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Inline } from "@nanostackorg/design-system/layout/inline";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+	type ComboboxOption,
+	Inline,
+	Stack,
+	Text,
+} from "@nanostackorg/design-system";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 export const SEARCH_PAGE = 20;
 const SEARCH_DELAY_MS = 250;
@@ -48,7 +42,6 @@ export interface SearchPickerProps<T> {
 export function SearchPicker<T>({
 	id,
 	placeholder,
-	listLabel,
 	value,
 	onChange,
 	queryKey,
@@ -62,8 +55,9 @@ export function SearchPicker<T>({
 	failure,
 	disabled,
 }: SearchPickerProps<T>) {
-	const [open, setOpen] = useState(false);
 	const [term, setTerm] = useState("");
+	// Field's Combobox reports the chosen label as input text before `value` updates; it is no search.
+	const chosenLabel = useRef<string | null>(null);
 	const settled = useDebounced(term.trim());
 	const results = useQuery({
 		queryKey: [...queryKey, settled],
@@ -77,87 +71,59 @@ export function SearchPicker<T>({
 			return found;
 		return [value, ...found];
 	}, [results.data, value, itemKey]);
-	const searching = results.isFetching || settled !== term.trim();
+	const options = useMemo(
+		() =>
+			items.map((item): ComboboxOption => {
+				const blocked = itemBlocked?.(item);
+				return {
+					value: itemKey(item),
+					label: itemLabel(item),
+					description: blocked ?? itemDetail?.(item),
+					disabled: Boolean(blocked),
+				};
+			}),
+		[items, itemKey, itemLabel, itemBlocked, itemDetail],
+	);
 	const emptyCatalog =
 		!disabled && results.isSuccess && settled === "" && !results.data.length;
 
 	return (
-		<Stack space="xs">
-			<Combobox<T>
-				items={items}
-				value={value}
-				filter={null}
+		<Stack gap={2}>
+			<Combobox
+				id={id}
+				placeholder={placeholder}
+				items={options}
+				clientFilter={false}
+				value={value ? itemKey(value) : null}
+				selectedOption={
+					value ? { value: itemKey(value), label: itemLabel(value) } : undefined
+				}
 				disabled={disabled}
-				itemToStringLabel={itemLabel}
-				isItemEqualToValue={(item, other) => itemKey(item) === itemKey(other)}
+				emptyText={
+					results.isPending ? "Searching…" : settled ? noMatch : nothing
+				}
 				onValueChange={(next) => {
+					const chosen =
+						next === null
+							? null
+							: (items.find((item) => itemKey(item) === next) ?? null);
+					chosenLabel.current = chosen ? itemLabel(chosen) : null;
 					setTerm("");
-					onChange(next);
+					onChange(chosen);
 				}}
-				onInputValueChange={(next, details) => {
-					if (details.reason === "input-change") setTerm(next);
+				onInputValueChange={(next) => {
+					if (next === chosenLabel.current) return;
+					if (value && next === itemLabel(value)) return;
+					chosenLabel.current = null;
+					setTerm(next);
 				}}
-				onOpenChange={(next) => {
-					setOpen(next);
-					if (!next) setTerm("");
-				}}
-			>
-				<ComboboxInput
-					id={id}
-					placeholder={placeholder}
-					disabled={disabled}
-					triggerLabel={`Show ${listLabel.toLowerCase()}`}
-					aria-busy={open && searching ? true : undefined}
-				/>
-				<ComboboxContent>
-					{results.isPending ? (
-						<Box className="flex items-center gap-2 px-4 py-3">
-							<Spinner size="sm" />
-							<Text tone="muted" size="sm">
-								Searching…
-							</Text>
-						</Box>
-					) : (
-						<ComboboxEmpty>{settled ? noMatch : nothing}</ComboboxEmpty>
-					)}
-					<ComboboxList aria-label={listLabel}>
-						{(item: T) => {
-							const blocked = itemBlocked?.(item);
-							const detail = blocked ?? itemDetail?.(item);
-							return (
-								<ComboboxItem
-									key={itemKey(item)}
-									value={item}
-									disabled={Boolean(blocked)}
-								>
-									<Box className="flex min-w-0 flex-col">
-										<Box
-											as="span"
-											className="[overflow-wrap:anywhere] text-foreground"
-										>
-											{itemLabel(item)}
-										</Box>
-										{detail && (
-											<Box
-												as="span"
-												className="[overflow-wrap:anywhere] font-normal text-muted-foreground text-xs"
-											>
-												{detail}
-											</Box>
-										)}
-									</Box>
-								</ComboboxItem>
-							);
-						}}
-					</ComboboxList>
-				</ComboboxContent>
-			</Combobox>
+			/>
 			{results.isError && (
-				<Inline space="sm" alignY="center">
+				<Inline gap={3}>
 					<Text tone="critical" size="sm">
 						{failure}
 					</Text>
-					<Button size="sm" variant="outline" onClick={() => results.refetch()}>
+					<Button size="sm" onClick={() => results.refetch()}>
 						Try again
 					</Button>
 				</Inline>

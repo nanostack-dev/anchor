@@ -16,9 +16,9 @@ const meta = {
 		),
 	],
 	args: {
-		title: "Clerk Authentication",
+		title: "Clerk authentication",
 		description: "Configure identity events for your product.",
-		backLink: null,
+		meta: null,
 		summary: [{ label: "Provider", value: "Clerk" }],
 		children: null,
 		auditEntries: [],
@@ -30,9 +30,24 @@ export const EmptyAudit: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(
-			canvas.getByRole("heading", { name: "Clerk Authentication" }),
+			canvas.getByRole("heading", { name: "Clerk authentication" }),
 		).toBeVisible();
-		await expect(canvas.getByText("No activity recorded yet.")).toBeVisible();
+		await expect(
+			canvas.getByRole("heading", { name: "No activity yet" }),
+		).toBeVisible();
+	},
+};
+/** A provider without an activity feed, such as SMTP, shows no audit card. */
+export const WithoutAudit: Story = {
+	args: { auditEntries: undefined },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			canvas.getByRole("heading", { name: "Clerk authentication" }),
+		).toBeVisible();
+		await expect(
+			canvas.queryByRole("heading", { name: "Audit log" }),
+		).not.toBeInTheDocument();
 	},
 };
 export const RecentActivity: Story = {
@@ -63,7 +78,7 @@ export const RecentActivity: Story = {
 			latest.compareDocumentPosition(earlier) &
 				Node.DOCUMENT_POSITION_FOLLOWING,
 		).toBeTruthy();
-		await expect(canvas.getByText("error")).toBeVisible();
+		await expect(canvas.getByText("Error")).toBeVisible();
 	},
 };
 
@@ -71,7 +86,7 @@ const pageOfActivity: IntegrationAuditEntry[] = Array.from(
 	{ length: 50 },
 	(_, index) => ({
 		id: `entry-${index}`,
-		title: "CONFIG UPDATED",
+		title: "Config updated",
 		description: `Integration configuration updated - status: ACTIVE | config_version: ${index + 2}`,
 		timestamp: new Date(Date.UTC(2026, 0, 1, 12, index)).toISOString(),
 		severity: "info",
@@ -86,7 +101,7 @@ export const OlderActivityAvailable: Story = {
 	},
 	play: async ({ args, canvasElement }) => {
 		const canvas = within(canvasElement);
-		await expect(canvas.getAllByText("CONFIG UPDATED")).toHaveLength(50);
+		await expect(canvas.getAllByText("Config updated")).toHaveLength(50);
 		const loadOlder = canvas.getByRole("button", {
 			name: "Load older activity",
 		});
@@ -118,7 +133,7 @@ export const AllActivityLoaded: Story = {
 	args: { auditEntries: pageOfActivity.slice(0, 1) },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await expect(canvas.getByText("CONFIG UPDATED")).toBeVisible();
+		await expect(canvas.getByText("Config updated")).toBeVisible();
 		await expect(
 			canvas.queryByRole("button", { name: /older activity/ }),
 		).not.toBeInTheDocument();
@@ -129,7 +144,7 @@ const unbreakable = "x".repeat(180);
 
 export const WorstCase: Story = {
 	args: {
-		title: `Clerk Authentication for ${"a very long product name ".repeat(4)}`,
+		title: `Clerk authentication for ${"a very long product name ".repeat(4)}`,
 		summary: [
 			{ label: "Provider", value: "Clerk" },
 			{ label: "Status", value: "ACTIVE" },
@@ -139,7 +154,7 @@ export const WorstCase: Story = {
 		auditEntries: [
 			{
 				id: "unbreakable",
-				title: `WEBHOOK PROCESSING FAILED ${unbreakable}`,
+				title: `Webhook processing failed ${unbreakable}`,
 				description: `Webhook accepted and queued for processing - event_id: iev_${unbreakable} | external_event_id: msg_${unbreakable}`,
 				timestamp: "2026-01-02T12:00:00Z",
 				severity: "error",
@@ -178,7 +193,7 @@ export const OlderActivityFailedToLoad: Story = {
 	},
 	play: async ({ args, canvasElement }) => {
 		const canvas = within(canvasElement);
-		await expect(canvas.getAllByText("CONFIG UPDATED")).toHaveLength(3);
+		await expect(canvas.getAllByText("Config updated")).toHaveLength(3);
 		await expect(canvas.getByRole("alert")).toHaveTextContent(
 			"Couldn’t load older activity. Try again.",
 		);

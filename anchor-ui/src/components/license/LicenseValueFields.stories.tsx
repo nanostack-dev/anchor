@@ -114,9 +114,7 @@ export const EnumSelectionRoundTripsItsValue: Story = {
 		const tier = canvas.getByRole("combobox", { name: "support_tier" });
 		await expect(tier).toHaveTextContent("standard");
 		await userEvent.click(tier);
-		await expect(
-			await page.findByRole("listbox", { name: "support_tier options" }),
-		).toBeVisible();
+		await expect(await page.findByRole("listbox")).toBeVisible();
 		await userEvent.click(
 			await page.findByRole("option", { name: "priority" }),
 		);

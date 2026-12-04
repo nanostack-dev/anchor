@@ -66,11 +66,11 @@ Capture before/after images with `pnpm ui-shot` (Storybook port 6007); attach vi
 
 ## UI work
 
-Follow [the UI system and design-system consumer rule](docs/ui-system.md), shared with Echopoint. Import UI only from `@nanostackorg/design-system`; no local shadcn copies or styling props on shared components. Pages and routes compose closed components, blocks and layout; typed product visuals use `Box` with semantic tokens internally. Search the design system before adding UI. A neutral missing part goes back to the design system.
+Follow [the UI system and design-system consumer rule](docs/ui-system.md), shared with Echopoint. Anchor is built on Field (`@nanostackorg/design-system` 1.x). Import UI only from `@nanostackorg/design-system`, never a subpath; no local copies and no `className` or `style` on Field components (`pnpm lint:field` enforces Field's ESLint plugin). Pages and routes compose closed components with props; typed product visuals use plain elements, Tailwind and Field tokens. Search the design system before adding UI. A neutral missing part goes back to the design system.
 
-Read current design-system source and tokens (`src/styles.css`) from [nanostack-design-system on GitHub](https://github.com/nanostack-dev/nanostack-design-system) or an optional local clone's `origin/main`, never `node_modules/.../dist`. Inspect the version pinned in `package.json` when reconciling an API difference. No sibling clone is required; [dependency ownership](../docs/technical/dependencies.md) explains the standalone path.
+Read a component's API for the installed version in `node_modules/@nanostackorg/design-system/dist/llms/components/<slug>.md`, and current design-system source from [nanostack-design-system on GitHub](https://github.com/nanostack-dev/nanostack-design-system) or an optional local clone's `origin/main`. Inspect the version pinned in `package.json` when reconciling an API difference. No sibling clone is required; [dependency ownership](../docs/technical/dependencies.md) explains the standalone path.
 
 
-Surface/elevation rules, semantic tokens and feedback states live in `docs/ui-system.md`. Light mode only: never author `dark:` classes.
+Surface rules, semantic tokens, feedback states, the theme setting (light, dark, higher contrast) and the Product/Platform shell live in `docs/ui-system.md`. Never author `dark:` classes: Field tokens switch with the theme. A new page goes in `src/lib/navigation.ts` ([ADR-0027](../docs/adr/0027-admin-ui-scopes-pages-by-product-like-echopoint-workspaces.md)).
 
 For editable resource lists, open a dedicated detail page for View and Edit. Use one resource detail component for both modes; row clicks and Edit actions open edit mode, while View actions open read-only mode. Keep other row controls independent.

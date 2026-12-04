@@ -12,13 +12,14 @@ import {
 } from "@/client/@tanstack/react-query.gen";
 import { generateInvitationLink } from "@/components/platform/invitationUtils";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { Button } from "@nanostackorg/design-system/components/button";
 import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from "@nanostackorg/design-system/components/tooltip";
-import { Box } from "@nanostackorg/design-system/layout/box";
+	IconButton,
+	Menu,
+	MenuItem,
+	MenuSeparator,
+	useToast,
+} from "@nanostackorg/design-system";
+import { CopyIcon, DotsThreeIcon, TrashIcon } from "@phosphor-icons/react";
 import {
 	keepPreviousData,
 	useQuery,
@@ -27,20 +28,29 @@ import {
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
-import dayjs from "dayjs";
-import { Copy } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { DateTime } from "../common/DateTime";
 import { AnchorDataTable } from "../common/datatable/AnchorDataTable";
 import { PlatformAddInvitationDialog } from "./PlatformAddInvitationDialog";
 import { PlatformDeleteInvitationDialog } from "./PlatformDeleteInvitationDialog";
 
 const columnHelper = createColumnHelper<PlatformInvitationResponse>();
 
-export function PlatformInvitationDatatable() {
-	const queryClient = useQueryClient();
-	const [total, setTotal] = useState(0);
+interface PlatformInvitationDatatableProps {
+	/** The create dialog's open state; the page owns its "Create invitation" button. */
+	createOpen: boolean;
+	onCreateOpenChange: (open: boolean) => void;
+}
 
-	const [inviteOpen, setInviteOpen] = useState(false);
+export function PlatformInvitationDatatable({
+	createOpen,
+	onCreateOpenChange,
+}: PlatformInvitationDatatableProps) {
+	const queryClient = useQueryClient();
+	const toast = useToast();
+	const [total, setTotal] = useState(0);
+	const [pendingDelete, setPendingDelete] =
+		useState<PlatformInvitationResponse | null>(null);
 
 	const [pagination, setPagination] = useState<PaginationState>({
 		pageIndex: 0,
@@ -115,71 +125,81 @@ export function PlatformInvitationDatatable() {
 		});
 	}, [pagination, sorting, debouncedFullTextSearch, debouncedEmail]);
 
-	const handleCopy = useCallback(
-		(code: string, tenantId: string, email: string) => {
-			void navigator.clipboard.writeText(
-				generateInvitationLink(tenantId, email, code),
-			);
-		},
-		[],
-	);
-
 	const columns = useMemo(
 		() => [
 			columnHelper.accessor("email", {
 				header: () => <span>Email</span>,
-				cell: (info) => info.getValue(),
+				cell: (info) => (
+					<span className="whitespace-nowrap">{info.getValue()}</span>
+				),
 				enableSorting: true,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created At</span>,
-				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
+				header: () => <span>Created at</span>,
+				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.accessor("updated_at", {
-				header: () => <span>Updated At</span>,
-				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
+				header: () => <span>Updated at</span>,
+				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.display({
 				id: "actions",
 				header: () => <span>Actions</span>,
-				cell: ({ row }) => (
-					<Box className={"flex gap-2"}>
-						<Tooltip>
-							<TooltipTrigger
-								render={
-									<Button
-										size="md"
-										variant={"outline"}
-										onClick={() =>
-											handleCopy(
-												row.original.code,
-												row.original.tenant_id,
-												row.original.email,
-											)
-										}
-									/>
-								}
+				cell: ({ row }) => {
+					const invitation = row.original;
+					return (
+						<Menu
+							align="end"
+							trigger={
+								<IconButton
+									variant="outline"
+									icon={<DotsThreeIcon />}
+									label={`Actions for ${invitation.email}`}
+								/>
+							}
+						>
+							<MenuItem
+								icon={<CopyIcon />}
+								onClick={() => {
+									const link = generateInvitationLink(
+										invitation.tenant_id,
+										invitation.email,
+										invitation.code,
+									);
+									navigator.clipboard.writeText(link).then(
+										() =>
+											toast.show({
+												tone: "success",
+												title: "Invitation link copied",
+											}),
+										() =>
+											toast.show({
+												tone: "critical",
+												title: "The invitation link was not copied",
+												description:
+													"The browser blocked the clipboard. Try again.",
+											}),
+									);
+								}}
 							>
-								<Copy />
-							</TooltipTrigger>
-							<TooltipContent>Copy invitation link</TooltipContent>
-						</Tooltip>
-						<PlatformDeleteInvitationDialog
-							invitationId={row.original.id}
-							onDeleted={async () => {
-								await queryClient.invalidateQueries({
-									queryKey: searchPlatformInvitationsQueryKey(searchParams),
-								});
-								setPagination((p) => ({ ...p }));
-							}}
-						/>
-					</Box>
-				),
+								Copy invitation link
+							</MenuItem>
+							<MenuSeparator />
+							<MenuItem
+								tone="critical"
+								icon={<TrashIcon />}
+								onClick={() => setPendingDelete(invitation)}
+							>
+								Delete invitation
+							</MenuItem>
+						</Menu>
+					);
+				},
 			}),
 		],
-		[handleCopy, queryClient, searchParams],
+		[toast],
 	);
 
 	// Build email options from current data
@@ -200,6 +220,10 @@ export function PlatformInvitationDatatable() {
 				data={items}
 				loading={isLoading || isFetching}
 				resourceName="invitations"
+				empty={{
+					description:
+						"An invitation lets a person register as a platform user. Use Create invitation above to add the first one.",
+				}}
 				error={error}
 				onRetry={() => {
 					void refetch();
@@ -246,14 +270,26 @@ export function PlatformInvitationDatatable() {
 				onBulkActionComplete={async () => {
 					await refetch({ throwOnError: true });
 				}}
-			>
-				<Button variant="outline" onClick={() => setInviteOpen(true)}>
-					Add Invitation
-				</Button>
-			</AnchorDataTable>
+			/>
+			{pendingDelete ? (
+				<PlatformDeleteInvitationDialog
+					invitationId={pendingDelete.id}
+					open
+					onOpenChange={(open) => {
+						if (!open) setPendingDelete(null);
+					}}
+					onDeleted={async () => {
+						setPendingDelete(null);
+						await queryClient.invalidateQueries({
+							queryKey: searchPlatformInvitationsQueryKey(searchParams),
+						});
+						setPagination((p) => ({ ...p }));
+					}}
+				/>
+			) : null}
 			<PlatformAddInvitationDialog
-				open={inviteOpen}
-				onOpenChange={setInviteOpen}
+				open={createOpen}
+				onOpenChange={onCreateOpenChange}
 				onSuccess={async () => {
 					await queryClient.invalidateQueries({
 						queryKey: searchPlatformInvitationsQueryKey(searchParams),

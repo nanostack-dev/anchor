@@ -42,10 +42,10 @@ test("guest is sent to login when opening Products", async ({ page }) => {
 	await page.goto("/products");
 	await expect(page).toHaveURL(/\/login\?redirect=%2Fproducts$/);
 	await expect(
-		page.getByRole("heading", { name: "Login to your account" }),
+		page.getByRole("heading", { name: "Log in to your account" }),
 	).toBeVisible();
 	await expect(
-		page.getByRole("button", { name: "Login", exact: true }),
+		page.getByRole("button", { name: "Log in", exact: true }),
 	).toBeDisabled();
 });
 
@@ -63,7 +63,7 @@ test("admin can log in, browse Products, keep the session after reload, and log 
 	await page.goto("/login");
 	await page.getByRole("textbox", { name: "Email", exact: true }).fill(email);
 	await page.getByLabel("Password", { exact: true }).fill(password);
-	await page.getByRole("button", { name: "Login", exact: true }).click();
+	await page.getByRole("button", { name: "Log in", exact: true }).click();
 	await expect(
 		page.getByRole("link", { name: "Products", exact: true }),
 	).toBeVisible();
@@ -79,7 +79,7 @@ test("admin can log in, browse Products, keep the session after reload, and log 
 		page.getByRole("columnheader", { name: "Name", exact: true }),
 	).toBeVisible();
 	await expect(
-		page.getByRole("button", { name: "Create Product", exact: true }),
+		page.getByRole("button", { name: "Create product", exact: true }),
 	).toBeEnabled();
 
 	const search = page.getByRole("textbox");
@@ -109,15 +109,14 @@ test("admin can log in, browse Products, keep the session after reload, and log 
 		page.getByRole("heading", { name: "Products", exact: true }),
 	).toBeVisible();
 	await page
-		.getByRole("button", {
-			name: new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
-		})
+		.getByRole("button", { name: "Open account menu", exact: true })
 		.click();
+	await expect(page.getByRole("menu")).toContainText(email);
 	await page.getByRole("menuitem", { name: "Log out", exact: true }).click();
 	await expect(page).toHaveURL(/\/login$/);
 	await page.goto("/products");
 	await expect(page).toHaveURL(/\/login\?redirect=%2Fproducts$/);
 	await expect(
-		page.getByRole("heading", { name: "Login to your account" }),
+		page.getByRole("heading", { name: "Log in to your account" }),
 	).toBeVisible();
 });

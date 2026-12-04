@@ -17,38 +17,25 @@ import { StatusBadge, type StatusTone } from "@/components/common/StatusBadge";
 import { useProduct } from "@/hooks/useProduct";
 import { productIntegrationsRoute } from "@/routes/platform/$productId.integrations";
 import { ROUTE_PATHS } from "@/routes/routePaths";
-import { CopyIconButton } from "@nanostackorg/design-system/blocks/copy-button";
-import { EmptyState } from "@nanostackorg/design-system/blocks/empty-state";
-import {
-	StatCard,
-	StatCardLabel,
-	StatCardValue,
-} from "@nanostackorg/design-system/blocks/stat-card";
 import {
 	Alert,
-	AlertDescription,
-} from "@nanostackorg/design-system/components/alert";
-import {
 	Button,
 	ButtonLink,
-} from "@nanostackorg/design-system/components/button";
-import {
 	Card,
-	CardContent,
-	CardDescription,
-	CardFooter,
-	CardHeader,
-	CardTitle,
-} from "@nanostackorg/design-system/components/card";
-import { Spinner } from "@nanostackorg/design-system/components/spinner";
-import { Text } from "@nanostackorg/design-system/components/text";
-import { Box } from "@nanostackorg/design-system/layout/box";
-import { Inline } from "@nanostackorg/design-system/layout/inline";
-import { Spread } from "@nanostackorg/design-system/layout/spread";
-import { Stack } from "@nanostackorg/design-system/layout/stack";
+	CopyButton,
+	DescriptionItem,
+	DescriptionList,
+	EmptyState,
+	Grid,
+	Inline,
+	Skeleton,
+	Stack,
+	Stat,
+	Text,
+} from "@nanostackorg/design-system";
+import { PlugIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Fingerprint, Mail, Plug } from "lucide-react";
 import { useEffect, useMemo } from "react";
 
 function getWebhookUrl(productId: string, providerType: string): string {
@@ -181,218 +168,180 @@ export default function PlatformIntegrationsPage() {
 		return (
 			<Page
 				title="Integrations"
-				description="Configure provider integrations for a specific product"
+				description="Connect identity and email providers to a product."
 			>
 				<EmptyState
 					title="Product not found"
-					description="Product not found or unavailable."
+					description="The product does not exist or you no longer have access to it."
 				/>
 			</Page>
 		);
 	}
 
+	const clerkHref = ROUTE_PATHS.PRODUCT_INTEGRATION_CLERK.replace(
+		"$productId",
+		productId,
+	);
+	const smtpHref = ROUTE_PATHS.PRODUCT_INTEGRATION_SMTP.replace(
+		"$productId",
+		productId,
+	);
+
+	const loadingStatus = (
+		<Stack gap={2} aria-busy="true">
+			<Skeleton width="1/2" />
+			<Skeleton width="3/4" />
+		</Stack>
+	);
+
 	return (
 		<Page
-			title="Integration Hub"
-			description={`Manage provider connections for ${activeProduct?.name ?? productId}`}
-			breadCrumbLabels={
-				activeProduct ? { [productId]: activeProduct.name } : undefined
-			}
+			title="Integrations"
+			description={`Provider connections for ${activeProduct?.name ?? productId}. Open a provider to configure it and follow its activity.`}
 		>
-			<Stack space="lg">
-				<Text tone="muted">
-					Pick a provider card to connect and monitor status. Detailed
-					configuration lives on the provider detail page.
-				</Text>
-				<Box className="grid grid-cols-2 gap-3 md:max-w-md">
-					<StatCard variant="outline" size="sm">
-						<StatCardLabel>Configured</StatCardLabel>
-						<StatCardValue>{configuredCount}</StatCardValue>
-					</StatCard>
-					<StatCard variant="outline" size="sm">
-						<StatCardLabel>Live</StatCardLabel>
-						<StatCardValue>{liveCount}</StatCardValue>
-					</StatCard>
-				</Box>
+			<Grid columns={{ min: 160 }} gap={4}>
+				<Card>
+					<Stat label="Configured" value={configuredCount} />
+				</Card>
+				<Card>
+					<Stat label="Live" value={liveCount} />
+				</Card>
+			</Grid>
 
-				{error ? (
-					<Alert tone="critical">
-						<AlertDescription>
-							Failed to load integration instances.
-						</AlertDescription>
-					</Alert>
-				) : null}
+			{error ? (
+				<Alert tone="critical" title="The integrations did not load">
+					Failed to load integration instances.
+				</Alert>
+			) : null}
 
-				<Box className="grid gap-4 md:grid-cols-2">
-					<Card variant="outline">
-						<CardHeader>
-							<Spread alignY="start">
-								<Box className="inline-flex size-10 items-center justify-center rounded-xl bg-muted text-foreground">
-									<Fingerprint className="size-5" />
-								</Box>
+			<Grid columns={{ min: 320 }}>
+				{clerkInstance ? (
+					<Card
+						href={clerkHref}
+						title="Clerk"
+						headingLevel={2}
+						description="Identity lifecycle sync for product users."
+						actions={
+							<Inline gap={1} wrap={false}>
 								<StatusBadge tone={clerkState.tone}>
 									{clerkState.label}
 								</StatusBadge>
-							</Spread>
-							<CardTitle>Clerk</CardTitle>
-							<CardDescription>
-								Identity lifecycle sync for product users.
-							</CardDescription>
-						</CardHeader>
-						<CardContent>
-							<Stack space="md">
-								{isLoading ? (
-									<Inline>
-										<Spinner />
-										<Text tone="muted">Loading status...</Text>
-									</Inline>
-								) : clerkInstance ? (
-									<Stack space="sm">
-										<Spread>
-											<Text size="sm" tone="muted">
-												Instance
-											</Text>
-											<Inline space="xs">
-												<Text size="xs" font="mono" truncate>
-													{clerkInstance.id}
-												</Text>
-												<CopyIconButton
-													value={clerkInstance.id}
-													label="Copy Clerk instance ID"
-													size="sm"
-												/>
-											</Inline>
-										</Spread>
-										<Spread>
-											<Text size="sm" tone="muted">
-												Webhook URL
-											</Text>
-											<CopyIconButton
-												label="Copy webhook URL"
-												size="sm"
-												value={getWebhookUrl(
-													clerkInstance.product_id,
-													clerkInstance.provider_type,
-												)}
-											/>
-										</Spread>
-										{clerkInstance.last_error ? (
-											<Alert tone="warning">
-												<AlertDescription>
-													{clerkInstance.last_error}
-												</AlertDescription>
-											</Alert>
-										) : null}
-									</Stack>
-								) : (
-									<Text tone="muted">
-										Not connected yet. Create the instance to activate webhook
-										ingress.
-									</Text>
-								)}
-
-								{createMutation.isError ? (
-									<Text size="xs" tone="critical">
-										Failed to create integration instance.
-									</Text>
-								) : null}
-							</Stack>
-						</CardContent>
-						<CardFooter>
-							{clerkInstance ? (
-								<ButtonLink
-									variant="solid"
-									tone="brand"
-									href={ROUTE_PATHS.PRODUCT_INTEGRATION_CLERK.replace(
-										"$productId",
-										productId,
+								<CopyButton
+									value={clerkInstance.id}
+									label="Copy Clerk instance ID"
+									size="sm"
+								/>
+								<CopyButton
+									label="Copy webhook URL"
+									size="sm"
+									value={getWebhookUrl(
+										clerkInstance.product_id,
+										clerkInstance.provider_type,
 									)}
-								>
-									Open details
-									<ArrowRight className="size-3.5" />
-								</ButtonLink>
-							) : (
-								<Button
-									variant="solid"
-									tone="brand"
-									onClick={handleConnectClerk}
-									disabled={createMutation.isPending}
-								>
-									{createMutation.isPending ? (
-										<Spinner />
-									) : (
-										<Plug className="mr-1 size-3.5" />
-									)}
-									Create and configure
-								</Button>
-							)}
-						</CardFooter>
+								/>
+							</Inline>
+						}
+					>
+						<Stack gap={3}>
+							<DescriptionList layout="inline">
+								<DescriptionItem term="Instance">
+									<Text size="sm" mono truncate>
+										{clerkInstance.id}
+									</Text>
+								</DescriptionItem>
+							</DescriptionList>
+							{clerkInstance.last_error ? (
+								<Alert tone="warning" title="Clerk reported a failure">
+									{clerkInstance.last_error}
+								</Alert>
+							) : null}
+						</Stack>
 					</Card>
-
-					<Card variant="outline">
-						<CardHeader>
-							<Spread alignY="start">
-								<Box className="inline-flex size-10 items-center justify-center rounded-xl bg-muted text-foreground">
-									<Mail className="size-5" />
-								</Box>
-								<StatusBadge tone={smtpState.tone}>
-									{smtpState.label}
-								</StatusBadge>
-							</Spread>
-							<CardTitle>SMTP Email</CardTitle>
-							<CardDescription>
-								Outbound transactional email via any SMTP provider.
-							</CardDescription>
-						</CardHeader>
-						<CardContent>
-							<Stack space="md">
-								{isLoading ? (
-									<Inline>
-										<Spinner />
-										<Text tone="muted">Loading status...</Text>
-									</Inline>
-								) : smtpInstance ? (
-									<Stack space="sm">
-										<Spread>
-											<Text size="sm" tone="muted">
-												Instance
-											</Text>
-											<Text size="xs" font="mono" truncate>
-												{smtpInstance.id}
-											</Text>
-										</Spread>
-										{smtpInstance.last_error ? (
-											<Alert tone="warning">
-												<AlertDescription>
-													{smtpInstance.last_error}
-												</AlertDescription>
-											</Alert>
-										) : null}
-									</Stack>
-								) : (
-									<Text tone="muted">
-										Not connected yet. Configure SMTP credentials to enable
-										email.
-									</Text>
-								)}
-							</Stack>
-						</CardContent>
-						<CardFooter>
-							<ButtonLink
-								variant="solid"
-								tone="brand"
-								href={ROUTE_PATHS.PRODUCT_INTEGRATION_SMTP.replace(
-									"$productId",
-									productId,
-								)}
+				) : (
+					<Card
+						title="Clerk"
+						headingLevel={2}
+						description="Identity lifecycle sync for product users."
+						actions={
+							<StatusBadge tone={clerkState.tone}>
+								{clerkState.label}
+							</StatusBadge>
+						}
+						footer={
+							<Button
+								variant="outline"
+								leading={<PlugIcon />}
+								onClick={handleConnectClerk}
+								loading={createMutation.isPending}
 							>
-								{smtpInstance ? "Open details" : "Configure"}
-								<ArrowRight className="size-3.5" />
-							</ButtonLink>
-						</CardFooter>
+								Set up Clerk
+							</Button>
+						}
+					>
+						<Stack gap={3}>
+							{isLoading ? (
+								loadingStatus
+							) : (
+								<Text tone="muted">
+									Not connected yet. Create the instance to receive Clerk
+									webhooks.
+								</Text>
+							)}
+							{createMutation.isError ? (
+								<Text size="xs" tone="critical" role="alert">
+									Failed to create integration instance.
+								</Text>
+							) : null}
+						</Stack>
 					</Card>
-				</Box>
-			</Stack>
+				)}
+
+				<Card
+					href={smtpInstance ? smtpHref : undefined}
+					title="SMTP email"
+					headingLevel={2}
+					description="Outbound transactional email through any SMTP provider."
+					actions={
+						<StatusBadge tone={smtpState.tone}>{smtpState.label}</StatusBadge>
+					}
+					footer={
+						smtpInstance ? undefined : (
+							<ButtonLink
+								href={smtpHref}
+								variant="outline"
+								leading={<PlugIcon />}
+							>
+								Set up SMTP
+							</ButtonLink>
+						)
+					}
+				>
+					<Stack gap={3}>
+						{isLoading ? (
+							loadingStatus
+						) : smtpInstance ? (
+							<>
+								<DescriptionList layout="inline">
+									<DescriptionItem term="Instance">
+										<Text size="sm" mono truncate>
+											{smtpInstance.id}
+										</Text>
+									</DescriptionItem>
+								</DescriptionList>
+								{smtpInstance.last_error ? (
+									<Alert tone="warning" title="SMTP reported a failure">
+										{smtpInstance.last_error}
+									</Alert>
+								) : null}
+							</>
+						) : (
+							<Text tone="muted">
+								Not connected yet. Enter SMTP credentials to send email.
+							</Text>
+						)}
+					</Stack>
+				</Card>
+			</Grid>
 		</Page>
 	);
 }
