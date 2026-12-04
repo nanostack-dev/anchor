@@ -187,8 +187,8 @@ export default function OrganizationLicenseValuesPage() {
 			<LicenseSectionIntro>
 				Every field this product declares, and what this organization holds for
 				it. Change one to adjust this customer alone: the tier is untouched, and
-				so is which tier the license says it came from. Changed fields are saved
-				with Adjust this customer, at the bottom of the form.
+				so is which tier the license says it came from. Once you change a field,
+				a bar at the bottom of the page saves it with Adjust this customer.
 			</LicenseSectionIntro>
 
 			<LicenseValueFields

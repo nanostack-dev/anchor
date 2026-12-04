@@ -778,8 +778,7 @@ export function AnchorDataTable<
 						</span>
 						{enableRowSelection && !bulkActionsEnabled && (
 							<span className="tabular-nums">
-								{table.getSelectedRowModel().rows.length} of{" "}
-								{table.getFilteredRowModel().rows.length} row(s) selected.
+								{table.getSelectedRowModel().rows.length} selected on this page
 							</span>
 						)}
 					</div>

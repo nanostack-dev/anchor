@@ -412,7 +412,7 @@ export const RowSelectionSticks: Story = {
 			"false",
 			"false",
 		]);
-		await expect(canvas.getByText(/1 of 3 row\(s\) selected/)).toBeVisible();
+		await expect(canvas.getByText("1 selected on this page")).toBeVisible();
 		await expect(args.onSelectionChange).toHaveBeenLastCalledWith([rows[0]]);
 	},
 };
@@ -436,7 +436,7 @@ export const RowDeselectionKeepsTheRest: Story = {
 			"false",
 			"true",
 		]);
-		await expect(canvas.getByText(/2 of 3 row\(s\) selected/)).toBeVisible();
+		await expect(canvas.getByText("2 selected on this page")).toBeVisible();
 	},
 };
 

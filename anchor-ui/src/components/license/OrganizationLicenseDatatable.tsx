@@ -10,6 +10,7 @@ import {
 	getLicenseSchemaOptions,
 	searchOrganizationLicensesOptions,
 } from "@/client/@tanstack/react-query.gen";
+import { DateTime } from "@/components/common/DateTime";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { AnchorDataTable } from "@/components/common/datatable/AnchorDataTable";
 import { allLicenseTemplatesOptions } from "@/hooks/useAllLicenseTemplates";
@@ -40,7 +41,6 @@ import { useQuery } from "@tanstack/react-query";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
-import dayjs from "dayjs";
 import { useCallback, useMemo, useState } from "react";
 import { LicenseMigrationDialog } from "./LicenseMigrationDialog";
 import { differsFromItsTemplate } from "./license-migration-format";
@@ -309,7 +309,7 @@ export function OrganizationLicenseDatatable({
 				header: () => <span>On tier since</span>,
 				cell: ({ row }) =>
 					row.original.license ? (
-						dayjs(row.original.license.instantiated_at).format("D MMMM YYYY")
+						<DateTime value={row.original.license.instantiated_at} />
 					) : (
 						<Text as="span" tone="muted">
 							—
