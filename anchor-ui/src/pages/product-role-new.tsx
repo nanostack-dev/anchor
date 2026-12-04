@@ -10,12 +10,12 @@ export default function ProductRoleNewPage() {
 	const navigate = useNavigate();
 	return (
 		<Page
-			variant="default"
+			variant="narrow"
 			breadcrumb={[
-				{ label: "All roles", href: ROUTE_PATHS.PRODUCT_ROLES },
-				{ label: "New role" },
+				{ label: "Roles", href: ROUTE_PATHS.PRODUCT_ROLES },
+				{ label: "Create role" },
 			]}
-			title="New role"
+			title="Create role"
 			description="A role your product manages: every organization's members can hold it."
 		>
 			{currentProduct ? (

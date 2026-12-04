@@ -8,7 +8,7 @@ export default function LicenseSchemaPage() {
 
 	return (
 		<Page
-			title="License Schema"
+			title="License schema"
 			description="Every field a license may carry for this product: its type and validation rules."
 		>
 			{currentProduct ? (

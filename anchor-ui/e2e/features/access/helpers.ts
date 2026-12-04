@@ -18,6 +18,14 @@ export const paths = {
 export const row = (page: Page, name: string) =>
 	page.getByRole("row").filter({ has: page.getByText(name, { exact: true }) });
 
+/** Opens a row's actions menu and runs one of its items. */
+export async function rowAction(page: Page, name: string, action: string) {
+	await row(page, name)
+		.getByRole("button", { name: `Actions for ${name}`, exact: true })
+		.click();
+	await page.getByRole("menuitem", { name: action, exact: true }).click();
+}
+
 export async function permission(world: World, prefix = "document:read") {
 	return world.api.post<ProductResourcePermissionResponse>(
 		`${world.productPath}/resource-permissions`,
@@ -70,10 +78,30 @@ export async function selectOrganization(page: Page, name: string) {
 	await page.getByRole("option", { name, exact: true }).click();
 }
 
-export async function facet(page: Page, name: string, value: string) {
+/**
+ * Picks one value of a table filter. A multi-value filter opens a popover
+ * dialog titled by the filter's placeholder ("Filter by status"); a
+ * single-value filter opens a menu of radio items.
+ */
+export async function facet(
+	page: Page,
+	name: string,
+	value: string,
+	title = `Filter by ${name.toLowerCase()}`,
+) {
 	await page.getByRole("button", { name, exact: true }).first().click();
-	await page.getByRole("option", { name: value, exact: true }).click();
+	const checkbox = page
+		.getByRole("dialog", { name: title, exact: true })
+		.getByRole("checkbox", { name: value, exact: true });
+	const radio = page.getByRole("menuitemradio", { name: value, exact: true });
+	await expect(checkbox.or(radio)).toBeVisible();
+	if (await radio.isVisible()) {
+		await radio.click();
+		return;
+	}
+	await checkbox.check();
 	await page.keyboard.press("Escape");
+	await expect(page.getByRole("dialog", { name: title })).toHaveCount(0);
 }
 
 export async function bulkDelete(page: Page, names: string[]) {

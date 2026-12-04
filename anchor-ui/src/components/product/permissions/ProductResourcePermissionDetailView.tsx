@@ -20,7 +20,6 @@ import {
 	FormActions,
 	FormSection,
 	Input,
-	Text,
 	Textarea,
 	useToast,
 } from "@nanostackorg/design-system";
@@ -79,10 +78,10 @@ export function ProductResourcePermissionDetailView({
 
 	return (
 		<Page
-			variant="default"
+			variant={editing ? "narrow" : "default"}
 			breadcrumb={[
 				{
-					label: "All resource permissions",
+					label: "Resource permissions",
 					href: ROUTE_PATHS.PRODUCT_RESOURCES_PERMISSIONS,
 				},
 				{ label: permission.name },
@@ -123,7 +122,7 @@ export function ProductResourcePermissionDetailView({
 							label="Name"
 							description="The permission name cannot be changed."
 						>
-							<Input value={permission.name} readOnly disabled />
+							<Input value={permission.name} mono readOnly disabled />
 						</Field>
 						<Field
 							label="Resource type"
@@ -167,16 +166,8 @@ export function ProductResourcePermissionDetailView({
 				<section aria-label="Resource permission details">
 					<Card>
 						<DescriptionList layout="inline">
-							<DescriptionItem term="Name">
-								<Text as="span" weight="medium">
-									{permission.name}
-								</Text>
-							</DescriptionItem>
 							<DescriptionItem term="Resource type">
 								{scopeName}
-							</DescriptionItem>
-							<DescriptionItem term="Description">
-								{permission.description || "No description"}
 							</DescriptionItem>
 							<DescriptionItem term="Created">
 								{dayjs(permission.created_at).format("D MMMM YYYY H:mm")}

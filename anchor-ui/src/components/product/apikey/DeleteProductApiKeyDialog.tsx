@@ -11,12 +11,17 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 interface DeleteProductAPIKeyDialogProps {
 	productId: string;
 	apiKey: ProductApiKeyResponse;
+	/** Controlled open state; with it the dialog renders no trigger. */
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
 	onDeleted?: () => void;
 }
 
 export function DeleteProductAPIKeyDialog({
 	productId,
 	apiKey,
+	open,
+	onOpenChange,
 	onDeleted,
 }: DeleteProductAPIKeyDialogProps) {
 	const queryClient = useQueryClient();
@@ -28,17 +33,21 @@ export function DeleteProductAPIKeyDialog({
 
 	return (
 		<ConfirmDialog
+			open={open}
+			onOpenChange={onOpenChange}
 			trigger={
-				<IconButton
-					icon={<TrashIcon />}
-					label="Delete API Key"
-					tone="critical"
-					disabled={deleteMutation.isPending}
-				/>
+				open === undefined ? (
+					<IconButton
+						icon={<TrashIcon />}
+						label="Delete API key"
+						tone="critical"
+						disabled={deleteMutation.isPending}
+					/>
+				) : undefined
 			}
 			title={`Delete ${apiKey.name}?`}
 			description="This permanently deletes the API key and revokes all access. It cannot be undone."
-			confirmLabel="Delete API Key"
+			confirmLabel="Delete API key"
 			onConfirm={async () => {
 				await deleteMutation.mutateAsync({
 					path: {
@@ -56,7 +65,7 @@ export function DeleteProductAPIKeyDialog({
 				toast.show({
 					tone: "success",
 					title: "API key deleted",
-					description: `${apiKey.name} has been permanently removed`,
+					description: `${apiKey.name} was permanently removed.`,
 				});
 				onDeleted?.();
 			}}

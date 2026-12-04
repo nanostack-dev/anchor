@@ -161,11 +161,7 @@ export function LicenseTemplateForm({
 								maxLength={120}
 							/>
 						</Field>
-						<Field
-							label="Description"
-							description="Optional."
-							disabled={isSubmitting}
-						>
+						<Field label="Description" optional disabled={isSubmitting}>
 							<Textarea
 								value={description}
 								onValueChange={setDescription}
@@ -202,7 +198,7 @@ export function LicenseTemplateForm({
 						type="submit"
 						loading={isSubmitting}
 					>
-						{template ? "Save Template" : "Create Template"}
+						{template ? "Save template" : "Create template"}
 					</Button>
 				</FormActions>
 			</Stack>

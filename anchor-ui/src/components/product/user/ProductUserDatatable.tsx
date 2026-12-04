@@ -10,7 +10,7 @@ import { searchProductUsersOptions } from "@/client/@tanstack/react-query.gen";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { useProduct } from "@/context/product/ProductContext";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { EmptyState } from "@nanostackorg/design-system";
+import { CopyButton, EmptyState } from "@nanostackorg/design-system";
 import { UsersIcon } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
@@ -105,7 +105,7 @@ export function ProductUserDatatable() {
 			columnHelper.accessor("email", {
 				header: () => <span>Email</span>,
 				cell: (info) => (
-					<span className="block min-w-0 max-w-[18rem] break-all text-sm font-medium">
+					<span className="block min-w-[13rem] max-w-[18rem] text-sm font-medium [overflow-wrap:anywhere]">
 						{info.getValue()}
 					</span>
 				),
@@ -140,19 +140,29 @@ export function ProductUserDatatable() {
 			columnHelper.accessor("id", {
 				header: () => <span>ID</span>,
 				cell: (info) => (
-					<span className="block max-w-[150px] truncate font-mono text-sm text-fg-muted">
-						{info.getValue()}
+					<span className="flex items-center gap-1">
+						<span
+							className="block max-w-[150px] truncate font-mono text-sm text-fg-muted"
+							title={info.getValue()}
+						>
+							{info.getValue()}
+						</span>
+						<CopyButton
+							value={info.getValue()}
+							label={`Copy the ID of ${info.row.original.email}`}
+							size="sm"
+						/>
 					</span>
 				),
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created At</span>,
+				header: () => <span>Created at</span>,
 				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
 				enableSorting: true,
 			}),
 			columnHelper.accessor("updated_at", {
-				header: () => <span>Updated At</span>,
+				header: () => <span>Updated at</span>,
 				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
 				enableSorting: true,
 			}),
@@ -192,7 +202,7 @@ export function ProductUserDatatable() {
 			<EmptyState
 				icon={<UsersIcon />}
 				title="No product selected"
-				description="Please select a product to view users"
+				description="Please select a product to view its users."
 			/>
 		);
 	}
@@ -204,6 +214,10 @@ export function ProductUserDatatable() {
 				data={items}
 				loading={isLoading}
 				resourceName="users"
+				empty={{
+					description:
+						"People who sign in to this product appear here once your product adds them through the API or Clerk.",
+				}}
 				error={error}
 				onRetry={() => {
 					void refetch();

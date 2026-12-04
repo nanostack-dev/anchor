@@ -5,7 +5,6 @@ import { typeName } from "@/components/product/resource-types/resource-type-scop
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
 	Badge,
-	Button,
 	ButtonLink,
 	Card,
 	DescriptionItem,
@@ -38,17 +37,15 @@ export function ProductRoleDetailView({
 	);
 	return (
 		<Page
-			variant="default"
+			variant={editing ? "narrow" : "default"}
 			breadcrumb={[
-				{ label: "All roles", href: ROUTE_PATHS.PRODUCT_ROLES },
+				{ label: "Roles", href: ROUTE_PATHS.PRODUCT_ROLES },
 				{ label: role.name },
 			]}
 			title={editing ? `Edit ${role.name}` : role.name}
 			description={role.description || "No description."}
 			actions={
-				editing ? (
-					<Button onClick={onCancel}>Cancel editing</Button>
-				) : (
+				editing ? undefined : (
 					<ButtonLink
 						href={`${ROUTE_PATHS.PRODUCT_ROLE_DETAIL.replace(
 							"$roleId",
@@ -76,16 +73,8 @@ export function ProductRoleDetailView({
 				<section aria-label="Role details">
 					<Card>
 						<DescriptionList layout="inline">
-							<DescriptionItem term="Name">
-								<Text as="span" weight="medium">
-									{role.name}
-								</Text>
-							</DescriptionItem>
 							<DescriptionItem term="Resource type">
 								{scopeName}
-							</DescriptionItem>
-							<DescriptionItem term="Description">
-								{role.description || "No description"}
 							</DescriptionItem>
 							<DescriptionItem
 								term={`Permissions (${role.permissions.length})`}
@@ -94,7 +83,9 @@ export function ProductRoleDetailView({
 									<Inline gap={2} wrap>
 										{role.permissions.map((permission) => (
 											<Badge key={permission.permission_name} variant="outline">
-												{permission.permission_name}
+												<Text as="span" mono size="sm">
+													{permission.permission_name}
+												</Text>
 											</Badge>
 										))}
 									</Inline>

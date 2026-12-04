@@ -20,7 +20,7 @@ import {
 	createRouter,
 } from "@tanstack/react-router";
 import { useState } from "react";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import LicenseTemplatePage from "./license-template";
 
 const TIMESTAMPS = {
@@ -205,17 +205,27 @@ export const DirectEditSaveAndBack: Story = {
 		await userEvent.clear(name);
 		await userEvent.type(name, "Enterprise Plus");
 		await userEvent.click(
-			canvas.getByRole("button", { name: "Save Template" }),
+			canvas.getByRole("button", { name: "Save template" }),
 		);
 		await expect(
 			await canvas.findByRole("heading", { name: "Enterprise Plus", level: 1 }),
 		).toBeVisible();
-		await userEvent.click(canvas.getByRole("link", { name: "All templates" }));
+		await userEvent.click(
+			within(canvas.getByRole("navigation", { name: "Breadcrumb" })).getByRole(
+				"link",
+				{ name: "Templates" },
+			),
+		);
+		await userEvent.click(
+			await canvas.findByRole("button", {
+				name: "Actions for Enterprise Plus",
+			}),
+		);
 		await expect(
-			await canvas.findByRole("link", { name: "Enterprise Plus" }),
+			await screen.findByRole("menuitem", { name: "View template" }),
 		).toHaveAttribute("href", DETAIL_PATH);
 		await userEvent.click(
-			canvas.getByRole("link", { name: "Edit Enterprise Plus" }),
+			screen.getByRole("menuitem", { name: "Edit template" }),
 		);
 		await expect(
 			await canvas.findByRole("textbox", { name: "Name" }),
@@ -251,7 +261,7 @@ export const SearchMatchesTheDescription: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(
-			await canvas.findByRole("link", { name: "Enterprise" }),
+			await canvas.findByRole("button", { name: "Actions for Enterprise" }),
 		).toBeVisible();
 		await userEvent.type(
 			canvas.getByPlaceholderText("Search templates"),
@@ -259,9 +269,11 @@ export const SearchMatchesTheDescription: Story = {
 		);
 		await waitFor(() =>
 			expect(
-				canvas.queryByRole("link", { name: "Enterprise" }),
+				canvas.queryByRole("button", { name: "Actions for Enterprise" }),
 			).not.toBeInTheDocument(),
 		);
-		await expect(canvas.getByRole("link", { name: "Starter" })).toBeVisible();
+		await expect(
+			canvas.getByRole("button", { name: "Actions for Starter" }),
+		).toBeVisible();
 	},
 };

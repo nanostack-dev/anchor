@@ -19,7 +19,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await expect(canvas.getByText("ACTIVE")).toBeInTheDocument();
+		await expect(canvas.getByText("Active")).toBeInTheDocument();
 	},
 };
 
@@ -81,7 +81,7 @@ export const InferredFromLabel: Story = {
 	),
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await expect(canvas.getByText("ACTIVE")).toBeInTheDocument();
-		await expect(canvas.getByText("SOMETHING_NEW")).toBeInTheDocument();
+		await expect(canvas.getByText("Active")).toBeInTheDocument();
+		await expect(canvas.getByText("Something new")).toBeInTheDocument();
 	},
 };

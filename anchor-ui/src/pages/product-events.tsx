@@ -19,8 +19,8 @@ export default function ProductEventsPage() {
 	return (
 		<Page
 			title="Events"
-			description="Outbound webhook endpoint for this product. Anchor POSTs signed catalog events to the URL you save."
-			variant="full"
+			description="Anchor sends this product's events, signed, to the endpoint you save."
+			variant="narrow"
 		>
 			{currentProduct ? (
 				<ProductEventsForm
@@ -32,7 +32,7 @@ export default function ProductEventsPage() {
 				<EmptyState
 					icon={<WebhooksLogoIcon />}
 					title="No product selected"
-					description="Pick a product from the top bar to configure its event endpoint."
+					description="Pick a product from the top bar to choose where its events go."
 				/>
 			)}
 		</Page>

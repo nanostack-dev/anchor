@@ -10,10 +10,10 @@ export function OrganizationLicenseIdentity({
 	instantiatedAt,
 }: { templateName: string; instantiatedAt: string }) {
 	return (
-		<Card title="Tier" headingLevel={2} padding="sm">
+		<Card title="Current tier" headingLevel={2}>
 			<DescriptionList>
 				<DescriptionItem term="Template">{templateName}</DescriptionItem>
-				<DescriptionItem term="Instantiated">
+				<DescriptionItem term="On tier since">
 					<time dateTime={instantiatedAt}>
 						{dayjs(instantiatedAt).format("D MMMM YYYY H:mm")}
 					</time>

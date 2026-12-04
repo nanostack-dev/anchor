@@ -7,7 +7,6 @@ import type {
 import { SortDirection } from "@/client";
 import { searchProductPermissionsOptions } from "@/client/@tanstack/react-query.gen";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { Box, Tooltip } from "@nanostackorg/design-system";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
@@ -106,7 +105,9 @@ export function ProductPermissionDatatable({
 		() => [
 			columnHelper.accessor("name", {
 				header: () => <span>Name</span>,
-				cell: (info) => info.getValue(),
+				cell: (info) => (
+					<span className="font-mono text-sm">{info.getValue()}</span>
+				),
 				enableSorting: true,
 			}),
 			columnHelper.accessor("description", {
@@ -114,20 +115,15 @@ export function ProductPermissionDatatable({
 				cell: (info) => {
 					const description = info.getValue();
 					return (
-						<Tooltip content={description || "No description available"}>
-							<Box
-								as="span"
-								className="text-sm text-fg-muted max-w-[200px] truncate block"
-							>
-								{description || "No description"}
-							</Box>
-						</Tooltip>
+						<span className="block min-w-0 max-w-[40rem] whitespace-normal break-words text-sm text-fg-muted">
+							{description || "No description"}
+						</span>
 					);
 				},
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created At</span>,
+				header: () => <span>Created at</span>,
 				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
 				enableSorting: true,
 			}),

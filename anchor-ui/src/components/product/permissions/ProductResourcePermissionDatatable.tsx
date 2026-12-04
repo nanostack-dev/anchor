@@ -12,8 +12,22 @@ import { typeName } from "@/components/product/resource-types/resource-type-scop
 import { useRolesHolding } from "@/components/product/roles/role-queries";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { Badge, Box, ButtonLink, Skeleton } from "@nanostackorg/design-system";
-import { EyeIcon, PencilSimpleIcon, PlusIcon } from "@phosphor-icons/react";
+import {
+	Badge,
+	Box,
+	IconButton,
+	Menu,
+	MenuItem,
+	MenuLinkItem,
+	MenuSeparator,
+	Skeleton,
+} from "@nanostackorg/design-system";
+import {
+	DotsThreeIcon,
+	EyeIcon,
+	PencilSimpleIcon,
+	TrashIcon,
+} from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
@@ -118,6 +132,9 @@ export function ProductResourcePermissionDatatable({
 	const types = scopeTypes.data ?? [];
 	const typesRef = useRef(types);
 	typesRef.current = types;
+	const [pendingDelete, setPendingDelete] =
+		useState<ProductResourcePermissionResponse | null>(null);
+	const [deleteOpen, setDeleteOpen] = useState(false);
 
 	const searchOptions = useMemo(
 		() => ({
@@ -223,48 +240,55 @@ export function ProductResourcePermissionDatatable({
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created At</span>,
+				header: () => <span>Created at</span>,
 				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
 				enableSorting: true,
 			}),
 			columnHelper.display({
 				id: "actions",
 				header: () => <span>Actions</span>,
-				cell: ({ row }) => (
-					<Box className="flex gap-2">
-						<ButtonLink
-							aria-label={`View ${row.original.name}`}
-							href={ROUTE_PATHS.PRODUCT_RESOURCE_PERMISSION_DETAIL.replace(
-								"$permissionName",
-								encodeURIComponent(row.original.name),
-							)}
-							leading={<EyeIcon />}
+				cell: ({ row }) => {
+					const detail = ROUTE_PATHS.PRODUCT_RESOURCE_PERMISSION_DETAIL.replace(
+						"$permissionName",
+						encodeURIComponent(row.original.name),
+					);
+					return (
+						<Menu
+							align="end"
+							trigger={
+								<IconButton
+									variant="outline"
+									icon={<DotsThreeIcon />}
+									label={`Actions for ${row.original.name}`}
+								/>
+							}
 						>
-							<Box as="span" className="sr-only">
-								View
-							</Box>
-						</ButtonLink>
-						<ButtonLink
-							aria-label={`Edit ${row.original.name}`}
-							href={`${ROUTE_PATHS.PRODUCT_RESOURCE_PERMISSION_DETAIL.replace(
-								"$permissionName",
-								encodeURIComponent(row.original.name),
-							)}?${new URLSearchParams({ edit: "true" }).toString()}`}
-							leading={<PencilSimpleIcon />}
-						>
-							<Box as="span" className="sr-only">
-								Edit
-							</Box>
-						</ButtonLink>
-						<DeleteProductResourcePermissionDialog
-							productId={productId}
-							permission={row.original}
-						/>
-					</Box>
-				),
+							<MenuLinkItem href={detail} icon={<EyeIcon />}>
+								View permission
+							</MenuLinkItem>
+							<MenuLinkItem
+								href={`${detail}?${new URLSearchParams({ edit: "true" }).toString()}`}
+								icon={<PencilSimpleIcon />}
+							>
+								Edit permission
+							</MenuLinkItem>
+							<MenuSeparator />
+							<MenuItem
+								tone="critical"
+								icon={<TrashIcon />}
+								onClick={() => {
+									setPendingDelete(row.original);
+									setDeleteOpen(true);
+								}}
+							>
+								Delete permission
+							</MenuItem>
+						</Menu>
+					);
+				},
 			}),
 		],
-		[productId],
+		[],
 	);
 
 	const nameOptions = useMemo(
@@ -279,23 +303,8 @@ export function ProductResourcePermissionDatatable({
 		() => types.map((type) => ({ label: type.name, value: type.slug })),
 		[types],
 	);
-	const createHref =
-		typeFilter.length === 1
-			? `${ROUTE_PATHS.PRODUCT_RESOURCE_PERMISSION_NEW}?resource_type=${encodeURIComponent(typeFilter[0])}`
-			: ROUTE_PATHS.PRODUCT_RESOURCE_PERMISSION_NEW;
-
 	return (
 		<>
-			<Box className="mb-4 flex items-center justify-between">
-				<ButtonLink
-					href={createHref}
-					variant="solid"
-					tone="accent"
-					leading={<PlusIcon />}
-				>
-					Create Permission
-				</ButtonLink>
-			</Box>
 			<AnchorDataTable
 				columns={columns}
 				data={items}
@@ -308,6 +317,10 @@ export function ProductResourcePermissionDatatable({
 				}}
 				loading={isLoading || isFetching}
 				resourceName="resource permissions"
+				empty={{
+					description:
+						"Resource permissions name the actions roles can grant on a resource type. Use Create permission to add the first one.",
+				}}
 				error={error}
 				onRetry={() => {
 					void refetch();
@@ -371,6 +384,14 @@ export function ProductResourcePermissionDatatable({
 					await refetch({ throwOnError: true });
 				}}
 			/>
+			{pendingDelete && (
+				<DeleteProductResourcePermissionDialog
+					productId={productId}
+					permission={pendingDelete}
+					open={deleteOpen}
+					onOpenChange={setDeleteOpen}
+				/>
+			)}
 		</>
 	);
 }

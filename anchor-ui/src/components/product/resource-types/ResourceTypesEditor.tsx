@@ -586,7 +586,7 @@ export function ResourceTypesEditor({ productId }: ResourceTypesEditorProps) {
 						</Text>
 					) : (
 						<Text tone="muted">
-							{plural(types.length, "type", "types")}, Organization first.
+							{plural(types.length, "resource type", "resource types")}
 						</Text>
 					)}
 				</div>
@@ -672,7 +672,7 @@ export function ResourceTypesEditor({ productId }: ResourceTypesEditorProps) {
 				<Card padding="none">
 					<div
 						ref={canvasFrame}
-						className="h-[26rem] min-w-0 scroll-mt-20 overflow-hidden bg-subtle md:h-[32rem] lg:h-[36rem]"
+						className="resource-type-frame h-[26rem] min-w-0 scroll-mt-20 overflow-hidden bg-subtle md:h-[32rem] lg:h-[36rem]"
 					>
 						<ResourceTypeCanvas
 							types={types}

@@ -77,6 +77,8 @@ export const NeverReportedShowsNoUsageNumber: Story = {
 
 		await expect(canvas.getByText("Never reported")).toBeVisible();
 		await expect(canvas.getByText("limit 50")).toBeVisible();
+		await expect(canvas.getByText("No usage reported")).toBeVisible();
+		await expect(canvas.queryByRole("img")).not.toBeInTheDocument();
 	},
 };
 

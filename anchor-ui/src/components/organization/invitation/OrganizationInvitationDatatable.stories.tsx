@@ -188,8 +188,11 @@ export const DeleteRemovesRow: Story = {
 		const canvas = within(canvasElement);
 		await userEvent.click(
 			await canvas.findByRole("button", {
-				name: "Delete invitation for grace@example.com",
+				name: "Actions for grace@example.com",
 			}),
+		);
+		await userEvent.click(
+			await screen.findByRole("menuitem", { name: "Delete invitation" }),
 		);
 		await userEvent.click(
 			await screen.findByRole("button", { name: "Delete" }),
@@ -214,8 +217,11 @@ export const DeleteCancelKeepsRow: Story = {
 		const canvas = within(canvasElement);
 		await userEvent.click(
 			await canvas.findByRole("button", {
-				name: "Delete invitation for grace@example.com",
+				name: "Actions for grace@example.com",
 			}),
+		);
+		await userEvent.click(
+			await screen.findByRole("menuitem", { name: "Delete invitation" }),
 		);
 		await userEvent.click(
 			await screen.findByRole("button", { name: "Cancel" }),

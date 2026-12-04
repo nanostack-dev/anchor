@@ -17,7 +17,6 @@ import {
 	FormActions,
 	FormSection,
 	Input,
-	Stack,
 	Switch,
 	Textarea,
 	useToast,
@@ -149,7 +148,7 @@ export function ProductEditForm({
 				void form.handleSubmit();
 			}}
 		>
-			<Stack gap={0}>
+			<div className="flex max-w-[40rem] flex-col">
 				<FormSection
 					title="Details"
 					description="The name and description people see when they pick this product."
@@ -157,7 +156,7 @@ export function ProductEditForm({
 					<form.Field name="name">
 						{(field) => (
 							<Field
-								label="Product Name"
+								label="Product name"
 								disabled={pending}
 								error={fieldErrorMessage(field)}
 							>
@@ -260,12 +259,12 @@ export function ProductEditForm({
 									pending
 								}
 							>
-								Update Product
+								Update product
 							</Button>
 						)}
 					</form.Subscribe>
 				</FormActions>
-			</Stack>
+			</div>
 		</form>
 	);
 }

@@ -20,6 +20,7 @@ import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
 	Alert,
 	Button,
+	ButtonLink,
 	Card,
 	CopyButton,
 	DescriptionItem,
@@ -167,11 +168,11 @@ export default function PlatformIntegrationsPage() {
 		return (
 			<Page
 				title="Integrations"
-				description="Configure provider integrations for a specific product"
+				description="Connect identity and email providers to a product."
 			>
 				<EmptyState
 					title="Product not found"
-					description="Product not found or unavailable."
+					description="The product does not exist or you no longer have access to it."
 				/>
 			</Page>
 		);
@@ -195,8 +196,8 @@ export default function PlatformIntegrationsPage() {
 
 	return (
 		<Page
-			title="Integration Hub"
-			description={`Manage provider connections for ${activeProduct?.name ?? productId}. Pick a provider card to connect and monitor status; detailed configuration lives on the provider page.`}
+			title="Integrations"
+			description={`Provider connections for ${activeProduct?.name ?? productId}. Open a provider to configure it and follow its activity.`}
 		>
 			<Grid columns={{ min: 160 }} gap={4}>
 				<Card>
@@ -218,6 +219,7 @@ export default function PlatformIntegrationsPage() {
 					<Card
 						href={clerkHref}
 						title="Clerk"
+						headingLevel={2}
 						description="Identity lifecycle sync for product users."
 						actions={
 							<Inline gap={1} wrap={false}>
@@ -258,6 +260,7 @@ export default function PlatformIntegrationsPage() {
 				) : (
 					<Card
 						title="Clerk"
+						headingLevel={2}
 						description="Identity lifecycle sync for product users."
 						actions={
 							<StatusBadge tone={clerkState.tone}>
@@ -272,7 +275,7 @@ export default function PlatformIntegrationsPage() {
 								onClick={handleConnectClerk}
 								loading={createMutation.isPending}
 							>
-								Create and configure
+								Set up Clerk
 							</Button>
 						}
 					>
@@ -281,8 +284,8 @@ export default function PlatformIntegrationsPage() {
 								loadingStatus
 							) : (
 								<Text tone="muted">
-									Not connected yet. Create the instance to activate webhook
-									ingress.
+									Not connected yet. Create the instance to receive Clerk
+									webhooks.
 								</Text>
 							)}
 							{createMutation.isError ? (
@@ -295,11 +298,24 @@ export default function PlatformIntegrationsPage() {
 				)}
 
 				<Card
-					href={smtpHref}
-					title="SMTP Email"
-					description="Outbound transactional email via any SMTP provider."
+					href={smtpInstance ? smtpHref : undefined}
+					title="SMTP email"
+					headingLevel={2}
+					description="Outbound transactional email through any SMTP provider."
 					actions={
 						<StatusBadge tone={smtpState.tone}>{smtpState.label}</StatusBadge>
+					}
+					footer={
+						smtpInstance ? undefined : (
+							<ButtonLink
+								href={smtpHref}
+								variant="solid"
+								tone="accent"
+								leading={<PlugIcon />}
+							>
+								Set up SMTP
+							</ButtonLink>
+						)
 					}
 				>
 					<Stack gap={3}>
@@ -322,7 +338,7 @@ export default function PlatformIntegrationsPage() {
 							</>
 						) : (
 							<Text tone="muted">
-								Not connected yet. Configure SMTP credentials to enable email.
+								Not connected yet. Enter SMTP credentials to send email.
 							</Text>
 						)}
 					</Stack>

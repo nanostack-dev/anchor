@@ -3,7 +3,7 @@ import {
 	searchProductResourceTypesOptions,
 	searchProductResourceTypesQueryKey,
 } from "@/client/@tanstack/react-query.gen";
-import { Button, Select, Stack, Text } from "@nanostackorg/design-system";
+import { Button, Combobox, Stack, Text } from "@nanostackorg/design-system";
 import { useQuery } from "@tanstack/react-query";
 
 import { type ScopeType, treeOrder } from "./resource-type-scope";
@@ -40,6 +40,7 @@ interface ResourceTypeSelectProps {
 	id?: string;
 	productId: string;
 	value: string;
+	/** Called with the chosen slug, or "" when the person clears the field. */
 	onChange: (slug: string) => void;
 	disabled?: boolean;
 	placeholder?: string;
@@ -63,13 +64,20 @@ export function ResourceTypeSelect({
 
 	return (
 		<Stack gap={2}>
-			<Select
+			<Combobox
 				id={id}
 				aria-label="Resource type"
 				items={items}
 				value={value || null}
-				onValueChange={(next) => next && onChange(next)}
-				placeholder={isError ? "Couldn't load resource types" : placeholder}
+				onValueChange={(next) => onChange(next ?? "")}
+				placeholder={
+					isPending
+						? "Loading resource types"
+						: isError
+							? "Couldn't load resource types"
+							: placeholder
+				}
+				emptyText="No resource types match"
 				disabled={disabled || isPending || isError}
 			/>
 			{isError && (

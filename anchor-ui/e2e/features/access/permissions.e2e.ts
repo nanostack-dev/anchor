@@ -1,3 +1,4 @@
+import type { Page } from "playwright/test";
 import type {
 	ProductPermissionListResponse,
 	ProductResourcePermissionResponse,
@@ -6,7 +7,20 @@ import type {
 import { expect, test } from "../../support/fixtures";
 import { captureReviewCheckpoint } from "../../support/review";
 import { selectProduct } from "../../support/ui";
-import { bulkDelete, facet, paths, permission, role, row } from "./helpers";
+import {
+	bulkDelete,
+	facet,
+	paths,
+	permission,
+	role,
+	row,
+	rowAction,
+} from "./helpers";
+
+const details = (page: Page) =>
+	page.getByRole("region", { name: "Resource permission details" });
+
+const header = (page: Page) => page.getByTestId("page-root").locator("header");
 
 // Covers: PRODUCT_PERMISSIONS
 test("access.catalog: built-in Anchor permissions are searchable, filtered, paginated and read-only", async ({
@@ -23,7 +37,7 @@ test("access.catalog: built-in Anchor permissions are searchable, filtered, pagi
 	await selectProduct(page, world.product);
 	await page.goto("/products/permissions");
 	await expect(
-		page.getByRole("heading", { name: "Permissions", exact: true }),
+		page.getByRole("heading", { name: "Anchor permissions", exact: true }),
 	).toBeVisible();
 	await expect(
 		page.getByRole("button", { name: "Next page", exact: true }),
@@ -100,16 +114,20 @@ test("access.permission-lifecycle: create, view, cancel edit, persist descriptio
 	await selectProduct(page, world.product);
 	await page.goto(paths.permissions);
 	await page
-		.getByRole("link", { name: "Create Permission", exact: true })
+		.getByRole("link", { name: "Create permission", exact: true })
 		.click();
 	await expect(
-		page.getByRole("heading", { name: "New permission", exact: true }),
+		page.getByRole("heading", { name: "Create permission", exact: true }),
 	).toBeVisible();
 	const resourceType = page.getByRole("combobox", {
 		name: "Resource type",
 		exact: true,
 	});
-	await expect(resourceType).toContainText("Choose a resource type");
+	await expect(resourceType).toHaveValue("");
+	await expect(resourceType).toHaveAttribute(
+		"placeholder",
+		"Choose a resource type",
+	);
 	await expect(
 		page.getByRole("button", { name: "Create permission", exact: true }),
 	).toBeDisabled();
@@ -120,60 +138,53 @@ test("access.permission-lifecycle: create, view, cancel edit, persist descriptio
 	);
 	await page.getByLabel("Name", { exact: true }).fill(name);
 	await page
-		.getByLabel("Description", { exact: true })
+		.getByLabel(/^Description( \(optional\))?$/)
 		.fill("Initial description");
 	await captureReviewCheckpoint(page, testInfo, "permission-resource-type");
 	await page
 		.getByRole("button", { name: "Create permission", exact: true })
 		.click();
 	await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
-	await expect(
-		page.getByRole("region", { name: "Resource permission details" }),
-	).toContainText("Initial description");
+	await expect(details(page)).toBeVisible();
+	await expect(header(page)).toContainText("Initial description");
 	await page
 		.getByRole("link", { name: "Edit permission", exact: true })
 		.click();
 	await expect(page.getByLabel("Name", { exact: true })).toBeDisabled();
 	await page
-		.getByLabel("Description", { exact: true })
+		.getByLabel(/^Description( \(optional\))?$/)
 		.fill("Unsaved description");
 	await page.getByRole("button", { name: "Cancel", exact: true }).click();
-	await expect(
-		page.getByRole("region", { name: "Resource permission details" }),
-	).toContainText("Initial description");
+	await expect(details(page)).toBeVisible();
+	await expect(header(page)).toContainText("Initial description");
 	await page
 		.getByRole("link", { name: "Edit permission", exact: true })
 		.click();
 	await page
-		.getByLabel("Description", { exact: true })
+		.getByLabel(/^Description( \(optional\))?$/)
 		.fill("Updated description");
 	await page.getByRole("button", { name: "Save changes", exact: true }).click();
-	await expect(
-		page.getByRole("region", { name: "Resource permission details" }),
-	).toContainText("Updated description");
+	await expect(details(page)).toBeVisible();
+	await expect(header(page)).toContainText("Updated description");
 	const saved = await world.api.get<ProductResourcePermissionResponse>(
 		`${world.productPath}/resource-permissions/${encodeURIComponent(name)}`,
 	);
 	expect(saved.description).toBe("Updated description");
 	expect(saved.resource_type).toBe("organization");
 	await page.reload();
-	await expect(
-		page.getByRole("region", { name: "Resource permission details" }),
-	).toContainText("Updated description");
+	await expect(details(page)).toBeVisible();
+	await expect(header(page)).toContainText("Updated description");
 	await page
-		.getByRole("link", { name: "All resource permissions", exact: true })
+		.getByRole("navigation", { name: "Breadcrumb", exact: true })
+		.getByRole("link", { name: "Resource permissions", exact: true })
 		.click();
-	await row(page, name)
-		.getByRole("button", { name: "Delete permission", exact: true })
-		.click();
+	await rowAction(page, name, "Delete permission");
 	await page
 		.getByRole("alertdialog")
 		.getByRole("button", { name: "Cancel", exact: true })
 		.click();
 	await expect(row(page, name)).toBeVisible();
-	await row(page, name)
-		.getByRole("button", { name: "Delete permission", exact: true })
-		.click();
+	await rowAction(page, name, "Delete permission");
 	const deletion = page.waitForResponse(
 		(response) =>
 			response.request().method() === "DELETE" &&
@@ -183,7 +194,7 @@ test("access.permission-lifecycle: create, view, cancel edit, persist descriptio
 	);
 	await page
 		.getByRole("alertdialog")
-		.getByRole("button", { name: "Delete Permission", exact: true })
+		.getByRole("button", { name: "Delete permission", exact: true })
 		.click();
 	expect((await deletion).status()).toBe(204);
 	await expect(row(page, name)).toHaveCount(0);
@@ -207,9 +218,7 @@ test("access.permission-impact: deleting an assigned permission warns and remove
 	const holder = await role(world, [grant.name]);
 	await selectProduct(page, world.product);
 	await page.goto(paths.permissions);
-	await row(page, grant.name)
-		.getByRole("button", { name: "Delete permission", exact: true })
-		.click();
+	await rowAction(page, grant.name, "Delete permission");
 	const confirmation = page.getByRole("alertdialog");
 	await expect(
 		confirmation.getByText(`These roles lose it: ${holder.name}`, {
@@ -217,7 +226,7 @@ test("access.permission-impact: deleting an assigned permission warns and remove
 		}),
 	).toBeVisible();
 	await confirmation
-		.getByRole("button", { name: "Delete Permission", exact: true })
+		.getByRole("button", { name: "Delete permission", exact: true })
 		.click();
 	await expect(row(page, grant.name)).toHaveCount(0);
 	await expect

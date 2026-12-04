@@ -104,11 +104,11 @@ export function PlatformAddInvitationDialog({
 			open={open}
 			onOpenChange={handleOpenChange}
 			trigger={trigger}
-			title={invitationUrl ? "Invitation link" : "Invite User"}
+			title={invitationUrl ? "Invitation link" : "Create invitation"}
 			description={
 				invitationUrl
 					? "Send this link to the invited person. It lets them register as a platform user."
-					: "Send an invitation link to a user by entering their email address."
+					: "Enter the email address of the person to invite. Anchor creates a link that lets them register."
 			}
 			dismissible={!!invitationUrl}
 			onSubmit={
@@ -139,7 +139,7 @@ export function PlatformAddInvitationDialog({
 									loading={isCreating}
 									disabled={!canSubmit || !isValid || !isDirty}
 								>
-									Send Invitation
+									Create invitation
 								</Button>
 							)}
 						</form.Subscribe>
@@ -163,7 +163,7 @@ export function PlatformAddInvitationDialog({
 							<Field label="Email" error={fieldErrorMessage(field)}>
 								<Input
 									type="email"
-									placeholder="Enter email address"
+									placeholder="name@example.com"
 									value={field.state.value}
 									onValueChange={(value) => field.handleChange(value)}
 									onBlur={field.handleBlur}

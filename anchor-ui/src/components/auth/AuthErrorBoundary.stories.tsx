@@ -22,7 +22,7 @@ export const Retryable: Story = {
 	play: async ({ canvasElement, args }) => {
 		const canvas = within(canvasElement);
 		await expect(
-			canvas.getByRole("heading", { name: "Connection Error" }),
+			canvas.getByRole("heading", { name: "Connection error" }),
 		).toBeVisible();
 		await userEvent.click(canvas.getByRole("button", { name: "Try Again" }));
 		await expect(args.onRetry).toHaveBeenCalledOnce();
@@ -42,7 +42,7 @@ export const SessionExpired: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(
-			canvas.getByRole("heading", { name: "Session Expired" }),
+			canvas.getByRole("heading", { name: "Session expired" }),
 		).toBeVisible();
 		await expect(
 			canvas.queryByRole("button", { name: "Try Again" }),

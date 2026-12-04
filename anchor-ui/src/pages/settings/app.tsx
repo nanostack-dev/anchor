@@ -5,18 +5,18 @@ import { GearIcon } from "@phosphor-icons/react";
 export default function AppSettingsPage() {
 	return (
 		<Page
-			title="Application Settings"
-			description="Manage application-wide settings here."
+			title="App settings"
+			description="Settings that apply to the whole console, for every platform user."
 		>
 			<FormSection
 				title="General"
-				description="Settings that apply to the whole console. The theme is in the top bar."
+				description="Console-wide preferences will appear here."
 			>
 				<EmptyState
 					size="sm"
 					icon={<GearIcon />}
 					title="Settings are coming soon"
-					description="There are no additional settings to configure yet."
+					description="There is nothing to configure here yet. Change the theme and contrast from the theme menu in the top bar."
 				/>
 			</FormSection>
 		</Page>

@@ -15,7 +15,7 @@ import {
 	Text,
 } from "@nanostackorg/design-system";
 import { useMemo } from "react";
-import { formatFieldValue } from "./license-field-format";
+import { formatFieldValue, summarizeRules } from "./license-field-format";
 
 interface LicenseValueFieldsProps {
 	fields: LicenseFieldResponse[];
@@ -68,26 +68,29 @@ export function LicenseValueFields({
 		);
 	}
 
-	const describe = (field: LicenseFieldResponse) =>
-		field.description || notes?.[field.name] ? (
+	const describe = (field: LicenseFieldResponse, withRules = false) => {
+		const rules = withRules ? ruleSummary(field) : undefined;
+		return field.description || rules || notes?.[field.name] ? (
 			<>
 				{field.description}
+				{rules ? <span className="block">{rules}</span> : null}
 				{notes?.[field.name] ? (
 					<span className="block">{notes[field.name]}</span>
 				) : null}
 			</>
 		) : undefined;
+	};
 
 	if (readOnly) {
 		return (
-			<Card aria-label="License values">
+			<Card title="Values" headingLevel={2} aria-label="License values">
 				<DescriptionList layout="inline">
 					{fields.map((field) => (
 						<DescriptionItem
 							key={field.id}
 							term={
 								<Stack gap={0.5}>
-									<Text as="span" mono>
+									<Text as="span" size="md" mono>
 										{field.name}
 									</Text>
 									{describe(field) && (
@@ -107,54 +110,72 @@ export function LicenseValueFields({
 	}
 
 	return (
-		<Card aria-label="License values">
-			<Stack gap={5}>
-				{fields.map((field) => {
-					const value = values[field.name];
-					const enumItems = enumItemsByField.get(field.id) ?? [];
-					const error = errors?.[field.name];
+		<div className="max-w-2xl">
+			<Card aria-label="License values">
+				<Stack gap={5}>
+					{fields.map((field) => {
+						const value = values[field.name];
+						const enumItems = enumItemsByField.get(field.id) ?? [];
+						const error = errors?.[field.name];
 
-					return (
-						<Field
-							key={field.id}
-							label={field.name}
-							description={describe(field)}
-							error={error}
-							disabled={disabled}
-						>
-							{field.type === LicenseFieldType.BOOLEAN ? (
-								<Switch
-									checked={Boolean(value)}
-									onCheckedChange={(checked) => onChange(field.name, checked)}
-								/>
-							) : field.type === LicenseFieldType.ENUM ? (
-								<Select
-									items={enumItems}
-									value={typeof value === "string" ? value : null}
-									onValueChange={(v) => onChange(field.name, v)}
-									placeholder="Select a value"
-								/>
-							) : field.type === LicenseFieldType.LIMIT ||
-								field.type === LicenseFieldType.NUMBER ? (
-								<Input
-									type="number"
-									value={typeof value === "number" ? value : ""}
-									onWheel={(event) => event.currentTarget.blur()}
-									onValueChange={(next) =>
-										onChange(field.name, next === "" ? undefined : Number(next))
-									}
-									min={field.type === LicenseFieldType.LIMIT ? 0 : undefined}
-								/>
-							) : (
-								<Input
-									value={typeof value === "string" ? value : ""}
-									onValueChange={(next) => onChange(field.name, next)}
-								/>
-							)}
-						</Field>
-					);
-				})}
-			</Stack>
-		</Card>
+						return (
+							<Field
+								key={field.id}
+								label={
+									<Text as="span" mono>
+										{field.name}
+									</Text>
+								}
+								description={describe(field, true)}
+								error={error}
+								disabled={disabled}
+							>
+								{field.type === LicenseFieldType.BOOLEAN ? (
+									<Switch
+										checked={Boolean(value)}
+										onCheckedChange={(checked) => onChange(field.name, checked)}
+									/>
+								) : field.type === LicenseFieldType.ENUM ? (
+									<Select
+										items={enumItems}
+										value={typeof value === "string" ? value : null}
+										onValueChange={(v) => onChange(field.name, v)}
+										placeholder="Select a value"
+									/>
+								) : field.type === LicenseFieldType.LIMIT ||
+									field.type === LicenseFieldType.NUMBER ? (
+									<Input
+										type="number"
+										value={typeof value === "number" ? value : ""}
+										onWheel={(event) => event.currentTarget.blur()}
+										onValueChange={(next) =>
+											onChange(
+												field.name,
+												next === "" ? undefined : Number(next),
+											)
+										}
+										min={field.type === LicenseFieldType.LIMIT ? 0 : undefined}
+									/>
+								) : (
+									<Input
+										value={typeof value === "string" ? value : ""}
+										onValueChange={(next) => onChange(field.name, next)}
+									/>
+								)}
+							</Field>
+						);
+					})}
+				</Stack>
+			</Card>
+		</div>
 	);
+}
+
+/** A field's validation rules as one sentence, or nothing when it has none. */
+function ruleSummary(field: LicenseFieldResponse): string | undefined {
+	const { values: _values, ...rules } = field.rules;
+	if (Object.values(rules).every((rule) => rule === undefined || rule === ""))
+		return undefined;
+	const summary = summarizeRules(field.type, rules);
+	return `${summary.charAt(0).toUpperCase()}${summary.slice(1)}.`;
 }

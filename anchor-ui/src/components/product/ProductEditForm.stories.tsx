@@ -1,6 +1,8 @@
 import type { ProductResponse } from "@/client";
 import { client } from "@/client/client.gen";
+import { Page } from "@/components/common/Page";
 import { StoryQuery } from "@/lib/storybook/story-query";
+import { StoryRouter } from "@/lib/storybook/story-router";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { ProductEditForm } from "./ProductEditForm";
@@ -40,7 +42,7 @@ export const Configuration: Story = {
 			canvas.getByRole("switch", { name: "Protected product" }),
 		).not.toBeChecked();
 		await expect(
-			canvas.getByRole("button", { name: "Update Product" }),
+			canvas.getByRole("button", { name: "Update product" }),
 		).toBeDisabled();
 	},
 };
@@ -78,7 +80,7 @@ async function toggleAndSave(canvasElement: HTMLElement, value: boolean) {
 	try {
 		await userEvent.click(toggle);
 		await userEvent.click(
-			canvas.getByRole("button", { name: "Update Product" }),
+			canvas.getByRole("button", { name: "Update product" }),
 		);
 		await waitFor(() =>
 			expect(requestBody).toMatchObject({
@@ -90,7 +92,7 @@ async function toggleAndSave(canvasElement: HTMLElement, value: boolean) {
 			}),
 		);
 		await expect(
-			canvas.getByRole("button", { name: "Update Product" }),
+			canvas.getByRole("button", { name: "Update product" }),
 		).toBeEnabled();
 	} finally {
 		client.setConfig(previous);
@@ -104,4 +106,42 @@ export const EnableProtection: Story = {
 export const DisableProtection: Story = {
 	args: Protected.args,
 	play: async ({ canvasElement }) => toggleAndSave(canvasElement, false),
+};
+
+/**
+ * On the narrow settings page the section dividers and the footer stop where
+ * the inputs stop, and the page is left-aligned.
+ */
+export const AlignedInNarrowPage: Story = {
+	parameters: { viewport: { defaultViewport: "desktop" } },
+	decorators: [
+		(Story) => (
+			<StoryRouter>
+				<Page title="General" variant="narrow">
+					<Story />
+				</Page>
+			</StoryRouter>
+		),
+	],
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const name = await canvas.findByLabelText("Product name");
+		await expect(canvas.getByLabelText("Description (optional)")).toHaveValue(
+			"Webhook testing",
+		);
+		const control = name.parentElement;
+		if (!control) throw new Error("The input renders inside its control");
+		const fieldRight = control.getBoundingClientRect().right;
+		for (const title of ["Details", "Configuration", "Form actions"]) {
+			const group = canvas.getByRole("group", { name: title });
+			await expect(group.getBoundingClientRect().right).toBeLessThanOrEqual(
+				fieldRight + 1,
+			);
+		}
+		await expect(
+			canvas
+				.getByRole("heading", { name: "General", level: 1 })
+				.getBoundingClientRect().left,
+		).toBeLessThan(100);
+	},
 };

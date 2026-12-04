@@ -23,8 +23,8 @@ export default function ProductEditPage() {
 
 	return (
 		<Page
-			title="Edit Product"
-			description={`Update the name, description and configuration of ${product.name}.`}
+			title="General"
+			description={`The name, description and configuration of ${product.name}.`}
 			variant="narrow"
 		>
 			<ProductEditForm

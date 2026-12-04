@@ -1,7 +1,7 @@
 /*
  * Motion from ADR-0022 DR-F3, which the access explainer (DR-F5) reuses.
- * Keyframes, per-property transition durations and the React Flow
- * attribution override can't be written as Tailwind utilities.
+ * Keyframes, per-property transition durations and the theme-keyed canvas
+ * colours can't be written as Tailwind utilities.
  *
  * Never transition `.react-flow__node`: its transform is the layout position,
  * which is interpolated in JavaScript so edges follow every frame.
@@ -56,10 +56,15 @@
 	}
 }
 
-.resource-type-canvas .react-flow__attribution {
-	background: var(--ns-color-bg-surface);
+/*
+ * The canvas sits on bg-subtle, which in dark is one step from the page, so
+ * dark mode rings the frame with border-strong and lifts the dot grid.
+ */
+.resource-type-frame {
+	--resource-type-dot: var(--ns-color-border-strong);
 }
 
-.resource-type-canvas .react-flow__attribution a {
-	color: var(--ns-color-fg-muted);
+[data-ns-theme="dark"] .resource-type-frame {
+	--resource-type-dot: var(--ns-color-fg-disabled);
+	box-shadow: inset 0 0 0 1px var(--ns-color-border-strong);
 }

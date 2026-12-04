@@ -12,20 +12,26 @@ import type { ReactElement } from "react";
 interface ProductDeleteDialogProps {
 	product: ProductResponse;
 	trigger?: ReactElement;
+	/** Controlled open state; with it the dialog renders no trigger. */
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
 	onDeleted?: () => void;
 }
 
 export function ProductDeleteDialog({
 	product,
 	trigger,
+	open,
+	onOpenChange,
 	onDeleted,
 }: ProductDeleteDialogProps) {
 	const toast = useToast();
 	const deleteMutation = useMutation({
 		...deleteProductMutation(),
 	});
+	const controlled = open !== undefined;
 
-	if (product.config.protected) {
+	if (product.config.protected && !controlled) {
 		return (
 			<IconButton
 				icon={<TrashIcon />}
@@ -39,19 +45,23 @@ export function ProductDeleteDialog({
 
 	return (
 		<ConfirmDialog
+			open={open}
+			onOpenChange={onOpenChange}
 			trigger={
-				trigger ?? (
-					<IconButton
-						icon={<TrashIcon />}
-						label="Delete product"
-						tone="critical"
-						disabled={deleteMutation.isPending}
-					/>
-				)
+				controlled
+					? undefined
+					: (trigger ?? (
+							<IconButton
+								icon={<TrashIcon />}
+								label="Delete product"
+								tone="critical"
+								disabled={deleteMutation.isPending}
+							/>
+						))
 			}
 			title={`Delete ${product.name}?`}
 			description="This permanently removes the product along with all associated data including API keys, users, organizations, and resources. It cannot be undone."
-			confirmLabel="Delete Product"
+			confirmLabel="Delete product"
 			onConfirm={async () => {
 				await deleteMutation.mutateAsync({
 					path: { product_id: product.id },

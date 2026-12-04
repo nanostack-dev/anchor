@@ -186,7 +186,7 @@ export function OrganizationApiKeyDatatable({
 				enableSorting: true,
 			}),
 			columnHelper.accessor("last_used_at", {
-				header: "Last Used",
+				header: "Last used",
 				cell: (info) => {
 					const value = info.getValue();
 					return value ? dayjs(value).format("MMM D, YYYY") : "Never";

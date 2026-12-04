@@ -61,7 +61,7 @@ export function LicenseSchemaEditor({
 
 	return (
 		<Stack gap={4}>
-			<Field label="Schema description">
+			<Field label="Schema description" optional>
 				<Textarea
 					value={description}
 					onValueChange={onDescriptionChange}

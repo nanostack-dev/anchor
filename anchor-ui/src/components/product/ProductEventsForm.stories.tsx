@@ -179,12 +179,14 @@ type Story = StoryObj<typeof meta>;
 export const Empty: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
+		await expect(await canvas.findByText("Clerk")).toBeVisible();
+		await expect(canvas.queryByText("CLERK")).not.toBeInTheDocument();
 		await expect(
 			canvas.getByRole("textbox", { name: "Event endpoint URL" }),
 		).toHaveValue("");
 		await expect(
-			canvas.getByRole("button", { name: "Save endpoint" }),
-		).toBeDisabled();
+			canvas.queryByRole("button", { name: "Save endpoint" }),
+		).not.toBeInTheDocument();
 	},
 };
 
@@ -201,8 +203,8 @@ export const Configured: Story = {
 			canvas.getByText(/Stored secret: whsec_••••/),
 		).toBeInTheDocument();
 		await expect(
-			canvas.getByRole("button", { name: "Save endpoint" }),
-		).toBeDisabled();
+			canvas.queryByRole("button", { name: "Save endpoint" }),
+		).not.toBeInTheDocument();
 	},
 };
 
@@ -233,9 +235,15 @@ export const Dirty: Story = {
 		const canvas = within(canvasElement);
 		const input = canvas.getByRole("textbox", { name: "Event endpoint URL" });
 		await userEvent.type(input, "https://example.com/anchor/events");
+		await expect(canvas.getByText("Unsaved changes")).toBeVisible();
 		await expect(
 			canvas.getByRole("button", { name: "Save endpoint" }),
 		).toBeEnabled();
+		await userEvent.click(canvas.getByRole("button", { name: "Discard" }));
+		await expect(input).toHaveValue("");
+		await expect(
+			canvas.queryByRole("button", { name: "Save endpoint" }),
+		).not.toBeInTheDocument();
 	},
 };
 

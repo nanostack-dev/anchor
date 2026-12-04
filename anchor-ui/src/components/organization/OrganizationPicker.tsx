@@ -24,24 +24,26 @@ export function OrganizationPicker({
 	const organizations = data?.items ?? [];
 
 	return (
-		<Field label="Organization">
-			<Select
-				items={organizations.map((organization) => ({
-					value: organization.id,
-					label: organization.name,
-				}))}
-				value={value || null}
-				onValueChange={onValueChange}
-				disabled={isLoading || organizations.length === 0}
-				width="auto"
-				placeholder={
-					isLoading
-						? "Loading organizations..."
-						: organizations.length === 0
-							? "No organizations found"
-							: "Select an organization..."
-				}
-			/>
-		</Field>
+		<div className="max-w-sm">
+			<Field label="Organization">
+				<Select
+					items={organizations.map((organization) => ({
+						value: organization.id,
+						label: organization.name,
+					}))}
+					value={value || null}
+					onValueChange={onValueChange}
+					disabled={isLoading || organizations.length === 0}
+					width="fill"
+					placeholder={
+						isLoading
+							? "Loading organizations..."
+							: organizations.length === 0
+								? "No organizations found"
+								: "Select an organization..."
+					}
+				/>
+			</Field>
+		</div>
 	);
 }

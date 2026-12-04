@@ -15,7 +15,10 @@ export default function EmailTemplateBuilderPage({
 	if (!currentProduct) {
 		return (
 			<Page title="Email template" variant="full">
-				<EmptyState title="Select a product to edit templates" />
+				<EmptyState
+					title="No product selected"
+					description="Pick a product from the top bar to edit its email templates."
+				/>
 			</Page>
 		);
 	}

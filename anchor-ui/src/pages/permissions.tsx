@@ -12,7 +12,7 @@ export default function PermissionsPage() {
 			<Page>
 				<EmptyState
 					title="Select a product"
-					description="Please select a product to manage permissions."
+					description="Select a product in the top bar to see the Anchor permissions its API keys can hold."
 				/>
 			</Page>
 		);
@@ -20,13 +20,14 @@ export default function PermissionsPage() {
 
 	return (
 		<Page
-			title="Permissions"
-			description="Available Anchor Permissions to manage your product"
+			title="Anchor permissions"
+			description="The permissions a product API key can hold to manage this product in Anchor."
 			pageInfo={{
-				title: "Product Permissions",
+				title: "System permissions",
 				description:
-					"These are system-level permissions that manage anchor itself and are managed by the software. They can only be assigned to Product API Keys and control access to core anchor functionality.",
+					"Anchor defines and maintains these permissions. They can only be assigned to product API keys and control access to Anchor itself.",
 				linkTo: ROUTE_PATHS.PRODUCT_RESOURCES_PERMISSIONS,
+				linkText: "See the permissions of your own resources",
 			}}
 		>
 			<ProductPermissionDatatable productId={currentProduct.id} />

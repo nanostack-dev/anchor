@@ -8,7 +8,7 @@ import { SortDirection } from "@/client";
 import { searchProductOrganizationsOptions } from "@/client/@tanstack/react-query.gen";
 import { useProduct } from "@/context/product/ProductContext";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { Box, EmptyState } from "@nanostackorg/design-system";
+import { Box, CopyButton, EmptyState, Text } from "@nanostackorg/design-system";
 import { BuildingsIcon } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
@@ -34,9 +34,6 @@ export function OrganizationDatatable() {
 	const [fullTextSearch, setFullTextSearch] = useState("");
 	const debouncedFullTextSearch = useDebounce(fullTextSearch, 300);
 
-	const [nameFilter, setNameFilter] = useState<string[]>([]);
-	const debouncedName = useDebounce(nameFilter, 100);
-
 	const [idFilter, setIdFilter] = useState<string[]>([]);
 	const debouncedIds = useDebounce(idFilter, 100);
 
@@ -60,7 +57,6 @@ export function OrganizationDatatable() {
 					: SortDirection.ASC,
 				full_text_search: debouncedFullTextSearch || undefined,
 				filter: {
-					names: debouncedName.length > 0 ? debouncedName : undefined,
 					ids: debouncedIds.length > 0 ? debouncedIds : undefined,
 				},
 			},
@@ -70,7 +66,6 @@ export function OrganizationDatatable() {
 			pagination,
 			sorting,
 			debouncedFullTextSearch,
-			debouncedName,
 			debouncedIds,
 		],
 	);
@@ -114,7 +109,7 @@ export function OrganizationDatatable() {
 					return (
 						<Box
 							as="span"
-							className="text-sm text-fg-muted max-w-[200px] truncate block"
+							className="block min-w-0 max-w-[20rem] whitespace-normal break-words text-sm text-fg-muted"
 						>
 							{description || "No description"}
 						</Box>
@@ -127,36 +122,32 @@ export function OrganizationDatatable() {
 				cell: (info) => (
 					<Box
 						as="span"
-						className="text-sm font-mono text-fg-muted max-w-[150px] truncate block"
+						className="inline-flex items-center gap-1 whitespace-nowrap"
 					>
-						{info.getValue()}
+						<Text as="span" size="sm" mono tone="muted">
+							{info.getValue()}
+						</Text>
+						<CopyButton
+							value={info.getValue()}
+							label={`Copy the ID of ${info.row.original.name}`}
+							size="sm"
+						/>
 					</Box>
 				),
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created At</span>,
+				header: () => <span>Created at</span>,
 				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
 				enableSorting: true,
 			}),
 			columnHelper.accessor("updated_at", {
-				header: () => <span>Updated At</span>,
+				header: () => <span>Updated at</span>,
 				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
 				enableSorting: true,
 			}),
 		],
 		[],
-	);
-
-	// Build filter options from current data
-	const nameOptions = useMemo(
-		() =>
-			Array.from(
-				new Set(
-					(items as ProductOrganizationResponse[]).map((item) => item.name),
-				),
-			).map((name) => ({ label: name, value: name })),
-		[items],
 	);
 
 	const idOptions = useMemo(
@@ -184,6 +175,10 @@ export function OrganizationDatatable() {
 			data={items}
 			loading={isLoading}
 			resourceName="organizations"
+			empty={{
+				description:
+					"Organizations are the customers of this product. They appear here once the product creates them through the API.",
+			}}
 			error={error}
 			onRetry={() => {
 				void refetch();
@@ -198,15 +193,6 @@ export function OrganizationDatatable() {
 			fullTextSearchPlaceHolder="Search organizations"
 			filters={[
 				{
-					key: "name",
-					label: "Name",
-					type: "select",
-					value: nameFilter,
-					options: nameOptions,
-					placeholder: "Filter by name",
-					multi: true,
-				},
-				{
 					key: "id",
 					label: "ID",
 					type: "select",
@@ -218,7 +204,6 @@ export function OrganizationDatatable() {
 			]}
 			onFiltersChange={(filters) => {
 				setPagination((p) => ({ ...p, pageIndex: 0 }));
-				setNameFilter(Array.isArray(filters.name) ? filters.name : []);
 				setIdFilter(Array.isArray(filters.id) ? filters.id : []);
 			}}
 			enableRowSelection={false}

@@ -116,7 +116,7 @@ async function chooseType(canvas: Canvas, name: string) {
 	await waitFor(() => expect(trigger).toBeEnabled());
 	await userEvent.click(trigger);
 	await userEvent.click(await screen.findByRole("option", { name }));
-	await waitFor(() => expect(trigger).toHaveTextContent(name));
+	await waitFor(() => expect(trigger).toHaveValue(name));
 }
 
 async function chooseAll(

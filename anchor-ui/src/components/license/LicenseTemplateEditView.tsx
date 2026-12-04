@@ -60,7 +60,7 @@ export function LicenseTemplateEditView({
 		? showForm
 			? `Edit ${template.name}`
 			: template.name
-		: "Create License Template";
+		: "Create template";
 	return (
 		<Page
 			breadcrumb={[
@@ -73,34 +73,34 @@ export function LicenseTemplateEditView({
 					? "A named set of values for this product’s organization licenses."
 					: template?.description || "No description."
 			}
-			actions={
-				<Inline gap={2}>
-					<LicenseTemplateBackLink />
-					{!showForm && !archived && (
-						<Button
-							variant="solid"
-							tone="accent"
-							leading={<PenLine />}
-							onClick={onEdit}
-						>
-							Edit template
-						</Button>
-					)}
-				</Inline>
-			}
-		>
-			<Stack gap={6}>
-				{template && !showForm && (
+			variant={showForm ? "narrow" : "default"}
+			meta={
+				template && !showForm ? (
 					<Inline gap={3}>
 						<StatusBadge tone={archived ? "neutral" : "success"}>
 							{template.status}
 						</StatusBadge>
-						<Text size="xs" tone="muted">
+						<Text as="span" size="sm" tone="muted">
 							Created {dayjs(template.created_at).format("D MMMM YYYY H:mm")} ·
 							Updated {dayjs(template.updated_at).format("D MMMM YYYY H:mm")}
 						</Text>
 					</Inline>
-				)}
+				) : undefined
+			}
+			actions={
+				!showForm && !archived ? (
+					<Button
+						variant="solid"
+						tone="accent"
+						leading={<PenLine />}
+						onClick={onEdit}
+					>
+						Edit template
+					</Button>
+				) : undefined
+			}
+		>
+			<Stack gap={6}>
 				{archived && (
 					<Alert
 						tone="neutral"

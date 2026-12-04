@@ -104,11 +104,16 @@ function mapAuditEntry(
 
 	return {
 		id: entry.id,
-		title: entry.action.replaceAll("_", " "),
+		title: sentenceCase(entry.action),
 		description,
 		timestamp: entry.created_at,
 		severity: mapAuditSeverity(entry.severity),
 	};
+}
+
+function sentenceCase(action: string): string {
+	const words = action.replaceAll("_", " ").toLowerCase();
+	return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 function getWebhookUrl(productId: string, providerType: string): string {
@@ -378,12 +383,12 @@ export default function ClerkIntegrationPage() {
 	if (!activeProduct && !isProductsLoading) {
 		return (
 			<Page
-				title="Clerk Integration"
-				description="Configure identity integration instances for a specific product"
+				title="Clerk authentication"
+				description="Sync a product's users from Clerk identity events."
 			>
 				<EmptyState
 					title="Product not found"
-					description="Product not found or unavailable."
+					description="The product does not exist or you no longer have access to it."
 				/>
 			</Page>
 		);
@@ -403,15 +408,14 @@ export default function ClerkIntegrationPage() {
 						productId,
 					),
 				},
-				{ label: "Clerk" },
+				{ label: "Clerk authentication" },
 			]}
-			title="Clerk Authentication"
+			title="Clerk authentication"
 			description="Configure webhook security, sync controls, and runtime behavior for Clerk identity events."
 			meta={
 				<Inline>
-					<Badge>Product {activeProduct?.name ?? productId}</Badge>
-					<Badge>Provider Clerk</Badge>
-					{clerkInstance?.id ? <Badge>{clerkInstance.id}</Badge> : null}
+					<Badge>Product: {activeProduct?.name ?? productId}</Badge>
+					<Badge>Provider: Clerk</Badge>
 				</Inline>
 			}
 			summary={[
@@ -473,6 +477,7 @@ export default function ClerkIntegrationPage() {
 				<Card>
 					<EmptyState
 						icon={<PlugsIcon />}
+						headingLevel={2}
 						title="No Clerk instance configured"
 						description="Create an instance to activate Clerk webhook ingestion and user sync."
 						actions={
@@ -482,7 +487,7 @@ export default function ClerkIntegrationPage() {
 								onClick={handleCreate}
 								loading={createMutation.isPending}
 							>
-								Create Clerk Instance
+								Create Clerk instance
 							</Button>
 						}
 					/>
@@ -497,7 +502,8 @@ export default function ClerkIntegrationPage() {
 			{clerkInstance ? (
 				<>
 					<Card
-						title="Instance Details"
+						title="Instance details"
+						headingLevel={2}
 						description="Identity sync endpoint and runtime state."
 					>
 						<DescriptionList layout="inline">
@@ -552,7 +558,7 @@ export default function ClerkIntegrationPage() {
 									disabled={!isDirty}
 									loading={isMutating}
 								>
-									Update Configuration
+									Update configuration
 								</Button>
 							</>
 						}
@@ -568,7 +574,7 @@ export default function ClerkIntegrationPage() {
 						</Field>
 
 						<Field
-							label="Webhook Secret"
+							label="Webhook secret"
 							description={`From Clerk dashboard webhook settings.${
 								clerkInstance.webhook_secret_obfuscated
 									? ` Current secret: ${clerkInstance.webhook_secret_obfuscated}.`
@@ -592,8 +598,9 @@ export default function ClerkIntegrationPage() {
 						</Field>
 
 						<Field
-							label="Clerk API Key"
-							description="Optional. Used for Clerk reconciliation and backfill flows."
+							label="Clerk API key"
+							optional
+							description="Used for Clerk reconciliation and backfill flows."
 							error={formErrors.apiKey}
 						>
 							<Input
@@ -612,14 +619,15 @@ export default function ClerkIntegrationPage() {
 						</Field>
 
 						{updateMutation.isError ? (
-							<Alert tone="critical" title="Update failed">
-								Failed to update Clerk integration settings.
+							<Alert tone="critical" title="The Clerk settings were not saved">
+								Check the settings and try again.
 							</Alert>
 						) : null}
 					</FormSection>
 
 					<Card
-						title="Danger Zone"
+						title="Danger zone"
+						headingLevel={2}
 						description="Delete this integration instance and stop Clerk ingestion."
 					>
 						<ConfirmDialog
@@ -630,7 +638,7 @@ export default function ClerkIntegrationPage() {
 									leading={<TrashIcon />}
 									loading={deleteMutation.isPending}
 								>
-									Delete Instance
+									Delete instance
 								</Button>
 							}
 							title="Delete Clerk integration instance?"

@@ -81,7 +81,7 @@ export const StartsWithOneBlankField: Story = {
 		const canvas = within(canvasElement);
 		await userEvent.click(canvas.getByRole("button", { name: "Open" }));
 
-		await screen.findByRole("heading", { name: "Create License Schema" });
+		await screen.findByRole("heading", { name: "Create license schema" });
 		await expect(screen.getByText("1 field")).toBeInTheDocument();
 		await expect(screen.getByPlaceholderText("max_flows")).toBeInTheDocument();
 	},
@@ -97,7 +97,7 @@ export const EditModeSeedsTheExistingSchema: Story = {
 		const canvas = within(canvasElement);
 		await userEvent.click(canvas.getByRole("button", { name: "Open" }));
 
-		await screen.findByRole("heading", { name: "Edit License Schema" });
+		await screen.findByRole("heading", { name: "Edit license schema" });
 		await expect(screen.getByText("2 fields")).toBeInTheDocument();
 		await expect(
 			screen.getByRole("button", { name: /^max_flows/ }),
@@ -119,15 +119,15 @@ export const InvalidSubmitNeverReachesTheApi: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await userEvent.click(canvas.getByRole("button", { name: "Open" }));
-		await screen.findByRole("heading", { name: "Create License Schema" });
+		await screen.findByRole("heading", { name: "Create license schema" });
 
 		await userEvent.click(
-			screen.getByRole("button", { name: "Create Schema" }),
+			screen.getByRole("button", { name: "Create schema" }),
 		);
 
 		await expect(screen.getByText("Name is required.")).toBeInTheDocument();
 		await expect(
-			screen.getByRole("heading", { name: "Create License Schema" }),
+			screen.getByRole("heading", { name: "Create license schema" }),
 		).toBeInTheDocument();
 	},
 };
@@ -141,7 +141,7 @@ export const UnreadableSourceBlocksSubmit: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await userEvent.click(canvas.getByRole("button", { name: "Open" }));
-		await screen.findByRole("heading", { name: "Create License Schema" });
+		await screen.findByRole("heading", { name: "Create license schema" });
 
 		await userEvent.click(screen.getByRole("button", { name: "Text" }));
 		await expect(screen.getByRole("button", { name: "Text" })).toHaveAttribute(
@@ -164,7 +164,7 @@ export const UnreadableSourceBlocksSubmit: Story = {
 			await screen.findByText(/`integer` is not a field type/),
 		).toBeInTheDocument();
 		await expect(
-			screen.getByRole("button", { name: "Create Schema" }),
+			screen.getByRole("button", { name: "Create schema" }),
 		).toBeDisabled();
 	},
 };
@@ -181,7 +181,7 @@ export const ModeSwitchKeepsFocus: Story = {
 		await userEvent.click(
 			within(canvasElement).getByRole("button", { name: "Open" }),
 		);
-		await screen.findByRole("heading", { name: "Create License Schema" });
+		await screen.findByRole("heading", { name: "Create license schema" });
 
 		await userEvent.click(screen.getByRole("button", { name: "Text" }));
 		await nextFrame();
@@ -257,7 +257,7 @@ export const RenamePreservesUsageShapesInRequest: Story = {
 			await userEvent.paste(editedSource);
 			await userEvent.click(screen.getByRole("button", { name: "Visual" }));
 			await userEvent.click(
-				screen.getByRole("button", { name: "Save Schema" }),
+				screen.getByRole("button", { name: "Save schema" }),
 			);
 			await waitFor(() =>
 				expect(requestBody).toHaveBeenCalledWith(
@@ -282,7 +282,7 @@ export const RenamePreservesUsageShapesInRequest: Story = {
 			await expect(requestBody).toHaveBeenCalledTimes(1);
 			await waitFor(() =>
 				expect(
-					screen.queryByRole("heading", { name: "Edit License Schema" }),
+					screen.queryByRole("heading", { name: "Edit license schema" }),
 				).not.toBeInTheDocument(),
 			);
 		} finally {
@@ -304,7 +304,7 @@ export const MissingShapeRequiresAnExplicitChoice: Story = {
 			within(canvasElement).getByRole("button", { name: "Open" }),
 		);
 		await userEvent.click(
-			await screen.findByRole("button", { name: "Save Schema" }),
+			await screen.findByRole("button", { name: "Save schema" }),
 		);
 		await expect(
 			screen.getByText("Choose a usage shape for this limit."),

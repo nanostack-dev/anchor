@@ -20,13 +20,17 @@ import {
 	Button,
 	ButtonLink,
 	EmptyState,
+	IconButton,
 	Inline,
 	Link,
+	Menu,
+	MenuLinkItem,
 	Text,
 	useToast,
 } from "@nanostackorg/design-system";
 import {
 	ArrowsLeftRightIcon as ArrowRightLeft,
+	DotsThreeIcon,
 	EyeIcon as Eye,
 	ScrollIcon as ScrollText,
 	SlidersHorizontalIcon as SlidersHorizontal,
@@ -42,6 +46,12 @@ import { LicenseMigrationDialog } from "./LicenseMigrationDialog";
 import { differsFromItsTemplate } from "./license-migration-format";
 
 const columnHelper = createColumnHelper<OrganizationLicenseSummaryResponse>();
+
+const licenseHref = (summary: OrganizationLicenseSummaryResponse) =>
+	ROUTE_PATHS.ORGANIZATION_LICENSE_DETAIL.replace(
+		"$organizationId",
+		encodeURIComponent(summary.organization_id),
+	);
 
 /**
  * The cap Anchor puts on one migration run. Selecting every organization
@@ -236,9 +246,9 @@ export function OrganizationLicenseDatatable({
 					}
 					return (
 						<Inline gap={2} wrap={false}>
-							<Text as="span" weight="medium">
+							<Box as="span" className="whitespace-nowrap font-medium">
 								{template?.name ?? row.original.license.template_id}
-							</Text>
+							</Box>
 							{template?.status === "ARCHIVED" && (
 								<StatusBadge tone="warning">Archived</StatusBadge>
 							)}
@@ -261,10 +271,7 @@ export function OrganizationLicenseDatatable({
 						const label = `${customCount} custom ${customCount === 1 ? "field" : "fields"}`;
 						return (
 							<Link
-								href={ROUTE_PATHS.ORGANIZATION_LICENSE_DETAIL.replace(
-									"$organizationId",
-									encodeURIComponent(row.original.organization_id),
-								)}
+								href={licenseHref(row.original)}
 								aria-label={`${row.original.organization_name}: ${label}. Open license details`}
 							>
 								<span className="inline-flex items-center gap-1.5 whitespace-nowrap">
@@ -313,17 +320,20 @@ export function OrganizationLicenseDatatable({
 				id: "actions",
 				header: () => <span>Actions</span>,
 				cell: ({ row }) => (
-					<ButtonLink
-						href={ROUTE_PATHS.ORGANIZATION_LICENSE_DETAIL.replace(
-							"$organizationId",
-							encodeURIComponent(row.original.organization_id),
-						)}
-						size="sm"
-						leading={<Eye />}
-						aria-label={`Open ${row.original.organization_name}’s license`}
+					<Menu
+						align="end"
+						trigger={
+							<IconButton
+								variant="outline"
+								icon={<DotsThreeIcon />}
+								label={`Actions for ${row.original.organization_name}`}
+							/>
+						}
 					>
-						View
-					</ButtonLink>
+						<MenuLinkItem href={licenseHref(row.original)} icon={<Eye />}>
+							View license
+						</MenuLinkItem>
+					</Menu>
 				),
 			}),
 		],
@@ -338,7 +348,7 @@ export function OrganizationLicenseDatatable({
 				description="An organization’s license is a copy of a template’s values, and a template is checked against this product’s schema. Declare the schema first."
 				actions={
 					<ButtonLink href={ROUTE_PATHS.PRODUCT_LICENSE_SCHEMA}>
-						Go to License Schema
+						Go to license schema
 					</ButtonLink>
 				}
 			/>
@@ -352,6 +362,10 @@ export function OrganizationLicenseDatatable({
 				data={items}
 				loading={licensesQuery.isLoading || schemaQuery.isLoading}
 				resourceName="organizations"
+				empty={{
+					description:
+						"Organizations appear here once the product creates them, each with the tier its license follows.",
+				}}
 				error={licensesQuery.error}
 				onRetry={() => void licensesQuery.refetch()}
 				total={licensesQuery.data?.total ?? 0}

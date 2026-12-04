@@ -110,7 +110,7 @@ export function ApiKeyPermissionSelector({
 							void navigate({ to: ROUTE_PATHS.PRODUCT_PERMISSIONS });
 						}}
 					>
-						Go to Permissions
+						Go to Anchor permissions
 					</Button>
 				}
 			/>
@@ -143,7 +143,9 @@ export function ApiKeyPermissionSelector({
 								aria-label={`Remove ${name}`}
 								onClick={() => toggle(name)}
 							>
-								{name}
+								<Text as="span" mono size="sm">
+									{name}
+								</Text>
 							</Button>
 						))}
 					</div>
@@ -151,22 +153,26 @@ export function ApiKeyPermissionSelector({
 			)}
 
 			<div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-				<Input
-					leading={<MagnifyingGlassIcon />}
-					aria-label="Search permissions"
-					placeholder="Search permissions…"
-					value={searchTerm}
-					onValueChange={setSearchTerm}
-				/>
-				<SegmentedControl
-					label="Show permissions"
-					value={filter}
-					onValueChange={(next) => setFilter(next as "all" | "selected")}
-					items={[
-						{ value: "all", label: "All" },
-						{ value: "selected", label: "Selected" },
-					]}
-				/>
+				<div className="min-w-0 flex-1">
+					<Input
+						leading={<MagnifyingGlassIcon />}
+						aria-label="Search permissions"
+						placeholder="Search permissions…"
+						value={searchTerm}
+						onValueChange={setSearchTerm}
+					/>
+				</div>
+				<div className="shrink-0">
+					<SegmentedControl
+						label="Show permissions"
+						value={filter}
+						onValueChange={(next) => setFilter(next as "all" | "selected")}
+						items={[
+							{ value: "all", label: "All" },
+							{ value: "selected", label: "Selected" },
+						]}
+					/>
+				</div>
 			</div>
 
 			<div className="overflow-hidden rounded-lg border border-border">

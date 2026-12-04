@@ -91,7 +91,7 @@ function EditorHarness({
 					disabled={sourceInvalid}
 					onClick={() => setErrors(validateFieldRows(fields))}
 				>
-					Create Schema
+					Create schema
 				</Button>
 			</Box>
 		</Box>
@@ -198,6 +198,15 @@ export const EnterAddsTheNextField: Story = {
 		await expect(
 			canvas.getByRole("button", { name: /^max_flows/ }),
 		).toHaveAttribute("aria-expanded", "false");
+		// The accessibility check runs after play: let the folding rows finish
+		// their transition so it reads their settled colours.
+		await waitFor(() =>
+			expect(
+				canvasElement.ownerDocument
+					.getAnimations()
+					.filter((animation) => animation.playState === "running"),
+			).toHaveLength(0),
+		);
 	},
 };
 
@@ -241,7 +250,7 @@ export const ValidationReopensTheOffendingField: Story = {
 		const canvas = within(canvasElement);
 
 		await userEvent.click(
-			canvas.getByRole("button", { name: "Create Schema" }),
+			canvas.getByRole("button", { name: "Create schema" }),
 		);
 
 		await expect(canvas.getByText("Name is required.")).toBeInTheDocument();

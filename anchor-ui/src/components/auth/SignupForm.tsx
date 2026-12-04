@@ -172,7 +172,7 @@ export function SignupForm({
 		});
 	};
 
-	const defaultTitle = isInit ? "Setup Your Platform" : "Create an account";
+	const defaultTitle = isInit ? "Set up your platform" : "Create an account";
 	const defaultDescription = isInit
 		? "Create your organization and administrator account"
 		: "Enter your details below to create your account";
@@ -228,12 +228,12 @@ export function SignupForm({
 					<Stack gap={6}>
 						{isInit &&
 							textField("organizationName", {
-								label: "Organization Name",
+								label: "Organization name",
 								placeholder: "Acme Corporation",
 								disabled: isRegistering,
 							})}
 						{textField("email", {
-							label: isInit ? "Administrator Email" : "Email",
+							label: isInit ? "Administrator email" : "Email",
 							type: "email",
 							placeholder: isInit ? "admin@example.com" : "m@example.com",
 							disabled: isRegistering || !!props.email,
@@ -247,7 +247,7 @@ export function SignupForm({
 								"Must contain uppercase, lowercase, a number, and a special character. At least 8 characters.",
 						})}
 						{textField("confirmPassword", {
-							label: "Confirm Password",
+							label: "Confirm password",
 							type: "password",
 							placeholder: "••••••••",
 							disabled: isRegistering,

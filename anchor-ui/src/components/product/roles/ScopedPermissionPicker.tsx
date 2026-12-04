@@ -200,7 +200,7 @@ export function ScopedPermissionPicker({
 			) : (
 				<>
 					<Inline justify="between" gap={3}>
-						<div className="min-w-0 flex-1 basis-64">
+						<div className="min-w-0 flex-1 basis-64" data-permission-search>
 							<Field label="Search permissions" labelHidden>
 								<Input
 									leading={<MagnifyingGlassIcon aria-hidden />}

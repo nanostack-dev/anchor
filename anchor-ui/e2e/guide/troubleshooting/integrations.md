@@ -134,7 +134,7 @@ with two workers in 17.0 seconds on 2026-10-05. Both checks reused the owned loc
 preview under Node 24 and used zero retries. These focused checks validate the
 recipe; use the full-suite comparison for overall performance claims.
 
-Send History is a read-only delivered feature: its status filters are tested.
+Send history is a read-only delivered feature: its status filters are tested.
 Single and bulk deletion apply to the email template list, which exposes those
 actions. Do not describe API-seeded sends as coverage of an absent send-creation
 page or add nonexistent history deletion actions.
@@ -142,7 +142,7 @@ page or add nonexistent history deletion actions.
 ## Email controls and regressions
 
 The builder journey checks the actual clipboard after **Copy HTML**, waits for a
-real POST triggered by **Refresh Preview**, and then checks publishing, reload,
+real POST triggered by **Refresh preview**, and then checks publishing, reload,
 test sending and delivered Mailpit output. Clipboard permissions belong to this
 test's browser context and must not be granted globally.
 
@@ -183,15 +183,15 @@ the entire app; use the current whole-suite report before making that claim.
 ### Initial Examples hydration
 
 The first full run after the earlier fixes merged passed 55 of 56 scenarios.
-The typed-form journey clicked **New Example**, then timed out waiting for
+The typed-form journey clicked **New example**, then timed out waiting for
 **Example name**. Its snapshot still showed the Examples tab selected, the
-clicked New Example button active, and **No examples yet**. The examples GET
+clicked New example button active, and **No examples yet**. The examples GET
 starts when that panel mounts. Its editor initially held `[]`, exposed both
 write actions, and then replaced local state with the late first response.
 A fast creation was lost; saving before that response could replace existing
 server examples with the editor's initial empty list.
 
-Keep **New Example** and **Save Examples** disabled until the initial server
+Keep **New example** and **Save examples** disabled until the initial server
 examples, active selection and rendered hydration state have been set together.
 Query completion alone does not mean local hydration has completed. Pending
 data shows **Loading examples…**, not the empty state. A failed initial GET
@@ -219,7 +219,7 @@ now continue unchanged, and `finally` calls
 
 `src/components/email/EmailTemplateBuilder.stories.tsx` independently holds the
 initial response in **Delayed Examples Preserve Saved And New**. Its first
-assertion failed before the repair because New Example was enabled. **Failed
+assertion failed before the repair because New example was enabled. **Failed
 Examples Retry Without Replacing Saved Data** failed before the error repair
 because its visible failure state was absent. **Examples Loading** keeps the
 response pending for matched visual captures; **Empty**, **One** and **Worst

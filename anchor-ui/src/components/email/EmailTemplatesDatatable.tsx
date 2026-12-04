@@ -1,12 +1,10 @@
 import { SortDirection, deleteEmailTemplate } from "@/client";
 import type {
-	ApiErrorResponse,
 	EmailTemplateResponse,
 	Options,
 	SearchEmailTemplatesData,
 } from "@/client";
 import {
-	createEmailTemplateMutation,
 	deleteEmailTemplateMutation,
 	searchEmailTemplatesOptions,
 } from "@/client/@tanstack/react-query.gen";
@@ -15,15 +13,20 @@ import { AnchorDataTable } from "@/components/common/datatable/AnchorDataTable";
 import { useProduct } from "@/context/product/ProductContext";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
-	Alert,
-	Button,
 	EmptyState,
-	Inline,
+	IconButton,
 	Link,
-	Stack,
+	Menu,
+	MenuItem,
+	MenuLinkItem,
+	MenuSeparator,
 	Text,
 } from "@nanostackorg/design-system";
-import { PlusIcon } from "@phosphor-icons/react";
+import {
+	DotsThreeIcon,
+	PencilSimpleIcon,
+	TrashIcon,
+} from "@phosphor-icons/react";
 import {
 	keepPreviousData,
 	useMutation,
@@ -38,27 +41,6 @@ import { useMemo, useState } from "react";
 
 const columnHelper = createColumnHelper<EmailTemplateResponse>();
 
-function getApiErrorMessage(error: unknown, fallback: string): string {
-	if (
-		typeof error === "object" &&
-		error !== null &&
-		"errors" in error &&
-		Array.isArray((error as ApiErrorResponse).errors)
-	) {
-		return (error as ApiErrorResponse).errors[0]?.message ?? fallback;
-	}
-
-	if (error instanceof Error && error.message) {
-		return error.message;
-	}
-
-	return fallback;
-}
-
-function uniqueSlug() {
-	return `template-${Date.now().toString(36)}`;
-}
-
 export function EmailTemplatesDatatable() {
 	const { currentProduct } = useProduct();
 	const queryClient = useQueryClient();
@@ -70,7 +52,6 @@ export function EmailTemplatesDatatable() {
 		pageSize: 20,
 	});
 	const [sorting, setSorting] = useState<SortingState>([]);
-	const [createError, setCreateError] = useState<string | null>(null);
 
 	const queryOptions = useMemo((): Options<SearchEmailTemplatesData> => {
 		return {
@@ -108,40 +89,12 @@ export function EmailTemplatesDatatable() {
 		});
 	}
 
-	const { mutate: createTemplate, isPending: isCreating } = useMutation({
-		...createEmailTemplateMutation(),
-		onSuccess: (tpl) => {
-			invalidateTemplates();
-			navigate({
-				to: ROUTE_PATHS.EMAIL_TEMPLATE_BUILDER,
-				params: { templateId: tpl.id },
-			});
-		},
-		onError: (err) => {
-			setCreateError(getApiErrorMessage(err, "Failed to create template"));
-		},
-	});
-
 	const { mutate: deleteTemplate } = useMutation({
 		...deleteEmailTemplateMutation(),
 		onSuccess: () => {
 			invalidateTemplates();
 		},
 	});
-
-	function handleNew() {
-		if (!currentProduct) return;
-		setCreateError(null);
-		createTemplate({
-			path: { product_id: currentProduct.id },
-			body: {
-				slug: uniqueSlug(),
-				name: "New Template",
-				subject: "Your subject here",
-				body_html: "<p>Hello,</p><p>Edit this template to get started.</p>",
-			},
-		});
-	}
 
 	const columns = useMemo(
 		() => [
@@ -199,22 +152,42 @@ export function EmailTemplatesDatatable() {
 				id: "actions",
 				header: () => <span>Actions</span>,
 				cell: (info) => (
-					<Button
-						variant="soft"
-						tone="critical"
-						size="sm"
-						onClick={() => {
-							if (!currentProduct) return;
-							deleteTemplate({
-								path: {
-									product_id: currentProduct.id,
-									email_template_id: info.row.original.id,
-								},
-							});
-						}}
+					<Menu
+						align="end"
+						trigger={
+							<IconButton
+								variant="outline"
+								icon={<DotsThreeIcon />}
+								label={`Actions for ${info.row.original.name}`}
+							/>
+						}
 					>
-						Delete
-					</Button>
+						<MenuLinkItem
+							href={ROUTE_PATHS.EMAIL_TEMPLATE_BUILDER.replace(
+								"$templateId",
+								encodeURIComponent(info.row.original.id),
+							)}
+							icon={<PencilSimpleIcon />}
+						>
+							Edit template
+						</MenuLinkItem>
+						<MenuSeparator />
+						<MenuItem
+							tone="critical"
+							icon={<TrashIcon />}
+							onClick={() => {
+								if (!currentProduct) return;
+								deleteTemplate({
+									path: {
+										product_id: currentProduct.id,
+										email_template_id: info.row.original.id,
+									},
+								});
+							}}
+						>
+							Delete template
+						</MenuItem>
+					</Menu>
 				),
 			}),
 		],
@@ -222,70 +195,59 @@ export function EmailTemplatesDatatable() {
 	);
 
 	if (!currentProduct) {
-		return <EmptyState title="Select a product to view email templates" />;
+		return (
+			<EmptyState
+				title="No product selected"
+				description="Pick a product from the top bar to see its email templates."
+			/>
+		);
 	}
 
 	return (
-		<Stack gap={4}>
-			{createError ? (
-				<Alert tone="critical" title="The template was not created">
-					{createError}
-				</Alert>
-			) : null}
-			<Inline justify="end">
-				<Button
-					variant="solid"
-					tone="accent"
-					size="sm"
-					leading={<PlusIcon />}
-					onClick={handleNew}
-					loading={isCreating}
-				>
-					New Template
-				</Button>
-			</Inline>
-			<AnchorDataTable
-				columns={columns}
-				data={data?.items ?? []}
-				onRowClick={(template) => {
-					void navigate({
-						to: ROUTE_PATHS.EMAIL_TEMPLATE_BUILDER,
-						params: { templateId: template.id },
-					});
-				}}
-				loading={isLoading || isFetching}
-				resourceName="templates"
-				error={error}
-				onRetry={() => {
-					void refetch();
-				}}
-				total={data?.total ?? 0}
-				pagination={pagination}
-				onPaginationChange={setPagination}
-				sorting={sorting}
-				onSortingChange={setSorting}
-				getRowId={(row) => row.id}
-				getRowLabel={(row) => row.name}
-				selectionScope={productId}
-				bulkActions={[
-					{
-						id: "delete",
-						label: "Delete selected",
-						description:
-							"This permanently deletes the selected email templates.",
-						destructive: true,
-						removesRows: true,
-						run: (row) =>
-							deleteEmailTemplate({
-								path: { product_id: productId, email_template_id: row.id },
-								throwOnError: true,
-							}),
-					},
-				]}
-				onBulkActionComplete={async () => {
-					await refetch({ throwOnError: true });
-				}}
-			/>
-		</Stack>
+		<AnchorDataTable
+			columns={columns}
+			data={data?.items ?? []}
+			onRowClick={(template) => {
+				void navigate({
+					to: ROUTE_PATHS.EMAIL_TEMPLATE_BUILDER,
+					params: { templateId: template.id },
+				});
+			}}
+			loading={isLoading || isFetching}
+			resourceName="templates"
+			empty={{
+				description:
+					"Templates are the transactional emails this product sends, such as invitations and password resets. Create one from the page header to write its subject, body and variables.",
+			}}
+			error={error}
+			onRetry={() => {
+				void refetch();
+			}}
+			total={data?.total ?? 0}
+			pagination={pagination}
+			onPaginationChange={setPagination}
+			sorting={sorting}
+			onSortingChange={setSorting}
+			getRowId={(row) => row.id}
+			getRowLabel={(row) => row.name}
+			selectionScope={productId}
+			bulkActions={[
+				{
+					id: "delete",
+					label: "Delete selected",
+					description: "This permanently deletes the selected email templates.",
+					destructive: true,
+					removesRows: true,
+					run: (row) =>
+						deleteEmailTemplate({
+							path: { product_id: productId, email_template_id: row.id },
+							throwOnError: true,
+						}),
+				},
+			]}
+			onBulkActionComplete={async () => {
+				await refetch({ throwOnError: true });
+			}}
+		/>
 	);
 }

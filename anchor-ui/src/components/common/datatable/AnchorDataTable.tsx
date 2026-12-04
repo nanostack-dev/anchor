@@ -134,6 +134,11 @@ interface AnchorDataTableProps<
 	 * empty and error copy so every table names what it could not show.
 	 */
 	resourceName?: string;
+	/**
+	 * The first-use empty state: what the rows are for and the action that
+	 * creates the first one. Defaults to "Once <rows> exist, they will appear here."
+	 */
+	empty?: { description?: string; action?: ReactNode };
 	/** Load failure for `data`. The table renders it in place of the rows. */
 	error?: unknown;
 	/** Wire to the query's `refetch` so the error state can offer a retry. */
@@ -158,6 +163,8 @@ function errorMessage(error: unknown): string | undefined {
 	if (!raw) return undefined;
 	return /[.!?]$/.test(raw) ? raw : `${raw}.`;
 }
+
+const UTILITY_COLUMNS = new Set(["select", "actions"]);
 
 export function AnchorDataTable<
 	TData,
@@ -188,6 +195,7 @@ export function AnchorDataTable<
 	onRowClick,
 	isRowClickable,
 	resourceName,
+	empty,
 	error,
 	onRetry,
 	caption,
@@ -523,7 +531,6 @@ export function AnchorDataTable<
 		</Button>
 	) : null;
 	const pageCount = Math.max(1, Math.ceil(total / pagination.pageSize));
-	const selectedCount = table.getSelectedRowModel().rows.length;
 
 	return (
 		<fieldset disabled={bulkRunning} className="m-0 min-w-0 border-0 p-0">
@@ -650,26 +657,28 @@ export function AnchorDataTable<
 											}
 										>
 											{header.isPlaceholder ? null : header.column.getCanSort() ? (
-												<Button
-													type="button"
-													variant="ghost"
-													size="sm"
-													onClick={header.column.getToggleSortingHandler()}
-													trailing={
-														header.column.getIsSorted() === "desc" ? (
-															<CaretDownIcon weight="bold" />
-														) : header.column.getIsSorted() === "asc" ? (
-															<CaretUpIcon weight="bold" />
-														) : (
-															<ArrowsDownUpIcon />
-														)
-													}
-												>
-													{flexRender(
-														header.column.columnDef.header,
-														header.getContext(),
-													)}
-												</Button>
+												<div className="-ms-2.5">
+													<Button
+														type="button"
+														variant="ghost"
+														size="sm"
+														onClick={header.column.getToggleSortingHandler()}
+														trailing={
+															header.column.getIsSorted() === "desc" ? (
+																<CaretDownIcon weight="bold" />
+															) : header.column.getIsSorted() === "asc" ? (
+																<CaretUpIcon weight="bold" />
+															) : (
+																<ArrowsDownUpIcon />
+															)
+														}
+													>
+														{flexRender(
+															header.column.columnDef.header,
+															header.getContext(),
+														)}
+													</Button>
+												</div>
 											) : (
 												flexRender(
 													header.column.columnDef.header,
@@ -708,9 +717,19 @@ export function AnchorDataTable<
 										>
 											{row.getVisibleCells().map((cell) => (
 												<TableCell key={cell.id}>
-													{flexRender(
-														cell.column.columnDef.cell,
-														cell.getContext(),
+													{layout === "auto" &&
+													!UTILITY_COLUMNS.has(cell.column.id) ? (
+														<div className="min-w-24">
+															{flexRender(
+																cell.column.columnDef.cell,
+																cell.getContext(),
+															)}
+														</div>
+													) : (
+														flexRender(
+															cell.column.columnDef.cell,
+															cell.getContext(),
+														)
 													)}
 												</TableCell>
 											))}
@@ -743,26 +762,29 @@ export function AnchorDataTable<
 						description={
 							isNarrowed
 								? `Try something broader, or clear the ${narrowedBy} you have applied.`
-								: `Once ${noun} exist, they will appear here.`
+								: (empty?.description ??
+									`Once ${noun} exist, they will appear here.`)
 						}
 						actions={
 							isNarrowed ? (
 								<Button size="sm" onClick={resetQuery}>
 									Clear {narrowedBy}
 								</Button>
-							) : undefined
+							) : (
+								empty?.action
+							)
 						}
 					/>
 				)}
 				<div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border-subtle p-4">
 					<div className="flex min-w-0 basis-full flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-fg-muted sm:flex-1 sm:basis-auto">
 						<span className="whitespace-nowrap tabular-nums">
-							{showErrorState ? "" : `${total} total`}
+							{showErrorState || loading ? "" : `${total} total`}
 						</span>
-						{enableRowSelection && (
+						{enableRowSelection && !bulkActionsEnabled && (
 							<span className="tabular-nums">
-								{selectedCount} of {table.getFilteredRowModel().rows.length}{" "}
-								row(s) selected.
+								{table.getSelectedRowModel().rows.length} of{" "}
+								{table.getFilteredRowModel().rows.length} row(s) selected.
 							</span>
 						)}
 					</div>

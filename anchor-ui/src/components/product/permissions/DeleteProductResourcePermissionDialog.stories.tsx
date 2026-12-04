@@ -121,7 +121,7 @@ export const ConfirmIsDestructive: Story = {
 			}),
 		).toBeInTheDocument();
 		await expect(
-			screen.getByRole("button", { name: "Delete Permission" }),
+			screen.getByRole("button", { name: "Delete permission" }),
 		).toBeInTheDocument();
 	},
 };

@@ -65,9 +65,46 @@ export const Scopes: Story = {
 				name: "5",
 			}),
 		).toBeVisible();
+	},
+};
+
+/** A row's actions sit in one menu: view, edit and copy, then delete after a separator, which asks first and closes once the role is deleted. */
+export const RowActions: Story = {
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findAllByText("project-admin");
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Actions for project-admin" }),
+		);
+		const menu = await screen.findByRole("menu");
 		await expect(
-			canvas.getByRole("link", { name: "Create Role" }),
-		).toHaveAttribute("href", "/products/resources/roles/new");
+			within(menu)
+				.getAllByRole("menuitem")
+				.map((item) => item.textContent),
+		).toEqual(["View role", "Edit role", "Copy ID", "Delete role"]);
+		const role = DOCUMENT_ROLES.find((each) => each.name === "project-admin");
+		await expect(
+			within(menu).getByRole("menuitem", { name: "View role" }),
+		).toHaveAttribute("href", `/products/resources/roles/${role?.id}`);
+		await userEvent.click(
+			within(menu).getByRole("menuitem", { name: "Delete role" }),
+		);
+		const dialog = await screen.findByRole("alertdialog", {
+			name: "Delete the role project-admin?",
+		});
+		await expect(dialog).toBeVisible();
+		await expect(canvasElement.querySelector("table")).not.toBeNull();
+		await userEvent.click(
+			within(dialog).getByRole("button", { name: "Delete role" }),
+		);
+		await waitFor(() =>
+			expect(
+				screen.queryByRole("alertdialog", {
+					name: "Delete the role project-admin?",
+				}),
+			).toBeNull(),
+		);
+		await expect(await screen.findByText("Role deleted")).toBeVisible();
 	},
 };
 

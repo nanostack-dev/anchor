@@ -130,12 +130,14 @@ export function OrganizationRolesTable({
 
 	return (
 		<Stack gap={3}>
-			<Text tone="muted">
-				Read only. Managed roles are the ones your product defines; every
-				organization holds the same ones. Custom roles belong to this
-				organization: its admins change them from your product's own settings,
-				through the organization roles API.
-			</Text>
+			<Box className="max-w-prose">
+				<Text tone="muted">
+					Read only. Managed roles are the ones your product defines; every
+					organization holds the same ones. Custom roles belong to this
+					organization: its admins change them from your product's own settings,
+					through the organization roles API.
+				</Text>
+			</Box>
 			<AnchorDataTable
 				columns={columns}
 				data={items}

@@ -5,6 +5,7 @@ import {
 	type BadgeProps,
 	Button,
 	Card,
+	EmptyState,
 	Grid,
 	Inline,
 	Spinner,
@@ -12,6 +13,7 @@ import {
 	Stat,
 	Text,
 } from "@nanostackorg/design-system";
+import { ClockCounterClockwiseIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 
 export interface IntegrationAuditEntry {
@@ -28,7 +30,8 @@ interface IntegrationDetailPageProps {
 	meta?: ReactNode;
 	summary: { label: string; value: string | number }[];
 	children: ReactNode;
-	auditEntries: IntegrationAuditEntry[];
+	/** The provider's activity feed. Omit it for a provider that records none. */
+	auditEntries?: IntegrationAuditEntry[];
 	auditIsLoading?: boolean;
 	auditErrorMessage?: string | null;
 	auditTitle?: string;
@@ -42,6 +45,10 @@ const auditTone: Record<
 	NonNullable<IntegrationAuditEntry["severity"]>,
 	NonNullable<BadgeProps["tone"]>
 > = { info: "info", success: "success", warning: "warning", error: "critical" };
+const auditLabel: Record<
+	NonNullable<IntegrationAuditEntry["severity"]>,
+	string
+> = { info: "Info", success: "Success", warning: "Warning", error: "Error" };
 
 export function IntegrationDetailPage({
 	title,
@@ -59,7 +66,7 @@ export function IntegrationDetailPage({
 	auditTotal,
 	breadcrumb,
 }: IntegrationDetailPageProps) {
-	const sortedAuditEntries = [...auditEntries].sort(
+	const sortedAuditEntries = [...(auditEntries ?? [])].sort(
 		(a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
 	);
 	return (
@@ -68,6 +75,7 @@ export function IntegrationDetailPage({
 			description={description}
 			meta={meta}
 			breadcrumb={breadcrumb}
+			variant="narrow"
 		>
 			{summary.length > 0 && (
 				<Grid columns={{ min: 200 }}>
@@ -79,73 +87,80 @@ export function IntegrationDetailPage({
 				</Grid>
 			)}
 			{children}
-			<Card
-				title={auditTitle}
-				headingLevel={2}
-				description="Recent integration activity. Most recent events appear first."
-			>
-				{auditIsLoading ? (
-					<Inline>
-						<Spinner label="Loading audit activity" />
-						<Text tone="muted">Loading audit activity...</Text>
-					</Inline>
-				) : auditErrorMessage ? (
-					<Alert tone="critical" title="The audit log did not load">
-						{auditErrorMessage}
-					</Alert>
-				) : sortedAuditEntries.length === 0 ? (
-					<Text tone="muted">No activity recorded yet.</Text>
-				) : (
-					<Stack gap={4}>
-						<ul className="flex flex-col">
-							{sortedAuditEntries.map((entry) => (
-								<li
-									key={entry.id}
-									className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle py-3 [overflow-wrap:anywhere] first:pt-0 last:border-0 last:pb-0"
-								>
-									<Stack gap={1}>
-										<Inline>
-											<Badge tone={auditTone[entry.severity ?? "info"]}>
-												{entry.severity ?? "info"}
-											</Badge>
-											<Text weight="medium">{entry.title}</Text>
-										</Inline>
+			{auditEntries === undefined ? null : (
+				<Card
+					title={auditTitle}
+					headingLevel={2}
+					description="Recent integration activity, newest first."
+				>
+					{auditIsLoading ? (
+						<Inline>
+							<Spinner label="Loading audit activity" />
+							<Text tone="muted">Loading audit activity...</Text>
+						</Inline>
+					) : auditErrorMessage ? (
+						<Alert tone="critical" title="The audit log did not load">
+							{auditErrorMessage}
+						</Alert>
+					) : sortedAuditEntries.length === 0 ? (
+						<EmptyState
+							size="sm"
+							icon={<ClockCounterClockwiseIcon />}
+							title="No activity yet"
+							description="Webhook deliveries, configuration changes and sync results appear here as they happen."
+						/>
+					) : (
+						<Stack gap={4}>
+							<ul className="flex flex-col">
+								{sortedAuditEntries.map((entry) => (
+									<li
+										key={entry.id}
+										className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle py-3 [overflow-wrap:anywhere] first:pt-0 last:border-0 last:pb-0"
+									>
+										<Stack gap={1}>
+											<Inline>
+												<Badge tone={auditTone[entry.severity ?? "info"]}>
+													{auditLabel[entry.severity ?? "info"]}
+												</Badge>
+												<Text weight="medium">{entry.title}</Text>
+											</Inline>
+											<Text tone="muted" size="xs">
+												{entry.description}
+											</Text>
+										</Stack>
 										<Text tone="muted" size="xs">
-											{entry.description}
+											{new Date(entry.timestamp).toLocaleString()}
 										</Text>
-									</Stack>
-									<Text tone="muted" size="xs">
-										{new Date(entry.timestamp).toLocaleString()}
-									</Text>
-								</li>
-							))}
-						</ul>
-						{onLoadMoreAudit ? (
-							<Inline justify="between" gap={4}>
-								{auditLoadMoreErrorMessage ? (
-									<Text size="xs" tone="critical" role="alert">
-										{auditLoadMoreErrorMessage}
-									</Text>
-								) : (
-									<Text size="xs" tone="muted">
-										{auditTotal === undefined
-											? `Showing ${sortedAuditEntries.length}`
-											: `Showing ${sortedAuditEntries.length} of ${auditTotal}`}
-									</Text>
-								)}
-								<Button
-									variant="outline"
-									size="sm"
-									onClick={onLoadMoreAudit}
-									disabled={auditIsLoadingMore}
-								>
-									{auditIsLoadingMore ? "Loading…" : "Load older activity"}
-								</Button>
-							</Inline>
-						) : null}
-					</Stack>
-				)}
-			</Card>
+									</li>
+								))}
+							</ul>
+							{onLoadMoreAudit ? (
+								<Inline justify="between" gap={4}>
+									{auditLoadMoreErrorMessage ? (
+										<Text size="xs" tone="critical" role="alert">
+											{auditLoadMoreErrorMessage}
+										</Text>
+									) : (
+										<Text size="xs" tone="muted">
+											{auditTotal === undefined
+												? `Showing ${sortedAuditEntries.length}`
+												: `Showing ${sortedAuditEntries.length} of ${auditTotal}`}
+										</Text>
+									)}
+									<Button
+										variant="outline"
+										size="sm"
+										onClick={onLoadMoreAudit}
+										disabled={auditIsLoadingMore}
+									>
+										{auditIsLoadingMore ? "Loading…" : "Load older activity"}
+									</Button>
+								</Inline>
+							) : null}
+						</Stack>
+					)}
+				</Card>
+			)}
 		</Page>
 	);
 }

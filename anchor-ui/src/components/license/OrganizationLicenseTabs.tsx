@@ -18,7 +18,7 @@ export function OrganizationLicenseTabs({
 		: "usage";
 	return (
 		<Tabs value={activeSegment}>
-			<TabList label="License sections" size="sm">
+			<TabList label="License sections">
 				{licenseTabs.map((tab) => (
 					<Tab
 						key={tab.segment}

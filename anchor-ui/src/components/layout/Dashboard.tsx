@@ -9,6 +9,7 @@ import {
 	searchProductsOptions,
 } from "@/client/@tanstack/react-query.gen";
 import { Page } from "@/components/common/Page";
+import { platformRoleLabel } from "@/components/platform/PlatformUserDatatable";
 import { useProduct } from "@/hooks/useProduct";
 import { DashboardHero } from "@/pages/DashboardHero";
 import { ROUTE_PATHS } from "@/routes/routePaths";
@@ -67,8 +68,19 @@ function StatLink({ stat }: { stat: StatItem }) {
 	);
 }
 
+/** Two stats per row on a phone, three from 640 px. */
+function StatGrid({ children }: { children: React.ReactNode }) {
+	return (
+		<div className="grid grid-cols-2 gap-4 sm:grid-cols-3">{children}</div>
+	);
+}
+
 function SectionLabel({ children }: { children: React.ReactNode }) {
-	return <Heading level={2}>{children}</Heading>;
+	return (
+		<Heading level={2} size={3}>
+			{children}
+		</Heading>
+	);
 }
 
 function ResourceList({
@@ -217,11 +229,11 @@ export default function DashboardPage() {
 
 				<section className="flex flex-col gap-4">
 					<SectionLabel>Platform</SectionLabel>
-					<Grid columns={{ min: 200 }}>
+					<StatGrid>
 						{platformStats.map((stat) => (
 							<StatLink key={stat.label} stat={stat} />
 						))}
-					</Grid>
+					</StatGrid>
 				</section>
 
 				<section className="flex flex-col gap-4">
@@ -231,11 +243,11 @@ export default function DashboardPage() {
 							: "Current product"}
 					</SectionLabel>
 					{currentProduct ? (
-						<Grid columns={{ min: 200 }}>
+						<StatGrid>
 							{productStats.map((stat) => (
 								<StatLink key={stat.label} stat={stat} />
 							))}
-						</Grid>
+						</StatGrid>
 					) : (
 						<EmptyState
 							title="No product selected"
@@ -297,7 +309,7 @@ export default function DashboardPage() {
 											{member.email}
 										</span>
 										<span className="truncate text-xs text-fg-muted">
-											{member.role}
+											{platformRoleLabel(member.role)}
 										</span>
 									</span>
 									<span className="shrink-0 text-xs tabular-nums text-fg-muted">

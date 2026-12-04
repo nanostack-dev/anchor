@@ -9,12 +9,19 @@ import { useScopeTypes } from "@/components/product/resource-types/ResourceTypeS
 import { typeName } from "@/components/product/resource-types/resource-type-scope";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { ButtonLink, IconButton, useToast } from "@nanostackorg/design-system";
+import {
+	IconButton,
+	Menu,
+	MenuItem,
+	MenuLinkItem,
+	MenuSeparator,
+	useToast,
+} from "@nanostackorg/design-system";
 import {
 	CopyIcon,
+	DotsThreeIcon,
 	EyeIcon,
 	PencilSimpleIcon,
-	PlusIcon,
 	TrashIcon,
 } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -59,6 +66,9 @@ export function ProductRoleDatatable({
 	const types = scopeTypes.data ?? [];
 	const typesRef = useRef(types);
 	typesRef.current = types;
+	const [pendingDelete, setPendingDelete] =
+		useState<ProductRoleResponse | null>(null);
+	const [deleteOpen, setDeleteOpen] = useState(false);
 
 	const searchOptions = useMemo(
 		() => ({
@@ -143,62 +153,64 @@ export function ProductRoleDatatable({
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created At</span>,
+				header: () => <span>Created at</span>,
 				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
 				enableSorting: true,
 			}),
 			columnHelper.display({
 				id: "actions",
 				header: () => <span>Actions</span>,
-				cell: ({ row }) => (
-					<div className="flex gap-2">
-						<IconButton
-							onClick={() => {
-								navigator.clipboard.writeText(row.original.id);
-								toast.show({
-									tone: "success",
-									title: "ID copied to clipboard",
-								});
-							}}
-							icon={<CopyIcon />}
-							label="Copy ID"
-						/>
-						<ButtonLink
-							aria-label={`View ${row.original.name}`}
-							href={ROUTE_PATHS.PRODUCT_ROLE_DETAIL.replace(
-								"$roleId",
-								encodeURIComponent(row.original.id),
-							)}
-							leading={<EyeIcon />}
-						>
-							<span className="sr-only">View</span>
-						</ButtonLink>
-						<ButtonLink
-							aria-label={`Edit ${row.original.name}`}
-							href={`${ROUTE_PATHS.PRODUCT_ROLE_DETAIL.replace(
-								"$roleId",
-								encodeURIComponent(row.original.id),
-							)}?${new URLSearchParams({ edit: "true" }).toString()}`}
-							leading={<PencilSimpleIcon />}
-						>
-							<span className="sr-only">Edit</span>
-						</ButtonLink>
-						<DeleteProductRoleDialog
-							productId={productId}
-							role={row.original}
+				cell: ({ row }) => {
+					const detail = ROUTE_PATHS.PRODUCT_ROLE_DETAIL.replace(
+						"$roleId",
+						encodeURIComponent(row.original.id),
+					);
+					return (
+						<Menu
+							align="end"
 							trigger={
 								<IconButton
-									tone="critical"
-									icon={<TrashIcon />}
-									label="Delete role"
+									variant="outline"
+									icon={<DotsThreeIcon />}
+									label={`Actions for ${row.original.name}`}
 								/>
 							}
-						/>
-					</div>
-				),
+						>
+							<MenuLinkItem href={detail} icon={<EyeIcon />}>
+								View role
+							</MenuLinkItem>
+							<MenuLinkItem
+								href={`${detail}?${new URLSearchParams({ edit: "true" }).toString()}`}
+								icon={<PencilSimpleIcon />}
+							>
+								Edit role
+							</MenuLinkItem>
+							<MenuItem
+								icon={<CopyIcon />}
+								onClick={() => {
+									void navigator.clipboard.writeText(row.original.id);
+									toast.show({ tone: "success", title: "ID copied" });
+								}}
+							>
+								Copy ID
+							</MenuItem>
+							<MenuSeparator />
+							<MenuItem
+								tone="critical"
+								icon={<TrashIcon />}
+								onClick={() => {
+									setPendingDelete(row.original);
+									setDeleteOpen(true);
+								}}
+							>
+								Delete role
+							</MenuItem>
+						</Menu>
+					);
+				},
 			}),
 		],
-		[productId, toast],
+		[toast],
 	);
 
 	const nameOptions = useMemo(
@@ -216,16 +228,6 @@ export function ProductRoleDatatable({
 
 	return (
 		<>
-			<div className="mb-4 flex items-center justify-between">
-				<ButtonLink
-					href={ROUTE_PATHS.PRODUCT_ROLE_NEW}
-					variant="solid"
-					tone="accent"
-					leading={<PlusIcon />}
-				>
-					Create Role
-				</ButtonLink>
-			</div>
 			<AnchorDataTable
 				columns={columns}
 				data={items}
@@ -238,6 +240,10 @@ export function ProductRoleDatatable({
 				}}
 				loading={isLoading || isFetching}
 				resourceName="roles"
+				empty={{
+					description:
+						"Roles bundle permissions that organization members hold. Use Create role to add the first one.",
+				}}
 				error={error}
 				onRetry={() => {
 					void refetch();
@@ -301,6 +307,14 @@ export function ProductRoleDatatable({
 					await refetch({ throwOnError: true });
 				}}
 			/>
+			{pendingDelete && (
+				<DeleteProductRoleDialog
+					productId={productId}
+					role={pendingDelete}
+					open={deleteOpen}
+					onOpenChange={setDeleteOpen}
+				/>
+			)}
 		</>
 	);
 }

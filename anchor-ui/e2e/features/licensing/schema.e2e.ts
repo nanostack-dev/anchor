@@ -11,16 +11,16 @@ test("missing schemas guide the operator from templates and organization license
 		page.getByText("No license schema declared yet", { exact: true }),
 	).toBeVisible();
 	await page
-		.getByRole("link", { name: "Go to License Schema", exact: true })
+		.getByRole("link", { name: "Go to license schema", exact: true })
 		.click();
 	await expect(
 		page.getByText("No license schema declared", { exact: true }),
 	).toBeVisible();
 	await page
-		.getByRole("button", { name: "Create Schema", exact: true })
+		.getByRole("button", { name: "Create schema", exact: true })
 		.click();
 	const dialog = page.getByRole("dialog", {
-		name: "Create License Schema",
+		name: "Create license schema",
 		exact: true,
 	});
 	await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -30,7 +30,7 @@ test("missing schemas guide the operator from templates and organization license
 		page.getByText("No license schema declared yet", { exact: true }),
 	).toBeVisible();
 	await expect(
-		page.getByRole("link", { name: "Go to License Schema", exact: true }),
+		page.getByRole("link", { name: "Go to license schema", exact: true }),
 	).toBeVisible();
 });
 
@@ -41,14 +41,17 @@ test("visual schema declares every field type and preserves rules through text c
 }) => {
 	await openLicensing(page, world, "/products/licensing/schema");
 	await page
-		.getByRole("button", { name: "Create Schema", exact: true })
+		.getByRole("button", { name: "Create schema", exact: true })
 		.click();
 	const dialog = page.getByRole("dialog", {
-		name: "Create License Schema",
+		name: "Create license schema",
 		exact: true,
 	});
 	await dialog
-		.getByRole("textbox", { name: "Schema description", exact: true })
+		.getByRole("textbox", {
+			name: "Schema description (optional)",
+			exact: true,
+		})
 		.fill("Browser-created license contract");
 
 	for (const field of [
@@ -128,7 +131,7 @@ test("visual schema declares every field type and preserves rules through text c
 	await dialog.getByRole("button", { name: "Visual", exact: true }).click();
 	await expect(dialog.getByText("6 fields", { exact: true })).toBeVisible();
 	await dialog
-		.getByRole("button", { name: "Create Schema", exact: true })
+		.getByRole("button", { name: "Create schema", exact: true })
 		.click();
 	await expect(dialog).not.toBeVisible();
 	await expect(
@@ -138,18 +141,21 @@ test("visual schema declares every field type and preserves rules through text c
 		"No rules apply",
 	);
 
-	await page.getByRole("button", { name: "Edit Schema", exact: true }).click();
+	await page.getByRole("button", { name: "Edit schema", exact: true }).click();
 	const edit = page.getByRole("dialog", {
-		name: "Edit License Schema",
+		name: "Edit license schema",
 		exact: true,
 	});
 	await edit
-		.getByRole("textbox", { name: "Schema description", exact: true })
+		.getByRole("textbox", {
+			name: "Schema description (optional)",
+			exact: true,
+		})
 		.fill("Revised through the browser");
 	await edit.getByRole("button", { name: /^seats Number/ }).click();
 	await edit.getByRole("spinbutton", { name: "Max", exact: true }).fill("500");
 	await edit.getByRole("button", { name: "Remove sso", exact: true }).click();
-	await edit.getByRole("button", { name: "Save Schema", exact: true }).click();
+	await edit.getByRole("button", { name: "Save schema", exact: true }).click();
 	await expect(edit).not.toBeVisible();
 	await page.reload();
 	await expect(
@@ -168,17 +174,17 @@ test("text schemas refuse invalid source, focus its diagnostic, and save a corre
 }) => {
 	await openLicensing(page, world, "/products/licensing/schema");
 	await page
-		.getByRole("button", { name: "Create Schema", exact: true })
+		.getByRole("button", { name: "Create schema", exact: true })
 		.click();
 	const dialog = page.getByRole("dialog", {
-		name: "Create License Schema",
+		name: "Create license schema",
 		exact: true,
 	});
 	await dialog.getByRole("button", { name: "Text", exact: true }).click();
 	const source = dialog.getByRole("textbox", { name: "Fields", exact: true });
 	await source.fill("max_flows: limit 0..100");
 	await expect(
-		dialog.getByRole("button", { name: "Create Schema", exact: true }),
+		dialog.getByRole("button", { name: "Create schema", exact: true }),
 	).toBeDisabled();
 	await dialog
 		.getByRole("button", { name: /A limit needs.*gauge.*windowed_counter/ })
@@ -191,7 +197,7 @@ test("text schemas refuse invalid source, focus its diagnostic, and save a corre
 		dialog.getByText("6 fields parsed.", { exact: true }),
 	).toBeVisible();
 	await expect(
-		dialog.getByRole("button", { name: "Create Schema", exact: true }),
+		dialog.getByRole("button", { name: "Create schema", exact: true }),
 	).toBeEnabled();
 	await dialog.getByRole("button", { name: "Visual", exact: true }).click();
 	await dialog.getByRole("button", { name: /^max_flows Limit/ }).click();
@@ -199,10 +205,13 @@ test("text schemas refuse invalid source, focus its diagnostic, and save a corre
 		dialog.getByRole("combobox", { name: "Usage shape", exact: true }),
 	).toContainText("Gauge");
 	await expect(
-		dialog.getByRole("textbox", { name: "Description", exact: true }),
+		dialog.getByRole("textbox", {
+			name: "Description (optional)",
+			exact: true,
+		}),
 	).toHaveValue("Current flows");
 	await dialog
-		.getByRole("button", { name: "Create Schema", exact: true })
+		.getByRole("button", { name: "Create schema", exact: true })
 		.click();
 	await expect(dialog).not.toBeVisible();
 	await page.reload();
@@ -221,14 +230,14 @@ test("visual schema validation keeps invalid names, ranges and missing usage sha
 }) => {
 	await openLicensing(page, world, "/products/licensing/schema");
 	await page
-		.getByRole("button", { name: "Create Schema", exact: true })
+		.getByRole("button", { name: "Create schema", exact: true })
 		.click();
 	const dialog = page.getByRole("dialog", {
-		name: "Create License Schema",
+		name: "Create license schema",
 		exact: true,
 	});
 	const save = dialog.getByRole("button", {
-		name: "Create Schema",
+		name: "Create schema",
 		exact: true,
 	});
 	await save.click();

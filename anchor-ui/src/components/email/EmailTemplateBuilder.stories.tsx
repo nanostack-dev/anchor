@@ -168,10 +168,10 @@ export const FailedExamplesRetryWithoutReplacingSavedData: Story = {
 			await panel.findByText("Could not load examples.", { exact: true }),
 		).toBeVisible();
 		await expect(
-			panel.getByRole("button", { name: "New Example" }),
+			panel.getByRole("button", { name: "New example" }),
 		).toBeDisabled();
 		await expect(
-			panel.getByRole("button", { name: "Save Examples" }),
+			panel.getByRole("button", { name: "Save examples" }),
 		).toBeDisabled();
 		await expect(
 			panel.queryByText("No examples yet", { exact: true }),
@@ -187,10 +187,10 @@ export const FailedExamplesRetryWithoutReplacingSavedData: Story = {
 			"Aleksandra Wiśniewska-Kowalczyk",
 		);
 		await expect(
-			panel.getByRole("button", { name: "New Example" }),
+			panel.getByRole("button", { name: "New example" }),
 		).toBeEnabled();
 		await expect(
-			panel.getByRole("button", { name: "Save Examples" }),
+			panel.getByRole("button", { name: "Save examples" }),
 		).toBeEnabled();
 		await expect(
 			panel.queryByText("Could not load examples.", { exact: true }),
@@ -205,13 +205,13 @@ export const Empty: Story = {
 		await userEvent.click(canvas.getByRole("tab", { name: "Examples" }));
 		const panel = within(canvas.getByRole("tabpanel", { name: "Examples" }));
 		await waitFor(() =>
-			expect(panel.getByRole("button", { name: "New Example" })).toBeEnabled(),
+			expect(panel.getByRole("button", { name: "New example" })).toBeEnabled(),
 		);
 		await expect(
 			panel.getByText("No examples yet", { exact: true }),
 		).toBeVisible();
 		await expect(
-			panel.getByRole("button", { name: "Save Examples" }),
+			panel.getByRole("button", { name: "Save examples" }),
 		).toBeEnabled();
 	},
 };
@@ -261,7 +261,7 @@ export const WorstCase: Story = {
 				example.variables.name,
 			);
 		}
-		await userEvent.click(panel.getByRole("button", { name: "Save Examples" }));
+		await userEvent.click(panel.getByRole("button", { name: "Save examples" }));
 		await waitFor(() =>
 			expect(saveExamplesRequest).toHaveBeenCalledWith({
 				examples: worstCaseExamples,
@@ -279,10 +279,10 @@ export const DelayedExamplesPreserveSavedAndNew: Story = {
 		const panel = within(canvas.getByRole("tabpanel", { name: "Examples" }));
 		await waitFor(() => expect(examplesRequest).toHaveBeenCalledTimes(1));
 		await expect(
-			panel.getByRole("button", { name: "New Example" }),
+			panel.getByRole("button", { name: "New example" }),
 		).toBeDisabled();
 		await expect(
-			panel.getByRole("button", { name: "Save Examples" }),
+			panel.getByRole("button", { name: "Save examples" }),
 		).toBeDisabled();
 		await expect(
 			panel.getByText("Loading examples…", { exact: true }),
@@ -292,7 +292,7 @@ export const DelayedExamplesPreserveSavedAndNew: Story = {
 		).not.toBeInTheDocument();
 		releaseExamples();
 		await waitFor(() =>
-			expect(panel.getByRole("button", { name: "New Example" })).toBeEnabled(),
+			expect(panel.getByRole("button", { name: "New example" })).toBeEnabled(),
 		);
 		await expect(panel.getByPlaceholderText("Example name")).toHaveValue(
 			savedExample.name,
@@ -300,7 +300,7 @@ export const DelayedExamplesPreserveSavedAndNew: Story = {
 		await expect(panel.getByPlaceholderText("value for .name")).toHaveValue(
 			"Aleksandra Wiśniewska-Kowalczyk",
 		);
-		await userEvent.click(panel.getByRole("button", { name: "New Example" }));
+		await userEvent.click(panel.getByRole("button", { name: "New example" }));
 		const name = panel.getByPlaceholderText("Example name");
 		await userEvent.clear(name);
 		await userEvent.click(name);
@@ -309,7 +309,7 @@ export const DelayedExamplesPreserveSavedAndNew: Story = {
 		await userEvent.clear(value);
 		await userEvent.click(value);
 		await userEvent.paste("王秀英");
-		await userEvent.click(panel.getByRole("button", { name: "Save Examples" }));
+		await userEvent.click(panel.getByRole("button", { name: "Save examples" }));
 		await waitFor(() =>
 			expect(saveExamplesRequest).toHaveBeenCalledWith({
 				examples: [

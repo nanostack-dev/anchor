@@ -25,13 +25,13 @@ test("templates validate every required value and support create, view, cancel a
 	await declareSchema(world);
 	await openLicensing(page, world, "/products/licensing/templates");
 	await page
-		.getByRole("link", { name: "Create Template", exact: true })
+		.getByRole("link", { name: "Create template", exact: true })
 		.click();
 	await expect(
-		page.getByRole("heading", { name: "Create License Template", exact: true }),
+		page.getByRole("heading", { name: "Create template", exact: true }),
 	).toBeVisible();
 	await page
-		.getByRole("button", { name: "Create Template", exact: true })
+		.getByRole("button", { name: "Create template", exact: true })
 		.click();
 	await expect(
 		page.getByText("Name is required.", { exact: true }),
@@ -42,14 +42,14 @@ test("templates validate every required value and support create, view, cancel a
 	const name = world.name("browser-tier");
 	await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
 	await page
-		.getByRole("textbox", { name: "Description", exact: true })
+		.getByRole("textbox", { name: "Description (optional)", exact: true })
 		.fill("Created from every schema type");
 	await fillTemplateValues(page);
 	await page
 		.getByRole("spinbutton", { name: "max_flows", exact: true })
 		.fill("1001");
 	await page
-		.getByRole("button", { name: "Create Template", exact: true })
+		.getByRole("button", { name: "Create template", exact: true })
 		.click();
 	await expect(
 		page.getByRole("spinbutton", { name: "max_flows", exact: true }),
@@ -58,7 +58,7 @@ test("templates validate every required value and support create, view, cancel a
 		.getByRole("spinbutton", { name: "max_flows", exact: true })
 		.fill("25");
 	await page
-		.getByRole("button", { name: "Create Template", exact: true })
+		.getByRole("button", { name: "Create template", exact: true })
 		.click();
 	await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 	await expect(
@@ -91,7 +91,7 @@ test("templates validate every required value and support create, view, cancel a
 	await page.getByRole("textbox", { name: "Name", exact: true }).fill(renamed);
 	await page.getByRole("spinbutton", { name: "seats", exact: true }).fill("30");
 	await page
-		.getByRole("button", { name: "Save Template", exact: true })
+		.getByRole("button", { name: "Save template", exact: true })
 		.click();
 	await expect(
 		page.getByRole("heading", { name: renamed, exact: true }),
@@ -107,7 +107,10 @@ test("templates validate every required value and support create, view, cancel a
 		page.getByRole("switch", { name: "sso", exact: true }),
 	).toBeChecked();
 	await page.getByRole("button", { name: "Cancel", exact: true }).click();
-	await page.getByRole("link", { name: "All templates", exact: true }).click();
+	await page
+		.getByRole("navigation", { name: "Breadcrumb", exact: true })
+		.getByRole("link", { name: "Templates", exact: true })
+		.click();
 	await expect(
 		page.getByRole("row").filter({ hasText: renamed }),
 	).toContainText("6 fields");
@@ -126,15 +129,24 @@ test("template pagination and page size stay useful when a later-page search nar
 		);
 	await openLicensing(page, world, "/products/licensing/templates");
 	await expect(
-		page.getByRole("link", { name: `View ${templates[0].name}`, exact: true }),
+		page.getByRole("button", {
+			name: `Actions for ${templates[0].name}`,
+			exact: true,
+		}),
 	).toBeVisible();
 	await expect(page.getByText("11 total", { exact: true })).toBeVisible();
 	await page.getByRole("button", { name: "Next page", exact: true }).click();
 	await expect(
-		page.getByRole("link", { name: `View ${templates[10].name}`, exact: true }),
+		page.getByRole("button", {
+			name: `Actions for ${templates[10].name}`,
+			exact: true,
+		}),
 	).toBeVisible();
 	await expect(
-		page.getByRole("link", { name: `View ${templates[0].name}`, exact: true }),
+		page.getByRole("button", {
+			name: `Actions for ${templates[0].name}`,
+			exact: true,
+		}),
 	).toHaveCount(0);
 	await captureReviewCheckpoint(page, testInfo, "templates-second-page");
 	await searchTable(
@@ -144,7 +156,10 @@ test("template pagination and page size stay useful when a later-page search nar
 		templates[0].name,
 	);
 	await expect(
-		page.getByRole("link", { name: `View ${templates[0].name}`, exact: true }),
+		page.getByRole("button", {
+			name: `Actions for ${templates[0].name}`,
+			exact: true,
+		}),
 	).toBeVisible();
 	await expect(page.getByText("1 total", { exact: true })).toBeVisible();
 	await expect(
@@ -159,7 +174,9 @@ test("template pagination and page size stay useful when a later-page search nar
 		page.getByRole("combobox", { name: "Rows per page", exact: true }),
 		"Show 20",
 	);
-	await expect(page.getByRole("link", { name: /^View tier-/ })).toHaveCount(11);
+	await expect(
+		page.getByRole("button", { name: /^Actions for tier-/ }),
+	).toHaveCount(11);
 	await expect(
 		page.getByRole("button", { name: "Next page", exact: true }),
 	).toBeDisabled();
@@ -172,8 +189,8 @@ test("template pagination and page size stay useful when a later-page search nar
 		.getByRole("button", { name: "Name", exact: true })
 		.click();
 	await expect(
-		page.getByRole("link", { name: /^View tier-/ }).first(),
-	).toHaveAttribute("aria-label", `View ${templates[10].name}`);
+		page.getByRole("button", { name: /^Actions for tier-/ }).first(),
+	).toHaveAccessibleName(`Actions for ${templates[10].name}`);
 });
 
 // Covers: PRODUCT_LICENSE_TEMPLATES, PRODUCT_LICENSE_TEMPLATE_DETAIL
@@ -240,27 +257,42 @@ test("template search and status filters expose archived templates as read-only,
 		.getByRole("textbox", { name: "Search templates", exact: true })
 		.fill(archived.name);
 	const row = page.getByRole("row").filter({ hasText: archived.name });
-	await expect(row).toContainText("ARCHIVED");
+	await expect(row).toContainText("Archived");
 	await expect(
 		page.getByRole("row").filter({ hasText: active.name }),
 	).toHaveCount(0);
+	await row
+		.getByRole("button", { name: `Actions for ${archived.name}`, exact: true })
+		.click();
 	await expect(
-		row.getByRole("link", { name: `Edit ${archived.name}`, exact: true }),
+		page.getByRole("menuitem", { name: "View template", exact: true }),
+	).toBeVisible();
+	await expect(
+		page.getByRole("menuitem", { name: "Edit template", exact: true }),
 	).toHaveCount(0);
+	await page.keyboard.press("Escape");
 	await page
 		.getByRole("textbox", { name: "Search templates", exact: true })
 		.fill("");
 	await page
 		.getByRole("button", { name: "Status", exact: true, expanded: false })
 		.click();
-	await page.getByRole("option", { name: "Archived", exact: true }).click();
+	await page
+		.getByRole("dialog", { name: "Filter by status", exact: true })
+		.getByRole("checkbox", { name: "Archived", exact: true })
+		.check();
 	await page.keyboard.press("Escape");
 	await expect(
 		page.getByRole("row").filter({ hasText: active.name }),
 	).toHaveCount(0);
 	await expect(page.getByText("1 total", { exact: true })).toBeVisible();
 	await page
-		.getByRole("link", { name: `View ${archived.name}`, exact: true })
+		.getByRole("row")
+		.filter({ hasText: archived.name })
+		.getByRole("button", { name: `Actions for ${archived.name}`, exact: true })
+		.click();
+	await page
+		.getByRole("menuitem", { name: "View template", exact: true })
 		.click();
 	await expect(
 		page.getByText("This template is archived and can no longer be edited.", {
@@ -305,7 +337,7 @@ test("editing a template propagates followed values while preserving a customer'
 		.fill("20");
 	await page.getByRole("spinbutton", { name: "seats", exact: true }).fill("15");
 	await page
-		.getByRole("button", { name: "Save Template", exact: true })
+		.getByRole("button", { name: "Save template", exact: true })
 		.click();
 	await expect(
 		page.getByRole("heading", { name: template.name, exact: true }),

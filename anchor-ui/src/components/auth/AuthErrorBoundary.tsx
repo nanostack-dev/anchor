@@ -39,13 +39,13 @@ export const AuthErrorBoundary: React.FC<AuthErrorBoundaryProps> = ({
 	const getErrorTitle = () => {
 		switch (error.type) {
 			case "network":
-				return "Connection Error";
+				return "Connection error";
 			case "auth":
-				return "Authentication Failed";
+				return "Authentication failed";
 			case "tenantservice":
-				return "Service Unavailable";
+				return "Service unavailable";
 			case "token":
-				return "Session Expired";
+				return "Session expired";
 			default:
 				return "Something went wrong";
 		}
@@ -87,7 +87,7 @@ export const AuthErrorBoundary: React.FC<AuthErrorBoundaryProps> = ({
 								{getErrorDescription()}
 							</Text>
 						</Stack>
-						<Alert tone="critical" title="Error Details">
+						<Alert tone="critical" title="Error details">
 							{error.message}
 							<br />
 							<Text as="span" tone="muted" size="sm">

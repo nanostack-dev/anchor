@@ -42,7 +42,7 @@ const variantWidth: Record<PageVariant, string> = {
 	full: "max-w-[83rem]",
 	wide: "max-w-[83rem]",
 	default: "max-w-[83rem]",
-	narrow: "max-w-[44rem]",
+	narrow: "max-w-[83rem] *:max-w-[40rem]",
 };
 
 /** The list a detail page belongs to: its tab, or its sidebar entry. */

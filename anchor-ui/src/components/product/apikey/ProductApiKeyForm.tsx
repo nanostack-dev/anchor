@@ -27,6 +27,7 @@ import {
 	Skeleton,
 	Stack,
 	Switch,
+	Text,
 	Textarea,
 	useToast,
 } from "@nanostackorg/design-system";
@@ -194,7 +195,7 @@ export function ProductApiKeyForm({
 
 	if (isEditMode && isLoadingExisting) {
 		return (
-			<Page title="Edit API Key" variant="default">
+			<Page title="Edit API key" variant="narrow">
 				<div aria-busy="true">
 					<Stack gap={4}>
 						<Skeleton shape="text" width="1/2" />
@@ -207,12 +208,12 @@ export function ProductApiKeyForm({
 
 	if (isEditMode && (existingError || !existingApiKey)) {
 		return (
-			<Page title="Edit API Key" variant="default">
+			<Page title="Edit API key" variant="narrow">
 				<EmptyState
 					icon={<WarningCircleIcon />}
 					title="API key not found"
 					description="This API key could not be found."
-					actions={<Button onClick={goBackToList}>Back to API Keys</Button>}
+					actions={<Button onClick={goBackToList}>Back to API keys</Button>}
 				/>
 			</Page>
 		);
@@ -224,13 +225,13 @@ export function ProductApiKeyForm({
 
 	return (
 		<Page
-			title={isEditMode ? "Edit API Key" : "Create API Key"}
+			title={isEditMode ? "Edit API key" : "Create API key"}
 			description={
 				isEditMode
 					? `Update the details and permissions for this API key in ${productName}.`
 					: `Create a new API key to grant programmatic access to ${productName}.`
 			}
-			variant="default"
+			variant="narrow"
 		>
 			<form
 				onSubmit={(event) => {
@@ -238,7 +239,7 @@ export function ProductApiKeyForm({
 					handleSubmit();
 				}}
 			>
-				<Stack gap={0}>
+				<div className="flex max-w-[40rem] flex-col">
 					<FormSection
 						title="Details"
 						description="The name and purpose people see next to this key in the list."
@@ -251,13 +252,13 @@ export function ProductApiKeyForm({
 								value={name}
 								onValueChange={setName}
 								onBlur={() => setNameTouched(true)}
-								placeholder="e.g. Production Key, Analytics API"
+								placeholder="billing-sync"
 							/>
 						</Field>
 						<Field
 							label="Description"
 							optional
-							description={`${description.length}/${DESCRIPTION_MAX}`}
+							description={`What the key is for, up to ${DESCRIPTION_MAX} characters.`}
 							error={
 								description.length > DESCRIPTION_MAX
 									? `Description must be less than ${DESCRIPTION_MAX} characters`
@@ -301,13 +302,16 @@ export function ProductApiKeyForm({
 									[]
 								}
 							/>
-							{!isEditMode && (
-								<Alert tone="warning" title="The value is shown once">
-									The API key value is shown only once, right after creation.
-									Make sure to copy and store it securely.
-								</Alert>
-							)}
 						</FormSection>
+					)}
+
+					{!isEditMode && (
+						<div className="pb-6">
+							<Alert tone="warning" title="The value is shown once">
+								The API key value is shown only once, right after creation. Make
+								sure to copy and store it securely.
+							</Alert>
+						</div>
 					)}
 
 					<FormActions>
@@ -319,10 +323,10 @@ export function ProductApiKeyForm({
 							loading={isSubmitting}
 							disabled={!canSubmit}
 						>
-							{isEditMode ? "Update API Key" : "Create API Key"}
+							{isEditMode ? "Update API key" : "Create API key"}
 						</Button>
 					</FormActions>
-				</Stack>
+				</div>
 			</form>
 		</Page>
 	);
@@ -340,9 +344,9 @@ function CreatedPanel({
 
 	return (
 		<Page
-			title="API Key Created"
+			title="API key created"
 			description={`${createdApiKey.name} is ready to use.`}
-			variant="default"
+			variant="narrow"
 			actions={
 				<Button variant="solid" tone="accent" onClick={onDone}>
 					Done
@@ -386,7 +390,9 @@ function CreatedPanel({
 						<div className="flex flex-wrap gap-2">
 							{createdApiKey.permissions.map((permission) => (
 								<Badge key={permission.permission_name} icon={<KeyIcon />}>
-									{permission.permission_name}
+									<Text as="span" mono size="sm">
+										{permission.permission_name}
+									</Text>
 								</Badge>
 							))}
 						</div>

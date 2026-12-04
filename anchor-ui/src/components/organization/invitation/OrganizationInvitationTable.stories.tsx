@@ -127,7 +127,7 @@ export const EveryStatus: Story = {
 			await waitFor(async () => {
 				await expect(
 					rowFor(canvas, email).getByRole("button", {
-						name: `Delete invitation for ${email}`,
+						name: `Actions for ${email}`,
 					}),
 				).toBeVisible();
 			});
@@ -179,9 +179,12 @@ export const DeleteRemovesRow: Story = {
 		const canvas = within(canvasElement);
 
 		await userEvent.click(
-			canvas.getByRole("button", {
-				name: "Delete invitation for grace@example.com",
+			await canvas.findByRole("button", {
+				name: "Actions for grace@example.com",
 			}),
+		);
+		await userEvent.click(
+			await screen.findByRole("menuitem", { name: "Delete invitation" }),
 		);
 		await waitFor(async () => {
 			await expect(
@@ -211,9 +214,12 @@ export const DeleteCancelKeepsRow: Story = {
 		const canvas = within(canvasElement);
 
 		await userEvent.click(
-			canvas.getByRole("button", {
-				name: "Delete invitation for grace@example.com",
+			await canvas.findByRole("button", {
+				name: "Actions for grace@example.com",
 			}),
+		);
+		await userEvent.click(
+			await screen.findByRole("menuitem", { name: "Delete invitation" }),
 		);
 		await userEvent.click(
 			await screen.findByRole("button", { name: "Cancel" }),
@@ -253,9 +259,12 @@ export const DeleteFailureShowsApiError: Story = {
 		const canvas = within(canvasElement);
 
 		await userEvent.click(
-			canvas.getByRole("button", {
-				name: "Delete invitation for grace@example.com",
+			await canvas.findByRole("button", {
+				name: "Actions for grace@example.com",
 			}),
+		);
+		await userEvent.click(
+			await screen.findByRole("menuitem", { name: "Delete invitation" }),
 		);
 		await userEvent.click(
 			await screen.findByRole("button", { name: "Delete" }),

@@ -13,6 +13,9 @@ interface PlatformDeleteUserDialogProps {
 	userEmail: string;
 	onDeleted: () => void;
 	disabled?: boolean;
+	/** Controlled open state; with it the dialog renders no trigger. */
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
 }
 
 export function PlatformDeleteUserDialog({
@@ -20,6 +23,8 @@ export function PlatformDeleteUserDialog({
 	userEmail,
 	onDeleted,
 	disabled = false,
+	open,
+	onOpenChange,
 }: PlatformDeleteUserDialogProps) {
 	const toast = useToast();
 	const { mutateAsync, isPending } = useMutation(deletePlatformUserMutation());
@@ -30,14 +35,18 @@ export function PlatformDeleteUserDialog({
 			description="The user is removed from the platform and loses access to all resources. This cannot be undone."
 			confirmLabel="Delete platform user"
 			tone="critical"
+			open={open}
+			onOpenChange={onOpenChange}
 			trigger={
-				<IconButton
-					tone="critical"
-					variant="outline"
-					icon={<TrashIcon />}
-					label="Delete Platform User"
-					disabled={isPending || disabled}
-				/>
+				open === undefined ? (
+					<IconButton
+						tone="critical"
+						variant="outline"
+						icon={<TrashIcon />}
+						label="Delete platform user"
+						disabled={isPending || disabled}
+					/>
+				) : undefined
 			}
 			onConfirm={async () => {
 				try {

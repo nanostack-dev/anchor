@@ -39,7 +39,7 @@ export default function OrganizationApiKeysPage() {
 						<EmptyState
 							size="sm"
 							icon={<KeyIcon />}
-							title="No Organization Selected"
+							title="No organization selected"
 							description="Select an organization to review its API keys and granted Anchor permissions."
 						/>
 					</Card>

@@ -46,7 +46,11 @@ export const ChooseScopeFirst: Story = {
 		const canvas = within(canvasElement);
 		const select = canvas.getByRole("combobox", { name: "Resource type" });
 		await waitFor(() => expect(select).toBeEnabled());
-		await expect(select).toHaveTextContent("Choose a resource type");
+		await expect(select).toHaveValue("");
+		await expect(select).toHaveAttribute(
+			"placeholder",
+			"Choose a resource type",
+		);
 		await expect(
 			canvas.getByRole("button", { name: "Create permission" }),
 		).toBeDisabled();
@@ -75,7 +79,7 @@ export const FromAType: Story = {
 		await waitFor(() =>
 			expect(
 				canvas.getByRole("combobox", { name: "Resource type" }),
-			).toHaveTextContent("Document"),
+			).toHaveValue("Document"),
 		);
 		await expect(canvas.getByRole("textbox", { name: "Name" })).toHaveValue(
 			"document:",
@@ -118,7 +122,11 @@ export const UnknownType: Story = {
 		const canvas = within(canvasElement);
 		const select = canvas.getByRole("combobox", { name: "Resource type" });
 		await waitFor(() => expect(select).toBeEnabled());
-		await expect(select).toHaveTextContent("Choose a resource type");
+		await expect(select).toHaveValue("");
+		await expect(select).toHaveAttribute(
+			"placeholder",
+			"Choose a resource type",
+		);
 		await expect(
 			canvas.getByRole("button", { name: "Create permission" }),
 		).toBeDisabled();

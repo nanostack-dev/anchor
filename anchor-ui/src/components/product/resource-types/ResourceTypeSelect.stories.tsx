@@ -107,7 +107,11 @@ async function trigger(canvasElement: HTMLElement) {
 export const OrganizationOnly: Story = {
 	play: async ({ canvasElement }) => {
 		const combobox = await trigger(canvasElement);
-		await expect(combobox).toHaveTextContent("Choose a resource type");
+		await expect(combobox).toHaveValue("");
+		await expect(combobox).toHaveAttribute(
+			"placeholder",
+			"Choose a resource type",
+		);
 		await userEvent.click(combobox);
 		const options = await screen.findAllByRole("option");
 		await expect(options.map((option) => option.textContent)).toEqual([
@@ -116,7 +120,7 @@ export const OrganizationOnly: Story = {
 	},
 };
 
-/** Choosing a type reports its slug, not its display name. */
+/** Choosing a type reports its slug, not its display name, and reopening still offers every type. */
 export const ChoosesBySlug: Story = {
 	beforeEach: () =>
 		mockResourceTypes([
@@ -132,6 +136,30 @@ export const ChoosesBySlug: Story = {
 		await expect(
 			within(canvasElement).getByRole("status", { name: "Selected type" }),
 		).toHaveTextContent("folder");
+		await userEvent.click(await trigger(canvasElement));
+		await expect(await screen.findAllByRole("option")).toHaveLength(3);
+	},
+};
+
+/** Clearing the field clears the choice too, so the field never shows less than what is reported. */
+export const ClearingClearsTheChoice: Story = {
+	beforeEach: () =>
+		mockResourceTypes([ORGANIZATION, resourceType("project", "Project")]),
+	play: async ({ canvasElement }) => {
+		const combobox = await trigger(canvasElement);
+		await userEvent.click(combobox);
+		await userEvent.click(
+			await screen.findByRole("option", { name: "Project" }),
+		);
+		await userEvent.clear(combobox);
+		await userEvent.tab();
+		await expect(combobox).toHaveValue("");
+		await waitFor(() =>
+			expect(
+				within(canvasElement).getByRole("status", { name: "Selected type" })
+					.textContent,
+			).toBe(""),
+		);
 	},
 };
 
@@ -171,7 +199,7 @@ export const FiftyOneTypes: Story = {
 	},
 };
 
-/** A long unbroken name stays inside the trigger. */
+/** A long unbroken name stays inside the field instead of widening it. */
 export const LongName: Story = {
 	beforeEach: () =>
 		mockResourceTypes([
@@ -189,9 +217,11 @@ export const LongName: Story = {
 			}),
 		);
 		const combobox = await trigger(canvasElement);
-		await expect(combobox.scrollWidth).toBeLessThanOrEqual(
-			combobox.clientWidth + 1,
+		await expect(combobox).toHaveValue(
+			"RegulatoryComplianceEvidenceBundleWithAttachmentsAndSignatures",
 		);
+		const frame = canvasElement.firstElementChild as HTMLElement;
+		await expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth + 1);
 	},
 };
 
@@ -229,7 +259,7 @@ export const Disabled: Story = {
 		const combobox = within(canvasElement).getByRole("combobox", {
 			name: "Resource type",
 		});
-		await waitFor(() => expect(combobox).toHaveTextContent("Organization"));
+		await waitFor(() => expect(combobox).toHaveValue("Organization"));
 		await expect(combobox).toBeDisabled();
 	},
 };

@@ -46,8 +46,8 @@ export default function OrganizationMembershipsPage() {
 						<EmptyState
 							size="sm"
 							icon={<BuildingsIcon />}
-							title="No Organization Selected"
-							description="Select an organization to view its members."
+							title="No organization selected"
+							description="Select an organization to see the people in it and the invitations it has sent."
 						/>
 					</Card>
 				)}

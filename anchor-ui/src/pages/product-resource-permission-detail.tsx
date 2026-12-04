@@ -48,7 +48,7 @@ export default function ProductResourcePermissionDetailPage({
 				variant="default"
 				breadcrumb={[
 					{
-						label: "All resource permissions",
+						label: "Resource permissions",
 						href: ROUTE_PATHS.PRODUCT_RESOURCES_PERMISSIONS,
 					},
 				]}

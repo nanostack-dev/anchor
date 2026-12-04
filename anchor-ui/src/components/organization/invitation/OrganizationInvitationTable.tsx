@@ -1,11 +1,12 @@
 import type { OrganizationInvitationResponse } from "@/client";
 import { OrganizationInvitationStatus } from "@/client";
 import { AnchorDataTable } from "@/components/common/datatable/AnchorDataTable";
-import { Box } from "@nanostackorg/design-system";
+import { Box, IconButton, Menu, MenuItem } from "@nanostackorg/design-system";
+import { DotsThreeIcon, TrashIcon } from "@phosphor-icons/react";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import dayjs from "dayjs";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { DeleteOrganizationInvitationDialog } from "./DeleteOrganizationInvitationDialog";
 import {
 	InvitationStatusBadge,
@@ -63,6 +64,8 @@ export function OrganizationInvitationTable({
 	error,
 	onRetry,
 }: OrganizationInvitationTableProps) {
+	const [pendingDelete, setPendingDelete] =
+		useState<OrganizationInvitationResponse | null>(null);
 	const columns = useMemo(
 		() => [
 			columnHelper.accessor("status", {
@@ -97,63 +100,88 @@ export function OrganizationInvitationTable({
 				id: "actions",
 				header: "Actions",
 				cell: ({ row }) => (
-					<Box className="flex gap-2">
-						<DeleteOrganizationInvitationDialog
-							email={row.original.email}
-							onConfirm={() => onDelete(row.original)}
-						/>
-					</Box>
+					<Menu
+						align="end"
+						trigger={
+							<IconButton
+								variant="outline"
+								icon={<DotsThreeIcon />}
+								label={`Actions for ${row.original.email}`}
+							/>
+						}
+					>
+						<MenuItem
+							tone="critical"
+							icon={<TrashIcon />}
+							onClick={() => setPendingDelete(row.original)}
+						>
+							Delete invitation
+						</MenuItem>
+					</Menu>
 				),
 			}),
 		],
-		[roleNames, onDelete],
+		[roleNames],
 	);
 
 	return (
-		<AnchorDataTable<OrganizationInvitationResponse>
-			columns={columns}
-			data={invitations}
-			total={total}
-			pagination={pagination}
-			onPaginationChange={onPaginationChange}
-			sorting={sorting}
-			onSortingChange={onSortingChange}
-			loading={loading}
-			resourceName="invitations"
-			error={error}
-			onRetry={onRetry}
-			getRowId={(row) => row.id}
-			getRowLabel={(row) => row.email}
-			selectionScope={selectionScope}
-			bulkActions={[
-				{
-					id: "delete",
-					label: "Delete selected",
-					description: "This permanently deletes the selected invitations.",
-					destructive: true,
-					removesRows: true,
-					run: onBulkDelete ?? onDelete,
-				},
-			]}
-			onBulkActionComplete={onBulkDeleted}
-			filters={[
-				{
-					key: "status",
-					label: "Status",
-					type: "select",
-					value: statusFilter,
-					options: invitationStatusOptions,
-					placeholder: "Filter by status",
-				},
-			]}
-			onFiltersChange={(filters) => {
-				const selected = Array.isArray(filters.status) ? filters.status : [];
-				onStatusFilterChange(
-					selected.filter((status): status is OrganizationInvitationStatus =>
-						knownStatuses.has(status),
-					),
-				);
-			}}
-		/>
+		<>
+			{pendingDelete && (
+				<DeleteOrganizationInvitationDialog
+					key={pendingDelete.id}
+					email={pendingDelete.email}
+					open
+					onOpenChange={(open) => {
+						if (!open) setPendingDelete(null);
+					}}
+					onConfirm={() => onDelete(pendingDelete)}
+				/>
+			)}
+			<AnchorDataTable<OrganizationInvitationResponse>
+				columns={columns}
+				data={invitations}
+				total={total}
+				pagination={pagination}
+				onPaginationChange={onPaginationChange}
+				sorting={sorting}
+				onSortingChange={onSortingChange}
+				loading={loading}
+				resourceName="invitations"
+				error={error}
+				onRetry={onRetry}
+				getRowId={(row) => row.id}
+				getRowLabel={(row) => row.email}
+				selectionScope={selectionScope}
+				bulkActions={[
+					{
+						id: "delete",
+						label: "Delete selected",
+						description: "This permanently deletes the selected invitations.",
+						destructive: true,
+						removesRows: true,
+						run: onBulkDelete ?? onDelete,
+					},
+				]}
+				onBulkActionComplete={onBulkDeleted}
+				filters={[
+					{
+						key: "status",
+						label: "Status",
+						type: "select",
+						value: statusFilter,
+						options: invitationStatusOptions,
+						placeholder: "Filter by status",
+					},
+				]}
+				onFiltersChange={(filters) => {
+					const selected = Array.isArray(filters.status) ? filters.status : [];
+					onStatusFilterChange(
+						selected.filter((status): status is OrganizationInvitationStatus =>
+							knownStatuses.has(status),
+						),
+					);
+				}}
+			/>
+		</>
 	);
 }

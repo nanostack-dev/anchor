@@ -30,15 +30,14 @@ export function SmtpConfigForm({
 	return (
 		<Stack gap={4}>
 			<div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_120px]">
-				<Field label="Host *" error={errors.host}>
+				<Field label="Host" error={errors.host}>
 					<Input
 						placeholder="smtp.protonmail.ch"
-						mono
 						value={form.host}
 						onChange={(e) => setField("host", e.target.value)}
 					/>
 				</Field>
-				<Field label="Port *" error={errors.port}>
+				<Field label="Port" error={errors.port}>
 					<Input
 						placeholder="587"
 						inputMode="numeric"
@@ -60,7 +59,7 @@ export function SmtpConfigForm({
 						onValueChange={(v) => setField("encryption", v ?? "")}
 					/>
 				</Field>
-				<Field label="Auth Method">
+				<Field label="Auth method">
 					<Select
 						items={[
 							{ value: "PLAIN", label: "PLAIN" },
@@ -72,7 +71,7 @@ export function SmtpConfigForm({
 				</Field>
 			</Grid>
 
-			<Field label="Username *" error={errors.username}>
+			<Field label="Username" error={errors.username}>
 				<Input
 					placeholder="you@proton.me"
 					autoComplete="off"
@@ -81,7 +80,7 @@ export function SmtpConfigForm({
 				/>
 			</Field>
 
-			<Field label={isNew ? "Password *" : "Password"} error={errors.password}>
+			<Field label="Password" optional={!isNew} error={errors.password}>
 				<Input
 					type="password"
 					autoComplete="new-password"
@@ -96,14 +95,14 @@ export function SmtpConfigForm({
 			</Field>
 
 			<Grid columns={{ min: 200 }}>
-				<Field label="From Address *" error={errors.fromAddress}>
+				<Field label="From address" error={errors.fromAddress}>
 					<Input
 						placeholder="you@proton.me"
 						value={form.fromAddress}
 						onChange={(e) => setField("fromAddress", e.target.value)}
 					/>
 				</Field>
-				<Field label="From Name">
+				<Field label="From name" optional>
 					<Input
 						placeholder="Your App"
 						value={form.fromName}
@@ -112,9 +111,9 @@ export function SmtpConfigForm({
 				</Field>
 			</Grid>
 
-			<Field label="Reply-To">
+			<Field label="Reply-to address" optional>
 				<Input
-					placeholder="support@yourapp.com (optional)"
+					placeholder="support@yourapp.com"
 					value={form.replyTo}
 					onChange={(e) => setField("replyTo", e.target.value)}
 				/>

@@ -5,8 +5,8 @@ import { UserIcon } from "@phosphor-icons/react";
 export default function UserSettingsPage() {
 	return (
 		<Page
-			title="User Settings"
-			description="Manage your profile and account settings here."
+			title="Account settings"
+			description="Your profile and how you sign in to this console."
 		>
 			<FormSection
 				title="Profile"
@@ -16,7 +16,7 @@ export default function UserSettingsPage() {
 					size="sm"
 					icon={<UserIcon />}
 					title="Settings are coming soon"
-					description="There are no additional settings to configure yet."
+					description="There is nothing to configure here yet. Log out from the account menu in the top bar."
 				/>
 			</FormSection>
 		</Page>

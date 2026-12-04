@@ -14,7 +14,7 @@ import {
 import { StoryQuery } from "@/lib/storybook/story-query";
 import { StoryRouter } from "@/lib/storybook/story-router";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { ProductResourcePermissionDatatable } from "./ProductResourcePermissionDatatable";
 
@@ -90,19 +90,39 @@ export const NoRoles: Story = {
 	},
 };
 
-/** Filtered to one type from the canvas, Create Permission keeps that type. */
+/** A filter that came in the URL narrows the search to that scope. */
 export const FilteredByType: Story = {
 	args: { resourceTypes: ["folder"] },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(await canvas.findByText("folder:view")).toBeVisible();
 		await expect(canvas.queryByText("billing:read")).toBeNull();
-		await expect(
-			canvas.getByRole("link", { name: "Create Permission" }),
-		).toHaveAttribute(
-			"href",
-			"/products/resources/new-permission?resource_type=folder",
+	},
+};
+
+/** A row's actions sit in one menu, and delete asks first instead of acting on the row. */
+export const RowActions: Story = {
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByText("folder:view");
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Actions for folder:view" }),
 		);
+		const menu = await screen.findByRole("menu");
+		await expect(
+			within(menu)
+				.getAllByRole("menuitem")
+				.map((item) => item.textContent),
+		).toEqual(["View permission", "Edit permission", "Delete permission"]);
+		await userEvent.click(
+			within(menu).getByRole("menuitem", { name: "Delete permission" }),
+		);
+		await expect(
+			await screen.findByRole("alertdialog", {
+				name: "Delete the permission folder:view?",
+			}),
+		).toBeVisible();
+		await expect(canvasElement.querySelector("table")).not.toBeNull();
 	},
 };
 

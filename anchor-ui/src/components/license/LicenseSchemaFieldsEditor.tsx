@@ -255,7 +255,7 @@ export function LicenseSchemaFieldsEditor({
 												</Box>
 											</Inline>
 
-											<Field label="Description">
+											<Field label="Description" optional>
 												<Input
 													value={field.description ?? ""}
 													onValueChange={(description) =>

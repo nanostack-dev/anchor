@@ -76,7 +76,7 @@ export default function OrganizationLicenseDetailPage() {
 			variant="ghost"
 			leading={<ArrowLeft />}
 		>
-			All organizations
+			All licenses
 		</ButtonLink>
 	);
 	const licensesCrumb = {
@@ -99,10 +99,7 @@ export default function OrganizationLicenseDetailPage() {
 
 	if (summaryQuery.isLoading || licenseQuery.isLoading) {
 		return (
-			<Page
-				breadcrumb={[licensesCrumb, { label: "Loading" }]}
-				actions={backLink}
-			>
+			<Page breadcrumb={[licensesCrumb, { label: "Loading" }]}>
 				<Stack gap={3}>
 					<Skeleton shape="rect" height="lg" width="1/2" />
 					<Skeleton shape="rect" height="lg" />
@@ -221,7 +218,6 @@ export default function OrganizationLicenseDetailPage() {
 					? "The roles this organization's members may hold: the roles your product manages and its own custom roles."
 					: "What this organization is allowed, how much of each limit it has used, and every change ever made to its license."
 			}
-			actions={backLink}
 			meta={
 				!summary.license || template?.status === "ARCHIVED" ? (
 					<Inline gap={2}>

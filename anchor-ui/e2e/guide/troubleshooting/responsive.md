@@ -67,7 +67,7 @@ binds the shared recording, playback and attachment procedure to this setup.
 ## Table search collapsed beside a wide toolbar action
 
 The cursor-search review at mobile (393 px) and tablet (768 px) widths showed
-the Organization Licenses search field reduced to its first two or three
+the Organization licenses search field reduced to its first two or three
 placeholder letters. Its assertions still passed. The `AnchorDataTable` search
 wrapper used `flex-1`, a zero flex basis, so it never forced **Move all
 matching** onto the next line of the wrapping toolbar and shrank instead.

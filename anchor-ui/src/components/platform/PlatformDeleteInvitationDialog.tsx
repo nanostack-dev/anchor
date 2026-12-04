@@ -14,12 +14,17 @@ type PlatformDeleteInvitationDialogProps = {
 	onDeleted?: () => void;
 	/** The element that opens the dialog; defaults to a trash icon button. */
 	trigger?: ReactElement;
+	/** Controlled open state; with it the dialog renders no trigger. */
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
 };
 
 export function PlatformDeleteInvitationDialog({
 	invitationId,
 	onDeleted,
 	trigger,
+	open,
+	onOpenChange,
 }: PlatformDeleteInvitationDialogProps) {
 	if (!invitationId) {
 		throw new Error("invitationId is required");
@@ -33,15 +38,19 @@ export function PlatformDeleteInvitationDialog({
 			description="The invitation is deleted permanently. The invited person can no longer register with it."
 			confirmLabel="Delete"
 			tone="critical"
+			open={open}
+			onOpenChange={onOpenChange}
 			trigger={
-				trigger ?? (
-					<IconButton
-						tone="critical"
-						variant="outline"
-						icon={<TrashIcon />}
-						label="Delete invitation"
-					/>
-				)
+				open !== undefined
+					? undefined
+					: (trigger ?? (
+							<IconButton
+								tone="critical"
+								variant="outline"
+								icon={<TrashIcon />}
+								label="Delete invitation"
+							/>
+						))
 			}
 			onConfirm={async () => {
 				try {

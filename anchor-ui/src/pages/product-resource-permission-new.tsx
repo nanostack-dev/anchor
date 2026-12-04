@@ -16,15 +16,15 @@ export default function ProductResourcePermissionNewPage({
 	const navigate = useNavigate();
 	return (
 		<Page
-			variant="default"
+			variant="narrow"
 			breadcrumb={[
 				{
-					label: "All resource permissions",
+					label: "Resource permissions",
 					href: ROUTE_PATHS.PRODUCT_RESOURCES_PERMISSIONS,
 				},
-				{ label: "New permission" },
+				{ label: "Create permission" },
 			]}
-			title="New permission"
+			title="Create permission"
 			description="Choose the resource type it applies to first, then name it."
 		>
 			{currentProduct ? (

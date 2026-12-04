@@ -28,12 +28,15 @@ export function AppShell({ children, ...props }: AppShellProps) {
 	);
 }
 
-/** The column beside the sidebar. Field's shell lets the window scroll. */
+/**
+ * The column beside the sidebar. Field's shell lets the window scroll. Below
+ * 768 px Field's own top bar sits above it, so the column fills what is left.
+ */
 export function AppShellInset({ children }: { children: ReactNode }) {
 	return (
 		<div
 			data-slot="app-shell-inset"
-			className="flex min-h-dvh min-w-0 flex-col"
+			className="flex min-h-[calc(100dvh-var(--ns-size-topbar))] min-w-0 flex-col md:min-h-dvh"
 		>
 			{children}
 		</div>

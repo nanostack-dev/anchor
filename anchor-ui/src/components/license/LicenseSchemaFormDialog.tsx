@@ -162,7 +162,7 @@ export function LicenseSchemaFormDialog({
 			trigger={trigger}
 			size="lg"
 			dismissible={false}
-			title={isEditMode ? "Edit License Schema" : "Create License Schema"}
+			title={isEditMode ? "Edit license schema" : "Create license schema"}
 			description="Every field declared here becomes mandatory on every template and organization license for this product."
 			onSubmit={handleSubmit}
 			footer={
@@ -175,7 +175,7 @@ export function LicenseSchemaFormDialog({
 						loading={isSubmitting}
 						disabled={sourceInvalid}
 					>
-						{isEditMode ? "Save Schema" : "Create Schema"}
+						{isEditMode ? "Save schema" : "Create schema"}
 					</Button>
 				</>
 			}

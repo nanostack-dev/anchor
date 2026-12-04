@@ -105,7 +105,7 @@ async function pick(page: Page, label: string, term: string, option: string) {
 	await input.click();
 	await input.fill(term);
 	await page
-		.getByRole("listbox", { name: `${label}s` })
+		.getByRole("listbox")
 		.getByRole("option")
 		.filter({ hasText: option })
 		.click();
@@ -117,7 +117,7 @@ async function chooseType(page: Page, name: string) {
 		.getByRole("combobox", { name: "Resource type", exact: true })
 		.click();
 	await page
-		.getByRole("listbox", { name: "Resource types" })
+		.getByRole("listbox")
 		.getByRole("option", { name, exact: true })
 		.click();
 }

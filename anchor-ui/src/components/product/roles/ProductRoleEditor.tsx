@@ -22,36 +22,23 @@ import {
 	Alert,
 	Badge,
 	Button,
-	Card,
 	DescriptionItem,
 	DescriptionList,
 	Field,
+	FormActions,
+	FormSection,
 	Inline,
 	Input,
-	Progress,
 	Stack,
-	Tab,
-	TabList,
-	TabPanel,
-	Tabs,
 	Text,
 	Textarea,
 	useToast,
 } from "@nanostackorg/design-system";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 
 import { ScopedPermissionPicker } from "./ScopedPermissionPicker";
 import { useScopedPermissions } from "./role-queries";
-
-type StepId = "scope" | "details" | "permissions" | "review";
-
-const STEP_TITLES: Record<StepId, string> = {
-	scope: "Scope",
-	details: "Details",
-	permissions: "Permissions",
-	review: "Review",
-};
 
 const detailsSchema = zProductRoleCreateRequest.pick({
 	name: true,
@@ -117,27 +104,6 @@ function BadgeLabel({ children }: { children: string }) {
 	);
 }
 
-function StepFooter({
-	onBack,
-	children,
-}: {
-	onBack?: () => void;
-	children: ReactNode;
-}) {
-	return (
-		<Inline justify="between" gap={3}>
-			<div>
-				{onBack && (
-					<Button variant="ghost" onClick={onBack}>
-						Back
-					</Button>
-				)}
-			</div>
-			<Inline gap={2}>{children}</Inline>
-		</Inline>
-	);
-}
-
 function ScopeSummary({ types, scope }: { types: ScopeType[]; scope: string }) {
 	const inScope = typesInScope(types, scope);
 	const outside = typesOutsideScope(types, scope);
@@ -179,10 +145,6 @@ export function ProductRoleEditor({
 	const queryClient = useQueryClient();
 	const toast = useToast();
 	const editing = mode === "edit";
-	const steps: StepId[] = editing
-		? ["details", "permissions", "review"]
-		: ["scope", "details", "permissions", "review"];
-	const [step, setStep] = useState(0);
 	const [touched, setTouched] = useState(false);
 	const [draft, setDraft] = useState<RoleDraft>(() => ({
 		scope: existingRole?.resource_type ?? "",
@@ -200,7 +162,6 @@ export function ProductRoleEditor({
 		scopeKnown,
 	);
 	const errors = fieldErrors(draft);
-	const current = steps[step];
 	const scopeName = typeName(types, draft.scope);
 
 	const finish = (role: ProductRoleResponse, verb: string) => {
@@ -263,8 +224,6 @@ export function ProductRoleEditor({
 			});
 	};
 
-	const next = () => setStep((value) => Math.min(value + 1, steps.length - 1));
-	const back = () => setStep((value) => Math.max(value - 1, 0));
 	const change = (patch: Partial<RoleDraft>) =>
 		setDraft((value) => ({ ...value, ...patch }));
 
@@ -279,204 +238,169 @@ export function ProductRoleEditor({
 			? { status: "ready" as const, permissions: permissionsQuery.data }
 			: { status: "loading" as const };
 
-	const cancel = <Button onClick={onCancel}>Cancel</Button>;
-	const primary = { variant: "solid", tone: "accent" } as const;
+	// Saving before the offered permissions load would send an empty list and
+	// drop every grant the role holds.
+	const ready = scopeKnown && permissionState.status === "ready";
 
 	return (
-		<Tabs value={current}>
+		<form
+			noValidate
+			onKeyDown={(event) => {
+				// Enter picks an option or narrows a search; only the button saves.
+				const target = event.target as HTMLElement;
+				if (
+					event.key === "Enter" &&
+					(target.getAttribute("role") === "combobox" ||
+						target.getAttribute("type") === "search" ||
+						target.closest("[data-permission-search]"))
+				)
+					event.preventDefault();
+			}}
+			onSubmit={(event) => {
+				event.preventDefault();
+				setTouched(true);
+				if (ready && Object.keys(errors).length === 0) save();
+			}}
+		>
 			<Stack gap={6}>
-				<Stack gap={3}>
-					<TabList label="Role setup steps">
-						{steps.map((id, index) => (
-							<Tab key={id} value={id} disabled={index !== step}>
-								{index + 1}. {STEP_TITLES[id]}
-							</Tab>
-						))}
-					</TabList>
-					<Progress
-						label={`Step ${step + 1} of ${steps.length}`}
-						value={step + 1}
-						max={steps.length}
-						valueLabel={() => ""}
-					/>
-				</Stack>
-
 				{!editing && (
-					<TabPanel value="scope">
-						<Card
-							headingLevel={2}
-							title="Where is this role held?"
-							description="Choose the resource type members hold this role on. It decides which permissions the role can hold, and it never changes after you create the role."
-							footer={
-								<StepFooter>
-									{cancel}
-									<Button {...primary} disabled={!scopeKnown} onClick={next}>
-										Continue
-									</Button>
-								</StepFooter>
+					<FormSection
+						title="Scope"
+						description="Choose the resource type members hold this role on. It decides which permissions the role can hold, and it never changes after you create the role."
+					>
+						<Field
+							label="Resource type"
+							description={
+								draft.scope
+									? undefined
+									: "Choose a resource type to see the permissions the role can hold."
 							}
 						>
-							<Stack gap={4}>
-								<Field
-									label="Resource type"
-									description={
-										draft.scope
-											? undefined
-											: "Choose a resource type to continue."
-									}
-								>
-									<ResourceTypeSelect
-										id="role-scope"
-										productId={productId}
-										value={draft.scope}
-										onChange={(scope) => change({ scope })}
-									/>
-								</Field>
-								{scopeKnown && (
-									<ScopeSummary types={types} scope={draft.scope} />
-								)}
-							</Stack>
-						</Card>
-					</TabPanel>
+							<ResourceTypeSelect
+								id="role-scope"
+								productId={productId}
+								value={draft.scope}
+								onChange={(scope) => change({ scope })}
+							/>
+						</Field>
+						{scopeKnown && <ScopeSummary types={types} scope={draft.scope} />}
+					</FormSection>
 				)}
 
-				<TabPanel value="details">
-					<Card
-						headingLevel={2}
-						title="Details"
-						description={
-							editing
-								? "Rename the role or change its description."
-								: `Name the ${scopeName} role.`
-						}
-						footer={
-							<StepFooter onBack={editing ? undefined : back}>
-								{cancel}
-								<Button
-									{...primary}
-									disabled={Object.keys(errors).length > 0}
-									onClick={() => {
-										setTouched(true);
-										if (Object.keys(errors).length === 0) next();
-									}}
-								>
-									Continue
-								</Button>
-							</StepFooter>
-						}
-					>
-						<Stack gap={4}>
-							{editing && typesQuery.isError && (
-								<TypesError retry={() => void typesQuery.refetch()} />
-							)}
-							<Field label="Name" error={touched ? errors.name : undefined}>
-								<Input
-									value={draft.name}
-									maxLength={120}
-									placeholder="e.g. Project admin"
-									onValueChange={(name) => change({ name })}
-									onBlur={() => setTouched(true)}
-								/>
-							</Field>
-							<Field label="Description" optional error={errors.description}>
-								<Textarea
-									value={draft.description}
-									rows={3}
-									onValueChange={(description) => change({ description })}
-								/>
-							</Field>
-							{editing && (
-								<Field
-									label="Resource type"
-									description="A role's resource type never changes."
-								>
-									<Input value={scopeName} readOnly />
-								</Field>
-							)}
-						</Stack>
-					</Card>
-				</TabPanel>
+				<FormSection
+					title="Details"
+					description={
+						editing
+							? "Rename the role or change its description."
+							: scopeKnown
+								? `Name the ${scopeName} role.`
+								: "Name the role."
+					}
+				>
+					<Field label="Name" error={touched ? errors.name : undefined}>
+						<Input
+							value={draft.name}
+							maxLength={120}
+							placeholder="e.g. Project admin"
+							onValueChange={(name) => change({ name })}
+							onBlur={() => setTouched(true)}
+						/>
+					</Field>
+					<Field label="Description" optional error={errors.description}>
+						<Textarea
+							value={draft.description}
+							rows={3}
+							onValueChange={(description) => change({ description })}
+						/>
+					</Field>
+					{editing && (
+						<Field
+							label="Resource type"
+							description="A role's resource type never changes."
+						>
+							<Input value={scopeName} readOnly />
+						</Field>
+					)}
+				</FormSection>
 
-				<TabPanel value="permissions">
-					<Card
-						headingLevel={2}
-						title="Permissions"
-						description={`Grouped by resource type, from ${scopeName} down.`}
-						footer={
-							<StepFooter onBack={back}>
-								{cancel}
-								<Button
-									{...primary}
-									disabled={permissionState.status !== "ready"}
-									onClick={next}
-								>
-									Continue
-								</Button>
-							</StepFooter>
-						}
-					>
-						{scopeKnown ? (
-							<ScopedPermissionPicker
-								types={types}
-								scope={draft.scope}
-								state={permissionState}
-								selected={draft.permissions}
-								onChange={(permissions) => change({ permissions })}
-								newPermissionHref={`${ROUTE_PATHS.PRODUCT_RESOURCE_PERMISSION_NEW}?resource_type=${encodeURIComponent(draft.scope)}`}
-							/>
-						) : typesQuery.isError ? (
-							<TypesError retry={() => void typesQuery.refetch()} />
-						) : (
-							<Text tone="muted">Loading the resource types…</Text>
-						)}
-					</Card>
-				</TabPanel>
+				<FormSection
+					title="Permissions"
+					description={
+						scopeKnown
+							? `Grouped by resource type, from ${scopeName} down.`
+							: "The permissions a role can hold depend on its resource type."
+					}
+				>
+					{scopeKnown ? (
+						<ScopedPermissionPicker
+							types={types}
+							scope={draft.scope}
+							state={permissionState}
+							selected={draft.permissions}
+							onChange={(permissions) => change({ permissions })}
+							newPermissionHref={`${ROUTE_PATHS.PRODUCT_RESOURCE_PERMISSION_NEW}?resource_type=${encodeURIComponent(draft.scope)}`}
+						/>
+					) : editing && typesQuery.isError ? (
+						<TypesError retry={() => void typesQuery.refetch()} />
+					) : (
+						<Text tone="muted">
+							{editing || typesQuery.isPending
+								? "Loading the resource types…"
+								: "Choose a resource type first."}
+						</Text>
+					)}
+				</FormSection>
 
-				<TabPanel value="review">
-					<Card
-						headingLevel={2}
-						title="Review"
+				{ready && (
+					<FormSection
+						title="Summary"
 						description={
 							editing
 								? "Check the changes, then save."
 								: "Check the role, then create it."
 						}
-						footer={
-							<StepFooter onBack={back}>
-								{cancel}
-								<Button {...primary} loading={saving} onClick={save}>
-									{editing ? "Save changes" : "Create role"}
-								</Button>
-							</StepFooter>
-						}
 					>
-						<Stack gap={4}>
-							{saveError && (
-								<Alert
-									tone="critical"
-									title={`Anchor didn't ${editing ? "save" : "create"} the role`}
-									live="assertive"
-								>
-									{getApiErrorMessage(saveError) ?? "Try again in a moment."}
-								</Alert>
-							)}
-							<RoleReview
-								draft={draft}
-								types={types}
-								permissions={permissionsQuery.data ?? []}
-								kept={keptPermissions}
-								original={
-									existingRole?.permissions.map(
-										(grant) => grant.permission_name,
-									) ?? []
-								}
-								editing={editing}
-							/>
-						</Stack>
-					</Card>
-				</TabPanel>
+						<RoleReview
+							draft={draft}
+							types={types}
+							permissions={permissionsQuery.data ?? []}
+							kept={keptPermissions}
+							original={
+								existingRole?.permissions.map(
+									(grant) => grant.permission_name,
+								) ?? []
+							}
+							editing={editing}
+						/>
+					</FormSection>
+				)}
+
+				{saveError && (
+					<Alert
+						tone="critical"
+						title={`Anchor didn't ${editing ? "save" : "create"} the role`}
+						live="assertive"
+					>
+						{getApiErrorMessage(saveError) ?? "Try again in a moment."}
+					</Alert>
+				)}
+
+				<FormActions>
+					<Button type="button" onClick={onCancel}>
+						Cancel
+					</Button>
+					<Button
+						type="submit"
+						variant="solid"
+						tone="accent"
+						loading={saving}
+						disabled={!ready}
+					>
+						{editing ? "Save changes" : "Create role"}
+					</Button>
+				</FormActions>
 			</Stack>
-		</Tabs>
+		</form>
 	);
 }
 

@@ -30,7 +30,6 @@ import {
 	useToast,
 } from "@nanostackorg/design-system";
 import {
-	ArrowCounterClockwiseIcon,
 	BroadcastIcon,
 	BuildingsIcon,
 	CertificateIcon,
@@ -73,6 +72,25 @@ function formValues(
 		eventsEndpointUrl: product.config.events?.endpoint_url ?? "",
 		events: product.config.events?.events ?? items.map((item) => item.type),
 	};
+}
+
+const ACRONYMS = new Set(["API", "SMTP", "ID", "URL"]);
+const PROVIDER_NAMES: Record<string, string> = { CLERK: "Clerk", SMTP: "SMTP" };
+
+/** Catalog group names arrive in title case or as provider types ("CLERK"). */
+function eventGroupLabel(group: Pick<EventGroup, "type" | "name">) {
+	if (group.type === "integration")
+		return PROVIDER_NAMES[group.name] ?? group.name;
+	return group.name
+		.split(" ")
+		.map((word, index) => {
+			if (ACRONYMS.has(word)) return word;
+			const lower = word.toLowerCase();
+			return index === 0
+				? lower.charAt(0).toUpperCase() + lower.slice(1)
+				: lower;
+		})
+		.join(" ");
 }
 
 function getGroupIcon(name: string, type: "internal" | "integration") {
@@ -281,8 +299,6 @@ export function ProductEventsForm({
 		form.reset(formValues(product, catalogQuery.data?.items));
 	};
 
-	const endpointValue = form.state.values.eventsEndpointUrl;
-	const isEndpointConfigured = Boolean(endpointValue?.trim());
 	const deliveryStatus = product.config.events?.delivery_status;
 	const failedCalls = product.config.events?.consecutive_failed_calls ?? 0;
 
@@ -336,11 +352,6 @@ export function ProductEventsForm({
 								title="Endpoint configuration"
 								description="Where Anchor delivers signed JSON payloads when product events occur."
 							>
-								<div>
-									<Badge tone={isEndpointConfigured ? "success" : "neutral"}>
-										{isEndpointConfigured ? "Configured" : "Unset"}
-									</Badge>
-								</div>
 								{hadEvents && deliveryStatus ? (
 									<Alert
 										tone={deliveryStatus === "failed" ? "critical" : "neutral"}
@@ -356,7 +367,7 @@ export function ProductEventsForm({
 								) : null}
 								{revealedSecret ? (
 									<Stack gap={3}>
-										<Alert tone="warning" title="New Signing Secret Minted">
+										<Alert tone="warning" title="New signing secret minted">
 											Store this secret in your webhook handler. It validates
 											payload signatures in the webhook-signature header. For
 											security, it cannot be revealed again.
@@ -474,7 +485,7 @@ export function ProductEventsForm({
 														<div className="flex items-center gap-2 text-accent-text">
 															{getGroupIcon(group.name, group.type)}
 															<Text as="span" tone="default">
-																{group.name}
+																{eventGroupLabel(group)}
 															</Text>
 														</div>
 														<div className="flex items-center gap-3">
@@ -491,7 +502,7 @@ export function ProductEventsForm({
 														</div>
 													</div>
 													<CheckboxGroup
-														aria-label={group.name}
+														aria-label={eventGroupLabel(group)}
 														value={selectedInGroup}
 														onValueChange={(chosen) =>
 															setGroupSelection(group, chosen)
@@ -528,69 +539,57 @@ export function ProductEventsForm({
 								)}
 							</FormSection>
 
-							<FormActions>
-								<form.Subscribe selector={(state) => [state.isDirty]}>
-									{([isDirty]) => (
-										<>
-											<Text
-												as="span"
-												size="sm"
-												tone={isDirty ? "warning" : "muted"}
-											>
-												{isDirty
-													? "Unsaved changes"
-													: "Endpoint and subscriptions saved"}
+							<form.Subscribe
+								selector={(state) =>
+									[
+										state.canSubmit,
+										state.isSubmitting,
+										state.isDirty,
+										state.isValidating,
+										state.isValid,
+										state.values.eventsEndpointUrl,
+									] as const
+								}
+							>
+								{([
+									canSubmit,
+									isSubmitting,
+									isDirty,
+									isValidating,
+									isValid,
+									endpointUrl,
+								]) =>
+									isDirty || updateMutation.isPending ? (
+										<FormActions label="Unsaved event settings">
+											<Text as="span" size="sm" tone="muted">
+												Unsaved changes
 											</Text>
 											<Button
-												leading={<ArrowCounterClockwiseIcon />}
-												disabled={!isDirty || updateMutation.isPending}
+												disabled={updateMutation.isPending}
 												onClick={handleReset}
 											>
 												Discard
 											</Button>
-										</>
-									)}
-								</form.Subscribe>
-								<form.Subscribe
-									selector={(state) =>
-										[
-											state.canSubmit,
-											state.isSubmitting,
-											state.isDirty,
-											state.isValidating,
-											state.isValid,
-											state.values.eventsEndpointUrl,
-										] as const
-									}
-								>
-									{([
-										canSubmit,
-										isSubmitting,
-										isDirty,
-										isValidating,
-										isValid,
-										endpointUrl,
-									]) => (
-										<Button
-											variant="solid"
-											tone="accent"
-											type="submit"
-											loading={updateMutation.isPending || isSubmitting}
-											disabled={
-												!canSubmit ||
-												isSubmitting ||
-												!isValid ||
-												isValidating ||
-												!isDirty ||
-												(Boolean(endpointUrl.trim()) && !catalogQuery.data) ||
-												updateMutation.isPending
-											}
-										>
-											Save endpoint
-										</Button>
-									)}
-								</form.Subscribe>
-							</FormActions>
+											<Button
+												variant="solid"
+												tone="accent"
+												type="submit"
+												loading={updateMutation.isPending || isSubmitting}
+												disabled={
+													!canSubmit ||
+													isSubmitting ||
+													!isValid ||
+													isValidating ||
+													(Boolean(endpointUrl.trim()) && !catalogQuery.data) ||
+													updateMutation.isPending
+												}
+											>
+												Save endpoint
+											</Button>
+										</FormActions>
+									) : null
+								}
+							</form.Subscribe>
 						</Stack>
 					);
 				}}

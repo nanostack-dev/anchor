@@ -24,8 +24,10 @@ import {
 	Alert,
 	Badge,
 	Button,
+	ButtonLink,
 	Card,
 	ConfirmDialog,
+	CopyButton,
 	DescriptionItem,
 	DescriptionList,
 	EmptyState,
@@ -311,36 +313,34 @@ export default function SmtpIntegrationPage() {
 	if (!activeProduct && !isProductsLoading) {
 		return (
 			<Page
-				title="SMTP Email"
-				description="Configure outbound email for a product"
+				title="SMTP email"
+				description="Send a product's transactional email through your SMTP provider."
 			>
 				<EmptyState
 					title="Product not found"
-					description="Product not found or unavailable."
+					description="The product does not exist or you no longer have access to it."
 				/>
 			</Page>
 		);
 	}
 
+	const integrationsHref = ROUTE_PATHS.PRODUCT_INTEGRATIONS.replace(
+		"$productId",
+		productId,
+	);
+
 	return (
 		<IntegrationDetailPage
 			breadcrumb={[
-				{
-					label: "Integrations",
-					href: ROUTE_PATHS.PRODUCT_INTEGRATIONS.replace(
-						"$productId",
-						productId,
-					),
-				},
-				{ label: "SMTP" },
+				{ label: "Integrations", href: integrationsHref },
+				{ label: "SMTP email" },
 			]}
-			title="SMTP Email"
-			description="Configure outbound email through any SMTP provider — Proton Mail, SendGrid, Mailgun, AWS SES, or self-hosted relays."
+			title="SMTP email"
+			description="Send this product's transactional email through any SMTP provider: Proton Mail, SendGrid, Mailgun, AWS SES or a self-hosted relay."
 			meta={
 				<Inline>
-					<Badge>Product {activeProduct?.name ?? productId}</Badge>
-					<Badge>Provider SMTP</Badge>
-					{smtpInstance?.id ? <Badge>{smtpInstance.id}</Badge> : null}
+					<Badge>Product: {activeProduct?.name ?? productId}</Badge>
+					<Badge>Provider: SMTP</Badge>
 				</Inline>
 			}
 			summary={[
@@ -366,10 +366,6 @@ export default function SmtpIntegrationPage() {
 						: "Never",
 				},
 			]}
-			auditEntries={[]}
-			auditIsLoading={false}
-			auditErrorMessage={null}
-			auditTitle="Integration audit"
 		>
 			{isLoading ? (
 				<Card aria-busy="true">
@@ -400,13 +396,14 @@ export default function SmtpIntegrationPage() {
 						) : null}
 					</FormSection>
 					<FormActions label="Create SMTP integration">
+						<ButtonLink href={integrationsHref}>Cancel</ButtonLink>
 						<Button
 							variant="solid"
 							tone="accent"
 							onClick={handleCreate}
 							loading={createMutation.isPending}
 						>
-							Create SMTP Integration
+							Create SMTP integration
 						</Button>
 					</FormActions>
 				</>
@@ -416,7 +413,8 @@ export default function SmtpIntegrationPage() {
 				<>
 					<Card
 						title="Connection"
-						description="Runtime state for the SMTP integration."
+						headingLevel={2}
+						description="Runtime state of the SMTP integration."
 					>
 						<Stack gap={4}>
 							<DescriptionList layout="inline">
@@ -426,9 +424,16 @@ export default function SmtpIntegrationPage() {
 									</Badge>
 								</DescriptionItem>
 								<DescriptionItem term="Instance ID">
-									<Text size="sm" mono truncate>
-										{smtpInstance.id}
-									</Text>
+									<Inline gap={1} wrap={false}>
+										<Text size="sm" mono truncate>
+											{smtpInstance.id}
+										</Text>
+										<CopyButton
+											value={smtpInstance.id}
+											label="Copy SMTP instance ID"
+											size="sm"
+										/>
+									</Inline>
 								</DescriptionItem>
 							</DescriptionList>
 							{smtpInstance.last_error ? (
@@ -461,8 +466,8 @@ export default function SmtpIntegrationPage() {
 						/>
 
 						{updateMutation.isError ? (
-							<Alert tone="critical" title="Update failed">
-								The SMTP settings were not saved.
+							<Alert tone="critical" title="The SMTP settings were not saved">
+								Check the settings and try again.
 							</Alert>
 						) : null}
 						{updateMutation.isSuccess ? (
@@ -478,11 +483,15 @@ export default function SmtpIntegrationPage() {
 							onClick={handleUpdate}
 							loading={isMutating}
 						>
-							Update Configuration
+							Update configuration
 						</Button>
 					</FormActions>
 
-					<Card title="Danger Zone" description="Delete this SMTP integration.">
+					<Card
+						title="Danger zone"
+						headingLevel={2}
+						description="Delete this SMTP integration."
+					>
 						<ConfirmDialog
 							trigger={
 								<Button
@@ -491,7 +500,7 @@ export default function SmtpIntegrationPage() {
 									leading={<TrashIcon />}
 									loading={deleteMutation.isPending}
 								>
-									Delete Integration
+									Delete integration
 								</Button>
 							}
 							title="Delete SMTP integration?"

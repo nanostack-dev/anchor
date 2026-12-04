@@ -132,7 +132,7 @@ export function OrganizationLicenseHistoryView({
 }
 
 const fieldGridClass =
-	"grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-6 gap-y-1.5 md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]";
+	"grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-6 gap-y-1.5 md:grid-cols-[fit-content(18rem)_minmax(0,1fr)]";
 const fieldRowClass =
 	"col-span-2 grid grid-cols-subgrid items-baseline wrap-anywhere";
 

@@ -367,7 +367,7 @@ function PropertyListEditor({
 				leading={<PlusIcon />}
 				onClick={addProp}
 			>
-				field
+				Add field
 			</Button>
 		</Stack>
 	);
@@ -521,7 +521,7 @@ function VariableEditor({
 				</Card>
 			))}
 			<Button variant="outline" size="sm" leading={<PlusIcon />} onClick={add}>
-				Add Variable
+				Add variable
 			</Button>
 			{variables.length > 0 && (
 				<Text size="xs" tone="muted">
@@ -632,7 +632,7 @@ function ListObjectInput({
 				{/* Rows */}
 				{rows.length === 0 ? (
 					<div className="px-2 py-3 text-center text-xs text-fg-muted">
-						No items — click + Add row
+						No items yet. Add a row.
 					</div>
 				) : (
 					rows.map((row, i) => (
@@ -908,7 +908,7 @@ function ExampleManager({
 		for (const name of detectedVarNames) prefilled[name] = "";
 		const newEx: TemplateExample = {
 			id,
-			name: "New Example",
+			name: "New example",
 			variables: prefilled,
 		};
 		const updated = [...examples, newEx];
@@ -1019,7 +1019,7 @@ function ExampleManager({
 					onClick={handleNewExample}
 					disabled={!hydrated}
 				>
-					New Example
+					New example
 				</Button>
 			</Inline>
 
@@ -1168,7 +1168,7 @@ function ExampleManager({
 					disabled={!hydrated}
 					loading={saveStatus === "saving"}
 				>
-					Save Examples
+					Save examples
 				</Button>
 				{saveStatus === "saved" && (
 					<Text as="span" size="sm" tone="success">
@@ -1265,7 +1265,7 @@ function TestSendDialog({
 			aria-disabled={!hasEmailIntegration || undefined}
 			onClick={() => hasEmailIntegration && setOpen(true)}
 		>
-			Send Test
+			Send test
 		</Button>
 	);
 
@@ -1276,7 +1276,7 @@ function TestSendDialog({
 			) : (
 				<Tooltip
 					side="bottom"
-					content="No active SMTP integration. Go to Integrations → SMTP Email to configure one."
+					content="No active SMTP integration. Go to Integrations → SMTP email to configure one."
 				>
 					{trigger}
 				</Tooltip>
@@ -1291,7 +1291,7 @@ function TestSendDialog({
 					}
 				}}
 				size="lg"
-				title="Send Test Email"
+				title="Send test email"
 				onSubmit={handleSend}
 				footer={
 					<>
@@ -1480,7 +1480,7 @@ function PreviewPane({
 		<Card padding="sm">
 			<div className="h-[60dvh] min-h-96 overflow-hidden rounded-md">
 				<iframe
-					title="Email Preview"
+					title="Email preview"
 					srcDoc={html}
 					className="h-full w-full"
 					style={{ backgroundColor: "#fff" }}
@@ -1499,7 +1499,7 @@ function PreviewPane({
 					variant="outline"
 					loading={isPreviewing}
 				>
-					Refresh Preview
+					Refresh preview
 				</Button>
 				{isPreviewing && (
 					<Text as="span" size="xs" tone="muted">
@@ -1551,7 +1551,8 @@ function PreviewPane({
 					<EmptyState
 						size="sm"
 						headingLevel={2}
-						title={'Click "Refresh Preview" to render'}
+						title="No preview yet"
+						description="Refresh the preview to render the template with the selected example."
 					/>
 				</Card>
 			)}
@@ -1908,7 +1909,7 @@ export function EmailTemplateBuilder({
 									<Stack gap={2}>
 										<Inline justify="between">
 											<Text as="span" weight="medium">
-												HTML Body
+												HTML body
 											</Text>
 											{bodyHtml ? (
 												<CopyButton

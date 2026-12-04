@@ -9,7 +9,6 @@ import {
 	Button,
 	Card,
 	EmptyState,
-	Inline,
 	Skeleton,
 	Stack,
 	Table,
@@ -100,7 +99,7 @@ export function LicenseSchemaPanel({ productId }: LicenseSchemaPanelProps) {
 						mode="create"
 						trigger={
 							<Button variant="solid" tone="accent" leading={<Plus />}>
-								Create Schema
+								Create schema
 							</Button>
 						}
 					/>
@@ -109,58 +108,59 @@ export function LicenseSchemaPanel({ productId }: LicenseSchemaPanelProps) {
 		);
 	}
 
+	const hasDescriptions = schema.fields.some((field) => !!field.description);
+
 	return (
-		<Stack gap={6}>
-			<Inline gap={6} justify="between">
-				<Box as="p" className="max-w-2xl text-sm text-fg-muted">
-					{schema.description || "No description."}
-				</Box>
+		<Card
+			padding="none"
+			title="Fields"
+			headingLevel={2}
+			description={schema.description || undefined}
+			actions={
 				<LicenseSchemaFormDialog
 					productId={productId}
 					mode="edit"
 					existingSchema={schema}
 					trigger={
 						<Button leading={<PenLine />} variant="outline">
-							Edit Schema
+							Edit schema
 						</Button>
 					}
 				/>
-			</Inline>
-
-			<Card padding="none">
-				<Table caption="License schema fields">
-					<TableHeader>
-						<TableRow>
-							<TableHead>Name</TableHead>
-							<TableHead>Type</TableHead>
-							<TableHead>Description</TableHead>
-							<TableHead>Rules</TableHead>
-						</TableRow>
-					</TableHeader>
-					<TableBody>
-						{schema.fields.map((field) => (
-							<TableRow key={field.id}>
-								<TableCell mono>{field.name}</TableCell>
-								<TableCell>
-									<Badge variant="outline">
-										{FIELD_TYPE_LABELS[field.type]}
-									</Badge>
-								</TableCell>
+			}
+		>
+			<Table caption="License schema fields">
+				<TableHeader>
+					<TableRow>
+						<TableHead>Name</TableHead>
+						<TableHead>Type</TableHead>
+						{hasDescriptions && <TableHead>Description</TableHead>}
+						<TableHead>Rules</TableHead>
+					</TableRow>
+				</TableHeader>
+				<TableBody>
+					{schema.fields.map((field) => (
+						<TableRow key={field.id}>
+							<TableCell mono>{field.name}</TableCell>
+							<TableCell>
+								<Badge variant="outline">{FIELD_TYPE_LABELS[field.type]}</Badge>
+							</TableCell>
+							{hasDescriptions && (
 								<TableCell>
 									<Box as="span" className="text-fg-muted">
 										{field.description || "—"}
 									</Box>
 								</TableCell>
-								<TableCell>
-									<Box className="min-w-48 whitespace-normal text-fg-muted">
-										{summarizeRules(field.type, field.rules)}
-									</Box>
-								</TableCell>
-							</TableRow>
-						))}
-					</TableBody>
-				</Table>
-			</Card>
-		</Stack>
+							)}
+							<TableCell>
+								<Box className="min-w-40 whitespace-normal text-fg-muted">
+									{summarizeRules(field.type, field.rules)}
+								</Box>
+							</TableCell>
+						</TableRow>
+					))}
+				</TableBody>
+			</Table>
+		</Card>
 	);
 }

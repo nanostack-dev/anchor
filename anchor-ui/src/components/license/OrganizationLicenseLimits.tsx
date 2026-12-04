@@ -49,7 +49,10 @@ export function OrganizationLicenseLimits({
 
 	return (
 		<Card padding="none" aria-label="License limits">
-			<Box as="ul" className="divide-y divide-border">
+			<Box
+				as="ul"
+				className="divide-y divide-border overflow-hidden rounded-lg"
+			>
 				{limits.map(([field, fieldUsage]) => {
 					const isSelected = field === selectedField;
 					const isCustomized = adjustedFields.includes(field);
@@ -64,9 +67,9 @@ export function OrganizationLicenseLimits({
 								className={cn(
 									"flex w-full flex-col gap-2 px-5 py-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus focus-visible:ring-inset",
 									isSelected
-										? "bg-hover"
+										? "bg-selected"
 										: isCustomized
-											? "bg-hover hover:bg-hover"
+											? "bg-subtle hover:bg-hover"
 											: "hover:bg-hover",
 								)}
 								type="button"
@@ -99,9 +102,12 @@ export function OrganizationLicenseLimits({
 										</>
 									) : (
 										<>
-											<Text as="span" size="lg" tone="muted" weight="semibold">
-												—
+											<Text as="span" weight="medium">
+												No usage reported
 											</Text>
+											<span aria-hidden className="text-fg-muted">
+												·
+											</span>
 											<Text as="span" tone="muted">
 												limit {formatUsageNumber(fieldUsage.limit)}
 											</Text>
@@ -121,23 +127,23 @@ export function OrganizationLicenseLimits({
 									)}
 								</Box>
 
-								<Box
-									className="h-1.5 w-full overflow-hidden rounded-full bg-subtle"
-									role="img"
-									aria-label={
-										hasUsage
-											? `${formatExactNumber(fieldUsage.usage as number)} of ${formatExactNumber(fieldUsage.limit)} used`
-											: `Nothing reported against a limit of ${formatExactNumber(fieldUsage.limit)}`
-									}
-								>
+								{hasUsage && (
 									<Box
-										className={cn(
-											"h-full w-[var(--bar-width)] rounded-full transition-[width] duration-200",
-											barToneClasses[fieldUsage.status],
-										)}
-										style={{ "--bar-width": `${barPercent}%` } as CSSProperties}
-									/>
-								</Box>
+										className="h-1.5 w-full overflow-hidden rounded-full bg-border-strong"
+										role="img"
+										aria-label={`${formatExactNumber(fieldUsage.usage as number)} of ${formatExactNumber(fieldUsage.limit)} used`}
+									>
+										<Box
+											className={cn(
+												"h-full w-[var(--bar-width)] rounded-full transition-[width] duration-200",
+												barToneClasses[fieldUsage.status],
+											)}
+											style={
+												{ "--bar-width": `${barPercent}%` } as CSSProperties
+											}
+										/>
+									</Box>
+								)}
 
 								{fieldUsage.last_reported_at && (
 									<Text

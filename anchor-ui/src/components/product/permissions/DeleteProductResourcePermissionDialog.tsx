@@ -87,7 +87,10 @@ function AffectedRoles({
 interface DeleteProductPermissionDialogProps {
 	productId: string;
 	permission: ProductPermissionResponse;
+	/** Opens the dialog itself. Omit it and pass `open` to control the dialog. */
 	trigger?: React.ReactElement;
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
 	onDeleted?: () => void;
 }
 
@@ -95,11 +98,19 @@ export function DeleteProductResourcePermissionDialog({
 	productId,
 	permission,
 	trigger,
+	open: openProp,
+	onOpenChange,
 	onDeleted,
 }: DeleteProductPermissionDialogProps) {
 	const queryClient = useQueryClient();
 	const toast = useToast();
-	const [open, setOpen] = useState(false);
+	const [localOpen, setLocalOpen] = useState(false);
+	const controlled = openProp !== undefined;
+	const open = controlled ? openProp : localOpen;
+	const setOpen = (next: boolean) => {
+		if (!controlled) setLocalOpen(next);
+		onOpenChange?.(next);
+	};
 
 	const deleteMutation = useMutation({
 		...deleteProductResourcePermissionMutation(),
@@ -131,6 +142,7 @@ export function DeleteProductResourcePermissionDialog({
 	const defaultTrigger = (
 		<IconButton
 			tone="critical"
+			variant="outline"
 			icon={<TrashIcon />}
 			label="Delete permission"
 			loading={deleteMutation.isPending}
@@ -141,10 +153,10 @@ export function DeleteProductResourcePermissionDialog({
 		<ConfirmDialog
 			open={open}
 			onOpenChange={setOpen}
-			trigger={trigger || defaultTrigger}
+			trigger={controlled ? undefined : trigger || defaultTrigger}
 			title={`Delete the permission ${permission.name}?`}
 			description="This cannot be undone and permanently removes the permission."
-			confirmLabel="Delete Permission"
+			confirmLabel="Delete permission"
 			onConfirm={async () => {
 				await deleteMutation.mutateAsync({
 					path: {

@@ -63,10 +63,10 @@ test("email examples wait for saved data before creation or saving", async ({
 			exact: true,
 		});
 		await expect(
-			examples.getByRole("button", { name: "New Example", exact: true }),
+			examples.getByRole("button", { name: "New example", exact: true }),
 		).toBeDisabled();
 		await expect(
-			examples.getByRole("button", { name: "Save Examples", exact: true }),
+			examples.getByRole("button", { name: "Save examples", exact: true }),
 		).toBeDisabled();
 		await expect(
 			examples.getByText("Loading examples…", { exact: true }),
@@ -79,7 +79,7 @@ test("email examples wait for saved data before creation or saving", async ({
 			examples.getByPlaceholder("value for .name", { exact: true }),
 		).toHaveValue("Existing value");
 		await examples
-			.getByRole("button", { name: "New Example", exact: true })
+			.getByRole("button", { name: "New example", exact: true })
 			.click();
 		await examples
 			.getByPlaceholder("Example name", { exact: true })
@@ -88,7 +88,7 @@ test("email examples wait for saved data before creation or saving", async ({
 			.getByPlaceholder("value for .name", { exact: true })
 			.fill("New value");
 		await examples
-			.getByRole("button", { name: "Save Examples", exact: true })
+			.getByRole("button", { name: "Save examples", exact: true })
 			.click();
 		await expect
 			.poll(async () =>
@@ -130,7 +130,9 @@ test("email builder saves content, variables and examples, then publishes and se
 			new URL(response.url()).pathname ===
 				`${world.productPath}/email/templates`,
 	);
-	await page.getByRole("button", { name: "New Template", exact: true }).click();
+	await page
+		.getByRole("button", { name: "Create template", exact: true })
+		.click();
 	const template = (await (await creation).json()) as EmailTemplateResponse;
 	await expect(page).toHaveURL(`/products/email/templates/${template.id}`);
 	const templatePath = `${world.productPath}/email/templates/${template.id}`;
@@ -188,7 +190,7 @@ test("email builder saves content, variables and examples, then publishes and se
 		)
 		.toEqual([{ name: "name", type: "STRING", required: true }]);
 	await page.getByRole("tab", { name: "Examples", exact: true }).click();
-	await page.getByRole("button", { name: "New Example", exact: true }).click();
+	await page.getByRole("button", { name: "New example", exact: true }).click();
 	await page
 		.getByPlaceholder("Example name", { exact: true })
 		.fill("Friendly reader");
@@ -203,7 +205,7 @@ test("email builder saves content, variables and examples, then publishes and se
 	).toBeVisible();
 	await example.fill('{"name":"Ada"}');
 	await page
-		.getByRole("button", { name: "Save Examples", exact: true })
+		.getByRole("button", { name: "Save examples", exact: true })
 		.click();
 	await expect
 		.poll(
@@ -223,7 +225,7 @@ test("email builder saves content, variables and examples, then publishes and se
 	await expect(page.getByText("Welcome Ada", { exact: true })).toBeVisible();
 	await expect(
 		page
-			.getByTitle("Email Preview", { exact: true })
+			.getByTitle("Email preview", { exact: true })
 			.contentFrame()
 			.getByRole("heading", { name: "Hello Ada", exact: true }),
 	).toBeVisible();
@@ -233,7 +235,7 @@ test("email builder saves content, variables and examples, then publishes and se
 			new URL(response.url()).pathname === `${templatePath}/preview`,
 	);
 	await page
-		.getByRole("button", { name: "Refresh Preview", exact: true })
+		.getByRole("button", { name: "Refresh preview", exact: true })
 		.click();
 	expect((await refreshedPreview).status()).toBe(200);
 	await page.getByRole("button", { name: "Publish", exact: true }).click();
@@ -249,9 +251,9 @@ test("email builder saves content, variables and examples, then publishes and se
 	await expect(
 		page.getByPlaceholder("Example name", { exact: true }),
 	).toHaveValue("Friendly reader");
-	await page.getByRole("button", { name: "Send Test", exact: true }).click();
+	await page.getByRole("button", { name: "Send test", exact: true }).click();
 	const dialog = page.getByRole("dialog", {
-		name: "Send Test Email",
+		name: "Send test email",
 		exact: true,
 	});
 	const recipient = `${world.name("recipient")}@example.test`;
@@ -275,9 +277,11 @@ test("email builder saves content, variables and examples, then publishes and se
 	await page.goto("/products/email/sends");
 	const row = page.getByRole("row", { name: new RegExp(recipient) });
 	await expect(row).toContainText("Welcome Ada");
-	await expect(row).toContainText("SENT");
+	await expect(row).toContainText("Sent");
 	await page.getByRole("button", { name: "Status", exact: true }).click();
-	await page.getByRole("option", { name: "Failed", exact: true }).click();
+	await page
+		.getByRole("menuitemradio", { name: "Failed", exact: true })
+		.click();
 	await expect(row).toHaveCount(0);
 	await expect(page.getByText(/^No sends match your filters$/)).toBeVisible();
 	await page.getByRole("button", { name: "Clear all", exact: true }).click();
@@ -326,11 +330,15 @@ test("email variable schemas and example forms preserve primitive, object and li
 			.click();
 		await page.getByRole("option", { name: type, exact: true }).click();
 	}
-	await variables.getByRole("button", { name: "+ field", exact: true }).click();
+	await variables
+		.getByRole("button", { name: "Add field", exact: true })
+		.click();
 	await variables
 		.getByRole("textbox", { name: "Property name 1", exact: true })
 		.fill("city");
-	await variables.getByRole("button", { name: "+ field", exact: true }).click();
+	await variables
+		.getByRole("button", { name: "Add field", exact: true })
+		.click();
 	await variables
 		.getByRole("textbox", { name: "Property name 2", exact: true })
 		.fill("remove-field");
@@ -346,7 +354,7 @@ test("email variable schemas and example forms preserve primitive, object and li
 	await page.getByRole("option", { name: "OBJECT", exact: true }).click();
 	// Repeated nested-property controls follow the displayed variable order.
 	await variables
-		.getByRole("button", { name: "+ field", exact: true })
+		.getByRole("button", { name: "Add field", exact: true })
 		.nth(1)
 		.click();
 	await variables
@@ -354,7 +362,7 @@ test("email variable schemas and example forms preserve primitive, object and li
 		.nth(1)
 		.fill("sku");
 	await variables
-		.getByRole("button", { name: "+ field", exact: true })
+		.getByRole("button", { name: "Add field", exact: true })
 		.nth(1)
 		.click();
 	await variables
@@ -373,7 +381,7 @@ test("email variable schemas and example forms preserve primitive, object and li
 		.click();
 	await page.getByRole("option", { name: "STRING", exact: true }).click();
 	await variables
-		.getByRole("button", { name: "+ Add Variable", exact: true })
+		.getByRole("button", { name: "Add variable", exact: true })
 		.click();
 	await variables
 		.getByRole("textbox", { name: "Variable name 6", exact: true })
@@ -420,7 +428,7 @@ test("email variable schemas and example forms preserve primitive, object and li
 		exact: true,
 	});
 	await examples
-		.getByRole("button", { name: "New Example", exact: true })
+		.getByRole("button", { name: "New example", exact: true })
 		.click();
 	await examples
 		.getByPlaceholder("Example name", { exact: true })
@@ -438,22 +446,18 @@ test("email variable schemas and example forms preserve primitive, object and li
 		.getByPlaceholder('["value1", "value2"]', { exact: true })
 		.fill('["alpha","beta"]');
 	await examples.getByPlaceholder("—", { exact: true }).fill("Montréal");
-	await examples
-		.getByRole("button", { name: "+ Add row", exact: true })
-		.click();
+	await examples.getByRole("button", { name: "Add row", exact: true }).click();
 	await examples
 		.getByPlaceholder("—", { exact: true })
 		.nth(0)
 		.fill("invoice-line");
 	await examples.getByPlaceholder("—", { exact: true }).nth(1).fill("7");
-	await examples
-		.getByRole("button", { name: "+ Add row", exact: true })
-		.click();
+	await examples.getByRole("button", { name: "Add row", exact: true }).click();
 	await examples
 		.getByRole("button", { name: "Remove row 2", exact: true })
 		.click();
 	await examples
-		.getByRole("button", { name: "Save Examples", exact: true })
+		.getByRole("button", { name: "Save examples", exact: true })
 		.click();
 	await expect
 		.poll(
@@ -472,7 +476,7 @@ test("email variable schemas and example forms preserve primitive, object and li
 			tags: '["alpha","beta"]',
 		});
 	const preview = page
-		.getByTitle("Email Preview", { exact: true })
+		.getByTitle("Email preview", { exact: true })
 		.contentFrame();
 	await expect(
 		preview.getByRole("heading", { name: "Invoice 12.50", exact: true }),
@@ -496,7 +500,7 @@ test("email variable schemas and example forms preserve primitive, object and li
 		page.getByText("No examples yet", { exact: true }),
 	).toBeVisible();
 	await page
-		.getByRole("button", { name: "Save Examples", exact: true })
+		.getByRole("button", { name: "Save examples", exact: true })
 		.click();
 	await expect
 		.poll(
@@ -608,15 +612,15 @@ test("email lists paginate templates and delivered send records", async ({
 		);
 	const sent = filteredBy("SENT");
 	await page.getByRole("button", { name: "Status", exact: true }).click();
-	await page.getByRole("option", { name: "Sent", exact: true }).click();
-	await page.keyboard.press("Escape");
+	await page.getByRole("menuitemradio", { name: "Sent", exact: true }).click();
 	expect((await sent).status()).toBe(200);
 	await expect(page.getByText("11 total", { exact: true })).toBeVisible();
 	await page.getByRole("button", { name: "Clear all", exact: true }).click();
 	const failed = filteredBy("FAILED");
 	await page.getByRole("button", { name: "Status", exact: true }).click();
-	await page.getByRole("option", { name: "Failed", exact: true }).click();
-	await page.keyboard.press("Escape");
+	await page
+		.getByRole("menuitemradio", { name: "Failed", exact: true })
+		.click();
 	expect((await failed).status()).toBe(200);
 	await expect(page.getByText(/^No sends match your filters$/)).toBeVisible();
 	await captureReviewCheckpoint(page, testInfo, "sends-filtered-empty");
@@ -649,7 +653,15 @@ test("email template list deletes one row and only the selected rows in bulk", a
 	await selectProduct(page, world.product);
 	await page.goto("/products/email/templates");
 	const first = page.getByRole("row", { name: new RegExp(templates[0].name) });
-	await first.getByRole("button", { name: "Delete", exact: true }).click();
+	await first
+		.getByRole("button", {
+			name: `Actions for ${templates[0].name}`,
+			exact: true,
+		})
+		.click();
+	await page
+		.getByRole("menuitem", { name: "Delete template", exact: true })
+		.click();
 	await expect(first).toHaveCount(0);
 	for (const template of templates.slice(1, 3)) {
 		await page

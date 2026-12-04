@@ -85,7 +85,16 @@ export function StatusBadge({ tone, children, ...props }: StatusBadgeProps) {
 		tone ?? (typeof children === "string" ? inferStatusTone(children) : "info");
 	return (
 		<Badge tone={badgeTone[resolvedTone]} {...props}>
-			{children}
+			{typeof children === "string" ? statusLabel(children) : children}
 		</Badge>
 	);
+}
+
+/** Shows a raw enum value ("ACTIVE_PLAN", "suspended") in sentence case ("Active plan"). */
+export function statusLabel(status: string): string {
+	if (!/^[A-Z0-9_]+$/.test(status) && !/^[a-z0-9_]+$/.test(status)) {
+		return status;
+	}
+	const words = status.toLowerCase().replaceAll("_", " ");
+	return words.charAt(0).toUpperCase() + words.slice(1);
 }

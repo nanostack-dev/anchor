@@ -45,7 +45,7 @@ export default function ProductRoleDetailPage({
 		return (
 			<Page
 				variant="default"
-				breadcrumb={[{ label: "All roles", href: ROUTE_PATHS.PRODUCT_ROLES }]}
+				breadcrumb={[{ label: "Roles", href: ROUTE_PATHS.PRODUCT_ROLES }]}
 				title={
 					!currentProduct
 						? "Select a product"

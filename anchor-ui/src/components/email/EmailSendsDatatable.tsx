@@ -108,7 +108,7 @@ export function EmailSendsDatatable() {
 				enableSorting: false,
 			}),
 			columnHelper.accessor("sent_at", {
-				header: () => <span>Sent At</span>,
+				header: () => <span>Sent at</span>,
 				cell: (info) => (
 					<Text as="span" tone="muted">
 						{info.getValue()
@@ -132,7 +132,12 @@ export function EmailSendsDatatable() {
 	);
 
 	if (!currentProduct) {
-		return <EmptyState title="Select a product to view email sends" />;
+		return (
+			<EmptyState
+				title="No product selected"
+				description="Pick a product from the top bar to see the emails it sent."
+			/>
+		);
 	}
 
 	return (
@@ -142,6 +147,10 @@ export function EmailSendsDatatable() {
 				data={data?.items ?? []}
 				loading={isLoading}
 				resourceName="sends"
+				empty={{
+					description:
+						"Every email this product sends through SMTP is recorded here with its template, recipient and delivery status.",
+				}}
 				error={error}
 				onRetry={() => {
 					void refetch();

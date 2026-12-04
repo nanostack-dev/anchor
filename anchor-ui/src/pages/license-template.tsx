@@ -12,12 +12,7 @@ import { useProduct } from "@/context/product/ProductContext";
 import { getErrorDetail } from "@/lib/api-error";
 import { isHttpQueryError, unwrapQuery } from "@/lib/http-query-error";
 import { ROUTE_PATHS } from "@/routes/routePaths";
-import {
-	Button,
-	EmptyState,
-	Skeleton,
-	Stack,
-} from "@nanostackorg/design-system";
+import { Button, EmptyState, Skeleton } from "@nanostackorg/design-system";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
@@ -64,13 +59,15 @@ export default function LicenseTemplatePage({
 		);
 	if (schemaQuery.isLoading || (templateId && templateQuery.isLoading))
 		return (
-			<Page breadcrumb={false} title="Loading template">
-				<Stack gap={6}>
-					<div>
-						<LicenseTemplateBackLink />
-					</div>
-					<Skeleton shape="rect" height="xl" />
-				</Stack>
+			<Page
+				breadcrumb={[
+					{ label: "Templates", href: ROUTE_PATHS.PRODUCT_LICENSE_TEMPLATES },
+					{ label: templateId ? "Loading" : "Create template" },
+				]}
+				title={templateId ? "Loading template" : "Create template"}
+				variant={templateId && !editing ? "default" : "narrow"}
+			>
+				<Skeleton shape="rect" height="xl" />
 			</Page>
 		);
 	const error = templateQuery.error ?? schemaQuery.error;

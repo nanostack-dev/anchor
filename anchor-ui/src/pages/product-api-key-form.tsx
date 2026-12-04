@@ -21,7 +21,7 @@ export default function ProductApiKeyFormPage({
 				<EmptyState
 					icon={<KeyIcon />}
 					title="No product selected"
-					description="Please select a product to manage API keys."
+					description="Select a product in the top bar to manage its API keys."
 				/>
 			</Page>
 		);

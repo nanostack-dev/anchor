@@ -40,20 +40,20 @@ export async function configureSMTP(world: World) {
 }
 
 export async function fillSMTP(page: Page, world: World) {
-	await page.getByLabel("Host *", { exact: true }).fill("127.0.0.1");
-	await page.getByLabel("Port *", { exact: true }).fill(String(world.smtpPort));
+	await page.getByLabel("Host", { exact: true }).fill("127.0.0.1");
+	await page.getByLabel("Port", { exact: true }).fill(String(world.smtpPort));
 	await page.getByRole("combobox", { name: "Encryption", exact: true }).click();
 	await page
 		.getByRole("option", { name: "None (dev only)", exact: true })
 		.click();
-	await page.getByLabel("Username *", { exact: true }).fill("local-e2e");
+	await page.getByLabel("Username", { exact: true }).fill("local-e2e");
+	await page.getByLabel("Password", { exact: true }).fill("local-e2e-password");
 	await page
-		.getByLabel("Password *", { exact: true })
-		.fill("local-e2e-password");
-	await page
-		.getByLabel("From Address *", { exact: true })
+		.getByLabel("From address", { exact: true })
 		.fill("anchor@example.test");
-	await page.getByLabel("From Name", { exact: true }).fill("Anchor E2E");
+	await page
+		.getByLabel("From name (optional)", { exact: true })
+		.fill("Anchor E2E");
 }
 
 export function webhookSecret() {

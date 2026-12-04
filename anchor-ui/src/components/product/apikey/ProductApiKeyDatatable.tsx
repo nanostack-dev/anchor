@@ -12,8 +12,18 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { DeleteProductAPIKeyDialog } from "@/components/product/apikey/DeleteProductApiKeyDialog";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { ButtonLink } from "@nanostackorg/design-system";
-import { PencilSimpleIcon, PlusIcon } from "@phosphor-icons/react";
+import {
+	IconButton,
+	Menu,
+	MenuItem,
+	MenuLinkItem,
+	MenuSeparator,
+} from "@nanostackorg/design-system";
+import {
+	DotsThreeIcon,
+	PencilSimpleIcon,
+	TrashIcon,
+} from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
@@ -39,6 +49,8 @@ export function ProductApiKeyDatatable({
 }: ProductApiKeyDatatableProps) {
 	const navigate = useNavigate();
 	const [total, setTotal] = useState(0);
+	const [pendingDelete, setPendingDelete] =
+		useState<ProductApiKeyResponse | null>(null);
 
 	const [pagination, setPagination] = useState<PaginationState>({
 		pageIndex: 0,
@@ -142,7 +154,7 @@ export function ProductApiKeyDatatable({
 				cell: (info) => {
 					const description = info.getValue();
 					return (
-						<span className="block max-w-[200px] truncate text-sm text-fg-muted">
+						<span className="block min-w-0 max-w-[32rem] whitespace-normal break-words text-sm text-fg-muted">
 							{description || "No description"}
 						</span>
 					);
@@ -150,12 +162,12 @@ export function ProductApiKeyDatatable({
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created At</span>,
+				header: () => <span>Created at</span>,
 				cell: (info) => dayjs(info.getValue()).format("D MMMM YYYY H:mm"),
 				enableSorting: true,
 			}),
 			columnHelper.accessor("last_used_at", {
-				header: () => <span>Last Used</span>,
+				header: () => <span>Last used</span>,
 				cell: (info) => {
 					const lastUsed = info.getValue();
 					return lastUsed
@@ -190,27 +202,42 @@ export function ProductApiKeyDatatable({
 			columnHelper.display({
 				id: "actions",
 				header: () => <span>Actions</span>,
-				cell: ({ row }) => (
-					<div className="flex gap-2">
-						<ButtonLink
-							href={ROUTE_PATHS.PRODUCT_API_KEY_EDIT.replace(
-								"$apiKeyId",
-								encodeURIComponent(row.original.id),
-							)}
-							leading={<PencilSimpleIcon />}
-							aria-label="Edit API key"
+				cell: ({ row }) => {
+					const apiKey = row.original;
+					return (
+						<Menu
+							align="end"
+							trigger={
+								<IconButton
+									variant="outline"
+									icon={<DotsThreeIcon />}
+									label={`Actions for ${apiKey.name}`}
+								/>
+							}
 						>
-							Edit
-						</ButtonLink>
-						<DeleteProductAPIKeyDialog
-							productId={productId}
-							apiKey={row.original}
-						/>
-					</div>
-				),
+							<MenuLinkItem
+								href={ROUTE_PATHS.PRODUCT_API_KEY_EDIT.replace(
+									"$apiKeyId",
+									encodeURIComponent(apiKey.id),
+								)}
+								icon={<PencilSimpleIcon />}
+							>
+								Edit API key
+							</MenuLinkItem>
+							<MenuSeparator />
+							<MenuItem
+								tone="critical"
+								icon={<TrashIcon />}
+								onClick={() => setPendingDelete(apiKey)}
+							>
+								Delete API key
+							</MenuItem>
+						</Menu>
+					);
+				},
 			}),
 		],
-		[productId],
+		[],
 	);
 
 	const nameOptions = useMemo(
@@ -231,16 +258,6 @@ export function ProductApiKeyDatatable({
 
 	return (
 		<>
-			<div className="mb-4 flex items-center justify-between">
-				<ButtonLink
-					variant="solid"
-					tone="accent"
-					leading={<PlusIcon />}
-					href={ROUTE_PATHS.PRODUCT_API_KEY_NEW}
-				>
-					Create API Key
-				</ButtonLink>
-			</div>
 			<AnchorDataTable<ProductApiKeyResponse, ProductApiKeyFilters>
 				columns={columns}
 				data={items}
@@ -252,6 +269,10 @@ export function ProductApiKeyDatatable({
 				}}
 				loading={isLoading || isFetching}
 				resourceName="API keys"
+				empty={{
+					description:
+						"An API key lets your services call Anchor for this product. Use Create API key above to add the first one.",
+				}}
 				error={error}
 				onRetry={() => {
 					void refetch();
@@ -311,6 +332,17 @@ export function ProductApiKeyDatatable({
 					await refetch({ throwOnError: true });
 				}}
 			/>
+			{pendingDelete ? (
+				<DeleteProductAPIKeyDialog
+					productId={productId}
+					apiKey={pendingDelete}
+					open
+					onOpenChange={(open) => {
+						if (!open) setPendingDelete(null);
+					}}
+					onDeleted={() => setPendingDelete(null)}
+				/>
+			) : null}
 		</>
 	);
 }
