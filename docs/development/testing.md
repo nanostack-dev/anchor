@@ -44,3 +44,5 @@ The Go verification workflow runs for pull requests against any base branch, inc
 Status/error contract changes also update the Echopoint flow assertions of the `anchor` suite. It lives only in the prod echopoint organization and targets the dev APIs through its `dev` environment; the dev organization does not copy it. Follow the [flow-suite procedure](flow-suite-testing.md); inspect and edit the flows through the Echopoint MCP (`search_flows` by tag `anchor`, `export_flow`), not the CLI. The post-deploy gate runs the same selection.
 
 [Go Build and Test](../../.github/workflows/go.yml) runs every check and reports `ci-ok`; [CI speed and layout](ci.md) explains its parts. Preserve the PR preview marker and report executed, skipped, blocked and unknown checks.
+
+The [PR body lint](../../.github/workflows/pr-body-lint.yml) fails a pull request whose description uses a closing keyword (`fix`, `close`, `resolve`) on an issue or pull request reference: merging would close that item, even in another repository. Cite other items with "see"; editing the description re-runs the check.

@@ -1,0 +1,22 @@
+name: PR body lint
+
+# Refuses closing keywords (fix, close, resolve + a reference) in a pull request
+# body: merging closes the named item, even another repository's pull request.
+# Cite other items with "see". `edited` re-runs it after a body fix.
+# Source and rationale: nanostack-dev/ci-workflows cmd/pr-body-lint.
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  pr-body:
+    uses: nanostack-dev/ci-workflows/.github/workflows/pr-body-lint.yml@main
+    permissions:
+      contents: read
+    with:
+      # public repository: GitHub-hosted runner
+      private: false
+      runner: ubuntu-latest
