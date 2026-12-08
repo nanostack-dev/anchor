@@ -457,13 +457,15 @@ function VariableEditor({
 										options={VARIABLE_TYPES}
 										onChange={(t) => update(i, { type: t })}
 									/>
-									<Checkbox
-										label="Required"
-										checked={v.required ?? false}
-										onCheckedChange={(checked) =>
-											update(i, { required: checked })
-										}
-									/>
+									<Box className="shrink-0">
+										<Checkbox
+											label="Required"
+											checked={v.required ?? false}
+											onCheckedChange={(checked) =>
+												update(i, { required: checked })
+											}
+										/>
+									</Box>
 									<IconButton
 										variant="ghost"
 										tone="critical"
