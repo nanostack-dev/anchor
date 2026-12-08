@@ -456,15 +456,15 @@ function RoleReview({
 								<Text size="xs" tone="muted">
 									{group.type.name}
 								</Text>
-								<Inline gap={2}>
-									{group.names.map((name) => (
-										<Badge key={name} variant="outline">
-											<BadgeLabel>
-												{`${name}${editing && !original.includes(name) ? " · new" : ""}`}
-											</BadgeLabel>
-										</Badge>
-									))}
-								</Inline>
+								<Text mono size="sm">
+									{group.names
+										.map((name) =>
+											editing && !original.includes(name)
+												? `${name} (new)`
+												: name,
+										)
+										.join(", ")}
+								</Text>
 							</Stack>
 						))}
 					</Stack>
