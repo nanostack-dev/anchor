@@ -4,6 +4,7 @@ import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
 	Badge,
 	Button,
+	Card,
 	Checkbox,
 	CheckboxGroup,
 	EmptyState,
@@ -11,6 +12,7 @@ import {
 	ScrollArea,
 	SegmentedControl,
 	Skeleton,
+	Stack,
 	Text,
 } from "@nanostackorg/design-system";
 import {
@@ -124,32 +126,34 @@ export function ApiKeyPermissionSelector({
 	return (
 		<div className="flex flex-col gap-4">
 			{value.length > 0 && (
-				<div className="flex flex-col gap-2 rounded-lg border border-border bg-subtle p-3">
-					<div className="flex items-center justify-between gap-2">
-						<Text as="span" size="sm">
-							{value.length} selected
-						</Text>
-						<Button variant="ghost" size="sm" onClick={() => onChange([])}>
-							Clear all
-						</Button>
-					</div>
-					<div className="flex flex-wrap gap-1">
-						{value.map((name) => (
-							<Button
-								key={name}
-								size="sm"
-								variant="soft"
-								trailing={<XIcon />}
-								aria-label={`Remove ${name}`}
-								onClick={() => toggle(name)}
-							>
-								<Text as="span" mono size="sm">
-									{name}
-								</Text>
+				<Card padding="sm">
+					<Stack gap={2}>
+						<div className="flex items-center justify-between gap-2">
+							<Text as="span" size="sm">
+								{value.length} selected
+							</Text>
+							<Button variant="ghost" size="sm" onClick={() => onChange([])}>
+								Clear all
 							</Button>
-						))}
-					</div>
-				</div>
+						</div>
+						<div className="flex flex-wrap gap-1">
+							{value.map((name) => (
+								<Button
+									key={name}
+									size="sm"
+									variant="soft"
+									trailing={<XIcon />}
+									aria-label={`Remove ${name}`}
+									onClick={() => toggle(name)}
+								>
+									<Text as="span" mono size="sm">
+										{name}
+									</Text>
+								</Button>
+							))}
+						</div>
+					</Stack>
+				</Card>
 			)}
 
 			<div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -175,7 +179,7 @@ export function ApiKeyPermissionSelector({
 				</div>
 			</div>
 
-			<div className="overflow-hidden rounded-lg border border-border">
+			<Card padding="none">
 				<div className="flex items-center justify-between border-b border-border bg-subtle px-3 py-2">
 					<Button variant="ghost" size="sm" onClick={toggleAllVisible}>
 						{allVisibleSelected ? "Deselect all visible" : "Select all visible"}
@@ -218,7 +222,7 @@ export function ApiKeyPermissionSelector({
 						</CheckboxGroup>
 					)}
 				</ScrollArea>
-			</div>
+			</Card>
 		</div>
 	);
 }

@@ -10,6 +10,7 @@ import {
 	Badge,
 	Button,
 	ButtonLink,
+	Card,
 	Checkbox,
 	EmptyState,
 	Field,
@@ -20,7 +21,7 @@ import {
 	Text,
 } from "@nanostackorg/design-system";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 export type PermissionListState =
 	| { status: "loading" }
@@ -49,7 +50,6 @@ export function ScopedPermissionPicker({
 	onChange,
 	newPermissionHref,
 }: ScopedPermissionPickerProps) {
-	const id = useId();
 	const [search, setSearch] = useState("");
 	const scopeName = typeName(types, scope);
 	const inScope = useMemo(() => typesInScope(types, scope), [types, scope]);
@@ -223,21 +223,14 @@ export function ScopedPermissionPicker({
 							{visibleGroups.map(({ type, visible }) => {
 								const names = visible.map((permission) => permission.name);
 								const all = names.every((name) => chosen.has(name));
-								const headingId = `${id}-${type.slug}`;
 								return (
-									<section
+									<Card
 										key={type.slug}
-										aria-labelledby={headingId}
-										className="min-w-0 overflow-hidden rounded-lg border border-border"
-									>
-										<div className="flex flex-wrap items-center justify-between gap-2 border-border border-b bg-subtle px-4 py-2.5">
+										as="section"
+										padding="none"
+										title={type.name}
+										actions={
 											<Inline gap={2}>
-												<h3
-													id={headingId}
-													className="min-w-0 font-medium text-fg text-sm [overflow-wrap:anywhere]"
-												>
-													{type.name}
-												</h3>
 												<Badge variant="outline" size="sm">
 													{names.filter((name) => chosen.has(name)).length}/
 													{names.length}
@@ -247,16 +240,17 @@ export function ScopedPermissionPicker({
 														Role scope
 													</Badge>
 												)}
+												<Button
+													size="sm"
+													variant="ghost"
+													aria-label={`${all ? "Clear" : "Select all"} ${type.name} permissions`}
+													onClick={() => setGroup(names, !all)}
+												>
+													{all ? "Clear" : "Select all"}
+												</Button>
 											</Inline>
-											<Button
-												size="sm"
-												variant="ghost"
-												aria-label={`${all ? "Clear" : "Select all"} ${type.name} permissions`}
-												onClick={() => setGroup(names, !all)}
-											>
-												{all ? "Clear" : "Select all"}
-											</Button>
-										</div>
+										}
+									>
 										<ul className="divide-y divide-border-subtle">
 											{visible.map((permission) => (
 												<li key={permission.name} className="px-4 py-3">
@@ -275,7 +269,7 @@ export function ScopedPermissionPicker({
 												</li>
 											))}
 										</ul>
-									</section>
+									</Card>
 								);
 							})}
 						</Stack>

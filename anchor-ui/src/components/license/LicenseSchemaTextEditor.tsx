@@ -1,6 +1,7 @@
 import {
 	Box,
 	Button,
+	Code,
 	Field,
 	Stack,
 	Text,
@@ -126,9 +127,7 @@ export function LicenseSchemaTextEditor({
 							? "Nothing declared yet."
 							: `${rows.length} ${rows.length === 1 ? "field" : "fields"} parsed.`}
 					</Box>
-					<code className="text-xs text-fg-muted">
-						name: type [rules] # description
-					</code>
+					<Code>name: type [rules] # description</Code>
 				</Box>
 			)}
 		</Stack>

@@ -3,7 +3,7 @@ import type {
 	OrganizationLicenseMigrationResult,
 } from "@/client";
 import { LicenseMigrationOutcome } from "@/client";
-import { Box, Heading, Stack, Text } from "@nanostackorg/design-system";
+import { Box, Card, Heading, Stack, Text } from "@nanostackorg/design-system";
 import { OUTCOME_LABELS } from "./license-migration-format";
 
 interface LicenseMigrationOutcomesProps {
@@ -93,28 +93,27 @@ export function LicenseMigrationOutcomes({
 							{group.results.length}
 						</Box>
 					</Heading>
-					<Box
-						as="ul"
-						className="divide-y divide-border rounded-lg border border-border"
-					>
-						{group.results.map((result) => (
-							<Box
-								as="li"
-								key={result.organization_id}
-								className="flex items-start justify-between gap-3 px-3 py-2.5"
-							>
-								<Box className="min-w-0">
-									<Text as="div" weight="medium" truncate>
-										{organizationNames[result.organization_id] ??
-											result.organization_id}
-									</Text>
-									<Text as="span" size="xs" tone="muted">
-										{resultDetail(result)}
-									</Text>
+					<Card padding="none">
+						<Box as="ul" className="divide-y divide-border">
+							{group.results.map((result) => (
+								<Box
+									as="li"
+									key={result.organization_id}
+									className="flex items-start justify-between gap-3 px-3 py-2.5"
+								>
+									<Box className="min-w-0">
+										<Text as="div" weight="medium" truncate>
+											{organizationNames[result.organization_id] ??
+												result.organization_id}
+										</Text>
+										<Text as="span" size="xs" tone="muted">
+											{resultDetail(result)}
+										</Text>
+									</Box>
 								</Box>
-							</Box>
-						))}
-					</Box>
+							))}
+						</Box>
+					</Card>
 				</Stack>
 			))}
 		</Stack>
