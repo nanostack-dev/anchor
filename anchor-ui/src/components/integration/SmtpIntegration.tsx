@@ -442,7 +442,7 @@ export default function SmtpIntegrationPage() {
 
 					<FormSection
 						title="Configuration"
-						description="Update SMTP credentials and settings. The password is write-only once saved: leave it blank to keep the existing value."
+						description="The saved password is never shown again. Leave it blank to keep the current one."
 					>
 						<Field label="Enabled">
 							<Switch
