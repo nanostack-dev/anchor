@@ -4,7 +4,6 @@ import {
 	type LicenseTemplateValues,
 	type OrganizationLicenseSummaryResponse,
 } from "@/client";
-import type { StatusTone } from "@/components/common/StatusBadge";
 
 /**
  * How one license field differs between two sets of values.
@@ -118,10 +117,4 @@ export const OUTCOME_LABELS: Record<LicenseMigrationOutcome, string> = {
 	[LicenseMigrationOutcome.CHANGED]: "Set",
 	[LicenseMigrationOutcome.UNCHANGED]: "Already there",
 	[LicenseMigrationOutcome.FAILED]: "Failed",
-};
-
-export const OUTCOME_TONES: Record<LicenseMigrationOutcome, StatusTone> = {
-	[LicenseMigrationOutcome.CHANGED]: "success",
-	[LicenseMigrationOutcome.UNCHANGED]: "neutral",
-	[LicenseMigrationOutcome.FAILED]: "destructive",
 };

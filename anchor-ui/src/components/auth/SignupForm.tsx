@@ -136,7 +136,7 @@ export function SignupForm({
 			} catch (e) {
 				const errorMessage = isInit
 					? "Setup complete but failed to login automatically."
-					: "Your account was created. Log in to continue.";
+					: "Your account was created, but Anchor could not sign you in. Log in to continue.";
 				toast.show({ tone: "critical", title: errorMessage });
 				navigate({ to: "/login" });
 			}

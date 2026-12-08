@@ -22,7 +22,7 @@ export default function OrganizationLicensePage() {
 	return (
 		<Page
 			title="Organization licenses"
-			description="Which tier each organization is on. Your product instantiates and adjusts a license through the API; moving a set of organizations onto another tier is the one write this page makes."
+			description="Which tier each organization is on. Your product instantiates and adjusts a license through the API; moving a set of organizations onto another tier is the only change this page makes."
 		>
 			<OrganizationLicenseDatatable productId={currentProduct.id} />
 		</Page>

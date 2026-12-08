@@ -95,10 +95,12 @@ function mapAuditSeverity(
 function mapAuditEntry(
 	entry: IntegrationAuditLogEntryResponse,
 ): IntegrationAuditEntry {
-	const details = Object.entries(entry.metadata ?? {}).map(
-		([key, value]) =>
-			`${auditDetailLabels[key] ?? sentenceCase(key)}: ${auditDetailValue(value)}`,
-	);
+	const details = Object.entries(entry.metadata ?? {})
+		.filter(([key]) => !auditDetailsShownByPage.has(key))
+		.map(
+			([key, value]) =>
+				`${auditDetailLabels[key] ?? sentenceCase(key)}: ${auditDetailValue(value)}`,
+		);
 	return {
 		id: entry.id,
 		title: sentenceCase(entry.action),
@@ -108,9 +110,9 @@ function mapAuditEntry(
 	};
 }
 
+const auditDetailsShownByPage = new Set(["product_id", "provider_type"]);
+
 const auditDetailLabels: Record<string, string> = {
-	product_id: "Product",
-	provider_type: "Provider",
 	external_id: "Clerk user",
 	external_event_id: "Clerk event",
 	user_id: "Anchor user",
@@ -451,9 +453,7 @@ export default function ClerkIntegrationPage() {
 			auditEntries={auditEntries}
 			auditIsLoading={Boolean(clerkInstance) && isAuditLoading}
 			auditErrorMessage={
-				auditError && !auditData
-					? "Failed to load integration audit activity."
-					: null
+				auditError && !auditData ? "Reload the page to try again." : null
 			}
 			auditTitle="Integration audit"
 			onLoadMoreAudit={hasOlderAudit ? () => void fetchOlderAudit() : undefined}
@@ -547,7 +547,7 @@ export default function ClerkIntegrationPage() {
 
 					<FormSection
 						title="Configuration"
-						description="Saved secrets are never shown again. Leave a secret blank to keep the current one."
+						description="Saved secrets are never shown again."
 						footer={
 							<>
 								<Button
