@@ -13,7 +13,6 @@ import { apiErrorHasCode, getApiErrorMessage } from "@/lib/api-error";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
 	Alert,
-	Badge,
 	Button,
 	ButtonLink,
 	CopyButton,
@@ -34,7 +33,6 @@ import {
 import {
 	EyeIcon,
 	EyeSlashIcon,
-	KeyIcon,
 	WarningCircleIcon,
 } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -382,15 +380,11 @@ function CreatedPanel({
 					<FieldGroup
 						legend={`Assigned permissions (${createdApiKey.permissions.length})`}
 					>
-						<div className="flex flex-wrap gap-2">
-							{createdApiKey.permissions.map((permission) => (
-								<Badge key={permission.permission_name} icon={<KeyIcon />}>
-									<Text as="span" mono size="sm">
-										{permission.permission_name}
-									</Text>
-								</Badge>
-							))}
-						</div>
+						<Text mono size="sm">
+							{createdApiKey.permissions
+								.map((permission) => permission.permission_name)
+								.join(", ")}
+						</Text>
 					</FieldGroup>
 				)}
 			</Stack>

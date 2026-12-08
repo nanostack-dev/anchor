@@ -6,7 +6,7 @@ import {
 import { searchOrganizationRolesOptions } from "@/client/@tanstack/react-query.gen";
 import { useScopeTypes } from "@/components/product/resource-types/ResourceTypeSelect";
 import { typeName } from "@/components/product/resource-types/resource-type-scope";
-import { Badge, Box, Stack, Text } from "@nanostackorg/design-system";
+import { Box, Stack, Text } from "@nanostackorg/design-system";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
@@ -18,9 +18,8 @@ const columnHelper = createColumnHelper<ProductRoleResponse>();
 type SortField = "id" | "name" | "created_at";
 
 export function roleKind(role: ProductRoleResponse) {
-	if (role.type === ProductRoleType.CUSTOM)
-		return { label: "Custom", tone: "info" as const };
-	return { label: "Managed", tone: "neutral" as const };
+	if (role.type === ProductRoleType.CUSTOM) return { label: "Custom" };
+	return { label: "Managed" };
 }
 
 interface OrganizationRolesTableProps {
@@ -88,14 +87,7 @@ export function OrganizationRolesTable({
 			}),
 			columnHelper.accessor("type", {
 				header: () => <span>Type</span>,
-				cell: (info) => {
-					const kind = roleKind(info.row.original);
-					return (
-						<Badge tone={kind.tone} size="sm">
-							{kind.label}
-						</Badge>
-					);
-				},
+				cell: (info) => roleKind(info.row.original).label,
 				enableSorting: false,
 			}),
 			columnHelper.accessor("resource_type", {

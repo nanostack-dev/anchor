@@ -114,16 +114,13 @@ function ScopeSummary({ types, scope }: { types: ScopeType[]; scope: string }) {
 					It can hold permissions of{" "}
 					{inScope.length === 1 ? "this type" : `these ${inScope.length} types`}
 				</Text>
-				<Inline gap={2}>
-					{inScope.map((type) => (
-						<Badge
-							key={type.slug}
-							tone={type.slug === scope ? "accent" : "neutral"}
-						>
-							<BadgeLabel>{type.name}</BadgeLabel>
-						</Badge>
-					))}
-				</Inline>
+				<Text size="sm">
+					{inScope
+						.map((type) =>
+							type.slug === scope ? `${type.name} (role scope)` : type.name,
+						)
+						.join(", ")}
+				</Text>
 				{outside.length > 0 && (
 					<Text tone="muted" size="xs">
 						Not offered: {outside.map((type) => type.name).join(", ")}. A role

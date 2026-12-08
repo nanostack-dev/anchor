@@ -16,7 +16,6 @@ import { type Options, SortDirection } from "@/client";
 import { searchOrganizationMembersOptions } from "@/client/@tanstack/react-query.gen";
 import { useProduct } from "@/context/product/ProductContext";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { Badge } from "@nanostackorg/design-system";
 import { AnchorDataTable } from "../common/datatable/AnchorDataTable";
 
 const columnHelper = createColumnHelper<OrganizationMemberResponse>();
@@ -91,9 +90,7 @@ export function OrganizationMembershipDatatable({
 					return name === null ? (
 						<Box className="text-fg-muted">No role</Box>
 					) : (
-						<Badge tone="neutral" variant="soft" size="sm">
-							{name}
-						</Badge>
+						name
 					);
 				},
 			}),

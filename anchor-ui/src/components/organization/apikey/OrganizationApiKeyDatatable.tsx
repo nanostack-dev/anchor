@@ -1,5 +1,5 @@
 import { StatusBadge } from "@/components/common/StatusBadge";
-import { Badge, Box, Code } from "@nanostackorg/design-system";
+import { Box, Code, Text } from "@nanostackorg/design-system";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
@@ -143,21 +143,16 @@ export function OrganizationApiKeyDatatable({
 					const remainingCount = permissions.length - visiblePermissions.length;
 
 					return (
-						<Box className="flex flex-wrap gap-1">
-							{visiblePermissions.map((permission) => (
-								<Badge
-									tone="neutral"
-									key={permission.permission_name}
-									variant="soft"
-									size="sm"
-								>
-									{permission.permission_name}
-								</Badge>
-							))}
+						<Box as="span">
+							<Text as="span" mono size="sm">
+								{visiblePermissions
+									.map((permission) => permission.permission_name)
+									.join(", ")}
+							</Text>
 							{remainingCount > 0 ? (
-								<Badge variant="outline" size="sm">
-									+{remainingCount} more
-								</Badge>
+								<Text as="span" size="sm" tone="muted">
+									{` +${remainingCount} more`}
+								</Text>
 							) : null}
 						</Box>
 					);
