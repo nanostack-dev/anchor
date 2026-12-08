@@ -4,7 +4,6 @@ import { getErrorDetail } from "@/lib/api-error";
 import { isHttpQueryError, unwrapQuery } from "@/lib/http-query-error";
 import {
 	Alert,
-	Badge,
 	Box,
 	Button,
 	Card,
@@ -142,9 +141,7 @@ export function LicenseSchemaPanel({ productId }: LicenseSchemaPanelProps) {
 					{schema.fields.map((field) => (
 						<TableRow key={field.id}>
 							<TableCell mono>{field.name}</TableCell>
-							<TableCell>
-								<Badge variant="outline">{FIELD_TYPE_LABELS[field.type]}</Badge>
-							</TableCell>
+							<TableCell>{FIELD_TYPE_LABELS[field.type]}</TableCell>
 							{hasDescriptions && (
 								<TableCell>
 									<Box as="span" className="text-fg-muted">

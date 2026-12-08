@@ -13,7 +13,6 @@ import { useRolesHolding } from "@/components/product/roles/role-queries";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
 import {
-	Badge,
 	Box,
 	IconButton,
 	Menu,
@@ -78,24 +77,23 @@ function HoldingRoles({
 	return (
 		<Box
 			as="ul"
-			className="flex max-w-[16rem] flex-wrap items-center gap-1"
+			className="flex max-w-[16rem] flex-wrap items-center gap-x-1 text-sm"
 			aria-label={`Roles holding ${permission}: ${roles.map((role) => role.name).join(", ")}`}
 		>
-			{listed.map((role) => (
-				<Box as="li" key={role.id} className="max-w-full">
-					<Badge variant="outline" size="sm">
-						<Box
-							as="span"
-							className="block max-w-[10rem] truncate"
-							title={role.name}
-						>
-							{role.name}
-						</Box>
-					</Badge>
+			{listed.map((role, index) => (
+				<Box as="li" key={role.id} className="flex min-w-0 max-w-full">
+					<Box
+						as="span"
+						className="block max-w-[10rem] truncate"
+						title={role.name}
+					>
+						{role.name}
+					</Box>
+					{index < listed.length - 1 ? "," : null}
 				</Box>
 			))}
 			{roles.length > LISTED_ROLES && (
-				<Box as="li" className="text-fg-muted text-xs">
+				<Box as="li" className="text-fg-muted">
 					+{roles.length - LISTED_ROLES} more
 				</Box>
 			)}

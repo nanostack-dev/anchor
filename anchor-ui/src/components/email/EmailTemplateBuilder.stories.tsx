@@ -366,7 +366,7 @@ export const BoundedEditorAndDraftSurviveTabSwitch: Story = {
 			}),
 		);
 		await expect(variableType).toHaveTextContent(EmailVariableType.NUMBER);
-		await userEvent.click(canvas.getByRole("checkbox", { name: "Req" }));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "Required" }));
 		await userEvent.click(canvas.getByRole("tab", { name: "Content" }));
 		await expect(canvas.getByRole("textbox", { name: "Subject" })).toHaveValue(
 			"Updated {{ .name }}",

@@ -267,7 +267,6 @@
 				"anchor-ui/src/components/product/roles/**",
 				"anchor-ui/src/components/product/user/**",
 				"anchor-ui/src/components/product/common/steps/**",
-				"anchor-ui/src/pages/app-roles.tsx",
 				"anchor-ui/src/pages/permissions.tsx",
 				"anchor-ui/src/pages/resource-permissions.tsx",
 				"anchor-ui/src/pages/product-resource-permission-detail.tsx",

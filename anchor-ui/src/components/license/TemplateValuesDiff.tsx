@@ -1,5 +1,5 @@
 import { LicenseFieldType } from "@/client";
-import { Box, Stack, Text } from "@nanostackorg/design-system";
+import { Box, Card, Stack, Text } from "@nanostackorg/design-system";
 import { ArrowRightIcon as ArrowRight } from "@phosphor-icons/react";
 import { formatFieldValue } from "./license-field-format";
 import type { ValueChange } from "./license-migration-format";
@@ -43,59 +43,58 @@ export function TemplateValuesDiff({
 				</Box>
 			</Box>
 
-			<Box
-				as="ul"
-				className="divide-y divide-border rounded-lg border border-border"
-			>
-				{changes.map((change) => (
-					<Box
-						as="li"
-						key={change.field}
-						className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-baseline gap-x-3 px-3 py-2.5"
-					>
-						<Box className="min-w-0">
-							<Text as="div" size="xs" tone="muted" mono truncate>
-								{change.field}
-							</Text>
-							{/* A selection spread over several tiers has no single value
-								to strike out; a struck-through dash would read as a
-								rendering fault rather than as an absence. */}
-							{change.from !== undefined && (
-								<Box
-									as="span"
-									className="block truncate text-sm tabular-nums line-through decoration-fg-subtle"
-								>
+			<Card padding="none">
+				<Box as="ul" className="divide-y divide-border">
+					{changes.map((change) => (
+						<Box
+							as="li"
+							key={change.field}
+							className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-baseline gap-x-3 px-3 py-2.5"
+						>
+							<Box className="min-w-0">
+								<Text as="div" size="xs" tone="muted" mono truncate>
+									{change.field}
+								</Text>
+								{/* A selection spread over several tiers has no single value
+									to strike out; a struck-through dash would read as a
+									rendering fault rather than as an absence. */}
+								{change.from !== undefined && (
+									<Box
+										as="span"
+										className="block truncate text-sm tabular-nums line-through decoration-fg-subtle"
+									>
+										{formatFieldValue(
+											change.type ?? LicenseFieldType.STRING,
+											change.from,
+										)}
+									</Box>
+								)}
+							</Box>
+
+							<ArrowRight
+								aria-hidden
+								className="size-4 shrink-0 self-center text-fg-muted"
+							/>
+
+							<Box className="min-w-0 text-right">
+								{change.carried ? (
+									<Text as="div" size="xs" tone="warning" truncate>
+										kept for this customer
+									</Text>
+								) : (
+									<Box as="span" aria-hidden className="block h-4" />
+								)}
+								<Text as="div" weight="medium" tabular truncate>
 									{formatFieldValue(
 										change.type ?? LicenseFieldType.STRING,
-										change.from,
+										change.to,
 									)}
-								</Box>
-							)}
-						</Box>
-
-						<ArrowRight
-							aria-hidden
-							className="size-4 shrink-0 self-center text-fg-muted"
-						/>
-
-						<Box className="min-w-0 text-right">
-							{change.carried ? (
-								<Text as="div" size="xs" tone="warning" truncate>
-									kept for this customer
 								</Text>
-							) : (
-								<Box as="span" aria-hidden className="block h-4" />
-							)}
-							<Text as="div" weight="medium" tabular truncate>
-								{formatFieldValue(
-									change.type ?? LicenseFieldType.STRING,
-									change.to,
-								)}
-							</Text>
+							</Box>
 						</Box>
-					</Box>
-				))}
-			</Box>
+					))}
+				</Box>
+			</Card>
 
 			{unchangedCount !== undefined && unchangedCount > 0 && (
 				<Box as="p" className="px-3 text-xs text-fg-muted">

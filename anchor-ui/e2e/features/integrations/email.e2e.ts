@@ -188,7 +188,7 @@ test("email builder saves content, variables and examples, then publishes and se
 	await expect(
 		page.getByRole("textbox", { name: "Variable name 1", exact: true }),
 	).toHaveValue("name");
-	await page.getByRole("checkbox", { name: "Req", exact: true }).check();
+	await page.getByRole("checkbox", { name: "Required", exact: true }).check();
 	await expect
 		.poll(
 			async () =>

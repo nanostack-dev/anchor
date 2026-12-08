@@ -1,5 +1,4 @@
-import { Card, Stack } from "@nanostackorg/design-system";
-import { SpinnerGapIcon } from "@phosphor-icons/react";
+import { Box, Card, Spinner, Stack } from "@nanostackorg/design-system";
 import type React from "react";
 import { AuthAnchorMark, AuthBackdrop } from "./AuthBrandPanel";
 
@@ -22,9 +21,9 @@ export const AuthLoadingState: React.FC<AuthLoadingStateProps> = ({
 					<div className="w-full max-w-sm">
 						<Card title={message ?? "Opening Anchor…"}>
 							<Stack gap={4}>
-								<div className="mx-auto flex size-12 items-center justify-center rounded-full bg-hover text-fg">
-									<SpinnerGapIcon size={24} className="animate-spin" />
-								</div>
+								<Box className="flex justify-center">
+									<Spinner size="lg" />
+								</Box>
 								<div className="flex flex-col gap-3">
 									<LoadingStep
 										pending={authLoading}

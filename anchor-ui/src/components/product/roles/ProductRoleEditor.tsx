@@ -114,16 +114,13 @@ function ScopeSummary({ types, scope }: { types: ScopeType[]; scope: string }) {
 					It can hold permissions of{" "}
 					{inScope.length === 1 ? "this type" : `these ${inScope.length} types`}
 				</Text>
-				<Inline gap={2}>
-					{inScope.map((type) => (
-						<Badge
-							key={type.slug}
-							tone={type.slug === scope ? "accent" : "neutral"}
-						>
-							<BadgeLabel>{type.name}</BadgeLabel>
-						</Badge>
-					))}
-				</Inline>
+				<Text size="sm">
+					{inScope
+						.map((type) =>
+							type.slug === scope ? `${type.name} (role scope)` : type.name,
+						)
+						.join(", ")}
+				</Text>
 				{outside.length > 0 && (
 					<Text tone="muted" size="xs">
 						Not offered: {outside.map((type) => type.name).join(", ")}. A role
@@ -459,15 +456,15 @@ function RoleReview({
 								<Text size="xs" tone="muted">
 									{group.type.name}
 								</Text>
-								<Inline gap={2}>
-									{group.names.map((name) => (
-										<Badge key={name} variant="outline">
-											<BadgeLabel>
-												{`${name}${editing && !original.includes(name) ? " · new" : ""}`}
-											</BadgeLabel>
-										</Badge>
-									))}
-								</Inline>
+								<Text mono size="sm">
+									{group.names
+										.map((name) =>
+											editing && !original.includes(name)
+												? `${name} (new)`
+												: name,
+										)
+										.join(", ")}
+								</Text>
 							</Stack>
 						))}
 					</Stack>

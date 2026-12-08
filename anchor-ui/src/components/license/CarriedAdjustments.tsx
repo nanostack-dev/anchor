@@ -1,5 +1,5 @@
 import { LicenseFieldType } from "@/client";
-import { Box, Stack, Text } from "@nanostackorg/design-system";
+import { Box, Card, Stack, Text } from "@nanostackorg/design-system";
 import { ArrowRightIcon as ArrowRight } from "@phosphor-icons/react";
 import { formatFieldValue } from "./license-field-format";
 import type { ValueChange } from "./license-migration-format";
@@ -49,61 +49,60 @@ export function CarriedAdjustments({
 				</Text>
 			</Box>
 
-			<Box
-				as="ul"
-				className="divide-y divide-border rounded-lg border border-border"
-			>
-				{shown.map((group) => (
-					<Box
-						as="li"
-						key={group.organization}
-						className="flex flex-col gap-1.5 p-3"
-					>
-						<Text as="span" weight="medium" truncate>
-							{group.organization}
-						</Text>
-						<Stack gap={1} as="ul">
-							{group.changes.map((change) => (
-								<Box
-									as="li"
-									key={change.field}
-									className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3"
-								>
-									<Text as="span" size="xs" tone="muted" mono truncate>
-										{change.field}
-									</Text>
-									<Box as="span" className="flex items-baseline gap-2">
-										<Text as="span" size="xs" tone="muted">
-											{tierName}
+			<Card padding="none">
+				<Box as="ul" className="divide-y divide-border">
+					{shown.map((group) => (
+						<Box
+							as="li"
+							key={group.organization}
+							className="flex flex-col gap-1.5 p-3"
+						>
+							<Text as="span" weight="medium" truncate>
+								{group.organization}
+							</Text>
+							<Stack gap={1} as="ul">
+								{group.changes.map((change) => (
+									<Box
+										as="li"
+										key={change.field}
+										className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3"
+									>
+										<Text as="span" size="xs" tone="muted" mono truncate>
+											{change.field}
 										</Text>
-										<Box
-											as="span"
-											className="text-sm tabular-nums line-through decoration-fg-subtle"
-										>
-											{formatFieldValue(
-												change.type ?? LicenseFieldType.STRING,
-												change.from,
-											)}
+										<Box as="span" className="flex items-baseline gap-2">
+											<Text as="span" size="xs" tone="muted">
+												{tierName}
+											</Text>
+											<Box
+												as="span"
+												className="text-sm tabular-nums line-through decoration-fg-subtle"
+											>
+												{formatFieldValue(
+													change.type ?? LicenseFieldType.STRING,
+													change.from,
+												)}
+											</Box>
+										</Box>
+										<Box as="span" className="flex items-baseline gap-2">
+											<ArrowRight
+												aria-hidden
+												className="size-4 shrink-0 self-center text-fg-muted"
+											/>
+											<Text as="span" tone="warning" weight="medium" tabular>
+												{formatFieldValue(
+													change.type ?? LicenseFieldType.STRING,
+													change.to,
+												)}
+											</Text>
 										</Box>
 									</Box>
-									<Box as="span" className="flex items-baseline gap-2">
-										<ArrowRight
-											aria-hidden
-											className="size-4 shrink-0 self-center text-fg-muted"
-										/>
-										<Text as="span" tone="warning" weight="medium" tabular>
-											{formatFieldValue(
-												change.type ?? LicenseFieldType.STRING,
-												change.to,
-											)}
-										</Text>
-									</Box>
-								</Box>
-							))}
-						</Stack>
-					</Box>
-				))}
-			</Box>
+								))}
+							</Stack>
+						</Box>
+					))}
+				</Box>
+			</Card>
 
 			{hidden.length > 0 && (
 				<Box as="p" className="px-3 text-xs text-fg-muted">

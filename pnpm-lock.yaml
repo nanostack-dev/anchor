@@ -34,7 +34,7 @@ importers:
         version: 4.7.0(monaco-editor@0.55.1)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@nanostackorg/design-system':
         specifier: 1.0.0-beta.3
-        version: 1.0.0-beta.3(@types/react@19.2.14)(date-fns@4.1.0)(eslint@9.39.5(jiti@2.7.0))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+        version: 1.0.0-beta.3(@types/react@19.2.14)(eslint@9.39.5(jiti@2.7.0))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@phosphor-icons/react':
         specifier: ^2.1.10
         version: 2.1.10(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
@@ -74,9 +74,6 @@ importers:
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
-      date-fns:
-        specifier: ^4.1.0
-        version: 4.1.0
       dayjs:
         specifier: ^1.11.13
         version: 1.11.20
@@ -111,9 +108,6 @@ importers:
       '@biomejs/biome':
         specifier: 1.9.4
         version: 1.9.4
-      '@eslint/js':
-        specifier: ^9.39.5
-        version: 9.39.5
       '@hey-api/openapi-ts':
         specifier: 0.97.3
         version: 0.97.3(typescript@5.9.3)
@@ -129,12 +123,6 @@ importers:
       '@storybook/react-vite':
         specifier: ^10.6.2
         version: 10.6.2(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(rollup@4.64.0)(storybook@10.6.2(@types/react@19.2.14)(prettier@3.9.10)(react@19.2.5))(typescript@5.9.3)(vite@7.3.5(@types/node@22.20.1)(jiti@2.7.0)(lightningcss@1.32.0))
-      '@testing-library/dom':
-        specifier: ^10.4.0
-        version: 10.4.1
-      '@testing-library/react':
-        specifier: ^16.2.0
-        version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@types/node':
         specifier: ^22.20.1
         version: 22.20.1
@@ -1740,21 +1728,6 @@ packages:
     resolution: {integrity: sha512-zIcONa+hVtVSSep9UT3jZ5rizo2BsxgyDYU7WFD5eICBE7no3881HGeb/QkGfsJs6JTkY1aQhT7rIPC7e+0nnA==}
     engines: {node: '>=14', npm: '>=6', yarn: '>=1'}
 
-  '@testing-library/react@16.3.2':
-    resolution: {integrity: sha512-XU5/SytQM+ykqMnAnvB2umaJNIOsLF3PVv//1Ew4CTcpz0/BRyy/af40qqrt7SjKpDdT1saBMc42CUok5gaw+g==}
-    engines: {node: '>=18'}
-    peerDependencies:
-      '@testing-library/dom': ^10.0.0
-      '@types/react': ^18.0.0 || ^19.0.0
-      '@types/react-dom': ^18.0.0 || ^19.0.0
-      react: ^18.0.0 || ^19.0.0
-      react-dom: ^18.0.0 || ^19.0.0
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
-      '@types/react-dom':
-        optional: true
-
   '@testing-library/user-event@14.6.8':
     resolution: {integrity: sha512-vgSSqnANMnkcYR/vUNDbwS7aM3OErRLNUG8vCVVlj4oc6cKffUrccX7UAS5AmJQQNZTSibi9z5GvvRZ0aYgUCQ==}
     engines: {node: '>=12', npm: '>=6'}
@@ -2251,9 +2224,6 @@ packages:
   data-urls@5.0.0:
     resolution: {integrity: sha512-ZYP5VBHshaDAiVZxjbRVcFJpc+4xGgT0bK3vzy1HLN8jTO975HEbuYzZJcHoQEY5K1a0z8YayJkyVETa08eNTg==}
     engines: {node: '>=18'}
-
-  date-fns@4.1.0:
-    resolution: {integrity: sha512-Ukq0owbQXxa/U3EGtsdVBkR1w7KOQ5gIBqdH2hkvknzZPYvBxb/aa6E8L7tmjFtkwZBu3UXBbjIgPo/Ez4xaNg==}
 
   dayjs@1.11.20:
     resolution: {integrity: sha512-YbwwqR/uYpeoP4pu043q+LTDLFBLApUP6VxRihdfNTqu4ubqMlGDLd6ErXhEgsyvY0K6nCs7nggYumAN+9uEuQ==}
@@ -3725,7 +3695,7 @@ snapshots:
       '@babel/helper-string-parser': 7.29.7
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@base-ui/react@1.8.0(@types/react@19.2.14)(date-fns@4.1.0)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)':
+  '@base-ui/react@1.8.0(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)':
     dependencies:
       '@babel/runtime': 7.29.7
       '@base-ui/utils': 0.4.0(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
@@ -3736,7 +3706,6 @@ snapshots:
       use-sync-external-store: 1.6.0(react@19.2.5)
     optionalDependencies:
       '@types/react': 19.2.14
-      date-fns: 4.1.0
 
   '@base-ui/utils@0.4.0(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)':
     dependencies:
@@ -4250,9 +4219,9 @@ snapshots:
       react: 19.2.5
       react-dom: 19.2.5(react@19.2.5)
 
-  '@nanostackorg/design-system@1.0.0-beta.3(@types/react@19.2.14)(date-fns@4.1.0)(eslint@9.39.5(jiti@2.7.0))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)':
+  '@nanostackorg/design-system@1.0.0-beta.3(@types/react@19.2.14)(eslint@9.39.5(jiti@2.7.0))(react-dom@19.2.5(react@19.2.5))(react@19.2.5)':
     dependencies:
-      '@base-ui/react': 1.8.0(@types/react@19.2.14)(date-fns@4.1.0)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+      '@base-ui/react': 1.8.0(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@fontsource-variable/geist-mono': 5.3.0
       '@fontsource-variable/instrument-sans': 5.3.0
       '@phosphor-icons/react': 2.1.10(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
@@ -4863,16 +4832,6 @@ snapshots:
       picocolors: 1.1.1
       redent: 3.0.0
 
-  '@testing-library/react@16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)':
-    dependencies:
-      '@babel/runtime': 7.29.2
-      '@testing-library/dom': 10.4.1
-      react: 19.2.5
-      react-dom: 19.2.5(react@19.2.5)
-    optionalDependencies:
-      '@types/react': 19.2.14
-      '@types/react-dom': 19.2.3(@types/react@19.2.14)
-
   '@testing-library/user-event@14.6.8(@testing-library/dom@10.4.1)':
     dependencies:
       '@testing-library/dom': 10.4.1
@@ -5438,8 +5397,6 @@ snapshots:
     dependencies:
       whatwg-mimetype: 4.0.0
       whatwg-url: 14.2.0
-
-  date-fns@4.1.0: {}
 
   dayjs@1.11.20: {}
 
@@ -6678,7 +6635,6 @@ snapshots:
 time:
   '@biomejs/biome@1.9.4': '2024-10-17T17:48:20.558Z'
   '@dagrejs/dagre@3.1.1': '2026-08-08T15:10:12.165Z'
-  '@eslint/js@9.39.5': '2026-07-10T20:16:17.272Z'
   '@hey-api/openapi-ts@0.97.3': '2026-05-25T06:26:53.751Z'
   '@monaco-editor/react@4.7.0': '2025-02-13T16:13:41.390Z'
   '@nanostackorg/design-system@1.0.0-beta.3': '2026-12-04T06:09:23.501Z'
@@ -6696,8 +6652,6 @@ time:
   '@tanstack/react-router@1.169.1': '2026-05-01T00:07:33.123Z'
   '@tanstack/react-table@8.21.3': '2025-04-14T20:20:18.966Z'
   '@tanstack/router-plugin@1.168.47': '2026-10-16T21:10:39.573Z'
-  '@testing-library/dom@10.4.1': '2025-07-27T13:23:37.151Z'
-  '@testing-library/react@16.3.2': '2026-01-19T10:59:08.185Z'
   '@types/node@22.20.1': '2026-07-08T06:48:07.602Z'
   '@types/react-dom@19.2.3': '2025-11-12T04:37:39.524Z'
   '@types/react@19.2.14': '2026-02-11T11:44:58.515Z'
@@ -6707,7 +6661,6 @@ time:
   '@vitest/browser@4.1.11': '2026-08-18T14:22:40.936Z'
   '@xyflow/react@12.12.0': '2026-09-24T12:41:36.171Z'
   clsx@2.1.1: '2024-04-23T05:26:04.645Z'
-  date-fns@4.1.0: '2024-09-17T04:37:03.810Z'
   dayjs@1.11.20: '2026-03-12T11:30:39.315Z'
   eslint@9.39.5: '2026-07-10T20:41:47.507Z'
   globals@17.14.0: '2026-11-01T11:01:01.622Z'

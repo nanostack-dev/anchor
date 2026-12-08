@@ -32,6 +32,7 @@ import {
 	Button,
 	Card,
 	Checkbox,
+	Code,
 	CopyButton,
 	Dialog,
 	DialogClose,
@@ -432,107 +433,112 @@ function VariableEditor({
 
 	return (
 		<Stack gap={3}>
-			{variables.map((v, i) => (
-				<Card key={variableKeysRef.current[i]} padding="sm">
-					<div>
-						{/* Main row */}
-						<Box className="flex items-center gap-2">
-							<Input
-								aria-label={`Variable name ${i + 1}`}
-								mono
-								size="sm"
-								placeholder="variable_name"
-								value={v.name}
-								onChange={(e) => update(i, { name: e.target.value })}
-							/>
-							<TypeSelect
-								label={`Type for variable ${v.name || i + 1}`}
-								value={v.type}
-								options={VARIABLE_TYPES}
-								onChange={(t) => update(i, { type: t })}
-							/>
-							<Checkbox
-								label="Req"
-								checked={v.required ?? false}
-								onCheckedChange={(checked) => update(i, { required: checked })}
-							/>
-							<IconButton
-								variant="ghost"
-								tone="critical"
-								size="sm"
-								type="button"
-								icon={<TrashIcon />}
-								label={`Remove variable ${v.name || i + 1}`}
-								onClick={() => remove(i)}
-							/>
-						</Box>
-
-						{/* LIST sub-schema */}
-						{v.type === EmailVariableType.LIST && (
-							<Box className="pt-3 flex flex-col gap-2">
-								<Inline gap={3} wrap={false}>
-									<Text as="span" size="xs" tone="muted">
-										Each item is
-									</Text>
-									<TypeSelect
-										label={`Item type for variable ${v.name || i + 1}`}
-										value={v.items?.type ?? EmailVariableType.STRING}
-										options={LIST_ITEM_TYPES}
-										onChange={(t) =>
-											updateItems(i, {
-												type: t,
-												properties:
-													t === EmailVariableType.OBJECT
-														? (v.items?.properties ?? [])
-														: undefined,
-											})
-										}
+			{variables.length > 0 && (
+				<Card padding="none">
+					<Box
+						as="ul"
+						aria-label="Variables"
+						className="divide-y divide-border"
+					>
+						{variables.map((v, i) => (
+							<Box as="li" key={variableKeysRef.current[i]} className="p-3">
+								<Box className="flex items-center gap-2">
+									<Input
+										aria-label={`Variable name ${i + 1}`}
+										mono
+										size="sm"
+										placeholder="variable_name"
+										value={v.name}
+										onChange={(e) => update(i, { name: e.target.value })}
 									/>
-								</Inline>
-								{v.items?.type === EmailVariableType.OBJECT && (
-									<Box className="pl-3 border-l-2 border-border">
+									<TypeSelect
+										label={`Type for variable ${v.name || i + 1}`}
+										value={v.type}
+										options={VARIABLE_TYPES}
+										onChange={(t) => update(i, { type: t })}
+									/>
+									<Box className="shrink-0">
+										<Checkbox
+											label="Required"
+											checked={v.required ?? false}
+											onCheckedChange={(checked) =>
+												update(i, { required: checked })
+											}
+										/>
+									</Box>
+									<IconButton
+										variant="ghost"
+										tone="critical"
+										size="sm"
+										type="button"
+										icon={<TrashIcon />}
+										label={`Remove variable ${v.name || i + 1}`}
+										onClick={() => remove(i)}
+									/>
+								</Box>
+
+								{/* LIST sub-schema */}
+								{v.type === EmailVariableType.LIST && (
+									<Box className="pt-3 flex flex-col gap-2">
+										<Inline gap={3} wrap={false}>
+											<Text as="span" size="xs" tone="muted">
+												Each item is
+											</Text>
+											<TypeSelect
+												label={`Item type for variable ${v.name || i + 1}`}
+												value={v.items?.type ?? EmailVariableType.STRING}
+												options={LIST_ITEM_TYPES}
+												onChange={(t) =>
+													updateItems(i, {
+														type: t,
+														properties:
+															t === EmailVariableType.OBJECT
+																? (v.items?.properties ?? [])
+																: undefined,
+													})
+												}
+											/>
+										</Inline>
+										{v.items?.type === EmailVariableType.OBJECT && (
+											<Box className="pl-3 border-l-2 border-border">
+												<Text as="p" size="xs" tone="muted" weight="medium">
+													Object fields
+												</Text>
+												<PropertyListEditor
+													properties={v.items.properties ?? []}
+													onChange={(props) =>
+														updateItems(i, { properties: props })
+													}
+												/>
+											</Box>
+										)}
+									</Box>
+								)}
+
+								{/* OBJECT sub-schema */}
+								{v.type === EmailVariableType.OBJECT && (
+									<Box className="pt-3 flex flex-col gap-1.5">
 										<Text as="p" size="xs" tone="muted" weight="medium">
-											Object fields
+											Properties
 										</Text>
 										<PropertyListEditor
-											properties={v.items.properties ?? []}
-											onChange={(props) =>
-												updateItems(i, { properties: props })
-											}
+											properties={v.properties ?? []}
+											onChange={(props) => update(i, { properties: props })}
 										/>
 									</Box>
 								)}
 							</Box>
-						)}
-
-						{/* OBJECT sub-schema */}
-						{v.type === EmailVariableType.OBJECT && (
-							<Box className="pt-3 flex flex-col gap-1.5">
-								<Text as="p" size="xs" tone="muted" weight="medium">
-									Properties
-								</Text>
-								<PropertyListEditor
-									properties={v.properties ?? []}
-									onChange={(props) => update(i, { properties: props })}
-								/>
-							</Box>
-						)}
-					</div>
+						))}
+					</Box>
 				</Card>
-			))}
+			)}
 			<Button variant="outline" size="sm" leading={<PlusIcon />} onClick={add}>
 				Add variable
 			</Button>
 			{variables.length > 0 && (
 				<Text size="xs" tone="muted">
-					Use in template:{" "}
-					<code className="font-mono bg-sunken px-1 rounded">
-						{"{{ .variable_name }}"}
-					</code>
-					{" · "}list:{" "}
-					<code className="font-mono bg-sunken px-1 rounded">
-						{"{{ range .list }}{{ .field }}{{ end }}"}
-					</code>
+					Use in template: <Code>{"{{ .variable_name }}"}</Code>
+					{" · "}list: <Code>{"{{ range .list }}{{ .field }}{{ end }}"}</Code>
 				</Text>
 			)}
 		</Stack>
@@ -608,7 +614,7 @@ function ListObjectInput({
 
 	return (
 		<Stack gap={2}>
-			<div className="overflow-hidden rounded-md border border-border">
+			<Card padding="none">
 				{/* Header */}
 				<div
 					className="grid border-b border-border"
@@ -665,7 +671,7 @@ function ListObjectInput({
 						</div>
 					))
 				)}
-			</div>
+			</Card>
 			<Button
 				variant="ghost"
 				size="sm"
@@ -723,7 +729,7 @@ function ObjectInput({
 	}
 
 	return (
-		<div className="overflow-hidden rounded-md border border-border">
+		<Card padding="none">
 			{properties.map((p, i) => (
 				<div
 					key={p.name}
@@ -745,7 +751,7 @@ function ObjectInput({
 					/>
 				</div>
 			))}
-		</div>
+		</Card>
 	);
 }
 
@@ -1130,10 +1136,7 @@ function ExampleManager({
 								<Box className="py-6 text-center">
 									<Text size="xs" tone="muted">
 										No variables detected yet. Add{" "}
-										<code className="font-mono bg-sunken px-1 rounded">
-											{"{{ .varName }}"}
-										</code>{" "}
-										to your template.
+										<Code>{"{{ .varName }}"}</Code> to your template.
 									</Text>
 								</Box>
 							) : (

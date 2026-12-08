@@ -4,12 +4,10 @@ import { useScopeTypes } from "@/components/product/resource-types/ResourceTypeS
 import { typeName } from "@/components/product/resource-types/resource-type-scope";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
-	Badge,
 	ButtonLink,
 	Card,
 	DescriptionItem,
 	DescriptionList,
-	Inline,
 	Text,
 } from "@nanostackorg/design-system";
 import { PencilSimpleIcon } from "@phosphor-icons/react";
@@ -80,15 +78,11 @@ export function ProductRoleDetailView({
 								term={`Permissions (${role.permissions.length})`}
 							>
 								{role.permissions.length ? (
-									<Inline gap={2} wrap>
-										{role.permissions.map((permission) => (
-											<Badge key={permission.permission_name} variant="outline">
-												<Text as="span" mono size="sm">
-													{permission.permission_name}
-												</Text>
-											</Badge>
-										))}
-									</Inline>
+									<Text mono size="sm">
+										{role.permissions
+											.map((permission) => permission.permission_name)
+											.join(", ")}
+									</Text>
 								) : (
 									"No permissions assigned"
 								)}

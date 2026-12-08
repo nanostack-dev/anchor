@@ -12,7 +12,7 @@ import {
 	searchPlatformUsersQueryKey,
 } from "@/client/@tanstack/react-query.gen";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { Badge, IconButton, Menu, MenuItem } from "@nanostackorg/design-system";
+import { IconButton, Menu, MenuItem } from "@nanostackorg/design-system";
 import { DotsThreeIcon, TrashIcon } from "@phosphor-icons/react";
 import {
 	keepPreviousData,
@@ -138,17 +138,7 @@ export function PlatformUserDatatable() {
 			}),
 			columnHelper.accessor("role", {
 				header: () => <span>Role</span>,
-				cell: (info) => {
-					const role = info.getValue();
-					return (
-						<Badge
-							size="sm"
-							tone={role === PlatformUserRole.OWNER ? "accent" : "neutral"}
-						>
-							{platformRoleLabel(role)}
-						</Badge>
-					);
-				},
+				cell: (info) => platformRoleLabel(info.getValue()),
 				enableSorting: true,
 			}),
 			columnHelper.accessor("created_at", {

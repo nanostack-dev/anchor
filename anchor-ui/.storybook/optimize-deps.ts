@@ -52,7 +52,6 @@ export const OPTIMIZE_DEPS_INCLUDE = [
 
 	// UI primitives and utilities reached from owned components
 	"clsx",
-	"date-fns",
 	"dayjs",
 	"dayjs/plugin/relativeTime",
 	"motion/react",
