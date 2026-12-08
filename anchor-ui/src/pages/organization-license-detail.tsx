@@ -182,7 +182,7 @@ export default function OrganizationLicenseDetailPage() {
 				<EmptyState
 					icon={<BadgeCheck />}
 					title="No license"
-					description="This organization has not been instantiated onto a license template. Instantiation happens through the API — organization licenses are runtime data and not editable here."
+					description="This organization has not been instantiated onto a license template. Instantiate it through the API: an organization's license cannot be edited here."
 				/>
 			);
 		}

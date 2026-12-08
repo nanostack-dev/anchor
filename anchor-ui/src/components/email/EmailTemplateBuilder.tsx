@@ -1839,7 +1839,7 @@ export function EmailTemplateBuilder({
 			meta={
 				<Inline gap={3}>
 					{template.published_version_id ? (
-						<StatusBadge tone="info">Published</StatusBadge>
+						<StatusBadge tone="success">Published</StatusBadge>
 					) : (
 						<StatusBadge tone="warning">Draft only</StatusBadge>
 					)}

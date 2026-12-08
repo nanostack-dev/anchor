@@ -136,7 +136,7 @@ export function SignupForm({
 			} catch (e) {
 				const errorMessage = isInit
 					? "Setup complete but failed to login automatically."
-					: "Failed to decode registration token.";
+					: "Your account was created. Log in to continue.";
 				toast.show({ tone: "critical", title: errorMessage });
 				navigate({ to: "/login" });
 			}
@@ -175,7 +175,7 @@ export function SignupForm({
 	const defaultTitle = isInit ? "Set up your platform" : "Create an account";
 	const defaultDescription = isInit
 		? "Create your organization and administrator account"
-		: "Enter your details below to create your account";
+		: undefined;
 	const defaultSubmitText = isInit ? "Launch Anchor" : "Create account";
 
 	const textField = (
@@ -213,9 +213,11 @@ export function SignupForm({
 			<Stack gap={6}>
 				<Stack gap={2}>
 					<Heading level={1}>{title || defaultTitle}</Heading>
-					<Text tone="muted" size="sm">
-						{description || defaultDescription}
-					</Text>
+					{description || defaultDescription ? (
+						<Text tone="muted" size="sm">
+							{description || defaultDescription}
+						</Text>
+					) : null}
 				</Stack>
 
 				<form

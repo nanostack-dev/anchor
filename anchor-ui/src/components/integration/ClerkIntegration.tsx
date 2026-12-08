@@ -27,6 +27,7 @@ import {
 	zIntegrationInstanceUpdateRequest,
 } from "@/client/zod.gen";
 import { Page } from "@/components/common/Page";
+import { StatusBadge } from "@/components/common/StatusBadge";
 import {
 	type IntegrationAuditEntry,
 	IntegrationDetailPage,
@@ -36,7 +37,6 @@ import { productIntegrationClerkRoute } from "@/routes/platform/$productId.integ
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
 	Alert,
-	Badge,
 	Button,
 	Card,
 	ConfirmDialog,
@@ -95,17 +95,10 @@ function mapAuditSeverity(
 function mapAuditEntry(
 	entry: IntegrationAuditLogEntryResponse,
 ): IntegrationAuditEntry {
-	let description = entry.message;
-	if (entry.metadata && Object.keys(entry.metadata).length > 0) {
-		description = `${entry.message} - ${Object.entries(entry.metadata)
-			.map(([key, value]) => `${key}: ${String(value)}`)
-			.join(" | ")}`;
-	}
-
 	return {
 		id: entry.id,
 		title: sentenceCase(entry.action),
-		description,
+		description: entry.message,
 		timestamp: entry.created_at,
 		severity: mapAuditSeverity(entry.severity),
 	};
@@ -411,13 +404,7 @@ export default function ClerkIntegrationPage() {
 				{ label: "Clerk authentication" },
 			]}
 			title="Clerk authentication"
-			description="Configure webhook security, sync controls, and runtime behavior for Clerk identity events."
-			meta={
-				<Inline>
-					<Badge>Product: {activeProduct?.name ?? productId}</Badge>
-					<Badge>Provider: Clerk</Badge>
-				</Inline>
-			}
+			description="Keep this product's users in step with your Clerk users."
 			summary={[
 				{
 					label: "Connection",
@@ -479,7 +466,7 @@ export default function ClerkIntegrationPage() {
 						icon={<PlugsIcon />}
 						headingLevel={2}
 						title="No Clerk instance configured"
-						description="Create an instance to activate Clerk webhook ingestion and user sync."
+						description="Anchor creates, updates and deletes this product's users as Clerk reports changes."
 						actions={
 							<Button
 								variant="solid"
@@ -504,13 +491,13 @@ export default function ClerkIntegrationPage() {
 					<Card
 						title="Instance details"
 						headingLevel={2}
-						description="Identity sync endpoint and runtime state."
+						description="Where Clerk sends its events, and whether syncing is on."
 					>
 						<DescriptionList layout="inline">
 							<DescriptionItem term="Connection">
-								<Badge tone={form.enabled ? "success" : "neutral"}>
+								<StatusBadge tone={form.enabled ? "success" : "neutral"}>
 									{form.enabled ? "Live" : "Paused"}
-								</Badge>
+								</StatusBadge>
 							</DescriptionItem>
 							<DescriptionItem term="Instance ID">
 								<Inline gap={1} wrap={false}>
@@ -541,7 +528,7 @@ export default function ClerkIntegrationPage() {
 
 					<FormSection
 						title="Configuration"
-						description="Update runtime settings and credentials for Clerk. Secrets are write-only once persisted: leave secret fields blank to keep existing values unchanged."
+						description="Saved secrets are never shown again. Leave a secret blank to keep the current one."
 						footer={
 							<>
 								<Button
@@ -565,7 +552,7 @@ export default function ClerkIntegrationPage() {
 					>
 						<Field label="Enabled">
 							<Switch
-								description="Turn off to pause webhook processing without deleting setup."
+								description="Turn off to stop syncing Clerk events and keep these settings."
 								checked={form.enabled}
 								onCheckedChange={(checked) =>
 									setForm((prev) => ({ ...prev, enabled: checked }))
@@ -600,7 +587,7 @@ export default function ClerkIntegrationPage() {
 						<Field
 							label="Clerk API key"
 							optional
-							description="Used for Clerk reconciliation and backfill flows."
+							description="Lets Anchor read your Clerk users to catch up on events it missed."
 							error={formErrors.apiKey}
 						>
 							<Input
@@ -632,7 +619,7 @@ export default function ClerkIntegrationPage() {
 					<Card
 						title="Danger zone"
 						headingLevel={2}
-						description="Delete this integration instance and stop Clerk ingestion."
+						description="Delete this integration. Anchor stops syncing users from Clerk."
 					>
 						<ConfirmDialog
 							trigger={
@@ -646,7 +633,7 @@ export default function ClerkIntegrationPage() {
 								</Button>
 							}
 							title="Delete Clerk integration instance?"
-							description="This action removes provider configuration and stops webhook processing for Clerk."
+							description="This removes the Clerk settings. Anchor ignores Clerk events from then on."
 							confirmLabel="Delete instance"
 							tone="critical"
 							onConfirm={handleDelete}

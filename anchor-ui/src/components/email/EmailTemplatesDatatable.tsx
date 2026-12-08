@@ -133,7 +133,7 @@ export function EmailTemplatesDatatable() {
 			columnHelper.accessor("published_version_id", {
 				header: () => <span>Published</span>,
 				cell: (info) => (
-					<StatusBadge tone={info.getValue() ? "info" : "warning"}>
+					<StatusBadge tone={info.getValue() ? "success" : "warning"}>
 						{info.getValue() ? "Published" : "Draft"}
 					</StatusBadge>
 				),

@@ -53,26 +53,30 @@ function StatLink({ stat }: { stat: StatItem }) {
 		<Link
 			to={to}
 			aria-label={`${label}: view all`}
-			className="block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+			className="-m-2 block rounded-md p-2 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-border-focus"
 		>
-			<Card height="fill">
-				{isLoading ? (
-					<Stack gap={2}>
-						<Skeleton width="1/4" />
-						<Skeleton height="lg" width="1/2" />
-					</Stack>
-				) : (
-					<Stat label={label} value={formatCount(value)} />
-				)}
-			</Card>
+			{isLoading ? (
+				<Stack gap={2}>
+					<Skeleton width="1/4" />
+					<Skeleton height="lg" width="1/2" />
+				</Stack>
+			) : (
+				<Stat label={label} value={formatCount(value)} />
+			)}
 		</Link>
 	);
 }
 
 /** Two stats per row on a phone, three from 640 px. */
-function StatGrid({ children }: { children: React.ReactNode }) {
+function StatRow({ stats }: { stats: StatItem[] }) {
 	return (
-		<div className="grid grid-cols-2 gap-4 sm:grid-cols-3">{children}</div>
+		<Card>
+			<div className="grid grid-cols-2 gap-6 sm:grid-cols-3">
+				{stats.map((stat) => (
+					<StatLink key={stat.label} stat={stat} />
+				))}
+			</div>
+		</Card>
 	);
 }
 
@@ -230,11 +234,7 @@ export default function DashboardPage() {
 
 				<section className="flex flex-col gap-4">
 					<SectionLabel>Platform</SectionLabel>
-					<StatGrid>
-						{platformStats.map((stat) => (
-							<StatLink key={stat.label} stat={stat} />
-						))}
-					</StatGrid>
+					<StatRow stats={platformStats} />
 				</section>
 
 				<section className="flex flex-col gap-4">
@@ -244,11 +244,7 @@ export default function DashboardPage() {
 							: "Current product"}
 					</SectionLabel>
 					{currentProduct ? (
-						<StatGrid>
-							{productStats.map((stat) => (
-								<StatLink key={stat.label} stat={stat} />
-							))}
-						</StatGrid>
+						<StatRow stats={productStats} />
 					) : (
 						<EmptyState
 							title="No product selected"

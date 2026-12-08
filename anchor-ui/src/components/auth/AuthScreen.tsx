@@ -1,7 +1,7 @@
 import { Box, Link } from "@nanostackorg/design-system";
 import type { ReactNode } from "react";
 import { AnchorIcon } from "../brand/AnchorLogo";
-import { LoginAnimationPanel } from "./LoginAnimationPanel";
+import { AuthBrandPanel } from "./AuthBrandPanel";
 
 export function AuthScreen({ children }: { children: ReactNode }) {
 	return (
@@ -20,7 +20,7 @@ export function AuthScreen({ children }: { children: ReactNode }) {
 				</Box>
 			</Box>
 			<Box className="relative hidden overflow-hidden lg:block">
-				<LoginAnimationPanel />
+				<AuthBrandPanel />
 			</Box>
 		</Box>
 	);

@@ -199,14 +199,12 @@ export default function PlatformIntegrationsPage() {
 			title="Integrations"
 			description={`Provider connections for ${activeProduct?.name ?? productId}. Open a provider to configure it and follow its activity.`}
 		>
-			<Grid columns={{ min: 160 }} gap={4}>
-				<Card>
+			<Card>
+				<Grid columns={{ min: 160 }} gap={6}>
 					<Stat label="Configured" value={configuredCount} />
-				</Card>
-				<Card>
 					<Stat label="Live" value={liveCount} />
-				</Card>
-			</Grid>
+				</Grid>
+			</Card>
 
 			{error ? (
 				<Alert tone="critical" title="The integrations did not load">
@@ -220,7 +218,7 @@ export default function PlatformIntegrationsPage() {
 						href={clerkHref}
 						title="Clerk"
 						headingLevel={2}
-						description="Identity lifecycle sync for product users."
+						description="Sync this product's users from Clerk."
 						actions={
 							<Inline gap={1} wrap={false}>
 								<StatusBadge tone={clerkState.tone}>
@@ -261,7 +259,7 @@ export default function PlatformIntegrationsPage() {
 					<Card
 						title="Clerk"
 						headingLevel={2}
-						description="Identity lifecycle sync for product users."
+						description="Sync this product's users from Clerk."
 						actions={
 							<StatusBadge tone={clerkState.tone}>
 								{clerkState.label}
@@ -279,17 +277,10 @@ export default function PlatformIntegrationsPage() {
 						}
 					>
 						<Stack gap={3}>
-							{isLoading ? (
-								loadingStatus
-							) : (
-								<Text tone="muted">
-									Not connected yet. Create the instance to receive Clerk
-									webhooks.
-								</Text>
-							)}
+							{isLoading ? loadingStatus : null}
 							{createMutation.isError ? (
 								<Text size="xs" tone="critical" role="alert">
-									Failed to create integration instance.
+									Clerk was not set up. Try again.
 								</Text>
 							) : null}
 						</Stack>
@@ -334,11 +325,7 @@ export default function PlatformIntegrationsPage() {
 									</Alert>
 								) : null}
 							</>
-						) : (
-							<Text tone="muted">
-								Not connected yet. Enter SMTP credentials to send email.
-							</Text>
-						)}
+						) : null}
 					</Stack>
 				</Card>
 			</Grid>

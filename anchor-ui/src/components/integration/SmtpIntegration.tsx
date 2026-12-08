@@ -16,13 +16,13 @@ import {
 	updateIntegrationInstanceMutation,
 } from "@/client/@tanstack/react-query.gen";
 import { Page } from "@/components/common/Page";
+import { StatusBadge } from "@/components/common/StatusBadge";
 import { IntegrationDetailPage } from "@/components/integration/IntegrationDetailPage";
 import { useProduct } from "@/hooks/useProduct";
 import { productIntegrationSmtpRoute } from "@/routes/platform/$productId.integration-smtp";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
 	Alert,
-	Badge,
 	Button,
 	ButtonLink,
 	Card,
@@ -337,12 +337,6 @@ export default function SmtpIntegrationPage() {
 			]}
 			title="SMTP email"
 			description="Send this product's transactional email through any SMTP provider: Proton Mail, SendGrid, Mailgun, AWS SES or a self-hosted relay."
-			meta={
-				<Inline>
-					<Badge>Product: {activeProduct?.name ?? productId}</Badge>
-					<Badge>Provider: SMTP</Badge>
-				</Inline>
-			}
 			summary={[
 				{
 					label: "Connection",
@@ -415,17 +409,15 @@ export default function SmtpIntegrationPage() {
 
 			{smtpInstance ? (
 				<>
-					<Card
-						title="Connection"
-						headingLevel={2}
-						description="Runtime state of the SMTP integration."
-					>
+					<Card title="Connection" headingLevel={2}>
 						<Stack gap={4}>
 							<DescriptionList layout="inline">
 								<DescriptionItem term="Status">
-									<Badge tone={smtpInstance.is_enabled ? "success" : "neutral"}>
+									<StatusBadge
+										tone={smtpInstance.is_enabled ? "success" : "neutral"}
+									>
 										{smtpInstance.is_enabled ? "Live" : "Paused"}
-									</Badge>
+									</StatusBadge>
 								</DescriptionItem>
 								<DescriptionItem term="Instance ID">
 									<Inline gap={1} wrap={false}>

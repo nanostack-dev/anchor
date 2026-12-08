@@ -26,7 +26,6 @@ export interface IntegrationAuditEntry {
 interface IntegrationDetailPageProps {
 	title: string;
 	description: string;
-	/** Badges under the description: the product, the provider, the instance. */
 	meta?: ReactNode;
 	summary: { label: string; value: string | number }[];
 	children: ReactNode;
@@ -41,14 +40,22 @@ interface IntegrationDetailPageProps {
 	auditTotal?: number;
 	breadcrumb?: PageCrumb[];
 }
-const auditTone: Record<
-	NonNullable<IntegrationAuditEntry["severity"]>,
-	NonNullable<BadgeProps["tone"]>
-> = { info: "info", success: "success", warning: "warning", error: "critical" };
-const auditLabel: Record<
-	NonNullable<IntegrationAuditEntry["severity"]>,
-	string
-> = { info: "Info", success: "Success", warning: "Warning", error: "Error" };
+const flaggedSeverity: Partial<
+	Record<
+		NonNullable<IntegrationAuditEntry["severity"]>,
+		{ tone: NonNullable<BadgeProps["tone"]>; label: string }
+	>
+> = {
+	warning: { tone: "warning", label: "Warning" },
+	error: { tone: "critical", label: "Error" },
+};
+
+function AuditSeverityBadge({
+	severity,
+}: { severity: IntegrationAuditEntry["severity"] }) {
+	const flag = severity ? flaggedSeverity[severity] : undefined;
+	return flag ? <Badge tone={flag.tone}>{flag.label}</Badge> : null;
+}
 
 export function IntegrationDetailPage({
 	title,
@@ -78,13 +85,13 @@ export function IntegrationDetailPage({
 			variant="narrow"
 		>
 			{summary.length > 0 && (
-				<Grid columns={2}>
-					{summary.map((item) => (
-						<Card key={item.label}>
-							<Stat label={item.label} value={item.value} />
-						</Card>
-					))}
-				</Grid>
+				<Card>
+					<Grid columns={2} gap={6}>
+						{summary.map((item) => (
+							<Stat key={item.label} label={item.label} value={item.value} />
+						))}
+					</Grid>
+				</Card>
 			)}
 			{children}
 			{auditEntries === undefined ? null : (
@@ -119,9 +126,7 @@ export function IntegrationDetailPage({
 									>
 										<Stack gap={1}>
 											<Inline>
-												<Badge tone={auditTone[entry.severity ?? "info"]}>
-													{auditLabel[entry.severity ?? "info"]}
-												</Badge>
+												<AuditSeverityBadge severity={entry.severity} />
 												<Text weight="medium">{entry.title}</Text>
 											</Inline>
 											<Text tone="muted" size="xs">

@@ -1,3 +1,4 @@
+import { StatusBadge } from "@/components/common/StatusBadge";
 import { Badge, Box, Code } from "@nanostackorg/design-system";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
@@ -171,7 +172,7 @@ export function OrganizationApiKeyDatatable({
 						status === OrganizationApiKeyStatus.ACTIVE ? "Active" : "Inactive";
 
 					return (
-						<Badge
+						<StatusBadge
 							size="sm"
 							tone={
 								status === OrganizationApiKeyStatus.ACTIVE
@@ -180,7 +181,7 @@ export function OrganizationApiKeyDatatable({
 							}
 						>
 							{label}
-						</Badge>
+						</StatusBadge>
 					);
 				},
 				enableSorting: true,
