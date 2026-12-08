@@ -77,15 +77,20 @@ export type StatusBadgeProps = Omit<
 };
 
 /**
- * Renders a status as a semantic `Badge`. Pass an explicit `tone` for known
- * enums; otherwise the tone is inferred from the child text.
+ * Renders a status. The normal state (`success`) reads as plain text; only an
+ * exceptional or changing state gets a `Badge`. Pass an explicit `tone` for
+ * known enums; otherwise the tone is inferred from the child text.
  */
 export function StatusBadge({ tone, children, ...props }: StatusBadgeProps) {
 	const resolvedTone =
 		tone ?? (typeof children === "string" ? inferStatusTone(children) : "info");
+	const label = typeof children === "string" ? statusLabel(children) : children;
+	if (resolvedTone === "success") {
+		return <span>{label}</span>;
+	}
 	return (
 		<Badge tone={badgeTone[resolvedTone]} {...props}>
-			{typeof children === "string" ? statusLabel(children) : children}
+			{label}
 		</Badge>
 	);
 }

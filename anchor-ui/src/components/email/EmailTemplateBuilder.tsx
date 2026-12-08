@@ -1560,7 +1560,7 @@ function PreviewPane({
 						size="sm"
 						headingLevel={2}
 						title="No preview yet"
-						description="Refresh the preview to render the template with the selected example."
+						description="The preview shows this template filled with the selected example."
 					/>
 				</Card>
 			)}
@@ -1839,7 +1839,7 @@ export function EmailTemplateBuilder({
 			meta={
 				<Inline gap={3}>
 					{template.published_version_id ? (
-						<StatusBadge tone="info">Published</StatusBadge>
+						<StatusBadge tone="success">Published</StatusBadge>
 					) : (
 						<StatusBadge tone="warning">Draft only</StatusBadge>
 					)}

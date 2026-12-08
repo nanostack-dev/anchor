@@ -263,7 +263,7 @@ export function ProductApiKeyForm({
 							<Textarea
 								value={description}
 								onValueChange={setDescription}
-								placeholder="Describe what this API key is used for…"
+								placeholder="Syncs invoices to the billing service"
 								rows={4}
 							/>
 						</Field>

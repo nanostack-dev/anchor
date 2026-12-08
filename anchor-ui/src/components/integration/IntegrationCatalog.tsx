@@ -199,18 +199,16 @@ export default function PlatformIntegrationsPage() {
 			title="Integrations"
 			description={`Provider connections for ${activeProduct?.name ?? productId}. Open a provider to configure it and follow its activity.`}
 		>
-			<Grid columns={{ min: 160 }} gap={4}>
-				<Card>
+			<Card>
+				<Grid columns={{ min: 160 }} gap={6}>
 					<Stat label="Configured" value={configuredCount} />
-				</Card>
-				<Card>
 					<Stat label="Live" value={liveCount} />
-				</Card>
-			</Grid>
+				</Grid>
+			</Card>
 
 			{error ? (
 				<Alert tone="critical" title="The integrations did not load">
-					Failed to load integration instances.
+					Reload the page to try again.
 				</Alert>
 			) : null}
 
@@ -220,7 +218,7 @@ export default function PlatformIntegrationsPage() {
 						href={clerkHref}
 						title="Clerk"
 						headingLevel={2}
-						description="Identity lifecycle sync for product users."
+						description="Sync this product's users from Clerk."
 						actions={
 							<Inline gap={1} wrap={false}>
 								<StatusBadge tone={clerkState.tone}>
@@ -261,7 +259,7 @@ export default function PlatformIntegrationsPage() {
 					<Card
 						title="Clerk"
 						headingLevel={2}
-						description="Identity lifecycle sync for product users."
+						description="Sync this product's users from Clerk."
 						actions={
 							<StatusBadge tone={clerkState.tone}>
 								{clerkState.label}
@@ -278,21 +276,12 @@ export default function PlatformIntegrationsPage() {
 							</Button>
 						}
 					>
-						<Stack gap={3}>
-							{isLoading ? (
-								loadingStatus
-							) : (
-								<Text tone="muted">
-									Not connected yet. Create the instance to receive Clerk
-									webhooks.
-								</Text>
-							)}
-							{createMutation.isError ? (
-								<Text size="xs" tone="critical" role="alert">
-									Failed to create integration instance.
-								</Text>
-							) : null}
-						</Stack>
+						{isLoading ? loadingStatus : null}
+						{createMutation.isError ? (
+							<Text size="xs" tone="critical" role="alert">
+								Clerk was not set up. Try again.
+							</Text>
+						) : null}
 					</Card>
 				)}
 
@@ -316,30 +305,24 @@ export default function PlatformIntegrationsPage() {
 						)
 					}
 				>
-					<Stack gap={3}>
-						{isLoading ? (
-							loadingStatus
-						) : smtpInstance ? (
-							<>
-								<DescriptionList layout="inline">
-									<DescriptionItem term="Instance">
-										<Text size="sm" mono truncate>
-											{smtpInstance.id}
-										</Text>
-									</DescriptionItem>
-								</DescriptionList>
-								{smtpInstance.last_error ? (
-									<Alert tone="warning" title="SMTP reported a failure">
-										{smtpInstance.last_error}
-									</Alert>
-								) : null}
-							</>
-						) : (
-							<Text tone="muted">
-								Not connected yet. Enter SMTP credentials to send email.
-							</Text>
-						)}
-					</Stack>
+					{isLoading ? (
+						loadingStatus
+					) : smtpInstance ? (
+						<Stack gap={3}>
+							<DescriptionList layout="inline">
+								<DescriptionItem term="Instance">
+									<Text size="sm" mono truncate>
+										{smtpInstance.id}
+									</Text>
+								</DescriptionItem>
+							</DescriptionList>
+							{smtpInstance.last_error ? (
+								<Alert tone="warning" title="SMTP reported a failure">
+									{smtpInstance.last_error}
+								</Alert>
+							) : null}
+						</Stack>
+					) : null}
 				</Card>
 			</Grid>
 		</Page>

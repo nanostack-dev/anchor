@@ -203,7 +203,7 @@ export function UsageHistoryChartView({
 											</div>
 											<div className="flex items-center justify-between gap-3">
 												<span className="text-fg-muted">{field}</span>
-												<span className="font-mono font-medium tabular-nums">
+												<span className="font-medium tabular-nums">
 													{formatExactNumber(Number(payload[0]?.value))}
 												</span>
 											</div>

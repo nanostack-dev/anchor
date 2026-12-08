@@ -13,11 +13,9 @@ export const Initializing: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await waitFor(() =>
-			expect(canvas.getByText("Initializing application...")).toBeVisible(),
+			expect(canvas.getByText("Checking your session…")).toBeVisible(),
 		);
-		await expect(
-			canvas.getByText("Authentication in progress..."),
-		).toBeVisible();
+		await expect(canvas.getByText("Checking platform setup…")).toBeVisible();
 	},
 };
 export const AuthenticationVerified: Story = {
@@ -25,8 +23,8 @@ export const AuthenticationVerified: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await waitFor(() =>
-			expect(canvas.getByText("Checking system status...")).toBeVisible(),
+			expect(canvas.getByText("Checking platform setup…")).toBeVisible(),
 		);
-		await expect(canvas.getByText("Authentication verified")).toBeVisible();
+		await expect(canvas.getByText("Session checked")).toBeVisible();
 	},
 };

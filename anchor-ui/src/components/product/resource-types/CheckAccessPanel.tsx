@@ -628,8 +628,8 @@ export function CheckAccessPanel({
 								</Button>
 							}
 						>
-							Anchor's decision store didn't answer, so it made no decision. Try
-							again in a moment.
+							Anchor didn't answer, so it made no decision. Try again in a
+							moment.
 						</Alert>
 					)}
 

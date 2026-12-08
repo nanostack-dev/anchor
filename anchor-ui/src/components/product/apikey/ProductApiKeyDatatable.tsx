@@ -190,11 +190,7 @@ export function ProductApiKeyDatatable({
 			}),
 			columnHelper.accessor("mutable", {
 				header: () => <span>Mutable</span>,
-				cell: (info) => (
-					<StatusBadge tone={info.getValue() ? "info" : "neutral"}>
-						{info.getValue() ? "Yes" : "No"}
-					</StatusBadge>
-				),
+				cell: (info) => (info.getValue() ? "Yes" : "No"),
 				enableSorting: false,
 			}),
 			columnHelper.display({

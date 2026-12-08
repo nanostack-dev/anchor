@@ -79,8 +79,11 @@ test("selected migrations preview tiers, carry customer adjustments and report c
 		results.getByRole("heading", { name: /^Already there\s*1$/ }),
 	).toBeVisible();
 	await expect(
-		results.getByRole("listitem").filter({ hasText: customized.name }),
-	).toContainText("Set");
+		results
+			.getByRole("region", { name: "Set", exact: true })
+			.getByRole("listitem")
+			.filter({ hasText: customized.name }),
+	).toBeVisible();
 	await expect(
 		results.getByRole("listitem").filter({ hasText: unchanged.name }),
 	).toContainText("Already held these values from this tier.");
@@ -274,8 +277,11 @@ test("a migration reports a disappeared customer as failed while continuing succ
 		results.getByRole("heading", { name: /^Failed\s*1$/ }),
 	).toBeVisible();
 	await expect(
-		results.getByRole("listitem").filter({ hasText: removed.name }),
-	).toContainText("Failed");
+		results
+			.getByRole("region", { name: "Failed", exact: true })
+			.getByRole("listitem")
+			.filter({ hasText: removed.name }),
+	).toBeVisible();
 	await expect(
 		results.getByRole("heading", { name: /^Set\s*1$/ }),
 	).toBeVisible();

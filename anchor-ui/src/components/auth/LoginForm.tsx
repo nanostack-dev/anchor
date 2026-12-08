@@ -64,7 +64,7 @@ export function LoginForm() {
 			} catch (e) {
 				toast.show({
 					tone: "critical",
-					title: "Failed to decode login token.",
+					title: "Anchor could not sign you in. Try again.",
 				});
 				return;
 			}
@@ -95,12 +95,7 @@ export function LoginForm() {
 	return (
 		<Card>
 			<Stack gap={6}>
-				<Stack gap={2}>
-					<Heading level={1}>Log in to your account</Heading>
-					<Text tone="muted" size="sm">
-						Enter your email below to login to your account
-					</Text>
-				</Stack>
+				<Heading level={1}>Log in to your account</Heading>
 
 				<form
 					onSubmit={(e) => {

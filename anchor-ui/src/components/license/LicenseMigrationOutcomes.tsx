@@ -3,9 +3,8 @@ import type {
 	OrganizationLicenseMigrationResult,
 } from "@/client";
 import { LicenseMigrationOutcome } from "@/client";
-import { StatusBadge } from "@/components/common/StatusBadge";
 import { Box, Heading, Stack, Text } from "@nanostackorg/design-system";
-import { OUTCOME_LABELS, OUTCOME_TONES } from "./license-migration-format";
+import { OUTCOME_LABELS } from "./license-migration-format";
 
 interface LicenseMigrationOutcomesProps {
 	migration: OrganizationLicenseMigrationResponse;
@@ -52,7 +51,7 @@ export function LicenseMigrationOutcomes({
 
 	return (
 		<Stack gap={6}>
-			<dl className="grid grid-cols-3 gap-3">
+			<dl className="grid grid-cols-3 divide-x divide-border rounded-lg bg-subtle">
 				{[
 					{
 						label: OUTCOME_LABELS[LicenseMigrationOutcome.CHANGED],
@@ -67,7 +66,7 @@ export function LicenseMigrationOutcomes({
 						value: migration.failed,
 					},
 				].map((tally) => (
-					<Box key={tally.label} className="rounded-lg bg-subtle p-3">
+					<Box key={tally.label} className="p-3">
 						<Text as="dt" size="xs" tone="muted">
 							{tally.label}
 						</Text>
@@ -79,7 +78,12 @@ export function LicenseMigrationOutcomes({
 			</dl>
 
 			{groups.map((group) => (
-				<Stack key={group.outcome} gap={2} as="section">
+				<Stack
+					key={group.outcome}
+					gap={2}
+					as="section"
+					aria-label={OUTCOME_LABELS[group.outcome]}
+				>
 					<Heading level={3}>
 						{OUTCOME_LABELS[group.outcome]}
 						<Box
@@ -108,9 +112,6 @@ export function LicenseMigrationOutcomes({
 										{resultDetail(result)}
 									</Text>
 								</Box>
-								<StatusBadge tone={OUTCOME_TONES[group.outcome]}>
-									{OUTCOME_LABELS[group.outcome]}
-								</StatusBadge>
 							</Box>
 						))}
 					</Box>
