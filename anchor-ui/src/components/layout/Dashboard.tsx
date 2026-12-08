@@ -222,7 +222,7 @@ export default function DashboardPage() {
 	const recentUserItems = recentUsers.data?.items ?? [];
 
 	return (
-		<Page breadCrumbs={false}>
+		<Page breadcrumb={false}>
 			<div className="flex flex-col gap-8">
 				<DashboardHero
 					subtitle={

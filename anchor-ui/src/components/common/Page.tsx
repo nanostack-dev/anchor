@@ -27,8 +27,6 @@ type PageProps = {
 	 * sidebar's and their tabs', show none.
 	 */
 	breadcrumb?: PageCrumb[] | false;
-	/** Deprecated alias of `breadcrumb={false}`. */
-	breadCrumbs?: boolean;
 	/**
 	 * `default` (the reading width of a form or a detail), `wide` and `full`
 	 * cap at Echopoint's standard page width; `narrow` caps a short form.
@@ -80,7 +78,6 @@ export function Page({
 	meta,
 	tabs,
 	breadcrumb,
-	breadCrumbs = true,
 	variant = "default",
 	pageInfo,
 }: PageProps) {
@@ -88,7 +85,7 @@ export function Page({
 	const parent = parentCrumb(location.pathname);
 	const given = breadcrumb || undefined;
 	const crumbs =
-		breadcrumb === false || !breadCrumbs
+		breadcrumb === false
 			? undefined
 			: given
 				? given.at(-1)?.href && typeof title === "string"
