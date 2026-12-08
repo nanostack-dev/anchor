@@ -95,13 +95,32 @@ function mapAuditSeverity(
 function mapAuditEntry(
 	entry: IntegrationAuditLogEntryResponse,
 ): IntegrationAuditEntry {
+	const details = Object.entries(entry.metadata ?? {}).map(
+		([key, value]) =>
+			`${auditDetailLabels[key] ?? sentenceCase(key)}: ${auditDetailValue(value)}`,
+	);
 	return {
 		id: entry.id,
 		title: sentenceCase(entry.action),
-		description: entry.message,
+		description: [entry.message, ...details].join(" · "),
 		timestamp: entry.created_at,
 		severity: mapAuditSeverity(entry.severity),
 	};
+}
+
+const auditDetailLabels: Record<string, string> = {
+	product_id: "Product",
+	provider_type: "Provider",
+	external_id: "Clerk user",
+	external_event_id: "Clerk event",
+	user_id: "Anchor user",
+	holder_user_id: "Held by user",
+	event_id: "Event",
+};
+
+function auditDetailValue(value: unknown): string {
+	const text = String(value);
+	return /^[A-Z][A-Z0-9_]*$/.test(text) ? sentenceCase(text) : text;
 }
 
 function sentenceCase(action: string): string {

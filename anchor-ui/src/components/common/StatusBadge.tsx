@@ -1,6 +1,6 @@
 import type * as React from "react";
 
-import { Badge, Text } from "@nanostackorg/design-system";
+import { Badge } from "@nanostackorg/design-system";
 
 /**
  * Semantic status tones. Use these instead of hard-coded palette classes
@@ -86,11 +86,7 @@ export function StatusBadge({ tone, children, ...props }: StatusBadgeProps) {
 		tone ?? (typeof children === "string" ? inferStatusTone(children) : "info");
 	const label = typeof children === "string" ? statusLabel(children) : children;
 	if (resolvedTone === "success") {
-		return (
-			<Text as="span" size="sm">
-				{label}
-			</Text>
-		);
+		return <span>{label}</span>;
 	}
 	return (
 		<Badge tone={badgeTone[resolvedTone]} {...props}>

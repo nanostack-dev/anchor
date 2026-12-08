@@ -1560,7 +1560,7 @@ function PreviewPane({
 						size="sm"
 						headingLevel={2}
 						title="No preview yet"
-						description="Refresh the preview to render the template with the selected example."
+						description="The preview shows this template filled with the selected example."
 					/>
 				</Card>
 			)}

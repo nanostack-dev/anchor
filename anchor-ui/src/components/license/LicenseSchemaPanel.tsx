@@ -92,7 +92,7 @@ export function LicenseSchemaPanel({ productId }: LicenseSchemaPanelProps) {
 			<EmptyState
 				icon={<ScrollText />}
 				title="No license schema declared"
-				description="This product has not declared what a license may contain. Create a schema to start defining limits, features, and tier values."
+				description="A schema declares what a license of this product may contain: its limits, features and tier values."
 				actions={
 					<LicenseSchemaFormDialog
 						productId={productId}

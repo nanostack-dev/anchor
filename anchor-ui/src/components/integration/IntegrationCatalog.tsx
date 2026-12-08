@@ -208,7 +208,7 @@ export default function PlatformIntegrationsPage() {
 
 			{error ? (
 				<Alert tone="critical" title="The integrations did not load">
-					Failed to load integration instances.
+					Reload the page to try again.
 				</Alert>
 			) : null}
 
@@ -276,14 +276,12 @@ export default function PlatformIntegrationsPage() {
 							</Button>
 						}
 					>
-						<Stack gap={3}>
-							{isLoading ? loadingStatus : null}
-							{createMutation.isError ? (
-								<Text size="xs" tone="critical" role="alert">
-									Clerk was not set up. Try again.
-								</Text>
-							) : null}
-						</Stack>
+						{isLoading ? loadingStatus : null}
+						{createMutation.isError ? (
+							<Text size="xs" tone="critical" role="alert">
+								Clerk was not set up. Try again.
+							</Text>
+						) : null}
 					</Card>
 				)}
 
@@ -307,26 +305,24 @@ export default function PlatformIntegrationsPage() {
 						)
 					}
 				>
-					<Stack gap={3}>
-						{isLoading ? (
-							loadingStatus
-						) : smtpInstance ? (
-							<>
-								<DescriptionList layout="inline">
-									<DescriptionItem term="Instance">
-										<Text size="sm" mono truncate>
-											{smtpInstance.id}
-										</Text>
-									</DescriptionItem>
-								</DescriptionList>
-								{smtpInstance.last_error ? (
-									<Alert tone="warning" title="SMTP reported a failure">
-										{smtpInstance.last_error}
-									</Alert>
-								) : null}
-							</>
-						) : null}
-					</Stack>
+					{isLoading ? (
+						loadingStatus
+					) : smtpInstance ? (
+						<Stack gap={3}>
+							<DescriptionList layout="inline">
+								<DescriptionItem term="Instance">
+									<Text size="sm" mono truncate>
+										{smtpInstance.id}
+									</Text>
+								</DescriptionItem>
+							</DescriptionList>
+							{smtpInstance.last_error ? (
+								<Alert tone="warning" title="SMTP reported a failure">
+									{smtpInstance.last_error}
+								</Alert>
+							) : null}
+						</Stack>
+					) : null}
 				</Card>
 			</Grid>
 		</Page>

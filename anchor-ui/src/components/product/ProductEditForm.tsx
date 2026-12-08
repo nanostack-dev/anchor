@@ -162,7 +162,7 @@ export function ProductEditForm({
 							>
 								<Input
 									name={field.name}
-									placeholder="Enter product name"
+									placeholder="Billing"
 									value={field.state.value}
 									onValueChange={(value) => field.handleChange(value)}
 									onBlur={field.handleBlur}
@@ -180,7 +180,7 @@ export function ProductEditForm({
 							>
 								<Textarea
 									name={field.name}
-									placeholder="Enter product description"
+									placeholder="Invoices and payment accounts"
 									rows={4}
 									value={field.state.value || ""}
 									onValueChange={(value) => field.handleChange(value)}
