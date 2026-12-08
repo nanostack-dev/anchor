@@ -78,7 +78,12 @@ export function LicenseMigrationOutcomes({
 			</dl>
 
 			{groups.map((group) => (
-				<Stack key={group.outcome} gap={2} as="section">
+				<Stack
+					key={group.outcome}
+					gap={2}
+					as="section"
+					aria-label={OUTCOME_LABELS[group.outcome]}
+				>
 					<Heading level={3}>
 						{OUTCOME_LABELS[group.outcome]}
 						<Box
