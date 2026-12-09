@@ -1362,7 +1362,7 @@ func (s *integrationService) processOneEvent(
 
 	foundEvent, findErr := s.eventRepo.FindByIDInternal(ctx, payload.EventID)
 	if findErr != nil {
-		if ctx.Err() != nil {
+		if shutDown(ctx) {
 			return s.handBackInterruptedEvent(ctx, logger, job, findErr)
 		}
 		// On the last attempt the job fails and leaves the event PENDING:
@@ -1522,7 +1522,7 @@ func (s *integrationService) handleEventFailure(
 	instance *integration.Instance,
 	cause error,
 ) error {
-	if ctx.Err() != nil {
+	if shutDown(ctx) {
 		return s.handBackInterruptedEvent(ctx, logger, job, cause)
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), integrationFailureRecordTimeout)
@@ -1572,6 +1572,13 @@ func (s *integrationService) handleEventFailure(
 	default:
 		return cause
 	}
+}
+
+// shutDown reports whether the worker's shutdown cancelled ctx. Only a
+// cancellation hands an attempt back: a deadline, which pgkit does not set
+// today, would recur on every attempt and must spend them.
+func shutDown(ctx context.Context) bool {
+	return errors.Is(ctx.Err(), context.Canceled)
 }
 
 // handBackInterruptedEvent returns the job of an attempt that the worker's
