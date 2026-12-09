@@ -381,6 +381,10 @@ func TestClerkSyncOrderingAndConflicts(t *testing.T) {
 			)
 			require.NoError(t, err)
 
+			// The instance's webhooks named a real user: that proves nothing about
+			// an API key whose list names none of them.
+			givenStoredClerkEvent(t, inst.ID, "user.updated", realIDs[0], integration.EventStatusProcessed)
+
 			// Configure an encrypted Clerk API key on the instance and point the
 			// Clerk provider at a stub server representing a different Clerk app.
 			storedCfg, err := ClerkProvider.PrepareConfigForStorage(
@@ -483,6 +487,106 @@ func TestClerkSyncOrderingAndConflicts(t *testing.T) {
 			).Scan(&abortAuditCount)
 			require.NoError(t, err)
 			assert.Equal(t, 2, abortAuditCount, "each aborted reconcile run must persist a warning audit row")
+		},
+	)
+
+	t.Run(
+		"A reconcile after every synced user was deleted in Clerk deletes them and syncs the account a webhook named",
+		func(t *testing.T) {
+			ctx := GivenATenantAndProduct(t)
+			inst := givenClerkInstance(t, ctx.Tenant.ID, ctx.Product.ID)
+
+			// The founder's first account is the only synced user. They deleted it
+			// and signed up again with the same email: the user.deleted webhook
+			// was lost, and the new account's user.created failed on the email
+			// the old row still holds.
+			tOriginal := time.Now().UTC().Add(-time.Hour)
+			oldID := "user_founder_old_" + uuid.NewString()
+			newID := "user_founder_new_" + uuid.NewString()
+			email := "founder-" + uuid.NewString() + "@example.com"
+			require.NoError(t, ClerkProvider.ExecuteCommand(t.Context(), TestLogger, inst, provider.Command{
+				Type: clerk.CommandUpsertUser,
+				Data: clerk.UpsertUserData{
+					ExternalID:    oldID,
+					Email:         email,
+					EmailVerified: true,
+					Name:          "Founder",
+					EventAt:       &tOriginal,
+					Source:        clerk.SyncSourceWebhook,
+				},
+			}))
+			_, err := TestDB.ExecContext(
+				t.Context(),
+				`UPDATE product_users SET created_at = $1 WHERE product_id = $2`,
+				tOriginal,
+				ctx.Product.ID,
+			)
+			require.NoError(t, err)
+			givenStoredClerkEvent(t, inst.ID, "user.created", newID, integration.EventStatusFailed)
+
+			storedCfg, err := ClerkProvider.PrepareConfigForStorage(
+				t.Context(),
+				[]byte(`{"api_key":"sk_test_same_app"}`),
+			)
+			require.NoError(t, err)
+			_, err = TestDB.ExecContext(
+				t.Context(),
+				`UPDATE integration_instances SET config_json = $1 WHERE id = $2`,
+				storedCfg,
+				inst.ID,
+			)
+			require.NoError(t, err)
+
+			usersJSON, err := json.Marshal([]map[string]any{{
+				"id":                       newID,
+				"primary_email_address_id": "em_new",
+				"email_addresses": []map[string]any{{
+					"id":            "em_new",
+					"email_address": email,
+					"verification":  map[string]any{"status": "verified"},
+				}},
+				"updated_at": time.Now().UTC().UnixMilli(),
+			}})
+			require.NoError(t, err)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch r.URL.Path {
+				case "/v1/users/count":
+					_, _ = w.Write([]byte(`{"total_count":1}`))
+				case "/v1/users":
+					_, _ = w.Write(usersJSON)
+				case "/v1/users/" + oldID:
+					w.WriteHeader(http.StatusNotFound)
+					_, _ = w.Write([]byte(`{"errors":[{"code":"resource_not_found","message":"not found"}]}`))
+				default:
+					w.WriteHeader(http.StatusInternalServerError)
+				}
+			}))
+			defer srv.Close()
+			t.Cleanup(ClerkProvider.OverrideEndpointForTesting(srv.URL+"/v1", srv.Client()))
+
+			payload, err := json.Marshal(map[string]any{"integration_instance_id": inst.ID})
+			require.NoError(t, err)
+			require.NoError(t, IntegrationService.ProcessReconcileQueueJob(t.Context(), queue.Job{Payload: payload}))
+
+			oldUser, err := ProductUserRepo.FindByExternalID(t.Context(), ctx.Product.ID, oldID)
+			require.NoError(t, err)
+			assert.True(t, oldUser.IsAbsent(), "the deleted account must be removed")
+			tomb, err := ProductUserRepo.FindTombstone(t.Context(), ctx.Product.ID, oldID)
+			require.NoError(t, err)
+			assert.True(t, tomb.IsPresent(), "the deleted account must be tombstoned")
+			newUser, err := ProductUserRepo.FindByExternalID(t.Context(), ctx.Product.ID, newID)
+			require.NoError(t, err)
+			assert.True(t, newUser.IsPresent(), "the new account must be synced in the same run")
+
+			var abortAuditCount int
+			require.NoError(t, TestDB.QueryRowContext(
+				t.Context(),
+				`SELECT COUNT(*) FROM integration_audit_logs
+				 WHERE integration_instance_id = $1 AND metadata_json->>'aborted_run' = 'true'`,
+				inst.ID,
+			).Scan(&abortAuditCount))
+			assert.Zero(t, abortAuditCount, "the run must not abort")
 		},
 	)
 }

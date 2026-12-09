@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -102,16 +104,24 @@ func (p *Provider) Reconcile(
 	}, nil
 }
 
+// WebhookUsers reports whether a stored webhook event of the instance names
+// any of the given Clerk user IDs. Anchor stores only events whose signature
+// the instance's webhook secret verified, so a listed user it names proves
+// that the API key reads the Clerk application that sends the webhooks.
+type WebhookUsers func(ctx context.Context, userIDs []string) (bool, error)
+
 // PlanReconcileDeletions compares Clerk-stamped product users created and
 // last synced before res.SnapshotStart against res.SeenIDs, applies safety
 // caps against misconfiguration or mass deletion, and confirms each candidate
 // with GET /v1/users/{id} requiring an explicit HTTP 404 before emitting a
-// DELETE_USER command.
+// DELETE_USER command. webhookUsers tells a wrong Clerk application apart from
+// one whose every synced user was deleted (guard 2); nil counts as no proof.
 func (p *Provider) PlanReconcileDeletions(
 	ctx context.Context,
 	productID string,
 	configJSON []byte,
 	res ReconcileResult,
+	webhookUsers WebhookUsers,
 ) (ReconcileDeletionPlan, error) {
 	if p.productUserRepo == nil || res.SnapshotStart.IsZero() {
 		return ReconcileDeletionPlan{}, nil
@@ -164,17 +174,27 @@ func (p *Provider) PlanReconcileDeletions(
 	}
 
 	// Guard 2: if none of the previously synced users appear in Clerk's list,
-	// the API key likely points to a different Clerk application (e.g. a dev/prod
-	// key swap on a small product below the absolute volume cap). Abort the
-	// entire run (including upserts) so wrong-app users are not inserted and
-	// cannot create false overlap on the next reconcile tick.
+	// either the API key points to a different Clerk application (e.g. a
+	// dev/prod key swap on a small product below the absolute volume cap) or
+	// every synced user was deleted in Clerk and the user.deleted webhooks were
+	// lost (a founder who deletes their account and signs up again). A listed
+	// user named by a verified webhook of this instance proves the second: the
+	// run goes on to the volume cap and the 404 confirmations. Without that
+	// proof abort the entire run (including upserts) so wrong-app users are
+	// not inserted and cannot create false overlap on the next reconcile tick.
 	if len(beforeIDs) > 0 && overlap == 0 {
-		return ReconcileDeletionPlan{
-			AbortedReason:  "no_overlap_with_existing_users",
-			AbortRun:       true,
-			StampedCount:   stampedCount,
-			CandidateCount: len(candidates),
-		}, nil
+		sameApp, lookupErr := namedByWebhook(ctx, webhookUsers, res.SeenIDs)
+		if lookupErr != nil {
+			return ReconcileDeletionPlan{}, fmt.Errorf("look up listed users in stored webhooks: %w", lookupErr)
+		}
+		if !sameApp {
+			return ReconcileDeletionPlan{
+				AbortedReason:  "no_overlap_with_existing_users",
+				AbortRun:       true,
+				StampedCount:   stampedCount,
+				CandidateCount: len(candidates),
+			}, nil
+		}
 	}
 
 	// Guard 3: abort all deletions if the candidate set exceeds max(25, 10% of stamped users).
@@ -307,4 +327,12 @@ func extractPrimaryEmailFromSDKUser(u *clerkapi.User) (string, bool) {
 	}
 
 	return "", false
+}
+
+// namedByWebhook reports whether webhookUsers names any of the listed users.
+func namedByWebhook(ctx context.Context, webhookUsers WebhookUsers, seen map[string]struct{}) (bool, error) {
+	if webhookUsers == nil || len(seen) == 0 {
+		return false, nil
+	}
+	return webhookUsers(ctx, slices.Collect(maps.Keys(seen)))
 }

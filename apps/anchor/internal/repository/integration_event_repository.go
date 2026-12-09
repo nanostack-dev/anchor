@@ -3,7 +3,9 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -58,13 +60,33 @@ type IntegrationEventRepository interface {
 	FindByIntegrationInstanceIDAndExternalEventIDInternal(
 		ctx context.Context, integrationInstanceID string, externalEventID string,
 	) (functional.Option[integration.Event], error)
-	// UpdateStatusInternal updates event status by ID without tenant scoping.
-	// Reserved for trusted system-internal paths (async queue workers, webhook
-	// ingress) where no authenticated tenant context exists. Must NOT be
-	// called from tenant-facing API handlers.
-	UpdateStatusInternal(
-		ctx context.Context, id string, status integration.EventStatus, errMsg *string,
-	) error
+	// TransitionStatusInternal sets the event's status to `to`, and its error
+	// to errMsg when errMsg is set, only while its current status is one of
+	// from, and reports whether it did. A worker whose queue claim was reaped
+	// therefore cannot move an event another attempt settled. No tenant
+	// scoping: reserved for trusted system-internal paths (async queue
+	// workers). Must NOT be called from tenant-facing API handlers.
+	TransitionStatusInternal(
+		ctx context.Context,
+		id string,
+		from []integration.EventStatus,
+		to integration.EventStatus,
+		errMsg *string,
+	) (bool, error)
+	// NamesAnyUserInternal reports whether a stored user.* event of the
+	// instance carries one of userIDs as its data.id. No tenant scoping:
+	// reserved for the reconcile worker.
+	NamesAnyUserInternal(
+		ctx context.Context, integrationInstanceID string, userIDs []string,
+	) (bool, error)
+	// FailStrandedInternal marks FAILED, with errMsg, up to limit PENDING or
+	// PROCESSING events that no pending or processing job of queueName will
+	// process any more, and returns them. It skips events whose row another
+	// transaction holds. No tenant scoping: reserved for the integration
+	// worker's sweep.
+	FailStrandedInternal(
+		ctx context.Context, queueName string, errMsg string, limit int,
+	) ([]integration.Event, error)
 }
 
 type integrationEventRepositoryImpl struct {
@@ -111,9 +133,13 @@ func (r *integrationEventRepositoryImpl) CreateInternal(
 	).OnUnique(ErrIntegrationEventExists, integrationEventExternalIDUniqueConstraint).Value()
 }
 
-func (r *integrationEventRepositoryImpl) UpdateStatusInternal(
-	ctx context.Context, id string, status integration.EventStatus, errMsg *string,
-) error {
+func (r *integrationEventRepositoryImpl) TransitionStatusInternal(
+	ctx context.Context,
+	id string,
+	from []integration.EventStatus,
+	status integration.EventStatus,
+	errMsg *string,
+) (bool, error) {
 	now := time.Now()
 
 	// Build a partial entity for the columns we want to update.
@@ -138,9 +164,98 @@ func (r *integrationEventRepositoryImpl) UpdateStatusInternal(
 		columns = append(columns, table.IntegrationEvents.Error)
 	}
 
+	fromStatuses := make([]postgres.Expression, 0, len(from))
+	for _, f := range from {
+		fromStatuses = append(fromStatuses, postgres.String(string(f)))
+	}
+
 	stmt := table.IntegrationEvents.UPDATE(columns).MODEL(entity).WHERE(
-		table.IntegrationEvents.ID.EQ(postgres.String(id)),
+		table.IntegrationEvents.ID.EQ(postgres.String(id)).
+			AND(table.IntegrationEvents.Status.IN(fromStatuses...)),
 	)
 
-	return transactor.Exec(ctx, r.db, stmt).Err()
+	changed, err := transactor.ExecAffected(ctx, r.db, stmt).Value()
+	return changed > 0, err
+}
+
+// namesAnyUserSQL matches the listed IDs, passed as one JSON array, against
+// the data.id of the instance's stored Clerk user events.
+const namesAnyUserSQL = `
+SELECT EXISTS (
+    SELECT 1
+    FROM integration_events e
+    JOIN jsonb_array_elements_text($2::jsonb) AS listed(id)
+      ON listed.id = e.payload_json -> 'data' ->> 'id'
+    WHERE e.integration_instance_id = $1
+      AND e.event_type LIKE 'user.%'
+)`
+
+func (r *integrationEventRepositoryImpl) NamesAnyUserInternal(
+	ctx context.Context, integrationInstanceID string, userIDs []string,
+) (bool, error) {
+	if len(userIDs) == 0 {
+		return false, nil
+	}
+	ids, err := json.Marshal(userIDs)
+	if err != nil {
+		return false, fmt.Errorf("encode user ids: %w", err)
+	}
+	rows, err := transactor.Executor(ctx, r.db).QueryContext(ctx, namesAnyUserSQL, integrationInstanceID, ids)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	var named bool
+	if rows.Next() {
+		if err = rows.Scan(&named); err != nil {
+			return false, err
+		}
+	}
+	return named, rows.Err()
+}
+
+// failStrandedSQL reads pgkit's jobs table: an integration queue job's payload
+// is the JSON {"event_id": ...}. A job that is pending or processing will
+// still settle its event, so only events without one are stranded.
+const failStrandedSQL = `
+UPDATE integration_events
+SET status = 'FAILED', error = $3, processed_at = NOW(), updated_at = NOW()
+WHERE status IN ('PENDING', 'PROCESSING')
+  AND id IN (
+    SELECT e.id
+    FROM integration_events e
+    WHERE e.status IN ('PENDING', 'PROCESSING')
+      AND NOT EXISTS (
+        SELECT 1
+        FROM pgqueue_jobs j
+        WHERE j.queue_name = $1
+          AND j.status IN ('pending', 'processing')
+          AND convert_from(j.payload, 'UTF8')::jsonb ->> 'event_id' = e.id
+      )
+    ORDER BY e.created_at
+    LIMIT $2
+    FOR UPDATE SKIP LOCKED
+  )
+RETURNING id, integration_instance_id, event_type`
+
+func (r *integrationEventRepositoryImpl) FailStrandedInternal(
+	ctx context.Context, queueName string, errMsg string, limit int,
+) ([]integration.Event, error) {
+	rows, err := transactor.Executor(ctx, r.db).QueryContext(ctx, failStrandedSQL, queueName, limit, errMsg)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	var failed []integration.Event
+	for rows.Next() {
+		var event integration.Event
+		if scanErr := rows.Scan(&event.ID, &event.IntegrationInstanceID, &event.EventType); scanErr != nil {
+			return nil, scanErr
+		}
+		event.Status = integration.EventStatusFailed
+		failed = append(failed, event)
+	}
+	return failed, rows.Err()
 }

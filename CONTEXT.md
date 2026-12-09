@@ -97,7 +97,7 @@ A Product stays current by receiving **events** from Anchor. The subscriber is t
 
 Inbound Clerk callbacks stay **integration webhooks**. They are a different path.
 
-The catalog is the Product SDK surface: organizations, members, organization invitations, organization API keys, product users, licenses. Admin writes (products, platform users, platform invitations, permission and role catalog) do not emit.
+The catalog is the Product SDK surface, listed in [`events/types.go`](apps/anchor/internal/events/types.go): organizations, members, organization invitations, organization API keys, product users, licenses, product and organization roles, resource permissions, resource types, resources, role assignments and Clerk user syncs. Admin writes to products, platform users and platform invitations do not emit.
 
 | term | means | not |
 | --- | --- | --- |

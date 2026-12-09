@@ -63,6 +63,7 @@ Two checks apply:
 ## Known limitations
 
 - A job that fails every attempt becomes a failed pgkit job and the worker logs `product event delivery permanently failed`. There is no dead-letter view or replay endpoint yet; failed jobs stay in `pgqueue_jobs` for 30 days ([architecture](architecture.md)). The product event log and replay are tracked in [#131](https://github.com/nanostack-dev/anchor/issues/131).
+- A job's settlement is not atomic with its delivery. If the Ack after a 2xx is lost (a database error, a replica that dies), the reaper retries the job and can end it failed, though the Product received the event. pgkit also settles by job id, not by claim: an attempt that outlives the 1-minute visibility timeout (a stalled database, say) is claimed again, and its late Ack or Retry lands on the next claim. Products dedupe on `webhook-id`; the pgkit fix is to settle `WHERE claims = $claims` ([integration webhook events](integration-webhook-events.md#known-limitations)).
 - The breaker bounds the cost of an endpoint that fails. An endpoint that succeeds slowly (close to the 15 s timeout) still holds the replica's other deliveries; per-endpoint concurrency in the worker would remove that.
 - While the breaker is open, queued jobs spend attempts without a request: another job's failed call can open a cooldown that covers this job's retry. A job whose last attempts fall between the endpoint's recovery and the end of the current cooldown (at most 1 h) is lost.
 - `Retry-After` on 429 and 503 is not honoured yet; those answers follow the schedule above.
