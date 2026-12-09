@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/nanostack-dev/nanostack-framework/pkg/db/transactor"
 	openfgav1 "github.com/openfga/api/proto/openfga/v1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -397,6 +398,25 @@ func TestAuthzReconcile(t *testing.T) {
 		}, 60*time.Second, 10*time.Millisecond)
 	})
 
+	t.Run("A product whose reconcile was just tried is not due again before the backoff", func(t *testing.T) {
+		ctx := t.Context()
+		w := givenSyncWorld(t)
+		_, err := TestDB.ExecContext(ctx,
+			`UPDATE authz_stores SET reconciled_at = NULL WHERE product_id = $1`, w.productID)
+		require.NoError(t, err)
+		tried := time.Now()
+
+		require.NoError(t, AuthzMarks.RecordReconcileAttempt(ctx, w.productID, tried))
+
+		var attempted time.Time
+		require.NoError(t, TestDB.QueryRowContext(ctx,
+			`SELECT reconcile_attempted_at FROM authz_stores WHERE product_id = $1`, w.productID).Scan(&attempted))
+		assert.False(t, attempted.Before(tried.Truncate(time.Microsecond)))
+		due, err := AuthzMarks.DueForReconcile(ctx, tried.Add(-15*time.Minute), tried.Add(-time.Minute))
+		require.NoError(t, err)
+		assert.NotEqual(t, w.productID, due.OrElse(""))
+	})
+
 	t.Run("A store whose product is gone is deleted by a reconcile pass", func(t *testing.T) {
 		openfga := openFGA(t)
 		orphan, err := openfga.CreateStore(
@@ -415,6 +435,42 @@ func TestAuthzReconcile(t *testing.T) {
 			_, getErr := openfga.GetStore(t.Context(), &openfgav1.GetStoreRequest{StoreId: orphan.GetId()})
 			return getErr != nil
 		}, 30*time.Second, 10*time.Millisecond)
+	})
+}
+
+func TestAuthzSyncLock(t *testing.T) {
+	t.Run("A key lock whose session died is reported lost, and another sync takes the key", func(t *testing.T) {
+		ctx := t.Context()
+		locker := fgasync.NewPostgresLocker(Transactor, nil)
+		productID := "prd_lock_" + uuid.NewString()
+		const key = "doc_owners:readme"
+		var heldBefore, heldAfter error
+		var takenMeanwhile bool
+
+		acquired, err := locker.TryKeyLocked(ctx, productID, key, func(txCtx context.Context) error {
+			heldBefore = locker.Held(txCtx)
+			var pid int
+			if scanErr := transactor.CurrentTx(txCtx).QueryRowContext(txCtx, `SELECT pg_backend_pid()`).
+				Scan(&pid); scanErr != nil {
+				return scanErr
+			}
+			if _, killErr := TestDB.ExecContext(ctx, `SELECT pg_terminate_backend($1, 5000)`, pid); killErr != nil {
+				return killErr
+			}
+			var takeErr error
+			takenMeanwhile, takeErr = locker.TryKeyLocked(ctx, productID, key, func(context.Context) error { return nil })
+			if takeErr != nil {
+				return takeErr
+			}
+			heldAfter = locker.Held(txCtx)
+			return heldAfter
+		})
+
+		assert.True(t, acquired)
+		require.NoError(t, heldBefore)
+		assert.True(t, takenMeanwhile, "a dead session holds no lock, so another sync takes the key")
+		require.ErrorIs(t, heldAfter, fgasync.ErrLockLost)
+		require.ErrorIs(t, err, fgasync.ErrLockLost)
 	})
 }
 

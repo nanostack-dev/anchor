@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/nanostack-dev/nanostack-framework/core/log"
 	"github.com/nanostack-dev/nanostack-framework/pkg/functional"
 
 	"anchor/internal/authz/fga"
@@ -21,6 +22,9 @@ const (
 	// lockRetryGrowth multiplies the wait after each busy attempt.
 	lockRetryGrowth = 2
 	maxNameLength   = 64
+	// markAgainTimeout bounds marking a scope again after a sync that wrote
+	// the store failed; its own context may be cancelled already.
+	markAgainTimeout = 5 * time.Second
 )
 
 var (
@@ -29,6 +33,10 @@ var (
 	ErrLockBusy = errors.New("authz sync lock busy")
 	// ErrInvalidScope is returned for a stale key that is empty.
 	ErrInvalidScope = errors.New("invalid authz sync scope")
+	// ErrLockLost reports a sync whose lock went while it ran, such as when its
+	// Postgres session died. It writes nothing more to the store: another sync
+	// may already have written newer rows.
+	ErrLockLost = errors.New("authz sync lock lost")
 	// errModelStale reports a catalog that changed since the store's model; a
 	// key sync then writes the model under the exclusive lock first.
 	errModelStale = errors.New("authz model stale")
@@ -135,10 +143,8 @@ func (s *Syncer) EnsureModel(ctx context.Context, productID string) error {
 	if err != nil {
 		return err
 	}
-	return s.exclusive(ctx, productID, func(txCtx context.Context) error {
-		_, lockedErr := s.ensureModel(txCtx, engine, storeID, productID)
-		return lockedErr
-	})
+	_, err = s.writeModel(ctx, engine, storeID, productID)
+	return err
 }
 
 // Reconcile syncs the whole Product, then deletes every tuple no source
@@ -155,7 +161,7 @@ func (s *Syncer) Reconcile(ctx context.Context, productID string) error {
 	if err != nil {
 		return err
 	}
-	return s.exclusive(ctx, productID, func(txCtx context.Context) error {
+	return s.exclusive(ctx, productID, func(txCtx context.Context, writes *lockedWrites) error {
 		current, lockedErr := s.ensureModel(txCtx, engine, storeID, productID)
 		if lockedErr != nil {
 			return lockedErr
@@ -179,7 +185,7 @@ func (s *Syncer) Reconcile(ctx context.Context, productID string) error {
 			return lockedErr
 		}
 		changes := fga.Diff(stored, desired)
-		if lockedErr = current.store.Apply(txCtx, changes); lockedErr != nil {
+		if lockedErr = writes.apply(txCtx, current.store, changes); lockedErr != nil {
 			return lockedErr
 		}
 		if !changes.IsEmpty() {
@@ -197,6 +203,16 @@ func (s *Syncer) Reconcile(ctx context.Context, productID string) error {
 type target struct {
 	store     fga.Store
 	relations fga.Relations
+	// version is the release's model version the model is recorded under.
+	version string
+}
+
+func newTarget(engine fga.Engine, storeID, modelID string, compiled compiledModel, source Model) target {
+	return target{
+		store:     fga.NewStore(engine, storeID, modelID),
+		relations: compiled.relations,
+		version:   source.version(),
+	}
 }
 
 // syncKey syncs one key beside the syncs of the Product's other keys. It reads
@@ -208,7 +224,7 @@ func (s *Syncer) syncKey(ctx context.Context, p Source, scope Scope) error {
 	if err != nil {
 		return err
 	}
-	sync := func(txCtx context.Context) error {
+	sync := func(txCtx context.Context, writes *lockedWrites) error {
 		marks, lockedErr := s.repo.Pending(txCtx, scope.ProductID)
 		if lockedErr != nil {
 			return lockedErr
@@ -217,7 +233,7 @@ func (s *Syncer) syncKey(ctx context.Context, p Source, scope Scope) error {
 		if lockedErr != nil {
 			return lockedErr
 		}
-		if lockedErr = s.syncOne(txCtx, current, p, scope.ProductID, scope.Key); lockedErr != nil {
+		if lockedErr = s.syncOne(txCtx, current, writes, p, scope.ProductID, scope.Key); lockedErr != nil {
 			return lockedErr
 		}
 		return s.clearCovered(txCtx, marks, scope)
@@ -226,10 +242,7 @@ func (s *Syncer) syncKey(ctx context.Context, p Source, scope Scope) error {
 	if !errors.Is(err, errModelStale) {
 		return err
 	}
-	if err = s.exclusive(ctx, scope.ProductID, func(txCtx context.Context) error {
-		_, modelErr := s.ensureModel(txCtx, engine, storeID, scope.ProductID)
-		return modelErr
-	}); err != nil {
+	if _, err = s.writeModel(ctx, engine, storeID, scope.ProductID); err != nil {
 		return err
 	}
 	return s.keyLocked(ctx, scope, sync)
@@ -238,7 +251,9 @@ func (s *Syncer) syncKey(ctx context.Context, p Source, scope Scope) error {
 // syncAll syncs every key of the sources, each under its own key lock so no
 // write waits behind a whole Product, then clears the marks the covering scope
 // covers among those it read first. Keys come from the tables
-// and from the marks, since a deleted key is gone from the tables.
+// and from the marks, since a deleted key is gone from the tables. Each key
+// checks the model it writes under, since another sync may write a newer one
+// meanwhile.
 func (s *Syncer) syncAll(ctx context.Context, productID string, sources []Source, covering Scope) error {
 	engine, storeID, err := s.open(ctx, productID)
 	if err != nil {
@@ -246,7 +261,7 @@ func (s *Syncer) syncAll(ctx context.Context, productID string, sources []Source
 	}
 	var marks []Mark
 	var current target
-	if err = s.exclusive(ctx, productID, func(txCtx context.Context) error {
+	if err = s.exclusive(ctx, productID, func(txCtx context.Context, _ *lockedWrites) error {
 		var lockedErr error
 		if marks, lockedErr = s.repo.Pending(txCtx, productID); lockedErr != nil {
 			return lockedErr
@@ -263,16 +278,47 @@ func (s *Syncer) syncAll(ctx context.Context, productID string, sources []Source
 		}
 		for _, key := range keys {
 			keyScope := Scope{ProductID: productID, Source: p.Name(), Key: key}
-			if err = s.keyLocked(ctx, keyScope, func(txCtx context.Context) error {
-				return s.syncOne(txCtx, current, p, productID, key)
-			}); err != nil {
+			if current, err = s.syncKeyAt(ctx, engine, storeID, current, p, keyScope); err != nil {
 				return err
 			}
 		}
 	}
-	return s.exclusive(ctx, productID, func(txCtx context.Context) error {
+	return s.exclusive(ctx, productID, func(txCtx context.Context, _ *lockedWrites) error {
 		return s.clearCovered(txCtx, marks, covering)
 	})
+}
+
+// syncKeyAt syncs one key of a whole sync at the model the sync follows, and
+// returns the model the next key follows. When another sync recorded a newer
+// model meanwhile, the key takes that model first: under the older one, it
+// would delete the tuples only the newer model accepts, after the newer sync
+// wrote them and cleared its mark.
+func (s *Syncer) syncKeyAt(
+	ctx context.Context,
+	engine fga.Engine,
+	storeID string,
+	current target,
+	p Source,
+	scope Scope,
+) (target, error) {
+	sync := func(txCtx context.Context, writes *lockedWrites) error {
+		recorded, err := s.repo.RecordedModel(txCtx, scope.ProductID, current.version)
+		if err != nil {
+			return err
+		}
+		if recorded.ID != current.store.ModelID() {
+			return errModelStale
+		}
+		return s.syncOne(txCtx, current, writes, p, scope.ProductID, scope.Key)
+	}
+	err := s.keyLocked(ctx, scope, sync)
+	if !errors.Is(err, errModelStale) {
+		return current, err
+	}
+	if current, err = s.writeModel(ctx, engine, storeID, scope.ProductID); err != nil {
+		return current, err
+	}
+	return current, s.keyLocked(ctx, scope, sync)
 }
 
 func (s *Syncer) keysToSync(ctx context.Context, p Source, productID string, marks []Mark) ([]string, error) {
@@ -291,7 +337,13 @@ func (s *Syncer) keysToSync(ctx context.Context, p Source, productID string, mar
 
 // syncOne makes the store hold exactly what the key implies, among the tuples
 // the key owns.
-func (s *Syncer) syncOne(ctx context.Context, current target, p Source, productID, key string) error {
+func (s *Syncer) syncOne(
+	ctx context.Context,
+	current target,
+	writes *lockedWrites,
+	p Source,
+	productID, key string,
+) error {
 	desired, err := s.desired(ctx, current, p, productID, key)
 	if err != nil {
 		return err
@@ -300,7 +352,7 @@ func (s *Syncer) syncOne(ctx context.Context, current target, p Source, productI
 	if err != nil {
 		return fmt.Errorf("authz source %s: stored tuples of %q: %w", p.Name(), key, err)
 	}
-	return current.store.Apply(ctx, fga.Diff(stored, desired))
+	return writes.apply(ctx, current.store, fga.Diff(stored, desired))
 }
 
 // desired is what the key implies, less what the model does not accept: a
@@ -331,16 +383,87 @@ func (s *Syncer) clearCovered(ctx context.Context, marks []Mark, covering Scope)
 	return nil
 }
 
+// lockedWrites writes to the store for a sync that holds a lock, and records
+// whether a write may have reached the store.
+type lockedWrites struct {
+	locker Locker
+	wrote  bool
+}
+
+// apply writes the changes, checking right before each batch that the sync
+// still holds its lock. A sync whose lock went, such as when its Postgres
+// session died, may be behind another sync that already wrote newer rows and
+// cleared their mark: its older rows would bring back a revoked grant.
+func (w *lockedWrites) apply(ctx context.Context, store fga.Store, changes fga.Changes) error {
+	return store.ApplyChecked(ctx, changes, func(batchCtx context.Context) error {
+		if err := w.locker.Held(batchCtx); err != nil {
+			return err
+		}
+		w.wrote = true
+		return nil
+	})
+}
+
 // exclusive runs fn holding the Product's sync lock exclusively.
-func (s *Syncer) exclusive(ctx context.Context, productID string, fn func(context.Context) error) error {
-	return s.retryLock(ctx, func() (bool, error) { return s.locker.TryLocked(ctx, productID, fn) })
+func (s *Syncer) exclusive(
+	ctx context.Context,
+	productID string,
+	fn func(context.Context, *lockedWrites) error,
+) error {
+	writes := &lockedWrites{locker: s.locker}
+	err := s.retryLock(ctx, func() (bool, error) {
+		return s.locker.TryLocked(ctx, productID, func(txCtx context.Context) error { return fn(txCtx, writes) })
+	})
+	return s.markAgainAfterWrite(ctx, WholeProduct(productID), writes, err)
 }
 
 // keyLocked runs fn holding the key's lock, beside the Product's other keys.
-func (s *Syncer) keyLocked(ctx context.Context, scope Scope, fn func(context.Context) error) error {
-	return s.retryLock(ctx, func() (bool, error) {
-		return s.locker.TryKeyLocked(ctx, scope.ProductID, scope.Source+":"+scope.Key, fn)
+func (s *Syncer) keyLocked(ctx context.Context, scope Scope, fn func(context.Context, *lockedWrites) error) error {
+	writes := &lockedWrites{locker: s.locker}
+	err := s.retryLock(ctx, func() (bool, error) {
+		return s.locker.TryKeyLocked(ctx, scope.ProductID, scope.Source+":"+scope.Key,
+			func(txCtx context.Context) error { return fn(txCtx, writes) })
 	})
+	return s.markAgainAfterWrite(ctx, scope, writes, err)
+}
+
+// markAgainAfterWrite marks the scope again when its sync failed after a write
+// may have reached the store, such as when the lock went between the last
+// check and the write: the write may have undone a newer sync's, whose mark is
+// gone. It marks outside the lock's transaction, which is over.
+func (s *Syncer) markAgainAfterWrite(ctx context.Context, scope Scope, writes *lockedWrites, err error) error {
+	if err == nil || !writes.wrote {
+		return err
+	}
+	attrs := []any{
+		log.Err(err),
+		slog.String("product_id", scope.ProductID),
+		slog.String("source", scope.Source),
+		slog.String("key", scope.Key),
+	}
+	markCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), markAgainTimeout)
+	defer cancel()
+	if markErr := s.repo.Mark(markCtx, scope); markErr != nil {
+		s.logger.ErrorContext(ctx,
+			"authz sync failed after writing the store and could not mark it again; the next reconcile repairs it",
+			append(attrs, slog.String("mark_error", markErr.Error()))...,
+		)
+		return errors.Join(err, markErr)
+	}
+	s.logger.WarnContext(ctx, "authz sync failed after writing the store; its scope is marked again", attrs...)
+	return err
+}
+
+// writeModel writes the Product's model under the exclusive lock, when
+// missing or stale, and returns the target it gives.
+func (s *Syncer) writeModel(ctx context.Context, engine fga.Engine, storeID, productID string) (target, error) {
+	var current target
+	err := s.exclusive(ctx, productID, func(txCtx context.Context, _ *lockedWrites) error {
+		var modelErr error
+		current, modelErr = s.ensureModel(txCtx, engine, storeID, productID)
+		return modelErr
+	})
+	return current, err
 }
 
 // retryLock retries a busy lock with a growing backoff, outside any
@@ -386,7 +509,7 @@ func (s *Syncer) currentModel(ctx context.Context, engine fga.Engine, storeID, p
 	if recorded.Hash != source.Hash || recorded.ID == "" {
 		return target{}, errModelStale
 	}
-	return target{store: fga.NewStore(engine, storeID, recorded.ID), relations: compiled.relations}, nil
+	return newTarget(engine, storeID, recorded.ID, compiled, source), nil
 }
 
 func (s *Syncer) modelState(ctx context.Context, productID string) (Model, compiledModel, RecordedModel, error) {
@@ -412,7 +535,7 @@ func (s *Syncer) ensureModel(ctx context.Context, engine fga.Engine, storeID, pr
 		return target{}, err
 	}
 	if recorded.Hash == source.Hash && recorded.ID != "" {
-		return target{store: fga.NewStore(engine, storeID, recorded.ID), relations: compiled.relations}, nil
+		return newTarget(engine, storeID, recorded.ID, compiled, source), nil
 	}
 	legacy, legacyErr := s.repo.LegacyModel(ctx, productID)
 	if legacyErr != nil {
@@ -422,7 +545,7 @@ func (s *Syncer) ensureModel(ctx context.Context, engine fga.Engine, storeID, pr
 		if err = s.repo.SetModel(ctx, productID, source.version(), legacy); err != nil {
 			return target{}, err
 		}
-		return target{store: fga.NewStore(engine, storeID, legacy.ID), relations: compiled.relations}, nil
+		return newTarget(engine, storeID, legacy.ID, compiled, source), nil
 	}
 	modelID, writeErr := fga.WriteModel(ctx, engine, storeID, compiled.proto)
 	if writeErr != nil {
@@ -432,5 +555,5 @@ func (s *Syncer) ensureModel(ctx context.Context, engine fga.Engine, storeID, pr
 	if err = s.repo.SetModel(ctx, productID, source.version(), recorded); err != nil {
 		return target{}, err
 	}
-	return target{store: fga.NewStore(engine, storeID, recorded.ID), relations: compiled.relations}, nil
+	return newTarget(engine, storeID, recorded.ID, compiled, source), nil
 }

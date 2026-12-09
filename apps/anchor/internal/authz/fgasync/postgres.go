@@ -154,13 +154,32 @@ func (r *postgresRepository) SetReconciled(ctx context.Context, productID string
 	).Err()
 }
 
-func (r *postgresRepository) DueForReconcile(ctx context.Context, before time.Time) (functional.Option[string], error) {
+func (r *postgresRepository) RecordReconcileAttempt(ctx context.Context, productID string, at time.Time) error {
+	return transactor.Exec(ctx, r.db,
+		table.AuthzStores.UPDATE(table.AuthzStores.ReconcileAttemptedAt).
+			SET(postgres.TimestampzT(at)).
+			WHERE(table.AuthzStores.ProductID.EQ(postgres.String(productID))),
+	).Err()
+}
+
+func (r *postgresRepository) DueForReconcile(
+	ctx context.Context,
+	before, retryAfter time.Time,
+) (functional.Option[string], error) {
 	return transactor.QueryOptionalMap(ctx, r.db,
 		postgres.SELECT(table.Products.ID).
 			FROM(table.Products.LEFT_JOIN(table.AuthzStores, table.AuthzStores.ProductID.EQ(table.Products.ID))).
-			WHERE(table.AuthzStores.ReconciledAt.IS_NULL().
-				OR(table.AuthzStores.ReconciledAt.LT(postgres.TimestampzT(before)))).
-			ORDER_BY(table.AuthzStores.ReconciledAt.ASC().NULLS_FIRST(), table.Products.ID.ASC()).
+			WHERE(postgres.AND(
+				table.AuthzStores.ReconciledAt.IS_NULL().
+					OR(table.AuthzStores.ReconciledAt.LT(postgres.TimestampzT(before))),
+				table.AuthzStores.ReconcileAttemptedAt.IS_NULL().
+					OR(table.AuthzStores.ReconcileAttemptedAt.LT(postgres.TimestampzT(retryAfter))),
+			)).
+			ORDER_BY(
+				table.AuthzStores.ReconcileAttemptedAt.ASC().NULLS_FIRST(),
+				table.AuthzStores.ReconciledAt.ASC().NULLS_FIRST(),
+				table.Products.ID.ASC(),
+			).
 			LIMIT(1),
 		func(row dbmodel.Products) string { return row.ID },
 	)
@@ -231,6 +250,21 @@ func (l *postgresLocker) TryKeyLocked(
 		}
 		return pglock.TryAdvisoryXactLock(txCtx, tx, syncLockPrefix+productID+":"+key)
 	})
+}
+
+// Held checks the lock's transaction with a query: a transaction advisory lock
+// is released only when its transaction ends, so a live transaction still holds
+// it, and a session that died fails the query.
+func (l *postgresLocker) Held(ctx context.Context) error {
+	tx := transactor.CurrentTx(ctx)
+	if tx == nil {
+		return fmt.Errorf("%w: no lock transaction in the context", ErrLockLost)
+	}
+	var alive int
+	if err := tx.QueryRowContext(ctx, `SELECT 1`).Scan(&alive); err != nil {
+		return fmt.Errorf("%w: %w", ErrLockLost, err)
+	}
+	return nil
 }
 
 func (l *postgresLocker) TrySweep(ctx context.Context, fn func(context.Context) error) (bool, error) {

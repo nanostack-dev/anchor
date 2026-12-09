@@ -143,10 +143,13 @@ func (s *Syncer) postponeAfterFailure(ctx context.Context, productID, step strin
 	}
 }
 
-// reconcileOverdue rebuilds the Product rebuilt longest ago, if it is due, and
-// reports whether it ran.
+// reconcileOverdue rebuilds the due Product tried longest ago, and reports
+// whether it ran. It stamps the attempt first, so a Product whose reconcile
+// keeps failing waits failureBackoff behind the others instead of being
+// picked by every sweep.
 func (s *Syncer) reconcileOverdue(ctx context.Context) bool {
-	due, err := s.repo.DueForReconcile(ctx, s.now().Add(-reconcileInterval))
+	now := s.now()
+	due, err := s.repo.DueForReconcile(ctx, now.Add(-reconcileInterval), now.Add(-failureBackoff))
 	if err != nil {
 		s.logger.ErrorContext(ctx, "find product due for authz reconcile", log.Err(err))
 		return false
@@ -154,6 +157,12 @@ func (s *Syncer) reconcileOverdue(ctx context.Context) bool {
 	productID, ok := due.Get()
 	if !ok {
 		return false
+	}
+	if err = s.repo.RecordReconcileAttempt(ctx, productID, now); err != nil {
+		s.logger.WarnContext(ctx, "record authz reconcile attempt",
+			log.Err(err),
+			slog.String("product_id", productID),
+		)
 	}
 	s.postponeAfterFailure(ctx, productID, "reconcile", s.Reconcile(ctx, productID))
 	return true

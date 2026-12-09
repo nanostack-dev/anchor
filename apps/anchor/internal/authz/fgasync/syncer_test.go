@@ -33,13 +33,40 @@ const (
 	ownersEditors = ownersModel + "    define editor: [user]\n"
 )
 
-// docs is the source of truth: each document's owners, per Product.
+// docs is the source of truth: each document's owners and editors, per
+// Product. Only a model that defines editor takes the editors.
 type docs struct {
-	mu     sync.Mutex
-	owners map[string]map[string][]string
+	mu      sync.Mutex
+	owners  map[string]map[string][]string
+	editors map[string]map[string][]string
 	// during runs inside Desired, to land a write in the middle of a sync.
 	during func()
+	// onStored runs once, at the start of the next Stored: inside the key's
+	// lock, after Desired read the rows and before the store is read.
+	onStored func(ctx context.Context)
+	// onKeys runs once, when the next whole-Product sync lists the keys,
+	// outside any lock.
+	onKeys func()
 	failOn string
+}
+
+func (d *docs) setEditors(productID, doc string, editors ...string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.editors[productID] == nil {
+		d.editors[productID] = map[string][]string{}
+	}
+	d.editors[productID][doc] = editors
+}
+
+// take returns the hook and clears it, so a sync the hook runs does not run it again.
+func take[T any](d *docs, hook *T) T {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	taken := *hook
+	var zero T
+	*hook = zero
+	return taken
 }
 
 func (d *docs) set(productID, doc string, owners ...string) {
@@ -67,6 +94,9 @@ func (docOwners) Stale(event events.Event) ([]string, error) {
 }
 
 func (p docOwners) Keys(_ context.Context, productID string) ([]string, error) {
+	if hook := take(p.docs, &p.docs.onKeys); hook != nil {
+		hook()
+	}
 	p.docs.mu.Lock()
 	defer p.docs.mu.Unlock()
 	var keys []string
@@ -92,15 +122,50 @@ func (p docOwners) Desired(_ context.Context, productID, doc string) ([]fga.Tupl
 	for _, owner := range p.docs.owners[productID][doc] {
 		tuples = append(tuples, owns(doc, owner))
 	}
+	for _, editor := range p.docs.editors[productID][doc] {
+		tuples = append(tuples, edits(doc, editor))
+	}
 	return tuples, nil
 }
 
-func (docOwners) Stored(ctx context.Context, store fga.Reader, doc string) ([]fga.Tuple, error) {
-	return store.Read(ctx, fga.Filter{Object: fga.Ref("doc", doc), Relation: "owner"})
+func (p docOwners) Stored(ctx context.Context, store fga.Reader, doc string) ([]fga.Tuple, error) {
+	if hook := take(p.docs, &p.docs.onStored); hook != nil {
+		hook(ctx)
+	}
+	return store.Read(ctx, fga.Filter{Object: fga.Ref("doc", doc)})
 }
 
 func owns(doc, user string) fga.Tuple {
 	return fga.Tuple{Object: fga.Ref("doc", doc), Relation: "owner", User: fga.Ref("user", user)}
+}
+
+func edits(doc, user string) fga.Tuple {
+	return fga.Tuple{Object: fga.Ref("doc", doc), Relation: "editor", User: fga.Ref("user", user)}
+}
+
+// hookedEngine runs a hook once, before the next write reaches the store: a
+// change that lands after a sync's last check and before its write.
+type hookedEngine struct {
+	fga.Engine
+	mu          sync.Mutex
+	beforeWrite func(ctx context.Context)
+}
+
+func (e *hookedEngine) Write(ctx context.Context, req *openfgav1.WriteRequest) (*openfgav1.WriteResponse, error) {
+	e.mu.Lock()
+	hook := e.beforeWrite
+	e.beforeWrite = nil
+	e.mu.Unlock()
+	if hook != nil {
+		hook(ctx)
+	}
+	return e.Engine.Write(ctx, req)
+}
+
+func (e *hookedEngine) onNextWrite(hook func(ctx context.Context)) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.beforeWrite = hook
 }
 
 // models serves one DSL for every Product and counts compilations.
@@ -133,22 +198,25 @@ type world struct {
 	locker *fgasynctest.Locker
 	stores *fgasynctest.Stores
 	engine fga.Engine
+	// writes is the engine the syncer writes through.
+	writes *hookedEngine
 }
 
 func givenWorld(t *testing.T) world {
 	t.Helper()
 	engine := fgatest.NewEngine(t)
 	w := world{
-		docs:   &docs{owners: map[string]map[string][]string{}},
+		docs:   &docs{owners: map[string]map[string][]string{}, editors: map[string]map[string][]string{}},
 		models: &models{dsl: ownersModel},
 		repo:   fgasynctest.NewRepository(time.Now),
 		locker: fgasynctest.NewLocker(),
 		stores: fgasynctest.NewStores(engine),
 		engine: engine,
+		writes: &hookedEngine{Engine: engine},
 	}
 	w.repo.AddProduct(productID)
 	m, err := fgasync.New(fgasync.Deps{
-		Engines: fgasynctest.Engines{Engine: engine}, Stores: w.stores, Repository: w.repo, Locker: w.locker,
+		Engines: fgasynctest.Engines{Engine: w.writes}, Stores: w.stores, Repository: w.repo, Locker: w.locker,
 		Models: w.models, Sources: []fgasync.Source{docOwners{docs: w.docs}}, Logger: slog.New(slog.DiscardHandler),
 	})
 	require.NoError(t, err)
@@ -291,7 +359,92 @@ func TestSync(t *testing.T) {
 	})
 }
 
+// A sync whose lock goes, such as when its Postgres session dies, may be behind
+// another sync of the same key that already wrote newer rows.
+func TestLockLoss(t *testing.T) {
+	t.Run("A sync whose lock went before its write writes nothing", func(t *testing.T) {
+		w := givenWorld(t)
+		w.changeDoc(t.Context(), t, productID, "readme", "ana", "bob")
+		require.NoError(t, w.syncer.Sync(t.Context(), readmeScope()))
+		w.changeDoc(t.Context(), t, productID, "readme", "ana", "bob", "carol")
+		// The sync has read readme's rows when its lock goes; ana's grant is then
+		// revoked, and another sync writes that.
+		w.docs.onStored = func(ctx context.Context) {
+			w.locker.Lose(ctx)
+			w.changeDoc(t.Context(), t, productID, "readme", "bob", "carol")
+			require.NoError(t, w.syncer.Sync(t.Context(), readmeScope()))
+		}
+
+		err := w.syncer.Sync(t.Context(), readmeScope())
+
+		require.ErrorIs(t, err, fgasync.ErrLockLost)
+		assert.Equal(t, []fga.Tuple{owns("readme", "bob"), owns("readme", "carol")}, w.stored(t, productID),
+			"the revoked grant must not come back")
+		assert.Empty(t, w.repo.Marks())
+	})
+
+	t.Run("A sync whose lock went during its write marks its key again", func(t *testing.T) {
+		w := givenWorld(t)
+		w.changeDoc(t.Context(), t, productID, "readme", "bob")
+		require.NoError(t, w.syncer.Sync(t.Context(), readmeScope()))
+		w.changeDoc(t.Context(), t, productID, "readme", "ana", "bob")
+		// The lock goes after the last check and before the write reaches the
+		// store; ana's grant is revoked meanwhile, and another sync clears the mark.
+		w.writes.onNextWrite(func(ctx context.Context) {
+			w.locker.Lose(ctx)
+			w.changeDoc(t.Context(), t, productID, "readme", "bob")
+			require.NoError(t, w.syncer.Sync(t.Context(), readmeScope()))
+		})
+
+		err := w.syncer.Sync(t.Context(), readmeScope())
+
+		require.ErrorIs(t, err, fgasynctest.ErrCommit)
+		assert.Equal(t, []fgasync.Scope{readmeScope()}, w.repo.Marks())
+		require.NoError(t, w.syncer.Sync(t.Context(), readmeScope()))
+		assert.Equal(t, []fga.Tuple{owns("readme", "bob")}, w.stored(t, productID))
+		assert.Empty(t, w.repo.Marks())
+	})
+
+	t.Run("A reconcile whose lock went during its write marks the whole Product again", func(t *testing.T) {
+		w := givenWorld(t)
+		w.docs.set(productID, "readme", "ana")
+		require.NoError(t, w.syncer.Reconcile(t.Context(), productID))
+		require.NoError(t, w.stores.Store(t, w.repo, productID).Apply(t.Context(), fga.Changes{
+			Writes: []fga.Tuple{owns("ghost", "eve")},
+		}))
+		w.writes.onNextWrite(w.locker.Lose)
+
+		err := w.syncer.Reconcile(t.Context(), productID)
+
+		require.ErrorIs(t, err, fgasynctest.ErrCommit)
+		assert.Equal(t, []fgasync.Scope{fgasync.WholeProduct(productID)}, w.repo.Marks())
+	})
+}
+
 func TestModel(t *testing.T) {
+	t.Run("A whole-Product sync writes each key under the model the store follows then", func(t *testing.T) {
+		w := givenWorld(t)
+		w.changeDoc(t.Context(), t, productID, "notes", "bob")
+		w.docs.setEditors(productID, "notes", "fay")
+		w.changeDoc(t.Context(), t, productID, "readme", "ana")
+		w.docs.setEditors(productID, "readme", "eve")
+		require.NoError(t, w.syncer.Sync(t.Context(), fgasync.WholeProduct(productID)))
+		// Once the sync has written the model, a release adds editor, and another
+		// sync writes the new model and the editors.
+		w.docs.onKeys = func() {
+			w.models.dsl = ownersEditors
+			require.NoError(t, w.marker.ObserveTx(t.Context(), events.Event{Type: modelChanged, ProductID: productID}))
+			require.NoError(t, w.syncer.Sync(t.Context(), fgasync.WholeProduct(productID)))
+		}
+
+		require.NoError(t, w.syncer.Sync(t.Context(), fgasync.WholeProduct(productID)))
+
+		want := []fga.Tuple{owns("notes", "bob"), edits("notes", "fay"), owns("readme", "ana"), edits("readme", "eve")}
+		fga.Sort(want)
+		assert.Equal(t, want, w.stored(t, productID), "the older model must not drop the editors")
+		assert.Empty(t, w.repo.Marks())
+	})
+
 	t.Run("A model change marks the whole Product, and its sync writes the new model", func(t *testing.T) {
 		w := givenWorld(t)
 		w.changeDoc(t.Context(), t, productID, "readme", "ana")
@@ -484,6 +637,20 @@ func TestSweep(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, oldest, 2)
 		assert.Equal(t, "prod_other", oldest[0].ProductID, "the failed product's mark comes last")
+	})
+
+	t.Run("A Product whose reconcile fails does not hold back the others' reconciles", func(t *testing.T) {
+		w := givenWorld(t)
+		w.repo.AddProduct("prod_other")
+		w.docs.set(productID, "readme", "ana")
+		w.docs.set("prod_other", "notes", "bob")
+		require.NoError(t, w.repo.SetReconciled(t.Context(), "prod_other", time.Now().Add(-time.Hour)))
+		w.docs.failOn = productID
+
+		w.syncer.Sweep(t.Context())
+		w.syncer.Sweep(t.Context())
+
+		assert.Equal(t, []fga.Tuple{owns("notes", "bob")}, w.stored(t, "prod_other"))
 	})
 
 	t.Run("A Product never rebuilt is reconciled by the next sweep", func(t *testing.T) {

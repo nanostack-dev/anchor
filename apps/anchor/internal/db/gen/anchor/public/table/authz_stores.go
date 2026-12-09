@@ -12,12 +12,13 @@ type authzStoresTable struct {
 	postgres.Table
 
 	// Columns
-	ProductID    postgres.ColumnString
-	StoreID      postgres.ColumnString
-	CreatedAt    postgres.ColumnTimestampz
-	ModelID      postgres.ColumnString
-	ModelHash    postgres.ColumnString
-	ReconciledAt postgres.ColumnTimestampz
+	ProductID            postgres.ColumnString
+	StoreID              postgres.ColumnString
+	CreatedAt            postgres.ColumnTimestampz
+	ModelID              postgres.ColumnString
+	ModelHash            postgres.ColumnString
+	ReconciledAt         postgres.ColumnTimestampz
+	ReconcileAttemptedAt postgres.ColumnTimestampz
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -59,27 +60,29 @@ func newAuthzStoresTable(schemaName, tableName, alias string) *AuthzStoresTable 
 
 func newAuthzStoresTableImpl(schemaName, tableName, alias string) authzStoresTable {
 	var (
-		ProductIDColumn    = postgres.StringColumn("product_id")
-		StoreIDColumn      = postgres.StringColumn("store_id")
-		CreatedAtColumn    = postgres.TimestampzColumn("created_at")
-		ModelIDColumn      = postgres.StringColumn("model_id")
-		ModelHashColumn    = postgres.StringColumn("model_hash")
-		ReconciledAtColumn = postgres.TimestampzColumn("reconciled_at")
-		allColumns         = postgres.ColumnList{ProductIDColumn, StoreIDColumn, CreatedAtColumn, ModelIDColumn, ModelHashColumn, ReconciledAtColumn}
-		mutableColumns     = postgres.ColumnList{StoreIDColumn, CreatedAtColumn, ModelIDColumn, ModelHashColumn, ReconciledAtColumn}
-		defaultColumns     = postgres.ColumnList{CreatedAtColumn}
+		ProductIDColumn            = postgres.StringColumn("product_id")
+		StoreIDColumn              = postgres.StringColumn("store_id")
+		CreatedAtColumn            = postgres.TimestampzColumn("created_at")
+		ModelIDColumn              = postgres.StringColumn("model_id")
+		ModelHashColumn            = postgres.StringColumn("model_hash")
+		ReconciledAtColumn         = postgres.TimestampzColumn("reconciled_at")
+		ReconcileAttemptedAtColumn = postgres.TimestampzColumn("reconcile_attempted_at")
+		allColumns                 = postgres.ColumnList{ProductIDColumn, StoreIDColumn, CreatedAtColumn, ModelIDColumn, ModelHashColumn, ReconciledAtColumn, ReconcileAttemptedAtColumn}
+		mutableColumns             = postgres.ColumnList{StoreIDColumn, CreatedAtColumn, ModelIDColumn, ModelHashColumn, ReconciledAtColumn, ReconcileAttemptedAtColumn}
+		defaultColumns             = postgres.ColumnList{CreatedAtColumn}
 	)
 
 	return authzStoresTable{
 		Table: postgres.NewTable(schemaName, tableName, alias, allColumns...),
 
 		//Columns
-		ProductID:    ProductIDColumn,
-		StoreID:      StoreIDColumn,
-		CreatedAt:    CreatedAtColumn,
-		ModelID:      ModelIDColumn,
-		ModelHash:    ModelHashColumn,
-		ReconciledAt: ReconciledAtColumn,
+		ProductID:            ProductIDColumn,
+		StoreID:              StoreIDColumn,
+		CreatedAt:            CreatedAtColumn,
+		ModelID:              ModelIDColumn,
+		ModelHash:            ModelHashColumn,
+		ReconciledAt:         ReconciledAtColumn,
+		ReconcileAttemptedAt: ReconcileAttemptedAtColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,
@@ -108,12 +111,13 @@ func (AuthzStoresTable) UniqueKeys() map[string][]string {
 // operators a column accepts.
 func (AuthzStoresTable) ColumnTypes() map[string]string {
 	return map[string]string{
-		"product_id":    "varchar",
-		"store_id":      "varchar",
-		"created_at":    "timestamptz",
-		"model_id":      "varchar",
-		"model_hash":    "varchar",
-		"reconciled_at": "timestamptz",
+		"product_id":             "varchar",
+		"store_id":               "varchar",
+		"created_at":             "timestamptz",
+		"model_id":               "varchar",
+		"model_hash":             "varchar",
+		"reconciled_at":          "timestamptz",
+		"reconcile_attempted_at": "timestamptz",
 	}
 }
 

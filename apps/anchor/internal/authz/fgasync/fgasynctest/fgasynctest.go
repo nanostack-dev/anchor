@@ -5,7 +5,10 @@ package fgasynctest
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -34,6 +37,7 @@ type Repository struct {
 	models     map[modelKey]fgasync.RecordedModel
 	legacy     map[string]fgasync.RecordedModel
 	reconciled map[string]time.Time
+	attempted  map[string]time.Time
 	products   map[string]bool
 }
 
@@ -49,6 +53,7 @@ func NewRepository(clock func() time.Time) *Repository {
 		models:     map[modelKey]fgasync.RecordedModel{},
 		legacy:     map[string]fgasync.RecordedModel{},
 		reconciled: map[string]time.Time{},
+		attempted:  map[string]time.Time{},
 		products:   map[string]bool{},
 	}
 }
@@ -165,12 +170,27 @@ func (r *Repository) SetReconciled(_ context.Context, productID string, at time.
 	return nil
 }
 
-func (r *Repository) DueForReconcile(_ context.Context, before time.Time) (functional.Option[string], error) {
+func (r *Repository) RecordReconcileAttempt(_ context.Context, productID string, at time.Time) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.attempted[productID] = at
+	return nil
+}
+
+// DueForReconcile orders like the Postgres adapter: among the Products rebuilt
+// before before, or never, and not attempted since retryAfter, the one
+// attempted longest ago (never first), then the one rebuilt longest ago.
+func (r *Repository) DueForReconcile(
+	_ context.Context,
+	before, retryAfter time.Time,
+) (functional.Option[string], error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var due []string
 	for productID := range r.products {
-		if at, done := r.reconciled[productID]; !done || at.Before(before) {
+		at, done := r.reconciled[productID]
+		tried, attempted := r.attempted[productID]
+		if (!done || at.Before(before)) && (!attempted || tried.Before(retryAfter)) {
 			due = append(due, productID)
 		}
 	}
@@ -178,7 +198,13 @@ func (r *Repository) DueForReconcile(_ context.Context, before time.Time) (funct
 		return functional.None[string](), nil
 	}
 	slices.SortFunc(due, func(a, b string) int {
-		return r.reconciled[a].Compare(r.reconciled[b])
+		if c := r.attempted[a].Compare(r.attempted[b]); c != 0 {
+			return c
+		}
+		if c := r.reconciled[a].Compare(r.reconciled[b]); c != 0 {
+			return c
+		}
+		return strings.Compare(a, b)
 	})
 	return functional.Some(due[0]), nil
 }
@@ -201,7 +227,9 @@ func (r *Repository) Marks() []fgasync.Scope {
 }
 
 // Locker is a per-Product read-write lock with a mutex per key. Hold and
-// HoldKey make a lock busy from the test.
+// HoldKey make a lock busy from the test. Lose makes a running sync lose its
+// locks, as a sync whose Postgres session dies does: another sync can take
+// them at once, Held reports the loss, and the lost sync's commit fails.
 type Locker struct {
 	mu     sync.Mutex
 	held   map[string]bool
@@ -209,6 +237,21 @@ type Locker struct {
 	keys   map[string]bool
 	sweep  sync.Mutex
 }
+
+// holder is one sync's hold on a lock, carried in the context fn runs with.
+type holder struct {
+	productID string
+	// keyID is empty for the Product's lock held exclusively.
+	keyID    string
+	released bool
+	lost     bool
+}
+
+type holderKey struct{}
+
+// ErrCommit is the commit of a sync whose lock went: like a Postgres session
+// that died, its transaction cannot commit.
+var ErrCommit = errors.New("commit failed: the lock's transaction is gone")
 
 func NewLocker() *Locker {
 	return &Locker{held: map[string]bool{}, shared: map[string]int{}, keys: map[string]bool{}}
@@ -218,8 +261,7 @@ func (l *Locker) TryLocked(ctx context.Context, productID string, fn func(contex
 	if !l.Hold(productID) {
 		return false, nil
 	}
-	defer l.Release(productID)
-	return true, fn(ctx)
+	return true, l.run(ctx, &holder{productID: productID}, fn)
 }
 
 func (l *Locker) TryKeyLocked(
@@ -236,13 +278,67 @@ func (l *Locker) TryKeyLocked(
 	l.shared[productID]++
 	l.keys[keyID] = true
 	l.mu.Unlock()
-	defer func() {
-		l.mu.Lock()
-		defer l.mu.Unlock()
-		l.shared[productID]--
-		delete(l.keys, keyID)
-	}()
-	return true, fn(ctx)
+	return true, l.run(ctx, &holder{productID: productID, keyID: keyID}, fn)
+}
+
+// run runs fn as h, then releases h's locks unless they were lost already. A
+// lost hold fails like the commit of a transaction whose session died.
+func (l *Locker) run(ctx context.Context, h *holder, fn func(context.Context) error) error {
+	defer l.release(h)
+	err := fn(context.WithValue(ctx, holderKey{}, h))
+	l.mu.Lock()
+	lost := h.lost
+	l.mu.Unlock()
+	if lost {
+		return errors.Join(err, ErrCommit)
+	}
+	return err
+}
+
+func (l *Locker) release(h *holder) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.releaseLocked(h)
+}
+
+func (l *Locker) releaseLocked(h *holder) {
+	if h.released {
+		return
+	}
+	h.released = true
+	if h.keyID == "" {
+		delete(l.held, h.productID)
+		return
+	}
+	l.shared[h.productID]--
+	delete(l.keys, h.keyID)
+}
+
+// Held reports fgasync.ErrLockLost once the hold ctx carries was lost.
+func (l *Locker) Held(ctx context.Context) error {
+	h, ok := ctx.Value(holderKey{}).(*holder)
+	if !ok {
+		return fmt.Errorf("%w: no lock in this context", fgasync.ErrLockLost)
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if h.lost {
+		return fmt.Errorf("%w: the session holding it ended", fgasync.ErrLockLost)
+	}
+	return nil
+}
+
+// Lose frees the locks of the sync whose context ctx is, as if its Postgres
+// session died: another sync may take them while the lost one runs on.
+func (l *Locker) Lose(ctx context.Context) {
+	h, ok := ctx.Value(holderKey{}).(*holder)
+	if !ok {
+		panic("fgasynctest: Lose needs the context a locked sync runs with")
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.releaseLocked(h)
+	h.lost = true
 }
 
 func (l *Locker) TrySweep(ctx context.Context, fn func(context.Context) error) (bool, error) {
