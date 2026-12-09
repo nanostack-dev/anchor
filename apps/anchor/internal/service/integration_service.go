@@ -1413,17 +1413,17 @@ func (s *integrationService) executeEventTransaction(
 	event *integration.Event,
 	job *queue.Job,
 ) (*integration.Instance, error) {
-	// Mark as PROCESSING, unless another attempt settled the event: a worker
-	// whose queue claim was reaped and the worker that claimed the job next
-	// can both hold it, and the first to commit wins.
+	// Mark as PROCESSING, unless another attempt processed the event: a
+	// worker whose queue claim was reaped and the worker that claimed the job
+	// next can both hold it, and the first to commit wins.
 	moved, statusErr := s.eventRepo.TransitionStatusInternal(
-		ctx, event.ID, unsettledEventStatuses(), integration.EventStatusProcessing, nil,
+		ctx, event.ID, processableEventStatuses(), integration.EventStatusProcessing, nil,
 	)
 	if statusErr != nil {
 		return nil, statusErr
 	}
 	if !moved {
-		logger.InfoContext(ctx, "integration event already settled by another attempt; skipping it")
+		logger.InfoContext(ctx, "integration event already processed by another attempt; skipping it")
 		return nil, nil
 	}
 
@@ -1499,10 +1499,13 @@ func (s *integrationService) executeEventTransaction(
 	return instance, nil
 }
 
-// unsettledEventStatuses are the statuses an attempt may move an event from.
-// PROCESSED and FAILED are final.
-func unsettledEventStatuses() []integration.EventStatus {
-	return []integration.EventStatus{integration.EventStatusPending, integration.EventStatusProcessing}
+// processableEventStatuses are the statuses an attempt may move an event
+// from: all but PROCESSED, which is final. A FAILED event stays processable so
+// that its job, replayed from the queue dashboard, processes it again.
+func processableEventStatuses() []integration.EventStatus {
+	return []integration.EventStatus{
+		integration.EventStatusPending, integration.EventStatusProcessing, integration.EventStatusFailed,
+	}
 }
 
 // handleEventFailure records a failed attempt: the event goes back to PENDING
@@ -1534,7 +1537,7 @@ func (s *integrationService) handleEventFailure(
 
 	recorded := false
 	failErr := s.transactor.InTx(ctx, func(txCtx context.Context) error {
-		moved, err := s.eventRepo.TransitionStatusInternal(txCtx, event.ID, unsettledEventStatuses(), next, &errMsg)
+		moved, err := s.eventRepo.TransitionStatusInternal(txCtx, event.ID, processableEventStatuses(), next, &errMsg)
 		if err != nil || !moved {
 			return err
 		}
@@ -1558,9 +1561,9 @@ func (s *integrationService) handleEventFailure(
 		}
 		return failErr
 	case !recorded:
-		// Another attempt settled the event while this one ran: the job's
+		// Another attempt processed the event while this one ran: the job's
 		// work is done.
-		logger.InfoContext(ctx, "integration event settled by another attempt; dropping this attempt's failure",
+		logger.InfoContext(ctx, "integration event processed by another attempt; dropping this attempt's failure",
 			log.Err(cause),
 		)
 		return nil

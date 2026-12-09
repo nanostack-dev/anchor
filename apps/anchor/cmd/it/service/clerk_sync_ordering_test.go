@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/nanostack-dev/pgkit/queue"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	svix "github.com/svix/svix-webhooks/go"
 
 	"anchor/internal/domain/integration"
 	productuser "anchor/internal/domain/product/user"
@@ -402,6 +404,20 @@ func TestClerkSyncOrderingAndConflicts(t *testing.T) {
 
 			wrongID1 := "user_wrong_1_" + uuid.NewString()
 			wrongID2 := "user_wrong_2_" + uuid.NewString()
+
+			// The integration used the other Clerk instance before: its old
+			// webhooks name a user the swapped key lists. They must not count,
+			// as the instance's webhooks come from the original Clerk instance now.
+			stale := givenStoredClerkEventFrom(
+				t, inst.ID, "ins_wrong_app_"+uuid.NewString(), "user.created", wrongID1,
+				integration.EventStatusProcessed,
+			)
+			_, err = TestDB.ExecContext(
+				t.Context(),
+				`UPDATE integration_events SET created_at = NOW() - INTERVAL '30 days' WHERE id = $1`,
+				stale.ID,
+			)
+			require.NoError(t, err)
 			wrongUsersJSON, err := json.Marshal([]map[string]any{
 				{
 					"id":                       wrongID1,
@@ -589,4 +605,79 @@ func TestClerkSyncOrderingAndConflicts(t *testing.T) {
 			assert.Zero(t, abortAuditCount, "the run must not abort")
 		},
 	)
+
+	t.Run("Only webhooks from the Clerk instance that sends them now prove a listed user", func(t *testing.T) {
+		ctx := GivenATenantAndProduct(t)
+		inst := givenClerkInstance(t, ctx.Tenant.ID, ctx.Product.ID)
+		earlierID := "user_earlier_" + uuid.NewString()
+		currentID := "user_current_" + uuid.NewString()
+		named := func(userID string) bool {
+			t.Helper()
+			ok, err := IntegrationEventRepo.NamesAnyUserInternal(t.Context(), inst.ID, []string{userID})
+			require.NoError(t, err)
+			return ok
+		}
+
+		earlier := ingestClerkWebhook(t, ctx.Tenant.ID, ctx.Product.ID, inst, clerkUserEventPayload(
+			t, "ins_earlier_"+uuid.NewString(), "user.created", earlierID, earlierID+"@example.com",
+		))
+		require.Equal(t, "user.created", earlier.EventType)
+		assert.True(t, named(earlierID), "a webhook from the Clerk instance that sends them now is proof")
+
+		// The integration moved to another Clerk instance, whose webhook arrives later.
+		_, err := TestDB.ExecContext(
+			t.Context(),
+			`UPDATE integration_events SET created_at = NOW() - INTERVAL '1 hour' WHERE id = $1`,
+			earlier.ID,
+		)
+		require.NoError(t, err)
+		current := ingestClerkWebhook(t, ctx.Tenant.ID, ctx.Product.ID, inst, clerkUserEventPayload(
+			t, "ins_current_"+uuid.NewString(), "user.created", currentID, currentID+"@example.com",
+		))
+		assert.False(t, named(earlierID), "a Clerk instance that no longer sends the webhooks proves nothing")
+		assert.True(t, named(currentID))
+
+		// A newest webhook without an instance_id says nothing of the sender.
+		_, err = TestDB.ExecContext(
+			t.Context(),
+			`UPDATE integration_events SET created_at = NOW() - INTERVAL '1 minute' WHERE id = $1`,
+			current.ID,
+		)
+		require.NoError(t, err)
+		anonymous, err := json.Marshal(map[string]any{
+			"object": "event",
+			"type":   "user.updated",
+			"data":   map[string]any{"id": currentID},
+		})
+		require.NoError(t, err)
+		ingestClerkWebhook(t, ctx.Tenant.ID, ctx.Product.ID, inst, anonymous)
+		assert.False(t, named(currentID), "no proof without the sender's instance_id")
+	})
+}
+
+// ingestClerkWebhook delivers payload to the instance's webhook ingress,
+// signed with its webhook secret as Clerk's Svix delivery signs it.
+func ingestClerkWebhook(
+	t *testing.T, tenantID, productID string, inst *integration.Instance, payload []byte,
+) integration.Event {
+	t.Helper()
+	wh, err := svix.NewWebhook(*inst.WebhookSecret)
+	require.NoError(t, err)
+	msgID := "msg_" + uuid.NewString()
+	sentAt := time.Now()
+	signature, err := wh.Sign(msgID, sentAt, payload)
+	require.NoError(t, err)
+	event, err := IntegrationService.IngestWebhook(t.Context(), integration.IngestWebhookInput{
+		TenantID:     tenantID,
+		ProductID:    productID,
+		ProviderType: integration.ProviderTypeClerk,
+		Payload:      payload,
+		Headers: map[string]string{
+			"svix-id":        msgID,
+			"svix-timestamp": strconv.FormatInt(sentAt.Unix(), 10),
+			"svix-signature": signature,
+		},
+	})
+	require.NoError(t, err)
+	return event
 }

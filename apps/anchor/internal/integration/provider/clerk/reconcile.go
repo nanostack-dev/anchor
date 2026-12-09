@@ -104,10 +104,13 @@ func (p *Provider) Reconcile(
 	}, nil
 }
 
-// WebhookUsers reports whether a stored webhook event of the instance names
-// any of the given Clerk user IDs. Anchor stores only events whose signature
-// the instance's webhook secret verified, so a listed user it names proves
-// that the API key reads the Clerk application that sends the webhooks.
+// WebhookUsers reports whether a stored webhook event of the instance, sent by
+// the Clerk instance that sends its webhooks now, names any of the given Clerk
+// user IDs. Anchor stores only events whose signature the instance's webhook
+// secret verified, and Clerk user IDs are unique across Clerk instances, so a
+// listed user it names proves that the API key reads the Clerk instance that
+// sends the webhooks. Events of a Clerk instance the integration used before
+// must not count: a key swapped back to it would list users they name.
 type WebhookUsers func(ctx context.Context, userIDs []string) (bool, error)
 
 // PlanReconcileDeletions compares Clerk-stamped product users created and
@@ -178,7 +181,8 @@ func (p *Provider) PlanReconcileDeletions(
 	// dev/prod key swap on a small product below the absolute volume cap) or
 	// every synced user was deleted in Clerk and the user.deleted webhooks were
 	// lost (a founder who deletes their account and signs up again). A listed
-	// user named by a verified webhook of this instance proves the second: the
+	// user named by a verified webhook from the Clerk instance that sends this
+	// instance's webhooks now proves the second: the
 	// run goes on to the volume cap and the 404 confirmations. Without that
 	// proof abort the entire run (including upserts) so wrong-app users are
 	// not inserted and cannot create false overlap on the next reconcile tick.

@@ -4,10 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"github.com/nanostack-dev/pgkit/queue"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -19,23 +22,59 @@ import (
 // from and the stranded-event sweep checks.
 const integrationWebhookQueue = "integration-webhooks"
 
+// testClerkInstanceID is the Clerk instance that sends the webhooks of the
+// tests' integration instances.
+const testClerkInstanceID = "ins_anchor_service_test"
+
+// clerkUserEventPayload is the body Clerk sends for a user event: the user
+// object under data, and the sending Clerk instance as instance_id.
+func clerkUserEventPayload(t *testing.T, clerkInstanceID, eventType, userID, email string) []byte {
+	t.Helper()
+	at := time.Now().UTC().UnixMilli()
+	payload, err := json.Marshal(map[string]any{
+		"object":      "event",
+		"type":        eventType,
+		"instance_id": clerkInstanceID,
+		"timestamp":   at,
+		"data": map[string]any{
+			"id":                       userID,
+			"object":                   "user",
+			"first_name":               "Test",
+			"last_name":                "User",
+			"primary_email_address_id": "idn_" + userID,
+			"email_addresses": []map[string]any{{
+				"id":            "idn_" + userID,
+				"email_address": email,
+				"verification":  map[string]any{"status": "verified"},
+			}},
+			"created_at": at,
+			"updated_at": at,
+		},
+	})
+	require.NoError(t, err)
+	return payload
+}
+
 // givenStoredClerkEvent stores a verified Clerk webhook event naming userID,
 // as webhook ingress does, with no queue job.
 func givenStoredClerkEvent(
 	t *testing.T, instanceID, eventType, userID string, status integration.EventStatus,
 ) integration.Event {
 	t.Helper()
-	payload, err := json.Marshal(map[string]any{
-		"object": "event",
-		"type":   eventType,
-		"data":   map[string]any{"id": userID},
-	})
-	require.NoError(t, err)
+	return givenStoredClerkEventFrom(t, instanceID, testClerkInstanceID, eventType, userID, status)
+}
+
+// givenStoredClerkEventFrom stores, like givenStoredClerkEvent, an event that
+// the Clerk instance clerkInstanceID sent.
+func givenStoredClerkEventFrom(
+	t *testing.T, instanceID, clerkInstanceID, eventType, userID string, status integration.EventStatus,
+) integration.Event {
+	t.Helper()
 	event := integration.Event{
 		IntegrationInstanceID: instanceID,
 		ExternalEventID:       "msg_" + uuid.NewString(),
 		EventType:             eventType,
-		PayloadJSON:           payload,
+		PayloadJSON:           clerkUserEventPayload(t, clerkInstanceID, eventType, userID, userID+"@example.com"),
 		HeadersJSON:           []byte(`{}`),
 		Status:                status,
 	}
@@ -235,6 +274,68 @@ func TestIntegrationEventSettling(t *testing.T) {
 			stranded.ID,
 		).Scan(&audits))
 		assert.Equal(t, 1, audits, "a swept event must leave an error audit row")
+	})
+
+	t.Run("A job replayed from the queue dashboard processes its failed event", func(t *testing.T) {
+		ctx := GivenATenantAndProduct(t)
+		inst := givenClerkInstance(t, ctx.Tenant.ID, ctx.Product.ID)
+		userID := "user_" + uuid.NewString()
+		event := givenStoredClerkEvent(t, inst.ID, "user.created", userID, integration.EventStatusFailed)
+
+		// A replay sets the job back to pending with no attempts spent.
+		err := IntegrationService.ProcessQueueJob(t.Context(), queue.Job{
+			Payload:     eventJobPayload(t, event.ID),
+			Attempts:    1,
+			MaxAttempts: 6,
+		})
+
+		require.NoError(t, err)
+		assert.Equal(t, integration.EventStatusProcessed, eventStatus(t, event.ID))
+		user, err := ProductUserRepo.FindByExternalID(t.Context(), ctx.Product.ID, userID)
+		require.NoError(t, err)
+		assert.True(t, user.IsPresent(), "the replayed event must sync its user")
+	})
+
+	t.Run("The sweep fails a stranded event even when its audit row cannot be written", func(t *testing.T) {
+		ctx := GivenATenantAndProduct(t)
+		inst := givenClerkInstance(t, ctx.Tenant.ID, ctx.Product.ID)
+		stranded := givenStoredClerkEvent(
+			t, inst.ID, "user.created", "user_"+uuid.NewString(), integration.EventStatusPending,
+		)
+		refuseAuditRowsOf(t, inst.ID)
+
+		_, err := IntegrationService.SweepStrandedEvents(t.Context())
+
+		require.NoError(t, err)
+		assert.Equal(t, integration.EventStatusFailed, eventStatus(t, stranded.ID))
+	})
+}
+
+// refuseAuditRowsOf makes every insert of an audit row of the integration
+// instance fail, as a full disk or a broken audit table would, until the test
+// ends. Other instances' audit rows are not affected.
+func refuseAuditRowsOf(t *testing.T, instanceID string) {
+	t.Helper()
+	name := "refuse_audit_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	_, err := TestDB.ExecContext(t.Context(), fmt.Sprintf(`
+		CREATE FUNCTION %[1]s() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN
+			IF NEW.integration_instance_id = %[2]s THEN
+				RAISE EXCEPTION 'audit row refused by the test';
+			END IF;
+			RETURN NEW;
+		END $$`, name, pq.QuoteLiteral(instanceID)))
+	require.NoError(t, err)
+	_, err = TestDB.ExecContext(t.Context(), fmt.Sprintf(
+		`CREATE TRIGGER %[1]s BEFORE INSERT ON integration_audit_logs FOR EACH ROW EXECUTE FUNCTION %[1]s()`, name,
+	))
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, _ = TestDB.ExecContext(
+			context.Background(),
+			fmt.Sprintf(`DROP TRIGGER %[1]s ON integration_audit_logs`, name),
+		)
+		_, _ = TestDB.ExecContext(context.Background(), fmt.Sprintf(`DROP FUNCTION %[1]s()`, name))
 	})
 }
 

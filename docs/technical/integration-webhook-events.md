@@ -10,7 +10,7 @@ How Anchor stores and processes an inbound integration webhook (today, Clerk's).
 
 ## Invariants
 
-- **A settled event stays settled.** Every status write names the statuses it moves from (`TransitionStatusInternal`): `PROCESSED` and `FAILED` are final. A worker whose claim the reaper took back (a handler blocked past the 2-minute visibility timeout) and the worker that claimed the job next can both hold it; whichever commits first settles the event, and the other skips it or drops its failure.
+- **A processed event stays processed.** Every status write names the statuses it moves from (`TransitionStatusInternal`): `PROCESSED` is final. A worker whose claim the reaper took back (a handler blocked past the 2-minute visibility timeout) and the worker that claimed the job next can both hold it; whichever processes the event first wins, and the other skips it or drops its failure. `FAILED` is not final: a job replayed from the queue dashboard processes its failed event again.
 - **A failed attempt is recorded even during a shutdown.** The second transaction runs on a context the shutdown does not cancel, bounded to 10 s, and returns its own error with the cause.
 - **A shutdown does not spend an attempt.** An attempt the shutdown interrupts (while it reads the event or in its command transaction) hands the job back with `SnoozeTx`: due now, attempt refunded, event left `PENDING`.
 - **An audit row cannot lose the status written with it.** Audit rows written inside a transaction use a savepoint, so a failed insert rolls back only the audit row.
@@ -19,7 +19,7 @@ How Anchor stores and processes an inbound integration webhook (today, Clerk's).
 ## Known limitations
 
 - pgkit settles a job by id, not by claim: a worker whose claim was reaped can still Ack, Retry or Fail the job the next claim holds. The guarded event statuses keep the event right, but the job can end `done` while the next claim still runs, or go back to `pending` and run once more. The fix is a pgkit change (settle `WHERE claims = $claims`, as `Heartbeat`, `SnoozeTx` and `LockClaimTx` already do); until then pgkit logs `queue ack failed` for the losing claim.
-- A swept or failed event is not replayed. For a Clerk instance with an API key, the next reconcile repairs the user it named.
+- A swept or failed event is not retried on its own. Replay its job from the queue dashboard to process it again; for a Clerk instance with an API key, the next reconcile also repairs the user it named. Replaying the job of a `PROCESSED` event does nothing.
 - The sweep reads pgkit's `pgqueue_jobs` table and relies on the job payload `{"event_id": ...}`.
 
 ## Diagnose
@@ -41,4 +41,4 @@ How Anchor stores and processes an inbound integration webhook (today, Clerk's).
 
 ## Tests
 
-`TestIntegrationEventSettling` in [`integration_event_settle_test.go`](../../apps/anchor/cmd/it/service/integration_event_settle_test.go) covers a settled event, both shutdown hand-backs and the sweep; the CT `integration_clerk_event_*` tests cover the retry and failure audits.
+`TestIntegrationEventSettling` in [`integration_event_settle_test.go`](../../apps/anchor/cmd/it/service/integration_event_settle_test.go) covers a processed event, both shutdown hand-backs, the sweep (also with its audit insert refused), and a replayed job; the CT `integration_clerk_event_*` tests cover the retry and failure audits.

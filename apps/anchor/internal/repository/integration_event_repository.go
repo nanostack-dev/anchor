@@ -74,8 +74,9 @@ type IntegrationEventRepository interface {
 		errMsg *string,
 	) (bool, error)
 	// NamesAnyUserInternal reports whether a stored user.* event of the
-	// instance carries one of userIDs as its data.id. No tenant scoping:
-	// reserved for the reconcile worker.
+	// instance carries one of userIDs as its data.id, counting only events
+	// from the Clerk instance (envelope instance_id) of the newest stored
+	// event. No tenant scoping: reserved for the reconcile worker.
 	NamesAnyUserInternal(
 		ctx context.Context, integrationInstanceID string, userIDs []string,
 	) (bool, error)
@@ -179,11 +180,24 @@ func (r *integrationEventRepositoryImpl) TransitionStatusInternal(
 }
 
 // namesAnyUserSQL matches the listed IDs, passed as one JSON array, against
-// the data.id of the instance's stored Clerk user events.
+// the data.id of the instance's stored Clerk user events that came from the
+// Clerk instance (the envelope's instance_id) of its newest stored event: the
+// Clerk instance whose webhooks the integration receives now. Events of a
+// Clerk instance the integration used before do not count, and neither does
+// an event without an instance_id.
 const namesAnyUserSQL = `
+WITH current_clerk_instance AS (
+    SELECT e.payload_json ->> 'instance_id' AS clerk_instance_id
+    FROM integration_events e
+    WHERE e.integration_instance_id = $1
+    ORDER BY e.created_at DESC, e.id DESC
+    LIMIT 1
+)
 SELECT EXISTS (
     SELECT 1
     FROM integration_events e
+    JOIN current_clerk_instance c
+      ON e.payload_json ->> 'instance_id' = c.clerk_instance_id
     JOIN jsonb_array_elements_text($2::jsonb) AS listed(id)
       ON listed.id = e.payload_json -> 'data' ->> 'id'
     WHERE e.integration_instance_id = $1
