@@ -458,7 +458,12 @@ func TestAuthzSyncLock(t *testing.T) {
 				return killErr
 			}
 			var takeErr error
-			takenMeanwhile, takeErr = locker.TryKeyLocked(ctx, productID, key, func(context.Context) error { return nil })
+			takenMeanwhile, takeErr = locker.TryKeyLocked(
+				ctx,
+				productID,
+				key,
+				func(context.Context) error { return nil },
+			)
 			if takeErr != nil {
 				return takeErr
 			}
