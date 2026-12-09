@@ -35,9 +35,14 @@ type Repository interface {
 	// mirrors it to authz_stores for rollbacks to pre-#401 releases.
 	SetModel(ctx context.Context, productID, version string, model RecordedModel) error
 	SetReconciled(ctx context.Context, productID string, at time.Time) error
-	// DueForReconcile names the Product rebuilt longest ago, if that was before
-	// the given time; a Product never rebuilt comes first.
-	DueForReconcile(ctx context.Context, before time.Time) (functional.Option[string], error)
+	// RecordReconcileAttempt records that a rebuild of the Product's store
+	// started, whatever its outcome.
+	RecordReconcileAttempt(ctx context.Context, productID string, at time.Time) error
+	// DueForReconcile names the next Product to rebuild among those rebuilt
+	// before before, or never, and not attempted since retryAfter: the one
+	// attempted longest ago, a Product never attempted first, so one whose
+	// rebuild keeps failing waits behind the others.
+	DueForReconcile(ctx context.Context, before, retryAfter time.Time) (functional.Option[string], error)
 	ProductExists(ctx context.Context, productID string) (bool, error)
 }
 
@@ -59,6 +64,10 @@ type Locker interface {
 	// exclusively, so syncs of different keys run side by side and two syncs
 	// of one key never do.
 	TryKeyLocked(ctx context.Context, productID, key string, fn func(context.Context) error) (bool, error)
+	// Held reports ErrLockLost once the lock that fn's ctx runs under is gone,
+	// such as when the Postgres session holding it died: another sync may hold
+	// it already. A sync calls it right before each write to the store.
+	Held(ctx context.Context) error
 	// TrySweep runs fn unless another replica is sweeping.
 	TrySweep(ctx context.Context, fn func(context.Context) error) (bool, error)
 }

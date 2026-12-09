@@ -24,6 +24,7 @@ Product source belongs in this repository; deployment credentials, runtime stack
 
    In an optional infra clone, `scripts/wait-live.sh anchor <source-sha> <dev|prod>` polls this contract. Record the observed SHA and environment; do not infer them from the branch name.
 4. For rendered frontend changes, inspect the matching source-ref frontend deploy job and perform a public/browser smoke on the deployed app. Confirm its configured API target, visible journey and errors. Keep source, backend health, frontend smoke and flow-suite results separate in the release evidence.
+5. For a release that adds an authorization sync source, once every replica in an environment runs it, mark every Product of that environment for a whole sync with the SQL in [fgasync operations](../technical/authorization-fgasync.md#operating-the-sync): replicas of the previous release may have cleared the new source's marks and deleted its tuples during the rollout ([ADR-0025](../adr/0025-one-openfga-model-per-release-version.md)).
 
 ## Deployment inputs and ownership
 
