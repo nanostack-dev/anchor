@@ -6,8 +6,8 @@ source = ".dagger/modules/anchor"
 
 [modules.anchor.settings]
 # Tool versions live here, so a bump is one line.
-goImage = "golang:1.27.3-bookworm"
+goImage = "golang:1.27.5-bookworm"
 playwrightImage = "mcr.microsoft.com/playwright:v1.60.0-noble"
 pnpmVersion = "11.1.0"
-goVersion = "1.27.3"
+goVersion = "1.27.5"
 # golangci-lint is pinned in apps/anchor/tools/golangci-lint/go.mod.
