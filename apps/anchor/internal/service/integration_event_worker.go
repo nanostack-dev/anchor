@@ -35,6 +35,15 @@ const (
 	integrationBackoffBase        = 1 * time.Second
 	integrationBackoffMax         = 5 * time.Minute
 
+	// integrationFailureRecordTimeout bounds the transaction that records a
+	// failed attempt, which runs on a context the shutdown does not cancel.
+	integrationFailureRecordTimeout = 10 * time.Second
+	// integrationStrandedSweepInterval is how often each replica marks
+	// FAILED the events whose queue job ended without settling them, at
+	// most integrationStrandedSweepBatch at a time.
+	integrationStrandedSweepInterval = 5 * time.Minute
+	integrationStrandedSweepBatch    = 100
+
 	defaultIntegrationReconcileScheduleEvery = 15 * time.Minute
 
 	// lockKeyReconcileSchedulerSeed is the advisory lock key used to ensure only one
@@ -49,6 +58,7 @@ const (
 type IntegrationEventWorker struct {
 	queueworker.Worker
 
+	integrations     IntegrationService
 	lock             *pglock.Client
 	queue            *queue.Client
 	instanceRepo     repository.IntegrationInstanceRepository
@@ -116,6 +126,7 @@ func NewIntegrationEventWorker(
 			Failed:   "integration queue worker stopped with error",
 			Stopping: "stopping integration queue worker",
 		}),
+		integrations:     integrationService,
 		lock:             lock,
 		queue:            queueClient,
 		instanceRepo:     instanceRepo,
@@ -123,6 +134,40 @@ func NewIntegrationEventWorker(
 		scheduleInterval: scheduleInterval,
 		logger:           logger,
 	}, nil
+}
+
+// Run runs the queue worker until ctx is canceled and, beside it, the sweep
+// that marks FAILED the events whose queue job ended without settling them.
+func (w *IntegrationEventWorker) Run(ctx context.Context) error {
+	sweepCtx, stopSweep := context.WithCancel(ctx)
+	swept := make(chan struct{})
+	go func() {
+		defer close(swept)
+		w.sweepStrandedEvents(sweepCtx)
+	}()
+	err := w.Worker.Run(ctx)
+	stopSweep()
+	<-swept
+	return err
+}
+
+// sweepStrandedEvents runs IntegrationService.SweepStrandedEvents every
+// integrationStrandedSweepInterval until ctx is canceled. Every replica
+// sweeps: the sweep skips rows another transaction holds, so each stranded
+// event is marked once.
+func (w *IntegrationEventWorker) sweepStrandedEvents(ctx context.Context) {
+	ticker := time.NewTicker(integrationStrandedSweepInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if _, err := w.integrations.SweepStrandedEvents(ctx); err != nil && ctx.Err() == nil {
+				w.logger.ErrorContext(ctx, "sweep of stranded integration events failed", log.Err(err))
+			}
+		}
+	}
 }
 
 // Start seeds the initial reconcile scheduler job, using a distributed

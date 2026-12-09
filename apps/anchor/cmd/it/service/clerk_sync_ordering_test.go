@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/nanostack-dev/pgkit/queue"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	svix "github.com/svix/svix-webhooks/go"
 
 	"anchor/internal/domain/integration"
 	productuser "anchor/internal/domain/product/user"
@@ -381,6 +383,10 @@ func TestClerkSyncOrderingAndConflicts(t *testing.T) {
 			)
 			require.NoError(t, err)
 
+			// The instance's webhooks named a real user: that proves nothing about
+			// an API key whose list names none of them.
+			givenStoredClerkEvent(t, inst.ID, "user.updated", realIDs[0], integration.EventStatusProcessed)
+
 			// Configure an encrypted Clerk API key on the instance and point the
 			// Clerk provider at a stub server representing a different Clerk app.
 			storedCfg, err := ClerkProvider.PrepareConfigForStorage(
@@ -398,6 +404,20 @@ func TestClerkSyncOrderingAndConflicts(t *testing.T) {
 
 			wrongID1 := "user_wrong_1_" + uuid.NewString()
 			wrongID2 := "user_wrong_2_" + uuid.NewString()
+
+			// The integration used the other Clerk instance before: its old
+			// webhooks name a user the swapped key lists. They must not count,
+			// as the instance's webhooks come from the original Clerk instance now.
+			stale := givenStoredClerkEventFrom(
+				t, inst.ID, "ins_wrong_app_"+uuid.NewString(), "user.created", wrongID1,
+				integration.EventStatusProcessed,
+			)
+			_, err = TestDB.ExecContext(
+				t.Context(),
+				`UPDATE integration_events SET created_at = NOW() - INTERVAL '30 days' WHERE id = $1`,
+				stale.ID,
+			)
+			require.NoError(t, err)
 			wrongUsersJSON, err := json.Marshal([]map[string]any{
 				{
 					"id":                       wrongID1,
@@ -485,4 +505,179 @@ func TestClerkSyncOrderingAndConflicts(t *testing.T) {
 			assert.Equal(t, 2, abortAuditCount, "each aborted reconcile run must persist a warning audit row")
 		},
 	)
+
+	t.Run(
+		"A reconcile after every synced user was deleted in Clerk deletes them and syncs the account a webhook named",
+		func(t *testing.T) {
+			ctx := GivenATenantAndProduct(t)
+			inst := givenClerkInstance(t, ctx.Tenant.ID, ctx.Product.ID)
+
+			// The founder's first account is the only synced user. They deleted it
+			// and signed up again with the same email: the user.deleted webhook
+			// was lost, and the new account's user.created failed on the email
+			// the old row still holds.
+			tOriginal := time.Now().UTC().Add(-time.Hour)
+			oldID := "user_founder_old_" + uuid.NewString()
+			newID := "user_founder_new_" + uuid.NewString()
+			email := "founder-" + uuid.NewString() + "@example.com"
+			require.NoError(t, ClerkProvider.ExecuteCommand(t.Context(), TestLogger, inst, provider.Command{
+				Type: clerk.CommandUpsertUser,
+				Data: clerk.UpsertUserData{
+					ExternalID:    oldID,
+					Email:         email,
+					EmailVerified: true,
+					Name:          "Founder",
+					EventAt:       &tOriginal,
+					Source:        clerk.SyncSourceWebhook,
+				},
+			}))
+			_, err := TestDB.ExecContext(
+				t.Context(),
+				`UPDATE product_users SET created_at = $1 WHERE product_id = $2`,
+				tOriginal,
+				ctx.Product.ID,
+			)
+			require.NoError(t, err)
+			givenStoredClerkEvent(t, inst.ID, "user.created", newID, integration.EventStatusFailed)
+
+			storedCfg, err := ClerkProvider.PrepareConfigForStorage(
+				t.Context(),
+				[]byte(`{"api_key":"sk_test_same_app"}`),
+			)
+			require.NoError(t, err)
+			_, err = TestDB.ExecContext(
+				t.Context(),
+				`UPDATE integration_instances SET config_json = $1 WHERE id = $2`,
+				storedCfg,
+				inst.ID,
+			)
+			require.NoError(t, err)
+
+			usersJSON, err := json.Marshal([]map[string]any{{
+				"id":                       newID,
+				"primary_email_address_id": "em_new",
+				"email_addresses": []map[string]any{{
+					"id":            "em_new",
+					"email_address": email,
+					"verification":  map[string]any{"status": "verified"},
+				}},
+				"updated_at": time.Now().UTC().UnixMilli(),
+			}})
+			require.NoError(t, err)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch r.URL.Path {
+				case "/v1/users/count":
+					_, _ = w.Write([]byte(`{"total_count":1}`))
+				case "/v1/users":
+					_, _ = w.Write(usersJSON)
+				case "/v1/users/" + oldID:
+					w.WriteHeader(http.StatusNotFound)
+					_, _ = w.Write([]byte(`{"errors":[{"code":"resource_not_found","message":"not found"}]}`))
+				default:
+					w.WriteHeader(http.StatusInternalServerError)
+				}
+			}))
+			defer srv.Close()
+			t.Cleanup(ClerkProvider.OverrideEndpointForTesting(srv.URL+"/v1", srv.Client()))
+
+			payload, err := json.Marshal(map[string]any{"integration_instance_id": inst.ID})
+			require.NoError(t, err)
+			require.NoError(t, IntegrationService.ProcessReconcileQueueJob(t.Context(), queue.Job{Payload: payload}))
+
+			oldUser, err := ProductUserRepo.FindByExternalID(t.Context(), ctx.Product.ID, oldID)
+			require.NoError(t, err)
+			assert.True(t, oldUser.IsAbsent(), "the deleted account must be removed")
+			tomb, err := ProductUserRepo.FindTombstone(t.Context(), ctx.Product.ID, oldID)
+			require.NoError(t, err)
+			assert.True(t, tomb.IsPresent(), "the deleted account must be tombstoned")
+			newUser, err := ProductUserRepo.FindByExternalID(t.Context(), ctx.Product.ID, newID)
+			require.NoError(t, err)
+			assert.True(t, newUser.IsPresent(), "the new account must be synced in the same run")
+
+			var abortAuditCount int
+			require.NoError(t, TestDB.QueryRowContext(
+				t.Context(),
+				`SELECT COUNT(*) FROM integration_audit_logs
+				 WHERE integration_instance_id = $1 AND metadata_json->>'aborted_run' = 'true'`,
+				inst.ID,
+			).Scan(&abortAuditCount))
+			assert.Zero(t, abortAuditCount, "the run must not abort")
+		},
+	)
+
+	t.Run("Only webhooks from the Clerk instance that sends them now prove a listed user", func(t *testing.T) {
+		ctx := GivenATenantAndProduct(t)
+		inst := givenClerkInstance(t, ctx.Tenant.ID, ctx.Product.ID)
+		earlierID := "user_earlier_" + uuid.NewString()
+		currentID := "user_current_" + uuid.NewString()
+		named := func(userID string) bool {
+			t.Helper()
+			ok, err := IntegrationEventRepo.NamesAnyUserInternal(t.Context(), inst.ID, []string{userID})
+			require.NoError(t, err)
+			return ok
+		}
+
+		earlier := ingestClerkWebhook(t, ctx.Tenant.ID, ctx.Product.ID, inst, clerkUserEventPayload(
+			t, "ins_earlier_"+uuid.NewString(), "user.created", earlierID, earlierID+"@example.com",
+		))
+		require.Equal(t, "user.created", earlier.EventType)
+		assert.True(t, named(earlierID), "a webhook from the Clerk instance that sends them now is proof")
+
+		// The integration moved to another Clerk instance, whose webhook arrives later.
+		_, err := TestDB.ExecContext(
+			t.Context(),
+			`UPDATE integration_events SET created_at = NOW() - INTERVAL '1 hour' WHERE id = $1`,
+			earlier.ID,
+		)
+		require.NoError(t, err)
+		current := ingestClerkWebhook(t, ctx.Tenant.ID, ctx.Product.ID, inst, clerkUserEventPayload(
+			t, "ins_current_"+uuid.NewString(), "user.created", currentID, currentID+"@example.com",
+		))
+		assert.False(t, named(earlierID), "a Clerk instance that no longer sends the webhooks proves nothing")
+		assert.True(t, named(currentID))
+
+		// A newest webhook without an instance_id says nothing of the sender.
+		_, err = TestDB.ExecContext(
+			t.Context(),
+			`UPDATE integration_events SET created_at = NOW() - INTERVAL '1 minute' WHERE id = $1`,
+			current.ID,
+		)
+		require.NoError(t, err)
+		anonymous, err := json.Marshal(map[string]any{
+			"object": "event",
+			"type":   "user.updated",
+			"data":   map[string]any{"id": currentID},
+		})
+		require.NoError(t, err)
+		ingestClerkWebhook(t, ctx.Tenant.ID, ctx.Product.ID, inst, anonymous)
+		assert.False(t, named(currentID), "no proof without the sender's instance_id")
+	})
+}
+
+// ingestClerkWebhook delivers payload to the instance's webhook ingress,
+// signed with its webhook secret as Clerk's Svix delivery signs it.
+func ingestClerkWebhook(
+	t *testing.T, tenantID, productID string, inst *integration.Instance, payload []byte,
+) integration.Event {
+	t.Helper()
+	wh, err := svix.NewWebhook(*inst.WebhookSecret)
+	require.NoError(t, err)
+	msgID := "msg_" + uuid.NewString()
+	sentAt := time.Now()
+	signature, err := wh.Sign(msgID, sentAt, payload)
+	require.NoError(t, err)
+	event, err := IntegrationService.IngestWebhook(t.Context(), integration.IngestWebhookInput{
+		TenantID:     tenantID,
+		ProductID:    productID,
+		ProviderType: integration.ProviderTypeClerk,
+		Payload:      payload,
+		Headers: map[string]string{
+			"svix-id":        msgID,
+			"svix-timestamp": strconv.FormatInt(sentAt.Unix(), 10),
+			"svix-signature": signature,
+		},
+	})
+	require.NoError(t, err)
+	return event
 }

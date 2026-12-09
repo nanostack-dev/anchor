@@ -68,6 +68,7 @@ var (
 	IntegrationService      service.IntegrationService
 	IntegrationInstanceRepo repository.IntegrationInstanceRepository
 	IntegrationAuditLogRepo repository.IntegrationAuditLogRepository
+	IntegrationEventRepo    repository.IntegrationEventRepository
 )
 
 func TestMain(m *testing.M) {
@@ -115,6 +116,7 @@ func TestMain(m *testing.M) {
 				IntegrationService = c.IntegrationService
 				IntegrationInstanceRepo = c.IntegrationInstanceRepository
 				IntegrationAuditLogRepo = c.IntegrationAuditLogRepository
+				IntegrationEventRepo = c.IntegrationEventRepository
 			},
 		},
 	)

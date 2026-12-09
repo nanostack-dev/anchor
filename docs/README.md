@@ -23,6 +23,7 @@ Existing authoritative paths remain valid; new current-behavior documents belong
 - [Access evaluation](technical/access-evaluation.md): the AuthZEN-shaped call a product makes to decide one request, its reasons and freshness
 - [Platform user authentication](technical/authentication.md): registration session handoff, tenant lookup by `user_id` and the multi-tenant login fail-closed rule
 - [Cursor-paginated searches](technical/cursor-pagination.md): the cursor contract, every search with its order, keys and index, the deprecated lists and the tests
+- [Integration webhook events](technical/integration-webhook-events.md): how a stored webhook event is processed, why a settled event stays settled, the shutdown hand-back and the stranded-event sweep
 - [Clerk reconcile scheduler](technical/clerk-reconcile-scheduler.md): one self-rescheduling chain, duplicate collapse, per-instance lock, event ordering, tombstones and 404-confirmed reconcile deletion ([ADR-0026](adr/0026-clerk-sync-event-ordering-and-tombstones.md))
 - [Admin UI shell and scope](../anchor-ui/docs/ui-system.md#shell-and-scope): Field's shell with Product pages first and Platform pages under their own heading, the Product switcher and link tabs ([ADR-0027](adr/0027-admin-ui-scopes-pages-by-product-like-echopoint-workspaces.md))
 - [SMTP integration verification lifecycle](technical/smtp-verification.md): status transitions, re-verification on config/enable updates, `webhook_secret` refusal, the stale-run guard and send retries

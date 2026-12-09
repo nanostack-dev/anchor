@@ -101,6 +101,10 @@ type IntegrationService interface {
 	// payload has IsScheduler=true it performs a full scheduler across all Clerk instances;
 	// otherwise it reconciles a single instance identified by IntegrationInstanceID.
 	ProcessReconcileQueueJob(ctx context.Context, job queue.Job) error
+
+	// SweepStrandedEvents marks FAILED the webhook events whose queue job
+	// ended without settling them, and returns how many it marked.
+	SweepStrandedEvents(ctx context.Context) (int, error)
 }
 
 var (
@@ -1096,15 +1100,21 @@ func (s *integrationService) reconcileInstance(
 		return recErr
 	}
 
+	webhookUsers := func(ctx context.Context, userIDs []string) (bool, error) {
+		return s.eventRepo.NamesAnyUserInternal(ctx, instance.ID, userIDs)
+	}
 	deletePlan, delPlanErr := clerkProv.PlanReconcileDeletions(
-		ctx, instance.ProductID, instance.ConfigJSON, recResult,
+		ctx, instance.ProductID, instance.ConfigJSON, recResult, webhookUsers,
 	)
 	if delPlanErr != nil {
 		return delPlanErr
 	}
 
 	if deletePlan.AbortedReason != "" {
-		logger.WarnContext(ctx, "integration reconcile deletions aborted by safety guard",
+		// An error, not a warning: every later run aborts the same way until
+		// someone fixes the API key or the stamped users, and only error lines
+		// reach the alerts.
+		logger.ErrorContext(ctx, "integration reconcile deletions aborted by safety guard",
 			slog.String("integration_instance_id", instance.ID),
 			slog.String("reason", deletePlan.AbortedReason),
 			slog.Int64("stamped_count", deletePlan.StampedCount),
@@ -1352,6 +1362,11 @@ func (s *integrationService) processOneEvent(
 
 	foundEvent, findErr := s.eventRepo.FindByIDInternal(ctx, payload.EventID)
 	if findErr != nil {
+		if shutDown(ctx) {
+			return s.handBackInterruptedEvent(ctx, logger, job, findErr)
+		}
+		// On the last attempt the job fails and leaves the event PENDING:
+		// SweepStrandedEvents marks it FAILED.
 		return findErr
 	}
 	if foundEvent.IsAbsent() {
@@ -1398,11 +1413,18 @@ func (s *integrationService) executeEventTransaction(
 	event *integration.Event,
 	job *queue.Job,
 ) (*integration.Instance, error) {
-	// Mark as PROCESSING.
-	if statusErr := s.eventRepo.UpdateStatusInternal(
-		ctx, event.ID, integration.EventStatusProcessing, nil,
-	); statusErr != nil {
+	// Mark as PROCESSING, unless another attempt processed the event: a
+	// worker whose queue claim was reaped and the worker that claimed the job
+	// next can both hold it, and the first to commit wins.
+	moved, statusErr := s.eventRepo.TransitionStatusInternal(
+		ctx, event.ID, processableEventStatuses(), integration.EventStatusProcessing, nil,
+	)
+	if statusErr != nil {
 		return nil, statusErr
+	}
+	if !moved {
+		logger.InfoContext(ctx, "integration event already processed by another attempt; skipping it")
+		return nil, nil
 	}
 
 	// Resolve the instance (unscoped — worker has no tenant context).
@@ -1449,9 +1471,11 @@ func (s *integrationService) executeEventTransaction(
 		return instance, execErr
 	}
 
-	// Mark PROCESSED.
-	if markErr := s.eventRepo.UpdateStatusInternal(
-		ctx, event.ID, integration.EventStatusProcessed, nil,
+	// Mark PROCESSED. This transaction moved the event to PROCESSING and
+	// holds its row, so the transition cannot miss.
+	if _, markErr := s.eventRepo.TransitionStatusInternal(
+		ctx, event.ID, []integration.EventStatus{integration.EventStatusProcessing},
+		integration.EventStatusProcessed, nil,
 	); markErr != nil {
 		return instance, markErr
 	}
@@ -1475,9 +1499,21 @@ func (s *integrationService) executeEventTransaction(
 	return instance, nil
 }
 
-// handleEventFailure decides whether to retry or permanently fail the event.
-// It runs in its own transaction so that failure metadata is committed even
-// though the command-execution transaction was rolled back.
+// processableEventStatuses are the statuses an attempt may move an event
+// from: all but PROCESSED, which is final. A FAILED event stays processable so
+// that its job, replayed from the queue dashboard, processes it again.
+func processableEventStatuses() []integration.EventStatus {
+	return []integration.EventStatus{
+		integration.EventStatusPending, integration.EventStatusProcessing, integration.EventStatusFailed,
+	}
+}
+
+// handleEventFailure records a failed attempt: the event goes back to PENDING
+// for the queue's retry, or to FAILED once the job has spent its attempts. It
+// runs in its own transaction, after the command transaction rolled back, on
+// a context the worker's shutdown does not cancel, and returns the error of
+// that transaction too. An attempt that the shutdown interrupted hands its job
+// back instead.
 func (s *integrationService) handleEventFailure(
 	ctx context.Context,
 	logger *slog.Logger,
@@ -1486,77 +1522,107 @@ func (s *integrationService) handleEventFailure(
 	instance *integration.Instance,
 	cause error,
 ) error {
+	if shutDown(ctx) {
+		return s.handBackInterruptedEvent(ctx, logger, job, cause)
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), integrationFailureRecordTimeout)
+	defer cancel()
+
+	exhausted := job.Attempts >= job.MaxAttempts
+	next := integration.EventStatusPending
+	if exhausted {
+		next = integration.EventStatusFailed
+	}
+	errMsg := cause.Error()
+
+	recorded := false
 	failErr := s.transactor.InTx(ctx, func(txCtx context.Context) error {
+		moved, err := s.eventRepo.TransitionStatusInternal(txCtx, event.ID, processableEventStatuses(), next, &errMsg)
+		if err != nil || !moved {
+			return err
+		}
+		recorded = true
+
 		s.writeFailureAudit(txCtx, logger, cause)
-
-		if job.Attempts < job.MaxAttempts {
-			return s.scheduleRetry(txCtx, logger, event, job, instance, cause)
+		if exhausted {
+			s.auditEventFailed(txCtx, logger, event, job, instance, cause)
+		} else {
+			s.auditRetryScheduled(txCtx, logger, event, job, instance, cause)
 		}
-
-		// Exhausted retries — mark FAILED.
-		s.markEventFailed(txCtx, event.ID, cause)
-
-		if instance != nil {
-			s.writeAuditLog(txCtx, logger, integration.AuditLog{
-				IntegrationInstanceID: instance.ID,
-				Action:                integration.AuditActionWebhookFailed,
-				Severity:              integration.AuditSeverityError,
-				Message:               "Webhook event failed after exhausting retries",
-				MetadataJSON: provider.MustMarshalJSON(map[string]any{
-					fieldEventIDKey:          event.ID,
-					fieldEventTypeKey:        event.EventType,
-					fieldQueueAttemptKey:     job.Attempts,
-					fieldQueueMaxAttemptsKey: job.MaxAttempts,
-					"error":                  cause.Error(),
-				}),
-			})
-		}
-
-		logger.WarnContext(txCtx, "event permanently failed after max retries",
-			slog.Int(fieldQueueAttemptKey, job.Attempts),
-			slog.Int(fieldQueueMaxAttemptsKey, job.MaxAttempts),
-		)
-
 		return nil
 	})
 
-	if failErr != nil {
+	switch {
+	case failErr != nil:
 		logger.ErrorContext(ctx, "failed to persist event failure state", log.Err(failErr))
-	}
-
-	// Tell the queue worker whether this job should be retried or not.
-	if job.Attempts < job.MaxAttempts {
+		failErr = errors.Join(cause, fmt.Errorf("persist integration event failure state: %w", failErr))
+		if exhausted {
+			return queue.NonRetryable(failErr)
+		}
+		return failErr
+	case !recorded:
+		// Another attempt processed the event while this one ran: the job's
+		// work is done.
+		logger.InfoContext(ctx, "integration event processed by another attempt; dropping this attempt's failure",
+			log.Err(cause),
+		)
+		return nil
+	case exhausted:
+		return queue.NonRetryable(cause)
+	default:
 		return cause
 	}
-	return queue.NonRetryable(cause)
 }
 
-// scheduleRetry reverts event status to PENDING and delegates retry timing to queue.
-// It runs inside the failure transaction so the status update is committed.
-func (s *integrationService) scheduleRetry(
+// shutDown reports whether the worker's shutdown cancelled ctx. Only a
+// cancellation hands an attempt back: a deadline, which pgkit does not set
+// today, would recur on every attempt and must spend them.
+func shutDown(ctx context.Context) bool {
+	return errors.Is(ctx.Err(), context.Canceled)
+}
+
+// handBackInterruptedEvent returns the job of an attempt that the worker's
+// shutdown interrupted to the queue, due now and with its attempt refunded,
+// so a deploy never spends an event's attempts. The event stays PENDING: the
+// command transaction rolled back.
+func (s *integrationService) handBackInterruptedEvent(
+	ctx context.Context,
+	logger *slog.Logger,
+	job *queue.Job,
+	cause error,
+) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), integrationFailureRecordTimeout)
+	defer cancel()
+	err := s.transactor.InTx(ctx, func(txCtx context.Context) error {
+		return s.queue.SnoozeTx(txCtx, transactor.CurrentTx(txCtx), *job, time.Unix(0, 0))
+	})
+	switch {
+	case err == nil:
+		logger.InfoContext(ctx, "integration event attempt interrupted by shutdown; job handed back", log.Err(cause))
+		return queue.Handled()
+	case errors.Is(err, queue.ErrJobNotFound):
+		// The claim is gone: the worker that holds the job now settles it.
+		return queue.Handled()
+	default:
+		logger.ErrorContext(ctx, "failed to hand back an interrupted integration event", log.Err(err))
+		return errors.Join(cause, err)
+	}
+}
+
+// auditRetryScheduled records that the queue retries the event's job.
+func (s *integrationService) auditRetryScheduled(
 	ctx context.Context,
 	logger *slog.Logger,
 	event *integration.Event,
 	job *queue.Job,
 	instance *integration.Instance,
 	cause error,
-) error {
+) {
 	backoff := queue.ExponentialBackoff(
 		integrationBackoffBase,
 		job.Attempts,
 		integrationBackoffMax,
 	)
-
-	errMsg := cause.Error()
-	if retryErr := s.eventRepo.UpdateStatusInternal(
-		ctx,
-		event.ID,
-		integration.EventStatusPending,
-		&errMsg,
-	); retryErr != nil {
-		logger.ErrorContext(ctx, "failed to schedule retry", log.Err(retryErr))
-		return retryErr
-	}
 
 	if instance != nil {
 		s.writeAuditLog(ctx, logger, integration.AuditLog{
@@ -1570,7 +1636,7 @@ func (s *integrationService) scheduleRetry(
 				fieldQueueAttemptKey:     job.Attempts,
 				fieldQueueMaxAttemptsKey: job.MaxAttempts,
 				"backoff_seconds":        int(backoff.Seconds()),
-				"error":                  cause.Error(),
+				fieldErrorKey:            cause.Error(),
 			}),
 		})
 	}
@@ -1579,8 +1645,87 @@ func (s *integrationService) scheduleRetry(
 		slog.Int(fieldQueueAttemptKey, job.Attempts),
 		slog.Duration("backoff", backoff),
 	)
+}
 
-	return nil
+// auditEventFailed records that the event failed for good: its job spent its
+// attempts.
+func (s *integrationService) auditEventFailed(
+	ctx context.Context,
+	logger *slog.Logger,
+	event *integration.Event,
+	job *queue.Job,
+	instance *integration.Instance,
+	cause error,
+) {
+	if instance != nil {
+		s.writeAuditLog(ctx, logger, integration.AuditLog{
+			IntegrationInstanceID: instance.ID,
+			Action:                integration.AuditActionWebhookFailed,
+			Severity:              integration.AuditSeverityError,
+			Message:               "Webhook event failed after exhausting retries",
+			MetadataJSON: provider.MustMarshalJSON(map[string]any{
+				fieldEventIDKey:          event.ID,
+				fieldEventTypeKey:        event.EventType,
+				fieldQueueAttemptKey:     job.Attempts,
+				fieldQueueMaxAttemptsKey: job.MaxAttempts,
+				fieldErrorKey:            cause.Error(),
+			}),
+		})
+	}
+
+	logger.WarnContext(ctx, "event permanently failed after max retries",
+		slog.Int(fieldQueueAttemptKey, job.Attempts),
+		slog.Int(fieldQueueMaxAttemptsKey, job.MaxAttempts),
+	)
+}
+
+// strandedEventError is the error the sweep records on an event whose queue
+// job ended without settling it.
+const strandedEventError = "its queue job ended without settling it"
+
+// SweepStrandedEvents marks FAILED the events that no queue job will process
+// any more: their job failed or finished without settling them (a failed
+// read or an unrecorded failure on the last attempt, or a job the reaper
+// failed). Each gets an error audit row, and the sweep logs an error.
+func (s *integrationService) SweepStrandedEvents(ctx context.Context) (int, error) {
+	var failed []integration.Event
+	err := s.transactor.InTx(ctx, func(txCtx context.Context) error {
+		var err error
+		failed, err = s.eventRepo.FailStrandedInternal(
+			txCtx, integrationQueueName, strandedEventError, integrationStrandedSweepBatch,
+		)
+		if err != nil {
+			return err
+		}
+		for _, event := range failed {
+			s.writeAuditLog(txCtx, s.logger, integration.AuditLog{
+				IntegrationInstanceID: event.IntegrationInstanceID,
+				Action:                integration.AuditActionWebhookFailed,
+				Severity:              integration.AuditSeverityError,
+				Message:               "Webhook event failed: its queue job ended without settling it",
+				MetadataJSON: provider.MustMarshalJSON(map[string]any{
+					fieldEventIDKey:   event.ID,
+					fieldEventTypeKey: event.EventType,
+					fieldErrorKey:     strandedEventError,
+				}),
+			})
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, fmt.Errorf("sweep stranded integration events: %w", err)
+	}
+	if len(failed) > 0 {
+		ids := make([]string, 0, len(failed))
+		for _, event := range failed {
+			ids = append(ids, event.ID)
+		}
+		s.logger.ErrorContext(ctx, "integration events whose queue job ended without settling them were marked failed",
+			slog.Int("events", len(failed)),
+			slog.Any("event_ids", ids),
+		)
+	}
+	return len(failed), nil
 }
 
 // ---------------------------------------------------------------------------
@@ -1995,16 +2140,6 @@ func hasClerkAPIKey(configJSON json.RawMessage) bool {
 	return strings.TrimSpace(cfg.APIKey) != ""
 }
 
-// markEventFailed sets the event status to FAILED with an error message.
-func (s *integrationService) markEventFailed(
-	ctx context.Context,
-	eventID string,
-	cause error,
-) {
-	errMsg := cause.Error()
-	_ = s.eventRepo.UpdateStatusInternal(ctx, eventID, integration.EventStatusFailed, &errMsg)
-}
-
 func (s *integrationService) findDuplicateEvent(
 	ctx context.Context,
 	logger *slog.Logger,
@@ -2042,6 +2177,28 @@ func (s *integrationService) writeFailureAudit(
 	}
 }
 
+// inSavepoint runs fn inside a savepoint of the context transaction, when
+// there is one, so that a failed statement in fn rolls back only fn's writes
+// and leaves the transaction usable: an audit row that cannot be written must
+// not lose the status change committed with it.
+func inSavepoint(ctx context.Context, fn func() error) error {
+	tx := transactor.CurrentTx(ctx)
+	if tx == nil {
+		return fn()
+	}
+	if _, err := tx.ExecContext(ctx, "SAVEPOINT integration_audit"); err != nil {
+		return err
+	}
+	if err := fn(); err != nil {
+		if _, rollbackErr := tx.ExecContext(ctx, "ROLLBACK TO SAVEPOINT integration_audit"); rollbackErr != nil {
+			return errors.Join(err, rollbackErr)
+		}
+		return err
+	}
+	_, err := tx.ExecContext(ctx, "RELEASE SAVEPOINT integration_audit")
+	return err
+}
+
 func (s *integrationService) writeAuditLog(
 	ctx context.Context,
 	logger *slog.Logger,
@@ -2060,7 +2217,11 @@ func (s *integrationService) writeAuditLog(
 		auditLog.Message = "Integration activity recorded"
 	}
 
-	if _, auditErr := s.auditLogRepo.Create(ctx, auditLog); auditErr != nil {
+	auditErr := inSavepoint(ctx, func() error {
+		_, err := s.auditLogRepo.Create(ctx, auditLog)
+		return err
+	})
+	if auditErr != nil {
 		logger.ErrorContext(ctx, "failed to create integration audit log",
 			log.Err(auditErr),
 			slog.String("integration_instance_id", auditLog.IntegrationInstanceID),

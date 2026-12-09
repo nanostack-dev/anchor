@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -12,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -302,6 +304,7 @@ func TestPlanReconcileDeletionsSafetyGuardsAnd404Confirmation(t *testing.T) {
 				SeenIDs:       map[string]struct{}{"user_seen": {}},
 				SnapshotStart: time.Now().UTC(),
 			},
+			nil,
 		)
 		require.NoError(t, err)
 		assert.Empty(t, plan.AbortedReason)
@@ -330,6 +333,7 @@ func TestPlanReconcileDeletionsSafetyGuardsAnd404Confirmation(t *testing.T) {
 				SeenIDs:       map[string]struct{}{},
 				SnapshotStart: time.Now().UTC(),
 			},
+			nil,
 		)
 		require.NoError(t, err)
 		assert.Equal(t, "empty_clerk_user_list", plan.AbortedReason)
@@ -339,6 +343,14 @@ func TestPlanReconcileDeletionsSafetyGuardsAnd404Confirmation(t *testing.T) {
 
 	t.Run("zero overlap with existing stamped users aborts the entire run", func(t *testing.T) {
 		t.Parallel()
+
+		// The stored webhooks name only the stamped users, none of the listed
+		// ones: the API key reads another Clerk application.
+		var asked []string
+		webhookUsers := func(_ context.Context, userIDs []string) (bool, error) {
+			asked = userIDs
+			return false, nil
+		}
 
 		p := newTestProvider(t)
 		p.productUserRepo = &fakeReconcileRepo{
@@ -358,12 +370,84 @@ func TestPlanReconcileDeletionsSafetyGuardsAnd404Confirmation(t *testing.T) {
 				},
 				SnapshotStart: time.Now().UTC(),
 			},
+			webhookUsers,
 		)
 		require.NoError(t, err)
 		assert.Equal(t, "no_overlap_with_existing_users", plan.AbortedReason)
 		assert.True(t, plan.AbortRun)
 		assert.Equal(t, 3, plan.CandidateCount)
 		assert.Empty(t, plan.Deletes)
+		assert.ElementsMatch(t, []string{"user_dev_1", "user_dev_2", "user_dev_3"}, asked)
+	})
+
+	t.Run("zero overlap after every stamped user was deleted goes on when a webhook names a listed user",
+		func(t *testing.T) {
+			t.Parallel()
+
+			// The founder deleted their account and signed up again; the
+			// user.deleted webhook was lost and the new account's
+			// user.created failed, so only the deleted account is stamped.
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				if r.URL.Path != "/v1/users/user_founder_old" {
+					w.WriteHeader(http.StatusInternalServerError)
+					return
+				}
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write([]byte(`{"errors":[{"code":"resource_not_found","message":"not found"}]}`))
+			}))
+			defer srv.Close()
+
+			p := newTestProvider(t)
+			p.baseURL = srv.URL + "/v1"
+			p.productUserRepo = &fakeReconcileRepo{
+				stampedCount: 1,
+				beforeIDs:    []string{"user_founder_old"},
+			}
+			webhookUsers := func(_ context.Context, userIDs []string) (bool, error) {
+				return slices.Contains(userIDs, "user_founder_new"), nil
+			}
+
+			plan, err := p.PlanReconcileDeletions(
+				t.Context(),
+				"prod_1",
+				[]byte(`{"api_key":"sk_test_abc"}`),
+				ReconcileResult{
+					SeenIDs:       map[string]struct{}{"user_founder_new": {}},
+					SnapshotStart: time.Now().UTC(),
+				},
+				webhookUsers,
+			)
+			require.NoError(t, err)
+			assert.Empty(t, plan.AbortedReason)
+			assert.False(t, plan.AbortRun)
+			require.Len(t, plan.Deletes, 1)
+			delData, ok := plan.Deletes[0].Data.(DeleteUserData)
+			require.True(t, ok)
+			assert.Equal(t, "user_founder_old", delData.ExternalID)
+		})
+
+	t.Run("zero overlap fails the plan when the webhook lookup fails", func(t *testing.T) {
+		t.Parallel()
+
+		lookupErr := errors.New("database unavailable")
+		p := newTestProvider(t)
+		p.productUserRepo = &fakeReconcileRepo{
+			stampedCount: 1,
+			beforeIDs:    []string{"user_founder_old"},
+		}
+
+		_, err := p.PlanReconcileDeletions(
+			t.Context(),
+			"prod_1",
+			[]byte(`{"api_key":"sk_test_abc"}`),
+			ReconcileResult{
+				SeenIDs:       map[string]struct{}{"user_founder_new": {}},
+				SnapshotStart: time.Now().UTC(),
+			},
+			func(context.Context, []string) (bool, error) { return false, lookupErr },
+		)
+		require.ErrorIs(t, err, lookupErr)
 	})
 
 	t.Run("candidate count above volume cap aborts deletions only", func(t *testing.T) {
@@ -389,6 +473,7 @@ func TestPlanReconcileDeletionsSafetyGuardsAnd404Confirmation(t *testing.T) {
 				SeenIDs:       map[string]struct{}{"user_seen": {}},
 				SnapshotStart: time.Now().UTC(),
 			},
+			nil,
 		)
 		require.NoError(t, err)
 		assert.Equal(t, "deletion_volume_cap_exceeded", plan.AbortedReason)
@@ -430,6 +515,7 @@ func TestPlanReconcileDeletionsSafetyGuardsAnd404Confirmation(t *testing.T) {
 				SeenIDs:       map[string]struct{}{"user_seen": {}},
 				SnapshotStart: time.Now().UTC(),
 			},
+			nil,
 		)
 		require.NoError(t, err)
 		assert.Empty(t, plan.AbortedReason)
