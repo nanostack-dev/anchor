@@ -86,7 +86,18 @@ func (s Store) Read(ctx context.Context, filter Filter) ([]Tuple, error) {
 // leaves a subject with both its old and its new grants. A tuple already there,
 // or already gone, is not an error: a run cut short is replayed whole.
 func (s Store) Apply(ctx context.Context, changes Changes) error {
+	return s.ApplyChecked(ctx, changes, nil)
+}
+
+// ApplyChecked is Apply that calls check right before each batch, when check
+// is set, and writes nothing more once check fails.
+func (s Store) ApplyChecked(ctx context.Context, changes Changes, check func(context.Context) error) error {
 	for !changes.IsEmpty() {
+		if check != nil {
+			if err := check(ctx); err != nil {
+				return err
+			}
+		}
 		deletes := take(&changes.Deletes, writeBatch)
 		writes := take(&changes.Writes, writeBatch-len(deletes))
 		request := &openfgav1.WriteRequest{StoreId: s.id, AuthorizationModelId: s.modelID}
