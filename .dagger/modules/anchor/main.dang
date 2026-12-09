@@ -28,10 +28,10 @@ type Anchor {
   pub goVersion: String!
 
   new(
-    goImage: String! = "golang:1.27.3-bookworm",
+    goImage: String! = "golang:1.27.5-bookworm",
     playwrightImage: String! = "mcr.microsoft.com/playwright:v1.60.0-noble",
     pnpmVersion: String! = "11.1.0",
-    goVersion: String! = "1.27.3",
+    goVersion: String! = "1.27.5",
   ) {
     self.goImage = goImage
     self.playwrightImage = playwrightImage
