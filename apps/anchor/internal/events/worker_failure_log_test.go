@@ -38,7 +38,7 @@ func TestAJobThatFailedForGoodIsLoggedByItsCause(t *testing.T) {
 		return line
 	}
 
-	t.Run("An endpoint whose address is not public is the Product's configuration, logged as a warning", func(t *testing.T) {
+	t.Run("A refused endpoint address is the Product's configuration, logged as a warning", func(t *testing.T) {
 		t.Parallel()
 		server, _ := countingServer(t, http.StatusOK)
 		target := goneTarget(strings.Replace(server.URL, "127.0.0.1", "localhost", 1))
