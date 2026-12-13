@@ -102,3 +102,9 @@ func DeliverWithRulesForTest(
 }
 
 var ErrEndpointCoolingDownForTest = errEndpointCoolingDown
+
+// LogPermanentFailureForTest is the worker's log line for a job that failed
+// for good.
+func LogPermanentFailureForTest(ctx context.Context, logger *slog.Logger, job queue.Job) {
+	logPermanentFailure(ctx, logger, job)
+}

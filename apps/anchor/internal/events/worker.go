@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/core/log"
@@ -82,11 +83,7 @@ func NewWorker(
 		BackoffMax:        retry.max,
 		RetryDelay:        retry.retryDelay,
 		OnJobFailed: func(ctx context.Context, job queue.Job) {
-			logger.ErrorContext(ctx, "product event delivery permanently failed",
-				slog.Int64("job_id", job.ID),
-				slog.Int("attempts", job.Attempts),
-				slog.String("last_error", job.LastError.String),
-			)
+			logPermanentFailure(ctx, logger, job)
 		},
 	})
 	if err != nil {
@@ -208,4 +205,28 @@ func (d *deliverer) recordDeliveryResult(ctx context.Context, productID, endpoin
 			slog.String("product_id", productID),
 		)
 	}
+}
+
+// logPermanentFailure logs a job that failed for good. A refused address is
+// the Product's endpoint configuration and the address guard doing its job,
+// so it is a warning: nothing in Anchor needs fixing. Any other cause, such as
+// a day of failed attempts, can be Anchor's own delivery path and stays an
+// error.
+func logPermanentFailure(ctx context.Context, logger *slog.Logger, job queue.Job) {
+	var payload queuePayload
+	_ = json.Unmarshal(job.Payload, &payload)
+	attrs := []any{
+		slog.Int64("job_id", job.ID),
+		slog.Int("attempts", job.Attempts),
+		slog.String("product_id", payload.ProductID),
+		slog.String("event_id", payload.EventID),
+		slog.String("last_error", job.LastError.String),
+	}
+	// pgkit hands the hook the cause as text only; the text is that of
+	// errNonPublicAddress itself, so the two cannot drift apart.
+	if strings.Contains(job.LastError.String, errNonPublicAddress.Error()) {
+		logger.WarnContext(ctx, "product event delivery refused: the endpoint address is not public", attrs...)
+		return
+	}
+	logger.ErrorContext(ctx, "product event delivery permanently failed", attrs...)
 }
