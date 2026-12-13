@@ -9,7 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"strings"
+	"net/url"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/core/log"
@@ -156,10 +156,16 @@ func (d *deliverer) handleJob(ctx context.Context, job queue.Job) error {
 	resp, err := d.http.Do(req)
 	if err != nil {
 		d.recordDeliveryResult(ctx, payload.ProductID, target.URL, false)
-		// A refused address does not become public by waiting: the job fails
-		// now instead of spending its day of attempts.
+		// A refused address does not become public by waiting, and it is the
+		// Product's endpoint configuration and the address guard doing its job,
+		// not a failed job: the job completes with a warning.
 		if errors.Is(err, errNonPublicAddress) {
-			return queue.NonRetryable(fmt.Errorf("events: deliver: %w", err))
+			d.logger.WarnContext(ctx, "product event delivery refused: the endpoint address is not public",
+				slog.String("product_id", payload.ProductID),
+				slog.String("event_id", payload.EventID),
+				slog.String("host", endpointHost(target.URL)),
+			)
+			return nil
 		}
 		return fmt.Errorf("events: deliver: %w", err)
 	}
@@ -207,26 +213,26 @@ func (d *deliverer) recordDeliveryResult(ctx context.Context, productID, endpoin
 	}
 }
 
-// logPermanentFailure logs a job that failed for good. A refused address is
-// the Product's endpoint configuration and the address guard doing its job,
-// so it is a warning: nothing in Anchor needs fixing. Any other cause, such as
-// a day of failed attempts, can be Anchor's own delivery path and stays an
-// error.
+// endpointHost is the host of a delivery URL; the path and credentials of the
+// URL are never logged.
+func endpointHost(rawURL string) string {
+	parsed, err := url.Parse(rawURL)
+	if err != nil {
+		return ""
+	}
+	return parsed.Hostname()
+}
+
+// logPermanentFailure logs a job that failed for good: a day of failed
+// attempts, which can be Anchor's own delivery path, so it is an error.
 func logPermanentFailure(ctx context.Context, logger *slog.Logger, job queue.Job) {
 	var payload queuePayload
 	_ = json.Unmarshal(job.Payload, &payload)
-	attrs := []any{
+	logger.ErrorContext(ctx, "product event delivery permanently failed",
 		slog.Int64("job_id", job.ID),
 		slog.Int("attempts", job.Attempts),
 		slog.String("product_id", payload.ProductID),
 		slog.String("event_id", payload.EventID),
 		slog.String("last_error", job.LastError.String),
-	}
-	// pgkit hands the hook the cause as text only; the text is that of
-	// errNonPublicAddress itself, so the two cannot drift apart.
-	if strings.Contains(job.LastError.String, errNonPublicAddress.Error()) {
-		logger.WarnContext(ctx, "product event delivery refused: the endpoint address is not public", attrs...)
-		return
-	}
-	logger.ErrorContext(ctx, "product event delivery permanently failed", attrs...)
+	)
 }
