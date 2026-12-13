@@ -24,6 +24,7 @@ Work in an isolated worktree from `origin/main`.
 - Before replacing a list or consumer, pin the old behaviour with a parity matrix of tests.
 - Migrations expand then contract: never drop or rename a column the running version reads.
 - Each CT builds its own fixtures with unique values and scopes every read; never mutate the shared tenant.
+- A delivery the address guard refuses completes its job with a warning: it is the Product's configuration, not a failed job.
 - A fix covers every failure of its class, not just the one seen.
 - On a CI failure, reproduce with the CI command; never weaken assertions, skip or retry to get green.
 - A merged PR is not deployed: confirm the deployed commit includes it ([postmortem](https://github.com/nanostack-dev/ci-workflows/blob/main/docs/postmortems/2026-11-25-per-push-diff-stranded-backend.md)).

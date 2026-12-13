@@ -74,6 +74,14 @@ func DeliverWithRulesForTest(
 	ctx context.Context, endpoints EndpointService, repo EndpointRepository, client *http.Client, productID string,
 	rules DeliveryRulesForTest,
 ) error {
+	return DeliverLoggedForTest(ctx, slog.New(slog.DiscardHandler), endpoints, repo, client, productID, rules)
+}
+
+// DeliverLoggedForTest is DeliverWithRulesForTest logging to the given logger.
+func DeliverLoggedForTest(
+	ctx context.Context, logger *slog.Logger, endpoints EndpointService, repo EndpointRepository,
+	client *http.Client, productID string, rules DeliveryRulesForTest,
+) error {
 	policy := deliveryRetryPolicyFor(nil)
 	policy.goneMinFailingFor = rules.GoneMinFailingFor
 	policy.breakerMinFailedCalls = rules.BreakerMinFailedCalls
@@ -87,7 +95,7 @@ func DeliverWithRulesForTest(
 		http:      client,
 		policy:    policy,
 		now:       now,
-		logger:    slog.New(slog.DiscardHandler),
+		logger:    logger,
 	}
 	payload, err := json.Marshal(queuePayload{
 		EventID:   "pevt_test",
