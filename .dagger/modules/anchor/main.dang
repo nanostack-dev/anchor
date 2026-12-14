@@ -71,7 +71,7 @@ type Anchor {
       .from("docker:29-dind")
       .withExec(["apk", "add", "--no-cache", "git", "bash"])
       .withDirectory("/usr/local/go", container.from("golang:" + goVersion + "-alpine").directory("/usr/local/go"))
-      .withEnvVariable("PATH", "/usr/local/go/bin:/root/go/bin:${PATH}", expand: true)
+      .withEnvVariable("PATH", "/usr/local/go/bin:/root/go/bin:\${PATH}", expand: true)
       .withEnvVariable("CGO_ENABLED", "0")
       .withMountedCache("/root/go/pkg/mod", cacheVolume("go-mod"))
       .withMountedCache("/root/.cache/go-build", cacheVolume("go-build"))
