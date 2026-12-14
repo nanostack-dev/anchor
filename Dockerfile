@@ -1,10 +1,6 @@
 # Multi-stage build for anchor Go application
 FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS builder
 
-# Build arguments for metadata
-ARG VERSION=dev
-ARG COMMIT_SHA=unknown
-ARG BUILD_DATE
 ARG TARGETOS
 ARG TARGETARCH
 
@@ -14,17 +10,25 @@ RUN apk add --no-cache git ca-certificates tzdata
 # Set working directory to the anchor app
 WORKDIR /app
 
-# Copy the Go client library first (required by replace directive)
-COPY clients/go/ /clients/go/
-
-# Copy go.mod and go.sum first for better layer caching
+# The download needs only the module files: the client library's go.mod for
+# the replace directive, and anchor's. Its sources come after, so a client
+# change no longer downloads every module again.
+COPY clients/go/go.mod clients/go/go.sum /clients/go/
 COPY apps/anchor/go.mod apps/anchor/go.sum ./
 
 # Download dependencies
 RUN go mod download
 
 # Copy source code
+COPY clients/go/ /clients/go/
 COPY apps/anchor/ ./
+
+# Build metadata changes on every commit, and a changed build arg re-runs
+# every RUN after its ARG line, used or not. Declared here, it re-runs only the
+# build; above `apk add` and `go mod download` it re-ran them too.
+ARG VERSION=dev
+ARG COMMIT_SHA=unknown
+ARG BUILD_DATE
 
 # Build the Go application with build info (scripts/build-anchor.sh, also
 # what CI runs natively). The cache mount keeps Go's build cache between
