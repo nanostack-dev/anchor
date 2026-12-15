@@ -9,7 +9,8 @@ import (
 
 // Module wires the business services, the integration queue and its locks,
 // and the background work: the startup permission sync, the API key event
-// and integration workers and the queue retention.
+// and integration workers, the queue retention and the scheduled SMTP
+// integration verification.
 var Module = nano.Module("service", //nolint:gochecknoglobals // A nano module is a package-level value.
 	config.Module,
 	nano.Providers(
@@ -41,6 +42,7 @@ var Module = nano.Module("service", //nolint:gochecknoglobals // A nano module i
 		NewAPIKeyEventWorker,
 		NewIntegrationEventWorker,
 		NewQueueRetention,
+		NewSMTPVerification,
 	),
 	nano.Collect[events.Registration](
 		OrganizationEventRegistration,

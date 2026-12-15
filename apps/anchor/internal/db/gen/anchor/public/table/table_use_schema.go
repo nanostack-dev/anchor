@@ -24,6 +24,7 @@ func UseSchema(schema string) {
 	OrganizationLicenses = OrganizationLicenses.FromSchema(schema)
 	OrganizationMemberships = OrganizationMemberships.FromSchema(schema)
 	Organizations = Organizations.FromSchema(schema)
+	PgcronSchedules = PgcronSchedules.FromSchema(schema)
 	PlatformInvitations = PlatformInvitations.FromSchema(schema)
 	PlatformTenants = PlatformTenants.FromSchema(schema)
 	PlatformUserRefreshTokens = PlatformUserRefreshTokens.FromSchema(schema)

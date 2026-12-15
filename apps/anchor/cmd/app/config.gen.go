@@ -326,6 +326,12 @@ func Bind(ctx context.Context, src *nanoconf.Sources) (Config, error) {
 		c.Core.Integration.ReconcileScheduleInterval, _ = nanoconf.Scalar(b, k, nanoconf.ParseDuration)
 	}
 
+	// core.integration.smtp_verification_interval: SMTPVerificationInterval is how often one replica re-verifies every
+	{
+		k := nanoconf.Key{Path: "core.integration.smtp_verification_interval", Env: "INTEGRATION_SMTP_VERIFICATION_INTERVAL", Default: "1h"}
+		c.Core.Integration.SMTPVerificationInterval, _ = nanoconf.Scalar(b, k, nanoconf.ParseDuration)
+	}
+
 	// core.integration.allow_private_hosts: AllowPrivateHosts accepts integration hosts (such as SMTP relays) on
 	{
 		k := nanoconf.Key{Path: "core.integration.allow_private_hosts", Env: "INTEGRATION_ALLOW_PRIVATE_HOSTS", Default: "false"}
@@ -420,6 +426,7 @@ func (c Config) LogValue() slog.Value {
 			),
 			slog.Group("integration",
 				slog.Duration("reconcile_schedule_interval", c.Core.Integration.ReconcileScheduleInterval),
+				slog.Duration("smtp_verification_interval", c.Core.Integration.SMTPVerificationInterval),
 				slog.Bool("allow_private_hosts", c.Core.Integration.AllowPrivateHosts),
 			),
 			slog.Group("events",

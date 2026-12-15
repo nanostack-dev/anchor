@@ -26,7 +26,7 @@ Existing authoritative paths remain valid; new current-behavior documents belong
 - [Integration webhook events](technical/integration-webhook-events.md): how a stored webhook event is processed, why a settled event stays settled, the shutdown hand-back and the stranded-event sweep
 - [Clerk reconcile scheduler](technical/clerk-reconcile-scheduler.md): one self-rescheduling chain, duplicate collapse, per-instance lock, event ordering, tombstones and 404-confirmed reconcile deletion ([ADR-0026](adr/0026-clerk-sync-event-ordering-and-tombstones.md))
 - [Admin UI shell and scope](../anchor-ui/docs/ui-system.md#shell-and-scope): Field's shell with Product pages first and Platform pages under their own heading, the Product switcher and link tabs ([ADR-0027](adr/0027-admin-ui-scopes-pages-by-product-like-echopoint-workspaces.md))
-- [SMTP integration verification lifecycle](technical/smtp-verification.md): status transitions, re-verification on config/enable updates, `webhook_secret` refusal, the stale-run guard and send retries
+- [SMTP integration verification lifecycle](technical/smtp-verification.md): status transitions, re-verification on config/enable updates, `webhook_secret` refusal, the stale-run guard, send retries and the hourly re-verification
 - [Distributed tracing](technical/tracing.md): OpenTelemetry wiring, OTEL_* configuration, span naming and which outbound calls forward trace context
 - [Product-role permission updates](technical/role-permission-updates.md): omission, empty replacement and generated SDK semantics
 - [Resource types](technical/resource-types.md): a product's tree of resource types, the scope of every role and permission, the scope rollout and the admin canvas
