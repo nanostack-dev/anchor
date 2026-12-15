@@ -14,6 +14,7 @@ import (
 var (
 	ReapLogLevel              = reapLogLevel
 	BuildOrganizationMetadata = buildOrganizationMetadata
+	VerifySMTPIntegrations    = verifySMTPIntegrations
 )
 
 // ResolveRolePermissions exercises the private resolver with its catalog boundary.

@@ -67,7 +67,7 @@ var retiredUniqueGuards = []string{
 
 // uniqueGuardsQuery lists the unique guards in the migrated schema. A guard over
 // an id column is left out: the server generates every id. So are
-// schema_migrations and pgkit's pgqueue tables, which this code does not write.
+// schema_migrations and pgkit's pgqueue and pgcron tables, which this code does not write.
 const uniqueGuardsQuery = `
 SELECT i.relname
 FROM pg_index x
@@ -75,7 +75,7 @@ JOIN pg_class i ON i.oid = x.indexrelid
 JOIN pg_class t ON t.oid = x.indrelid
 JOIN pg_namespace n ON n.oid = t.relnamespace
 WHERE n.nspname = 'public' AND x.indisunique
-  AND t.relname <> 'schema_migrations' AND t.relname NOT LIKE 'pgqueue%'
+  AND t.relname <> 'schema_migrations' AND t.relname NOT LIKE 'pgqueue%' AND t.relname NOT LIKE 'pgcron%'
   AND NOT EXISTS (
     SELECT 1 FROM pg_attribute a
     WHERE a.attrelid = x.indrelid AND a.attname = 'id' AND a.attnum = ANY (x.indkey))

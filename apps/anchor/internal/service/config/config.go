@@ -49,6 +49,10 @@ type IntegrationConfig struct {
 	// ReconcileScheduleInterval is how often the integration reconcile job
 	// is scheduled.
 	ReconcileScheduleInterval time.Duration `config:"reconcile_schedule_interval" env:"INTEGRATION_RECONCILE_SCHEDULE_INTERVAL" default:"15m"`
+	// SMTPVerificationInterval is how often one replica re-verifies every
+	// enabled ACTIVE SMTP integration, so a credential the relay stopped
+	// accepting logs an error before a send fails.
+	SMTPVerificationInterval time.Duration `config:"smtp_verification_interval" env:"INTEGRATION_SMTP_VERIFICATION_INTERVAL" default:"1h"`
 	// AllowPrivateHosts accepts integration hosts (such as SMTP relays) on
 	// loopback, private and other non-public addresses, and localhost. Only
 	// the test suites and a local run set it: a deployment refuses them when
