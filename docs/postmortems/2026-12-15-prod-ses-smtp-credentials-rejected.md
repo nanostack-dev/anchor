@@ -5,8 +5,8 @@
 - **What happened:** On 2026-12-15 at 09:31Z, AWS SES refused the SMTP login of prod Anchor. Every prod Echopoint email send failed with 500 EMAIL_DELIVERY_FAILED.
 - **Impact:** 4 scheduled-run failure alerts to the prod CI organization were lost. 0 external customer emails failed because no other prod send occurred. Every prod send fails until H1 is done.
 - **Cause:** The SES SMTP credential stopped working between 2026-12-14T09:31Z and 2026-12-15T09:31Z, outside Anchor. The cause of that change is not known. The credential has no owner, no vault entry and no check between sends.
-- **Fix:** Nothing stopped the impact yet. A human must issue a new SES SMTP credential and save it in the prod product integration (H1).
-- **Still open:** H1 new SES credential, Alexis or infra owner, 2026-12-16. A2 hourly SMTP verification, routine, 2026-12-16. A3 vault entry and owner, infra owner, 2026-12-18. A4 decision on anchor#432, Anchor maintainers, 2026-12-18.
+- **Fix:** Nothing stopped the impact yet. A human must issue a new SES SMTP credential and save it in the prod product integration (H1). anchor#449 now logs an error every hour while the credential stays dead.
+- **Still open:** H1 new SES credential, Alexis or infra owner, 2026-12-16. A3 vault entry and owner, infra owner, 2026-12-18. A4 decision on anchor#432, Anchor maintainers, 2026-12-18.
 
 ```mermaid
 flowchart LR
@@ -14,15 +14,13 @@ flowchart LR
   E1["Detected: Grafana PROD 5xx + Log error fire in alerts-prod<br/><small>09:32:20 · T+1m 11s</small>"]
   E0 --> E1
   O0["OPEN: H1 Find why SES refused the credential (IAM key... (Alexis or infra owner (human, AWS access))"]
-  O1["OPEN: A2 Anchor re-verifies every enabled SMTP integra... (Nanostack routine (grafana-watch))"]
-  O2["OPEN: A3 Record the prod SES credential in the vault w... (Infra owner (human))"]
-  O3["OPEN: A4 Decide ADR-0027 queued email dispatch with bo... (Anchor maintainers (human))"]
+  O1["OPEN: A3 Record the prod SES credential in the vault w... (Infra owner (human))"]
+  O2["OPEN: A4 Decide ADR-0027 queued email dispatch with bo... (Anchor maintainers (human))"]
   E1 -.-> O0
   E1 -.-> O1
   E1 -.-> O2
-  E1 -.-> O3
   class E0 problem
-  class O0,O1,O2,O3 open
+  class O0,O1,O2 open
   classDef problem fill:#fdecea,stroke:#c2362f,stroke-width:2px,color:#4a1210
   classDef root fill:#e7f5ec,stroke:#1f7a45,stroke-width:2px,color:#0f3a20,font-weight:bold
   classDef open fill:#fff4d9,stroke:#9a6200,stroke-dasharray:5 4,color:#3f2a00
@@ -76,7 +74,7 @@ Open. Anchor cannot repair the credential: a human must issue a new AWS SES SMTP
 | 09:32:20 | T+1m 11s | **Grafana PROD 5xx + Log error fire in alerts-prod** Mattermost alerts-prod, rules `ns-log-5xx` and `ns-log-app-errors`. |
 | 09:37:21 | T+6m 12s | **Alerts resolve: no further send, credential still dead** |
 | ~15:05 | T+5h 33m | **grafana-watch triages; human asked for a new credential** No Anchor or infra change since the last good send; SES SMTP is configured by hand (infra `docs/development/troubleshooting.md`). |
-| ~15:30 | T+5h 58m | **anchor#449 hourly SMTP verification opened (A2)** ([link](https://github.com/nanostack-dev/anchor/pull/449)) |
+| ~15:30 | T+5h 58m | **anchor#449 hourly SMTP verification merged (A2)** ([link](https://github.com/nanostack-dev/anchor/pull/449)) |
 
 ## Root cause analysis: the five whys
 
@@ -161,7 +159,7 @@ flowchart TD
 | ID | Action | Type | Owner | Due | Status | Ticket | Fixes |
 |---|---|---|---|---|---|---|---|
 | H1 | Find why SES refused the credential (IAM key status, AWS Health, account email), issue a new SES SMTP credential, save it in prod Anchor `/platform/<productId>/integration-smtp`, send a test email | mitigate | Alexis or infra owner (human, AWS access) | 2026-12-16 | open |  | R1 |
-| A2 | Anchor re-verifies every enabled SMTP integration hourly (one replica) and logs `smtp integration verification failed` at error; send path and status unchanged | detect | Nanostack routine (grafana-watch) | 2026-12-16 | open | [anchor#449](https://github.com/nanostack-dev/anchor/pull/449) | R2 |
+| A2 | Anchor re-verifies every enabled SMTP integration hourly (one replica) and logs `smtp integration verification failed` at error; send path and status unchanged (merged e48b5c52) | detect | Nanostack routine (grafana-watch) | 2026-12-16 | done | [anchor#449](https://github.com/nanostack-dev/anchor/pull/449) | R2 |
 | A3 | Record the prod SES credential in the vault with an owner and a rotation date; list every hand-set prod integration credential in infra docs | process | Infra owner (human) | 2026-12-18 | open |  | R1 |
 | A4 | Decide ADR-0027 queued email dispatch with bounded retries (REVIEW draft anchor#432, re-dated from 2026-12-09) | prevent | Anchor maintainers (human) | 2026-12-18 | open | [anchor#432](https://github.com/nanostack-dev/anchor/pull/432) | R3 |
 
