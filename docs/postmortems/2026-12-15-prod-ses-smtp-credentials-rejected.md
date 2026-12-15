@@ -76,7 +76,7 @@ Open. Anchor cannot repair the credential: a human must issue a new AWS SES SMTP
 | 09:32:20 | T+1m 11s | **Grafana PROD 5xx + Log error fire in alerts-prod** Mattermost alerts-prod, rules `ns-log-5xx` and `ns-log-app-errors`. |
 | 09:37:21 | T+6m 12s | **Alerts resolve: no further send, credential still dead** |
 | ~15:05 | T+5h 33m | **grafana-watch triages; human asked for a new credential** No Anchor or infra change since the last good send; SES SMTP is configured by hand (infra `docs/development/troubleshooting.md`). |
-| ~15:30 | T+5h 58m | **Anchor hourly SMTP verification PR opened (A2)** |
+| ~15:30 | T+5h 58m | **anchor#449 hourly SMTP verification opened (A2)** ([link](https://github.com/nanostack-dev/anchor/pull/449)) |
 
 ## Root cause analysis: the five whys
 
@@ -161,7 +161,7 @@ flowchart TD
 | ID | Action | Type | Owner | Due | Status | Ticket | Fixes |
 |---|---|---|---|---|---|---|---|
 | H1 | Find why SES refused the credential (IAM key status, AWS Health, account email), issue a new SES SMTP credential, save it in prod Anchor `/platform/<productId>/integration-smtp`, send a test email | mitigate | Alexis or infra owner (human, AWS access) | 2026-12-16 | open |  | R1 |
-| A2 | Anchor re-verifies every enabled SMTP integration hourly (one replica) and logs `smtp integration verification failed` at error; send path and status unchanged | detect | Nanostack routine (grafana-watch) | 2026-12-16 | open |  | R2 |
+| A2 | Anchor re-verifies every enabled SMTP integration hourly (one replica) and logs `smtp integration verification failed` at error; send path and status unchanged | detect | Nanostack routine (grafana-watch) | 2026-12-16 | open | [anchor#449](https://github.com/nanostack-dev/anchor/pull/449) | R2 |
 | A3 | Record the prod SES credential in the vault with an owner and a rotation date; list every hand-set prod integration credential in infra docs | process | Infra owner (human) | 2026-12-18 | open |  | R1 |
 | A4 | Decide ADR-0027 queued email dispatch with bounded retries (REVIEW draft anchor#432, re-dated from 2026-12-09) | prevent | Anchor maintainers (human) | 2026-12-18 | open | [anchor#432](https://github.com/nanostack-dev/anchor/pull/432) | R3 |
 
@@ -185,3 +185,4 @@ None sent: no external customer email was affected.
 - [Grafana alert rule ns-log-5xx](http://nanostack-ops-obs-1.calliope-shilling.ts.net:3000/alerting/grafana/ns-log-5xx/view?orgId=1)
 - [2026-12-02 SMTP resets postmortem (same class)](http://nanostack-dev-1340p:4320/postmortems/01a23897-f76b-79f9-9344-bf4a46d09399)
 - [anchor#432 ADR-0027 queued dispatch (REVIEW draft)](https://github.com/nanostack-dev/anchor/pull/432)
+- [anchor#449 hourly SMTP verification + this postmortem](https://github.com/nanostack-dev/anchor/pull/449)
