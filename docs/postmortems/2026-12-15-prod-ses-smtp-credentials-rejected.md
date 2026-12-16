@@ -5,7 +5,7 @@
 - **What happened:** On 2026-12-15 at 09:31Z, AWS SES refused the SMTP login of prod Anchor. Every prod Echopoint email send failed with 500 EMAIL_DELIVERY_FAILED until 2026-12-16 at 03:45Z.
 - **Impact:** Echopoint lost 2 scheduled-run failure alerts: the daily suite run on 2026-12-15 and the MCP handshake (prod) monitor on 2026-12-16. 0 external customer emails failed. The outage lasted about 18 hours.
 - **Cause:** AWS closed the prod AWS account on 2026-12-14 at 21:33Z because its 6-month free plan ended. A closed account refuses SES logins. Nobody owns the account plan, and only one unwatched mailbox gets AWS notices.
-- **Fix:** Alexis upgraded the AWS account to a paid plan at 03:17Z on 2026-12-16. The 03:45Z hourly SMTP verification passed with the same stored credential.
+- **Fix:** The AWS account owner upgraded the AWS account to a paid plan at 03:17Z on 2026-12-16. The 03:45Z hourly SMTP verification passed with the same stored credential.
 - **Still open:** A3 vault entry and owner, infra owner, 2026-12-18. A4 decision on anchor#432, Anchor maintainers, 2026-12-18. A5 AWS notices to alerts, infra owner, 2026-12-18.
 
 ```mermaid
@@ -13,7 +13,7 @@ flowchart LR
   E0["Change: AWS closes the prod AWS account: free plan ended<br/><small>21:33:30</small>"]
   E1["Trigger: SES answers 535 to Anchor's SMTP AUTH<br/><small>09:31:09 · T+0s</small>"]
   E2["Detected: Grafana PROD 5xx + Log error fire in alerts-prod<br/><small>09:32:20 · T+1m 11s</small>"]
-  E3["Mitigated: Alexis upgrades the AWS account to a paid plan<br/><small>03:17:40 · T+17h 46m</small>"]
+  E3["Mitigated: The AWS account owner upgrades the AWS account to a paid plan<br/><small>03:17:40 · T+17h 46m</small>"]
   E4["Resolved: Hourly SMTP verification passes with the stored credential<br/><small>~03:45 · T+18h 13m</small>"]
   E0 --> E1
   E1 --> E2
@@ -48,7 +48,7 @@ flowchart LR
 
 ## Summary
 
-On 2026-12-15 at 09:31Z AWS SES answered `535 Authentication Credentials Invalid` to every SMTP login from prod Anchor for the Echopoint product. Every `POST /v1/products/<id>/email/sends` answered 500 `EMAIL_DELIVERY_FAILED`: two scheduled-run failure alerts (each tried four times) were never delivered, and Echopoint marks such an alert failed and does not retry it. The second one, on 2026-12-16 at 01:45Z, reported a failed `MCP handshake (prod)` monitor run, so a real prod failure went unreported. The cause is outside our code: on 2026-12-14 at 21:33Z AWS closed the prod AWS account because its 6-month free plan ended, and a closed account refuses SES logins. AWS warned two days ahead and at closure, but only by email to the account's contact mailbox, which no alert or routine reads; the account's plan and expiry have no owner. Anchor also verified the credential only when the integration was saved, so the dead credential stayed invisible until a real email was lost. Alexis upgraded the account to a paid plan on 2026-12-16 at 03:17Z, and the 03:45Z hourly verification passed with the same stored credential; Anchor now re-verifies SMTP integrations every hour, and a $5 monthly AWS budget alerts on spend.
+On 2026-12-15 at 09:31Z AWS SES answered `535 Authentication Credentials Invalid` to every SMTP login from prod Anchor for the Echopoint product. Every `POST /v1/products/<id>/email/sends` answered 500 `EMAIL_DELIVERY_FAILED`: two scheduled-run failure alerts (each tried four times) were never delivered, and Echopoint marks such an alert failed and does not retry it. The second one, on 2026-12-16 at 01:45Z, reported a failed `MCP handshake (prod)` monitor run, so a real prod failure went unreported. The cause is outside our code: on 2026-12-14 at 21:33Z AWS closed the prod AWS account because its 6-month free plan ended, and a closed account refuses SES logins. AWS warned two days ahead and at closure, but only by email to the account's contact mailbox, which no alert or routine reads; the account's plan and expiry have no owner. Anchor also verified the credential only when the integration was saved, so the dead credential stayed invisible until a real email was lost. The AWS account owner upgraded the account to a paid plan on 2026-12-16 at 03:17Z, and the 03:45Z hourly verification passed with the same stored credential; Anchor now re-verifies SMTP integrations every hour, and a $5 monthly AWS budget alerts on spend.
 
 ## Impact
 
@@ -69,7 +69,7 @@ Grafana `PROD · 5xx server errors` and `PROD · Log error` fired in Mattermost 
 
 ## Resolution
 
-The cause was the closed AWS account, not the credential itself. Alexis upgraded the prod AWS account to a paid plan at 2026-12-16T03:17:40Z (AWS notice `Your AWS account was upgraded to a paid plan`). The next hourly verification, at 03:45Z, logged no `smtp integration verification failed` for the first time since it shipped, so SES accepts the same stored credential again; a passing check logs only at debug. The first real prod send will confirm delivery end to end. A $5 monthly AWS budget (alerts at 85 % and 100 % of actual spend and at 100 % forecast) now emails the account contact.
+The cause was the closed AWS account, not the credential itself. The AWS account owner upgraded the prod AWS account to a paid plan at 2026-12-16T03:17:40Z (AWS notice `Your AWS account was upgraded to a paid plan`). The next hourly verification, at 03:45Z, logged no `smtp integration verification failed` for the first time since it shipped, so SES accepts the same stored credential again; a passing check logs only at debug. The first real prod send will confirm delivery end to end. A $5 monthly AWS budget (alerts at 85 % and 100 % of actual spend and at 100 % forecast) now emails the account contact.
 
 ## Timeline (UTC)
 
@@ -91,7 +91,7 @@ The cause was the closed AWS account, not the credential itself. Alexis upgraded
 | 19:45:27 | T+10h 14m | **First hourly SMTP verification fails; Log error fires** `smtp integration verification failed` (`internal/service/smtp_verification.go:153`), `smtp: the server refused the credentials`, then every hour. |
 | ~23:00 | T+13h 28m | **Cause found: AWS closed the account at free-plan end** Both AWS notices in the account's contact mailbox; DKIM, SPF and DMARC pass for aws.com, links only to aws.amazon.com. |
 | 01:45:25 | T+16h 14m | **MCP handshake (prod) failure alert lost** Schedule `MCP handshake (prod)` run due 01:45Z failed 1 flow; its alert got 4 × 500 from Anchor and Echopoint marked it failed, not retried. |
-| 03:17:40 | T+17h 46m | **Alexis upgrades the AWS account to a paid plan** AWS notice `Your AWS account was upgraded to a paid plan` (DKIM pass for aws.com); the SES account dashboard shows status Healthy, production access. |
+| 03:17:40 | T+17h 46m | **The AWS account owner upgrades the AWS account to a paid plan** AWS notice `Your AWS account was upgraded to a paid plan` (DKIM pass for aws.com); the SES account dashboard shows status Healthy, production access. |
 | ~03:45 | T+18h 13m | **Hourly SMTP verification passes with the stored credential** No `smtp integration verification failed` at 03:45Z after one every hour from 2026-12-15T19:45Z to 2026-12-16T02:45Z. |
 
 ## Root cause analysis: the five whys
@@ -186,12 +186,12 @@ flowchart TD
 
 | ID | Action | Type | Owner | Due | Status | Ticket | Fixes |
 |---|---|---|---|---|---|---|---|
-| H1 | Upgrade the prod AWS account to a paid plan (AWS deletes a closed account after 90 days); check that the hourly SMTP verification passes | mitigate | Alexis (human, AWS billing) | 2026-12-16 | done |  | R4 |
+| H1 | Upgrade the prod AWS account to a paid plan (AWS deletes a closed account after 90 days); check that the hourly SMTP verification passes | mitigate | AWS account owner (human) | 2026-12-16 | done |  | R4 |
 | A2 | Anchor re-verifies every enabled SMTP integration hourly (one replica) and logs `smtp integration verification failed` at error; send path and status unchanged (merged e48b5c52) | detect | Nanostack routine (grafana-watch) | 2026-12-16 | done | [anchor#449](https://github.com/nanostack-dev/anchor/pull/449) | R2 |
 | A3 | Record the prod SES credential in the vault with an owner and a rotation date; list every hand-set prod integration credential in infra docs | process | Infra owner (human) | 2026-12-18 | open |  | R1 |
 | A4 | Decide ADR-0027 queued email dispatch with bounded retries (REVIEW draft anchor#432, re-dated from 2026-12-09) | prevent | Anchor maintainers (human) | 2026-12-18 | open | [anchor#432](https://github.com/nanostack-dev/anchor/pull/432) | R3 |
 | A5 | Route AWS account notices (Billing and Cost Management, AWS Health) to Mattermost alerts-prod or a routine-read mailbox, and record the prod AWS account, its plan and its owner in infra docs | detect | Infra owner (human) | 2026-12-18 | open |  | R4 |
-| A6 | Create a $5 monthly AWS cost budget (`Monthly cost 5 USD`): email at 85 % and 100 % of actual spend and at 100 % forecast; the recipient must confirm AWS's verification email | detect | Alexis (human, AWS billing) | 2026-12-16 | done |  | R4 |
+| A6 | Create a $5 monthly AWS cost budget (`Monthly cost 5 USD`): email at 85 % and 100 % of actual spend and at 100 % forecast; the recipient must confirm AWS's verification email | detect | AWS account owner (human) | 2026-12-16 | done |  | R4 |
 
 ## Responders
 
