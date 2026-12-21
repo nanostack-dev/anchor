@@ -124,6 +124,11 @@ type ProductUserRepository interface {
 	// product users whose last_synced_event_at and created_at are strictly
 	// before the given snapshot start time.
 	ListClerkStampedExternalIDsBefore(ctx context.Context, productID string, before time.Time) ([]string, error)
+	// SetStatus writes the product user's status and returns the row. Call it
+	// in the transaction that read the row FOR UPDATE.
+	SetStatus(
+		ctx context.Context, productID, id string, status user.ProductUserStatus,
+	) (user.ProductUser, error)
 	// DeleteByProductAndID returns true when it deleted the row.
 	DeleteByProductAndID(ctx context.Context, productID string, id string) (bool, error)
 	DeleteByProductAndExternalID(ctx context.Context, productID string, externalID string) error
@@ -610,4 +615,17 @@ func (r *productUserRepositoryImpl) optional(
 		return functional.None[user.ProductUser](), err
 	}
 	return functional.Some(mapped), nil
+}
+
+func (r *productUserRepositoryImpl) SetStatus(
+	ctx context.Context, productID, id string, status user.ProductUserStatus,
+) (user.ProductUser, error) {
+	stmt := table.ProductUsers.UPDATE(table.ProductUsers.Status, table.ProductUsers.UpdatedAt).
+		SET(postgres.String(string(status)), postgres.TimestampzT(time.Now())).
+		WHERE(table.ProductUsers.ID.EQ(postgres.String(id)).AND(
+			table.ProductUsers.ProductID.EQ(postgres.String(productID)),
+		)).
+		RETURNING(table.ProductUsers.AllColumns)
+
+	return r.one(transactor.Query[model.ProductUsers](ctx, r.db, stmt).Value())
 }

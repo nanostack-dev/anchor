@@ -10,6 +10,7 @@ import (
 
 	"anchor/internal/applog"
 
+	"anchor/internal/domain/organization"
 	orgapikey "anchor/internal/domain/organization/apikey"
 	userdomain "anchor/internal/domain/product/user"
 	"anchor/internal/repository"
@@ -200,6 +201,11 @@ func (e *evaluator) reachAsUser(ctx context.Context, request Request) (reach, er
 	if !isMember {
 		return e.whyNotAMember(ctx, request)
 	}
+	// Only a member learns that its organization is suspended (design I4).
+	// The membership read carries the status, so this costs no query.
+	if organization.Status(member.OrganizationStatus) == organization.StatusSuspended {
+		return stoppedBy(ReasonOrganizationSuspended), nil
+	}
 	identity := &Identity{
 		OrganizationID:   member.OrganizationID,
 		OrganizationName: member.OrganizationName,
@@ -242,6 +248,15 @@ func (e *evaluator) reachAsAPIKey(ctx context.Context, request Request) (reach, 
 		return stoppedBy(ReasonAPIKeyInactive), nil
 	case request.Organization() != "" && request.Organization() != key.APIKey.OrganizationID:
 		return stoppedBy(ReasonNotAMember), nil
+	}
+	// Checked once the key's own organization matched, so a key learns only
+	// about its own organization (design I4): one primary-key read.
+	owner, err := e.organizations.FindByProductAndID(ctx, request.ProductID, key.APIKey.OrganizationID)
+	if err != nil {
+		return reach{}, e.unexpected(ctx, err, request, "organization")
+	}
+	if found, ok := owner.Get(); ok && found.Status == organization.StatusSuspended {
+		return stoppedBy(ReasonOrganizationSuspended), nil
 	}
 	return reached(&Identity{
 		OrganizationID: key.APIKey.OrganizationID,

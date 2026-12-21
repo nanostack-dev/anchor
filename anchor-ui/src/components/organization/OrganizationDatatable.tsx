@@ -4,12 +4,26 @@ import type {
 	ProductOrganizationSearchRequest,
 	SearchProductOrganizationsData,
 } from "@/client";
-import { SortDirection } from "@/client";
+import { OrganizationStatus, SortDirection } from "@/client";
 import { searchProductOrganizationsOptions } from "@/client/@tanstack/react-query.gen";
+import { SuspensionStatus } from "@/components/suspension/SuspensionStatus";
 import { useProduct } from "@/context/product/ProductContext";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { Box, CopyButton, EmptyState, Text } from "@nanostackorg/design-system";
-import { BuildingsIcon } from "@phosphor-icons/react";
+import {
+	Box,
+	CopyButton,
+	EmptyState,
+	IconButton,
+	Menu,
+	MenuItem,
+	Text,
+} from "@nanostackorg/design-system";
+import {
+	ArrowCounterClockwiseIcon,
+	BuildingsIcon,
+	DotsThreeIcon,
+	ProhibitIcon,
+} from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
@@ -17,12 +31,15 @@ import { useDebounce } from "@uidotdev/usehooks";
 import { useEffect, useMemo, useState } from "react";
 import { DateTime } from "../common/DateTime";
 import { AnchorDataTable } from "../common/datatable/AnchorDataTable";
+import { OrganizationSuspensionDialog } from "./OrganizationSuspensionDialog";
 
 const columnHelper = createColumnHelper<ProductOrganizationResponse>();
 
 export function OrganizationDatatable() {
 	const { currentProduct } = useProduct();
 	const [total, setTotal] = useState(0);
+	const [suspensionTarget, setSuspensionTarget] =
+		useState<ProductOrganizationResponse | null>(null);
 
 	const [pagination, setPagination] = useState<PaginationState>({
 		pageIndex: 0,
@@ -117,6 +134,16 @@ export function OrganizationDatatable() {
 				},
 				enableSorting: false,
 			}),
+			columnHelper.accessor("status", {
+				header: () => <span>Status</span>,
+				cell: (info) => (
+					<SuspensionStatus
+						status={info.getValue()}
+						suspension={info.row.original.suspension}
+					/>
+				),
+				enableSorting: false,
+			}),
 			columnHelper.accessor("id", {
 				header: () => <span>ID</span>,
 				cell: (info) => (
@@ -146,6 +173,38 @@ export function OrganizationDatatable() {
 				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
+			columnHelper.display({
+				id: "actions",
+				header: () => <span>Actions</span>,
+				cell: ({ row }) => {
+					const organization = row.original;
+					const suspended =
+						organization.status ===
+						OrganizationStatus.ORGANIZATION_STATUS_SUSPENDED;
+					return (
+						<Menu
+							align="end"
+							trigger={
+								<IconButton
+									variant="outline"
+									icon={<DotsThreeIcon />}
+									label={`Actions for ${organization.name}`}
+								/>
+							}
+						>
+							<MenuItem
+								tone={suspended ? undefined : "critical"}
+								icon={
+									suspended ? <ArrowCounterClockwiseIcon /> : <ProhibitIcon />
+								}
+								onClick={() => setSuspensionTarget(organization)}
+							>
+								{suspended ? "Reactivate organization" : "Suspend organization"}
+							</MenuItem>
+						</Menu>
+					);
+				},
+			}),
 		],
 		[],
 	);
@@ -170,43 +229,54 @@ export function OrganizationDatatable() {
 	}
 
 	return (
-		<AnchorDataTable
-			columns={columns}
-			data={items}
-			loading={isLoading}
-			resourceName="organizations"
-			empty={{
-				description:
-					"Organizations are the customers of this product. They appear here once the product creates them through the API.",
-			}}
-			error={error}
-			onRetry={() => {
-				void refetch();
-			}}
-			total={total}
-			pagination={pagination}
-			onPaginationChange={setPagination}
-			sorting={sorting}
-			onSortingChange={setSorting}
-			fullTextSearch={fullTextSearch}
-			onFullTextSearchChange={setFullTextSearch}
-			fullTextSearchPlaceHolder="Search organizations"
-			filters={[
-				{
-					key: "id",
-					label: "ID",
-					type: "select",
-					value: idFilter,
-					options: idOptions,
-					placeholder: "Filter by ID",
-					multi: true,
-				},
-			]}
-			onFiltersChange={(filters) => {
-				setPagination((p) => ({ ...p, pageIndex: 0 }));
-				setIdFilter(Array.isArray(filters.id) ? filters.id : []);
-			}}
-			enableRowSelection={false}
-		/>
+		<>
+			<AnchorDataTable
+				columns={columns}
+				data={items}
+				loading={isLoading}
+				resourceName="organizations"
+				empty={{
+					description:
+						"Organizations are the customers of this product. They appear here once the product creates them through the API.",
+				}}
+				error={error}
+				onRetry={() => {
+					void refetch();
+				}}
+				total={total}
+				pagination={pagination}
+				onPaginationChange={setPagination}
+				sorting={sorting}
+				onSortingChange={setSorting}
+				fullTextSearch={fullTextSearch}
+				onFullTextSearchChange={setFullTextSearch}
+				fullTextSearchPlaceHolder="Search organizations"
+				filters={[
+					{
+						key: "id",
+						label: "ID",
+						type: "select",
+						value: idFilter,
+						options: idOptions,
+						placeholder: "Filter by ID",
+						multi: true,
+					},
+				]}
+				onFiltersChange={(filters) => {
+					setPagination((p) => ({ ...p, pageIndex: 0 }));
+					setIdFilter(Array.isArray(filters.id) ? filters.id : []);
+				}}
+				enableRowSelection={false}
+			/>
+			{suspensionTarget ? (
+				<OrganizationSuspensionDialog
+					productId={currentProduct.id}
+					organization={suspensionTarget}
+					onOpenChange={(open) => {
+						if (!open) setSuspensionTarget(null);
+					}}
+				/>
+			) : null}
+		</>
 	);
 }

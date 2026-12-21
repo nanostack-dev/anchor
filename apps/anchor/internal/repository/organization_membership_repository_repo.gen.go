@@ -64,7 +64,8 @@ var userOrganizationSearch = searchexec.DefineSpec(searchexec.SpecDef[userOrgani
 	From: func(UserOrganizationScope) keyset.Source { return membershipsWithTheirOrganization() },
 	Columns: postgres.ProjectionList{ // the Row is userOrganizationRow
 		table.OrganizationMemberships.AllColumns, table.Organizations.Name,
-		table.Organizations.Description, table.Organizations.MetadataJSON, table.ProductRoles.Name,
+		table.Organizations.Description, table.Organizations.MetadataJSON, table.Organizations.Status,
+		table.ProductRoles.Name,
 	},
 	Scope: []searchexec.ScopeCol[UserOrganizationScope]{
 		searchexec.ScopeEq(func(s UserOrganizationScope) string { return s.ProductID }, table.Organizations.ProductID),

@@ -37,6 +37,8 @@ var Module = nano.Module("service", //nolint:gochecknoglobals // A nano module i
 		NewIntegrationQueue,
 		NewIntegrationLock,
 		NewIntegrationService,
+		NewClerkBanSync,
+		NewSuspensionService,
 		// Background work
 		NewProductPermissionStartupSync,
 		NewAPIKeyEventWorker,

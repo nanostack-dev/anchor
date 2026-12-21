@@ -10,7 +10,7 @@ This file is the project's glossary. When output names a domain concept — an i
 | --- | --- |
 | **Platform Tenant** | The top-level instance. Currently one per deployment. |
 | **Product** | An application built on Anchor. Owns its own permission catalog, roles, email templates, and license schema. |
-| **Organization** | A Product's customer. The unit a license attaches to. |
+| **Organization** | A Product's customer. The unit a license attaches to. Its **status** is `active` or `suspended`: access evaluation refuses the members and API keys of a suspended Organization (`ORGANIZATION_SUSPENDED`). |
 | **Workspace** | Not an Anchor term ([ADR-0022](docs/adr/0022-resource-types-scope-roles-and-permissions.md) A6). A Product that has workspaces declares a `workspace` resource type and registers each one as a resource. Not "workspace role": a role held on a workspace is a role assignment. |
 | **Platform User** | An administrator of the platform. Authenticates with a bearer token. |
 | **Product User** | An end user of a Product. Directory-only: Anchor never authenticates it. The identity provider is a Clerk integration or the Product itself ([ADR-0023](docs/adr/0023-a-product-can-be-its-own-identity-provider.md)). |
@@ -84,7 +84,8 @@ That sentence is the boundary. The two verbs are deliberately distinct, because 
 | term | means | not |
 | --- | --- | --- |
 | **member** | A Product User who belongs to an Organization. A member holds at most one role in that Organization: a managed role, or a custom role of that Organization. A member with no role holds no permission. | Not "user" — a Product User exists in the directory whether or not it belongs to any Organization. |
-| **suspended** | A Product User status. Access evaluation refuses a suspended user (`SUBJECT_SUSPENDED`); its memberships and roles stay and grant nothing. Clerk ingest never lifts it. | Not "inactive" or "disabled". |
+| **suspended** | A Product User or Organization status. Access evaluation refuses a suspended user (`SUBJECT_SUSPENDED`) and the members and API keys of a suspended Organization (`ORGANIZATION_SUSPENDED`); memberships, roles and keys stay and grant nothing. A suspended user cannot join an Organization (`PRODUCT_USER_SUSPENDED`). Clerk ingest never lifts it. | Not "inactive" or "disabled". |
+| **Suspension** | A Platform User's decision to suspend a Product User or an Organization, with a reason, until a reactivate lifts it. Each suspend and reactivate appends a **suspension record** (subject, action, reason, actor, time) that is never changed. A response shows the suspension in force as `suspension`. Only a Platform User can suspend: never a Product API key ([access evaluation](docs/technical/access-evaluation.md#suspension)). | Not "ban": a ban is what Clerk calls the mirror of a suspension. Not "block". |
 | **invitation** | An offer to become a member of one Organization, with a named role. It is addressed to an email address, not to a Product User, so the person can be invited before they have an account. The email never changes: a wrong address means deleting the invitation and creating a new one. Anchor stores it and its lifecycle. The Product decides who may invite and when, and tells the person itself: Anchor never sends the invitation email and issues no token ([ADR-0019](docs/adr/0019-organization-invitations-live-in-anchor.md)). | Not "invite" as a noun. Not a Platform invitation — that one makes a Platform User and is unrelated. |
 | **accept** | Turn a pending invitation into a membership for an existing Product User, by the invitation id. The Product performs it after it finds the invitation by a verified email address of the signed-in person. The person never talks to Anchor. | Not "join". |
 | **invitation status** | `pending`, `accepted`, or `expired`. An invitation reads `expired` once its expiry passes while still pending. Only a pending invitation can be accepted. | Not "revoked" — there is no revoke. Withdrawing an invitation means deleting it. |
@@ -97,7 +98,7 @@ A Product stays current by receiving **events** from Anchor. The subscriber is t
 
 Inbound Clerk callbacks stay **integration webhooks**. They are a different path.
 
-The catalog is the Product SDK surface, listed in [`events/types.go`](apps/anchor/internal/events/types.go): organizations, members, organization invitations, organization API keys, product users, licenses, product and organization roles, resource permissions, resource types, resources, role assignments and Clerk user syncs. Admin writes to products, platform users and platform invitations do not emit.
+The catalog is the Product SDK surface, listed in [`events/types.go`](apps/anchor/internal/events/types.go): organizations, members, organization invitations, organization API keys, product users, licenses, suspensions, product and organization roles, resource permissions, resource types, resources, role assignments and Clerk user syncs. Admin writes to products, platform users and platform invitations do not emit.
 
 | term | means | not |
 | --- | --- | --- |
@@ -110,6 +111,8 @@ The catalog is the Product SDK surface, listed in [`events/types.go`](apps/ancho
 | **thin payload** | `data` carries identifiers of the subject. The Product fetches current state from the API. | snapshot, full payload |
 
 Delivery follows [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md) (Svix): headers `webhook-id`, `webhook-timestamp`, `webhook-signature`; body `{type, timestamp, data}` with a thin `data`. Not CloudEvents. See [ADR-0017](docs/adr/0017-product-events-use-standard-webhooks.md).
+
+Suspension events are `organization.suspended`, `organization.reactivated`, `product_user.suspended` and `product_user.reactivated`. Their `data` carries the suspension record besides the subject's ID (`suspension_record_id`, `action`, `reason`, `actor_email`, `created_at`, and the product user's `external_id` when it has one): a record never changes, so the payload cannot go stale. A change to the status the subject already has emits nothing.
 
 Membership events are `created` (AddMember), `updated` (role change), and `deleted` (RemoveMember). Invitation events are `created`, `updated`, `deleted` (delete, or a role delete that removes an accepted or expired invitation) and `accepted`. Accept also emits the membership `created` event.
 

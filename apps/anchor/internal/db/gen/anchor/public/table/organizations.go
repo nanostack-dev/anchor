@@ -19,6 +19,7 @@ type organizationsTable struct {
 	CreatedAt    postgres.ColumnTimestampz
 	UpdatedAt    postgres.ColumnTimestampz
 	MetadataJSON postgres.ColumnString
+	Status       postgres.ColumnString
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -67,9 +68,10 @@ func newOrganizationsTableImpl(schemaName, tableName, alias string) organization
 		CreatedAtColumn    = postgres.TimestampzColumn("created_at")
 		UpdatedAtColumn    = postgres.TimestampzColumn("updated_at")
 		MetadataJSONColumn = postgres.StringColumn("metadata_json")
-		allColumns         = postgres.ColumnList{IDColumn, ProductIDColumn, NameColumn, DescriptionColumn, CreatedAtColumn, UpdatedAtColumn, MetadataJSONColumn}
-		mutableColumns     = postgres.ColumnList{ProductIDColumn, NameColumn, DescriptionColumn, CreatedAtColumn, UpdatedAtColumn, MetadataJSONColumn}
-		defaultColumns     = postgres.ColumnList{CreatedAtColumn, UpdatedAtColumn}
+		StatusColumn       = postgres.StringColumn("status")
+		allColumns         = postgres.ColumnList{IDColumn, ProductIDColumn, NameColumn, DescriptionColumn, CreatedAtColumn, UpdatedAtColumn, MetadataJSONColumn, StatusColumn}
+		mutableColumns     = postgres.ColumnList{ProductIDColumn, NameColumn, DescriptionColumn, CreatedAtColumn, UpdatedAtColumn, MetadataJSONColumn, StatusColumn}
+		defaultColumns     = postgres.ColumnList{CreatedAtColumn, UpdatedAtColumn, StatusColumn}
 	)
 
 	return organizationsTable{
@@ -83,6 +85,7 @@ func newOrganizationsTableImpl(schemaName, tableName, alias string) organization
 		CreatedAt:    CreatedAtColumn,
 		UpdatedAt:    UpdatedAtColumn,
 		MetadataJSON: MetadataJSONColumn,
+		Status:       StatusColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,
@@ -118,6 +121,7 @@ func (OrganizationsTable) ColumnTypes() map[string]string {
 		"created_at":    "timestamptz",
 		"updated_at":    "timestamptz",
 		"metadata_json": "jsonb",
+		"status":        "text",
 	}
 }
 

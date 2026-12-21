@@ -2442,6 +2442,33 @@ func (organizationsWhere) MetadataJSONIsNull() postgres.BoolExpression {
 	return table.Organizations.MetadataJSON.IS_NULL()
 }
 
+// Status is status = v.
+func (organizationsWhere) Status(v string) postgres.BoolExpression {
+	return table.Organizations.Status.EQ(postgres.String(v))
+}
+
+// StatusIn is status IN (vs...); no value matches no row.
+func (organizationsWhere) StatusIn(vs ...string) postgres.BoolExpression {
+	if len(vs) == 0 {
+		return postgres.Bool(false)
+	}
+	exprs := make([]postgres.Expression, len(vs))
+	for i, v := range vs {
+		exprs[i] = postgres.String(v)
+	}
+	return table.Organizations.Status.IN(exprs...)
+}
+
+// StatusContains matches status that contain term, ignoring case.
+func (organizationsWhere) StatusContains(term string) postgres.BoolExpression {
+	return searchexec.Contains(term, table.Organizations.Status)
+}
+
+// StatusEqualsIgnoreCase is lower(status) = lower(v).
+func (organizationsWhere) StatusEqualsIgnoreCase(v string) postgres.BoolExpression {
+	return postgres.LOWER(table.Organizations.Status).EQ(postgres.LOWER(postgres.String(v)))
+}
+
 // platformInvitationsBase is the generated base of table platform_invitations. It holds the table (t),
 // typed predicates (where), helpers that run in the context transaction and
 // map each row with invitationToDomain, and the pkg/db/transactor functions as methods.

@@ -75,6 +75,33 @@ See [ADR-0026](../adr/0026-clerk-sync-event-ordering-and-tombstones.md) for rati
 - **Email conflicts & verified adoption:** Before inserting or changing an email, Clerk upserts inspect `(product_id, email) FOR UPDATE`. An existing row with `external_id IS NULL` is adopted only when the Clerk primary email has `verification.status == "verified"` (preserving its ID and `suspended` status); unverified emails are skipped with a warning audit entry. When another `external_id` already holds the email, webhooks return a retryable `ErrProductUserEmailConflict` (in case the old user's delete is still in flight), while reconcile skips the user with a warning audit entry instead of failing the batch. New inserts use `ON CONFLICT DO NOTHING` and skip on reconcile races; a rare concurrent insert racing an email-change `UPDATE` may still roll back that batch and recover on the next reconcile tick.
 - **404-confirmed reconcile deletion:** Reconcile records `snapshotStart` before page 1, pages Clerk with `order_by=+created_at`, and fails the run on any page error or early empty page (`len(users) == 0 && offset < total_count`) with zero deletes. Deletion candidates are restricted to Clerk-stamped rows (`external_id IS NOT NULL`, `last_synced_event_at IS NOT NULL`, `last_synced_event_at < snapshotStart`, `created_at < snapshotStart`) absent from `SeenIDs`. When `SeenIDs` is empty while stamped rows exist, or when none of the previously synced users appear in `SeenIDs` and no listed user is named by a stored `user.*` webhook from the Clerk instance that sent the instance's newest webhook (guarding against an API key swapped to another Clerk app on small products), the entire reconcile run (both deletes and upserts) aborts with a warning audit entry and an error log so wrong-app users cannot be inserted and bypass the guard on the next run. A listed user that such a verified webhook named proves the API key reads the Clerk instance that sends the webhooks now: every stamped user was deleted, and the run goes on. Webhooks of a Clerk instance the integration used before do not count. When candidates exceed `max(25, 10% of stamped rows)`, deletions abort with a warning audit entry while upserts still run. Up to 50 candidates per run are confirmed via `GET /v1/users/{id}` requiring an explicit HTTP 404; confirmed deletes run before upserts so same-email re-signups heal in a single pass.
 
+## Clerk ban sync
+
+A [suspension](access-evaluation.md#suspension) of a product user is mirrored in
+Clerk: Anchor bans a suspended user (`POST /v1/users/{external_id}/ban`) and lifts
+the ban of a reactivated one (`/unban`), with the product's Clerk API key. A Clerk
+upsert never changes an Anchor suspension either way.
+
+The suspend or reactivate queues one `clerk-ban-sync` job in its own transaction
+([`clerk_ban_sync.go`](../../apps/anchor/internal/service/clerk_ban_sync.go)). The
+job carries only `product_id` and `product_user_id`: it reads the user's status when
+it runs, so a suspend followed quickly by a reactivate ends unbanned whatever order
+the attempts run in. The integration worker runs it.
+
+| Outcome | Result |
+| --- | --- |
+| No Clerk integration, no API key, or a user without an external ID | Completes; nothing to sync. |
+| Clerk answers 2xx | Completes with a `BAN_SYNC` success audit entry. |
+| Clerk answers 404 | Completes with a `BAN_SYNC` warning: Clerk has no such user. |
+| Clerk answers 429, 5xx, or the call fails | Retries with the worker's backoff (1 s up to 5 min) for a day after the enqueue, then completes with a `BAN_SYNC` error entry. |
+| Clerk answers another 4xx (a revoked key) | Completes with a `BAN_SYNC` error entry. |
+
+A run holds `pglock.TryWithLock` on `clerk-ban-sync:<product>:<product user>`; a run
+that finds it held retries, since the holder may have read an older status. Holding
+the lock, the run deletes the user's other pending copies before it reads the status
+(the collapse of [ADR-0020](../adr/0020-self-rescheduling-jobs-collapse-duplicates.md)):
+each was queued by a change that committed before the read, so this run covers it.
+
 ## Known limitations
 
 - The collapse removes a duplicate after it exists. The run that created it has already enqueued every instance once more; the per-instance lock absorbs that.

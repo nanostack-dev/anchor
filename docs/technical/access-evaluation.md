@@ -30,7 +30,7 @@ subject or resource than the caller named.
 
 A denial is HTTP 200 with `decision: false` and `context.reason`:
 `SUBJECT_NOT_SYNCED`, `SUBJECT_SUSPENDED`, `API_KEY_INVALID`, `API_KEY_INACTIVE`, `ORGANIZATION_NOT_FOUND`,
-`NOT_A_MEMBER`, `RESOURCE_TYPE_NOT_FOUND`,
+`NOT_A_MEMBER`, `ORGANIZATION_SUSPENDED` ([suspension](#suspension)), `RESOURCE_TYPE_NOT_FOUND`,
 `RESOURCE_NOT_FOUND`, `RESOURCE_NOT_IN_ORGANIZATION`, `PARENT_TYPE_NOT_ALLOWED`
 ([resources](#resources)), `MISSING_PERMISSION` (with `missing_permissions`) or
 `NOT_EVALUATED` for items skipped by `options.evaluations_semantic`. A
@@ -143,16 +143,68 @@ replaces that user's email and name with Clerk's values and sets an `active` or
 Anchor suspension, and the upsert reads the row under a row lock so the status it
 writes back is the one stored. A Clerk reconcile goes through the same upsert.
 
+## Suspension
+
+A platform user suspends a product user or an organization, and reactivates it,
+from the admin UI. Each change gives a reason (1 to 500 characters, not blank).
+The design is Echopoint's
+[account suspension](https://github.com/nanostack-dev/echopoint/blob/main/docs/design/account-suspension/design.md).
+
+| Route | Answers |
+| --- | --- |
+| `POST /v1/products/{product_id}/product-users/{product_user_id}/suspend` | `ProductUserResponse` |
+| `POST /v1/products/{product_id}/product-users/{product_user_id}/reactivate` | `ProductUserResponse` |
+| `POST /v1/products/{product_id}/organizations/{organization_id}/suspend` | `ProductOrganizationResponse` |
+| `POST /v1/products/{product_id}/organizations/{organization_id}/reactivate` | `ProductOrganizationResponse` |
+
+- Only a platform session can call them: a product API key, whatever its scopes,
+  gets 401. A product cannot suspend its own customers.
+- The body is `{"reason": "..."}`. A blank or longer reason answers 400, and an
+  unknown subject 404.
+- A change writes the status, appends a suspension record (who, when, why) and
+  emits the event in one transaction. A product user change also queues its
+  [Clerk ban sync](clerk-reconcile-scheduler.md#clerk-ban-sync) there.
+- Asking for the status the subject already has answers 200 and writes nothing: no
+  record, no event, no job. Concurrent suspends of one subject lock its row, so
+  exactly one of them writes.
+- A product user or organization response carries `suspension` (`reason`,
+  `actor_email`, `suspended_at`) while it is suspended, `null` otherwise. An
+  organization response also carries `status` (`active` or `suspended`), and an
+  organization license `organization_status`, read from the organization row on
+  every call, never from the license cache.
+- The records are kept when their subject is deleted. They go with the product.
+
+In the admin UI the Product users and Organizations tables carry a Suspend or
+Reactivate row action, and a suspended row shows the reason, the acting platform
+user and the date. The user dialog offers, preselected, the organizations where the
+user is the only member and suspends them after the user; a failed organization call
+keeps the dialog open, names what changed and what failed, and confirming again
+retries what failed. The dialog reads up to 200 of the user's organizations with
+`searchUserOrganizations` (which accepts a platform session and returns each
+organization's `status`), skips the suspended ones, asks each other for its member
+count, and says when the user belongs to more
+(`anchor-ui/src/components/product/user/useSoleMemberOrganizations.ts`).
+
 A suspended product user is refused with `SUBJECT_SUSPENDED` before its membership
 is read, so the answer does not say whether it belongs to the organization. Its
-memberships and roles are kept and grant nothing while it is suspended. An `invited`
-user is not refused. The status is set on create (`status: suspended`); no route
-changes it afterwards yet.
+memberships and roles are kept and grant nothing while it is suspended: reactivating
+gives back the same access. An `invited` user is not refused. The status can also be
+set on create (`status: suspended`, the initial status only). A suspended product user
+cannot join an organization: adding it as a member or accepting an invitation for it
+answers 409 `PRODUCT_USER_SUSPENDED`.
+
+A member of a suspended organization, and an API key of that organization, are
+refused with `ORGANIZATION_SUSPENDED` for every item of a batch. `SUBJECT_SUSPENDED`
+comes first. The status is checked only once the subject proved it belongs: after the
+membership is found for a user, and after the key's own organization matched for a
+key. A non-member still gets `NOT_A_MEMBER`, so the answer tells nobody else that an
+organization is suspended. Memberships, roles and keys are kept.
 
 ## Freshness
 
 The evaluator (`apps/anchor/internal/access`) resolves the subject in Postgres on
-every call: the product user by external ID, the membership joined to its role,
+every call: the product user by external ID, the membership joined to its role and
+its organization's status. An API key adds one read of its organization's status.
 A refusal for a missing membership adds one
 organization read to tell `ORGANIZATION_NOT_FOUND` from `NOT_A_MEMBER`. A resource
 of the Product's own types adds the type tree, the resource, and, for an

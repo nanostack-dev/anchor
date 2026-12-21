@@ -10,6 +10,7 @@ import (
 	"github.com/nanostack-dev/nanostack-framework/pkg/ptr"
 
 	"anchor/internal/domain/license"
+	"anchor/internal/domain/organization"
 	licenserepo "anchor/internal/license/repository"
 	"anchor/internal/security"
 
@@ -52,8 +53,12 @@ func (s *AnchorAPI) InstantiateOrganizationLicense(
 		)
 		return nil, err
 	}
+	status, err := s.organizationStatus(ctx, request.ProductId, request.OrganizationId)
+	if err != nil {
+		return nil, err
+	}
 	return InstantiateOrganizationLicense201JSONResponse(
-		mapOrganizationLicenseToResponse(organizationLicense),
+		mapOrganizationLicenseToResponse(organizationLicense, status),
 	), nil
 }
 
@@ -82,8 +87,12 @@ func (s *AnchorAPI) GetOrganizationLicense(
 			notFoundBody("ORGANIZATION_LICENSE_NOT_FOUND", "Organization License does not exist."),
 		)}, nil
 	}
+	status, err := s.organizationStatus(ctx, request.ProductId, request.OrganizationId)
+	if err != nil {
+		return nil, err
+	}
 	return GetOrganizationLicense200JSONResponse(
-		mapOrganizationLicenseReadToResponse(*organizationLicense),
+		mapOrganizationLicenseReadToResponse(*organizationLicense, status),
 	), nil
 }
 
@@ -110,8 +119,12 @@ func (s *AnchorAPI) AdjustOrganizationLicense(
 		)
 		return nil, err
 	}
+	status, err := s.organizationStatus(ctx, request.ProductId, request.OrganizationId)
+	if err != nil {
+		return nil, err
+	}
 	return AdjustOrganizationLicense200JSONResponse(
-		mapOrganizationLicenseToResponse(organizationLicense),
+		mapOrganizationLicenseToResponse(organizationLicense, status),
 	), nil
 }
 
@@ -221,4 +234,22 @@ func licenseChangeSearch(
 	q = searchexec.APISort(q, q.SortBy, b.SortBy, b.SortDirection,
 		licenserepo.OrganizationLicenseChangeSortChangedAt, search.SortAscending)
 	return searchexec.APIPage(q.Query, b.Pagination)
+}
+
+// organizationStatus reads the organization's status from its row, never from
+// the license cache: a suspend must show on the next license read, which the
+// SDK's LicenseCache refetches on organization.suspended and
+// organization.reactivated.
+func (s *AnchorAPI) organizationStatus(
+	ctx context.Context,
+	productID, organizationID string,
+) (organization.Status, error) {
+	found, err := s.OrganizationService.Find(ctx, organization.FindOrganizationInput{
+		ProductID:      productID,
+		OrganizationID: organizationID,
+	})
+	if err != nil {
+		return "", err
+	}
+	return found.Status, nil
 }

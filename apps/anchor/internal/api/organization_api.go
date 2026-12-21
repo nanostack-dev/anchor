@@ -44,10 +44,14 @@ func mapOrganizationToResponse(org organization.Organization) ProductOrganizatio
 		Name:        org.Name,
 		Description: org.Description,
 		Metadata:    mapMetadataToResponse(org.MetadataJSON),
+		Status:      OrganizationStatus(organization.StatusOf(string(org.Status))),
+		Suspension:  mapSuspensionToResponse(org.Suspension),
 		CreatedAt:   org.CreatedAt,
 		UpdatedAt:   org.UpdatedAt,
 	}
-	response.License = functional.FromPtr(org.License).Map(mapOrganizationLicenseToResponse).ToPtr()
+	if org.License != nil {
+		response.License = new(mapOrganizationLicenseToResponse(*org.License, org.Status))
+	}
 	return response
 }
 
@@ -151,6 +155,9 @@ func (s *AnchorAPI) SearchProductOrganizations(
 		log.ErrorTo(ctx, s.logger, err, "failed to search product organizations")
 		return nil, err
 	}
+	if err = s.SuspensionService.AttachToOrganizations(ctx, request.ProductId, result.Items); err != nil {
+		return nil, err
+	}
 
 	return SearchProductOrganizations200JSONResponse{
 		Items:      functional.Slice(result.Items).Map(mapOrganizationToResponse),
@@ -182,8 +189,12 @@ func (s *AnchorAPI) GetProductOrganization(
 		return nil, err
 	}
 
+	organizations := []organization.Organization{org}
+	if err = s.SuspensionService.AttachToOrganizations(ctx, request.ProductId, organizations); err != nil {
+		return nil, err
+	}
 	return GetProductOrganization200JSONResponse(
-		mapOrganizationToResponse(org),
+		mapOrganizationToResponse(organizations[0]),
 	), nil
 }
 
@@ -222,7 +233,11 @@ func (s *AnchorAPI) UpdateProductOrganization(
 		return nil, err
 	}
 
-	return UpdateProductOrganization200JSONResponse(mapOrganizationToResponse(updatedOrganization)), nil
+	organizations := []organization.Organization{updatedOrganization}
+	if err = s.SuspensionService.AttachToOrganizations(ctx, request.ProductId, organizations); err != nil {
+		return nil, err
+	}
+	return UpdateProductOrganization200JSONResponse(mapOrganizationToResponse(organizations[0])), nil
 }
 
 // productOrganizationSearch builds the search from the request body. The

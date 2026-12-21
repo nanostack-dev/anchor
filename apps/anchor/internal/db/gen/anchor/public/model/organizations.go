@@ -14,4 +14,5 @@ type Organizations struct {
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 	MetadataJSON *string
+	Status       string
 }

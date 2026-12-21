@@ -21,6 +21,16 @@ func OrganizationEventRegistration() events.Registration {
 			Description: "Emitted when an organization is deleted.",
 		},
 		events.Definition{
+			Type:        events.OrganizationSuspended,
+			Name:        "Organization suspended",
+			Description: "Emitted when a platform user suspends an organization. Access evaluation refuses its members and API keys until it is reactivated.",
+		},
+		events.Definition{
+			Type:        events.OrganizationReactivated,
+			Name:        "Organization reactivated",
+			Description: "Emitted when a platform user reactivates a suspended organization.",
+		},
+		events.Definition{
 			Type:        events.MembershipCreated,
 			Name:        "Membership created",
 			Description: "Emitted when a member is added to an organization.",
@@ -76,6 +86,16 @@ func ProductUserEventRegistration() events.Registration {
 			Type:        events.ProductUserDeleted,
 			Name:        "Product user deleted",
 			Description: "Emitted when a product user is deleted.",
+		},
+		events.Definition{
+			Type:        events.ProductUserSuspended,
+			Name:        "Product user suspended",
+			Description: "Emitted when a platform user suspends a product user. Access evaluation refuses the user until it is reactivated.",
+		},
+		events.Definition{
+			Type:        events.ProductUserReactivated,
+			Name:        "Product user reactivated",
+			Description: "Emitted when a platform user reactivates a suspended product user.",
 		},
 	)
 }

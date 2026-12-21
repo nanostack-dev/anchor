@@ -60,6 +60,11 @@ type OrganizationRepository interface {
 		ctx context.Context, productID string, organization organization.Organization,
 	) (organization.Organization, error)
 	DeleteByProductAndID(ctx context.Context, productID string, id string) error
+	// SetStatus writes the organization's status and returns the row. Call it
+	// in the transaction that read the row FOR UPDATE.
+	SetStatus(
+		ctx context.Context, productID, id string, status organization.Status,
+	) (organization.Organization, error)
 	SearchByProductID(ctx context.Context, q OrganizationSearch) (search.Result[organization.Organization], error)
 }
 
@@ -104,10 +109,13 @@ func (r *organizationRepositoryImpl) Update(
 	currentOrg.UpdatedAt = time.Now()
 	entityToUpdate := r.organizationMapper.ToEntity(currentOrg)
 
+	// The status is left alone: only SetStatus changes it, under the row
+	// lock a suspend or reactivate holds.
 	updateStmt := table.Organizations.UPDATE(
 		organizationsUpdatableColumns().Except(
 			table.Organizations.ID,
 			table.Organizations.ProductID,
+			table.Organizations.Status,
 		),
 	).MODEL(
 		entityToUpdate,
@@ -120,4 +128,17 @@ func (r *organizationRepositoryImpl) Update(
 	return transactor.QueryMap(
 		ctx, r.db, updateStmt, r.organizationMapper.ToDomain,
 	).Value()
+}
+
+func (r *organizationRepositoryImpl) SetStatus(
+	ctx context.Context, productID, id string, status organization.Status,
+) (organization.Organization, error) {
+	stmt := table.Organizations.UPDATE(table.Organizations.Status, table.Organizations.UpdatedAt).
+		SET(postgres.String(string(status)), postgres.TimestampzT(time.Now())).
+		WHERE(table.Organizations.ID.EQ(postgres.String(id)).AND(
+			table.Organizations.ProductID.EQ(postgres.String(productID)),
+		)).
+		RETURNING(table.Organizations.AllColumns)
+
+	return transactor.QueryMap(ctx, r.db, stmt, r.organizationMapper.ToDomain).Value()
 }

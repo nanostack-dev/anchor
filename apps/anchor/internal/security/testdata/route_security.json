@@ -493,6 +493,9 @@
       "organization_member:read"
     ]
   },
+  "POST /v1/products/{product_id}/organizations/{organization_id}/reactivate": {
+    "platformBearerAuth": []
+  },
   "POST /v1/products/{product_id}/organizations/{organization_id}/resources/search": {
     "platformBearerAuth": [],
     "productApiKeyAuth": [
@@ -517,6 +520,9 @@
       "organization_role:read"
     ]
   },
+  "POST /v1/products/{product_id}/organizations/{organization_id}/suspend": {
+    "platformBearerAuth": []
+  },
   "POST /v1/products/{product_id}/permissions/search": {
     "platformBearerAuth": []
   },
@@ -532,9 +538,16 @@
     ]
   },
   "POST /v1/products/{product_id}/product-users/{product_user_id}/organizations/search": {
+    "platformBearerAuth": [],
     "productApiKeyAuth": [
       "product_user:read"
     ]
+  },
+  "POST /v1/products/{product_id}/product-users/{product_user_id}/reactivate": {
+    "platformBearerAuth": []
+  },
+  "POST /v1/products/{product_id}/product-users/{product_user_id}/suspend": {
+    "platformBearerAuth": []
   },
   "POST /v1/products/{product_id}/resource-permissions": {
     "platformBearerAuth": [],

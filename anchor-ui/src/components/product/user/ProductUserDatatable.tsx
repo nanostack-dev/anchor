@@ -7,11 +7,22 @@ import {
 	SortDirection,
 } from "@/client";
 import { searchProductUsersOptions } from "@/client/@tanstack/react-query.gen";
-import { StatusBadge } from "@/components/common/StatusBadge";
+import { SuspensionStatus } from "@/components/suspension/SuspensionStatus";
 import { useProduct } from "@/context/product/ProductContext";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
-import { CopyButton, EmptyState } from "@nanostackorg/design-system";
-import { UsersIcon } from "@phosphor-icons/react";
+import {
+	CopyButton,
+	EmptyState,
+	IconButton,
+	Menu,
+	MenuItem,
+} from "@nanostackorg/design-system";
+import {
+	ArrowCounterClockwiseIcon,
+	DotsThreeIcon,
+	ProhibitIcon,
+	UsersIcon,
+} from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
@@ -19,12 +30,15 @@ import { useDebounce } from "@uidotdev/usehooks";
 import { useEffect, useMemo, useState } from "react";
 import { DateTime } from "../../common/DateTime";
 import { AnchorDataTable } from "../../common/datatable/AnchorDataTable";
+import { ProductUserSuspensionDialog } from "./ProductUserSuspensionDialog";
 
 const columnHelper = createColumnHelper<ProductUserResponse>();
 
 export function ProductUserDatatable() {
 	const { currentProduct } = useProduct();
 	const [total, setTotal] = useState(0);
+	const [suspensionTarget, setSuspensionTarget] =
+		useState<ProductUserResponse | null>(null);
 
 	const [pagination, setPagination] = useState<PaginationState>({
 		pageIndex: 0,
@@ -123,18 +137,12 @@ export function ProductUserDatatable() {
 			}),
 			columnHelper.accessor("status", {
 				header: () => <span>Status</span>,
-				cell: (info) => {
-					const status = info.getValue();
-					const statusTones: Record<
-						ProductUserStatus,
-						"success" | "warning" | "destructive"
-					> = {
-						[ProductUserStatus.ACTIVE]: "success",
-						[ProductUserStatus.INVITED]: "warning",
-						[ProductUserStatus.SUSPENDED]: "destructive",
-					};
-					return <StatusBadge tone={statusTones[status]}>{status}</StatusBadge>;
-				},
+				cell: (info) => (
+					<SuspensionStatus
+						status={info.getValue()}
+						suspension={info.row.original.suspension}
+					/>
+				),
 				enableSorting: true,
 			}),
 			columnHelper.accessor("id", {
@@ -165,6 +173,36 @@ export function ProductUserDatatable() {
 				header: () => <span>Updated at</span>,
 				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
+			}),
+			columnHelper.display({
+				id: "actions",
+				header: () => <span>Actions</span>,
+				cell: ({ row }) => {
+					const user = row.original;
+					const suspended = user.status === ProductUserStatus.SUSPENDED;
+					return (
+						<Menu
+							align="end"
+							trigger={
+								<IconButton
+									variant="outline"
+									icon={<DotsThreeIcon />}
+									label={`Actions for ${user.email}`}
+								/>
+							}
+						>
+							<MenuItem
+								tone={suspended ? undefined : "critical"}
+								icon={
+									suspended ? <ArrowCounterClockwiseIcon /> : <ProhibitIcon />
+								}
+								onClick={() => setSuspensionTarget(user)}
+							>
+								{suspended ? "Reactivate user" : "Suspend user"}
+							</MenuItem>
+						</Menu>
+					);
+				},
 			}),
 		],
 		[],
@@ -271,6 +309,15 @@ export function ProductUserDatatable() {
 				}}
 				enableRowSelection={false}
 			/>
+			{suspensionTarget ? (
+				<ProductUserSuspensionDialog
+					productId={currentProduct.id}
+					user={suspensionTarget}
+					onOpenChange={(open) => {
+						if (!open) setSuspensionTarget(null);
+					}}
+				/>
+			) : null}
 		</>
 	);
 }

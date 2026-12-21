@@ -46,6 +46,7 @@ func UseSchema(schema string) {
 	ResourceRoleAssignments = ResourceRoleAssignments.FromSchema(schema)
 	Resources = Resources.FromSchema(schema)
 	SchemaMigrations = SchemaMigrations.FromSchema(schema)
+	SuspensionRecords = SuspensionRecords.FromSchema(schema)
 	UsageObservations = UsageObservations.FromSchema(schema)
 	Users = Users.FromSchema(schema)
 }

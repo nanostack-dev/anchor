@@ -7,6 +7,7 @@ import type {
 	ProductResourceTypeResponse,
 	ResourceResponse,
 } from "@/client";
+import { OrganizationStatus } from "@/client";
 
 export const PRODUCT_ID = "prd_2Nq8xKf3pLmR";
 const STAMP = "2026-10-24T09:12:31Z";
@@ -46,6 +47,8 @@ export function organization(
 		id,
 		product_id: PRODUCT_ID,
 		name,
+		status: OrganizationStatus.ORGANIZATION_STATUS_ACTIVE,
+		suspension: null,
 		created_at: STAMP,
 		updated_at: STAMP,
 	};

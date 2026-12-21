@@ -138,7 +138,9 @@ func (s *memoryLicenseCacheStore) Invalidate(_ context.Context, organizationID s
 //
 // Nothing written through the SDK updates the cache. Call
 // [LicenseCache.Invalidate] after [License.Instantiate], [License.Adjust],
-// [Licensing.Migrate] or a usage report when the next read must see it.
+// [Licensing.Migrate] or a usage report when the next read must see it, and
+// register [LicenseCache.InvalidateOnEvents] on the product's webhook handler
+// so changes made elsewhere reach the cache too.
 type LicenseCache struct {
 	client *Client
 	store  LicenseCacheStore
@@ -193,6 +195,23 @@ func (c *LicenseCache) Get(ctx context.Context, organizationID string) (*License
 // result. With a shared store this reaches every process that uses it.
 func (c *LicenseCache) Invalidate(ctx context.Context, organizationID string) error {
 	return c.store.Invalidate(ctx, organizationID)
+}
+
+// InvalidateOnEvents registers on h the events that change what a license read
+// returns: organization.license.updated (values) and organization.suspended
+// and organization.reactivated (organization_status). Each drops the
+// organization's entry, so the next Get reads from Anchor. It returns h.
+func (c *LicenseCache) InvalidateOnEvents(h *WebhookHandler) *WebhookHandler {
+	return h.
+		OrganizationLicenseUpdated(func(ctx context.Context, e OrganizationLicenseUpdated) error {
+			return c.Invalidate(ctx, e.OrganizationID)
+		}).
+		OrganizationSuspended(func(ctx context.Context, e OrganizationSuspended) error {
+			return c.Invalidate(ctx, e.OrganizationID)
+		}).
+		OrganizationReactivated(func(ctx context.Context, e OrganizationReactivated) error {
+			return c.Invalidate(ctx, e.OrganizationID)
+		})
 }
 
 func snapshotOf(entry *CachedLicense, stale bool) *LicenseSnapshot {

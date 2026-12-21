@@ -70,6 +70,7 @@ type IntegrationEventWorker struct {
 // NewIntegrationEventWorker builds the pgkit queue worker runtime.
 func NewIntegrationEventWorker(
 	integrationService IntegrationService,
+	banSync *ClerkBanSync,
 	queueClient *queue.Client,
 	lock *pglock.Client,
 	instanceRepo repository.IntegrationInstanceRepository,
@@ -82,7 +83,7 @@ func NewIntegrationEventWorker(
 	scheduleInterval := parseScheduleInterval(logger, coreConfig)
 
 	handlers := queue.NewHandlerRegistry()
-	if err := registerQueueHandlers(handlers, integrationService, logger); err != nil {
+	if err := registerQueueHandlers(handlers, integrationService, banSync, logger); err != nil {
 		return nil, err
 	}
 
@@ -184,6 +185,7 @@ func (w *IntegrationEventWorker) Start(ctx context.Context) error {
 func registerQueueHandlers(
 	registry *queue.HandlerRegistry,
 	svc IntegrationService,
+	banSync *ClerkBanSync,
 	logger *slog.Logger,
 ) error {
 	if err := registry.Register(integrationQueueName, func(ctx context.Context, job queue.Job) error {
@@ -197,6 +199,11 @@ func registerQueueHandlers(
 		return svc.ProcessReconcileQueueJob(ctx, job)
 	}); err != nil {
 		logger.Error("failed to register integration reconcile queue handler", log.Err(err))
+		return err
+	}
+
+	if err := registry.Register(ClerkBanSyncQueueName, banSync.ProcessQueueJob); err != nil {
+		logger.Error("failed to register clerk ban sync queue handler", log.Err(err))
 		return err
 	}
 

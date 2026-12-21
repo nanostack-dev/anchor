@@ -113,6 +113,12 @@ http.Handle("/webhooks/anchor", h.OrganizationCreated(
 
 `EventTypes()` lists the catalog. Unknown types still return 200 after `OnAny`.
 
+A platform user can suspend an organization or a product user in Anchor. Anchor then denies
+every access evaluation for it (`ORGANIZATION_SUSPENDED`, `SUBJECT_SUSPENDED`) and tells the
+product: `OrganizationSuspended`, `OrganizationReactivated`, `ProductUserSuspended` and
+`ProductUserReactivated` carry the subject's ID and the suspension record (`Reason`,
+`ActorEmail`, `CreatedAt`; `ExternalID` for a product user that has one).
+
 ### Email
 
 ```go
@@ -271,6 +277,10 @@ Set `Strict: true` in the policy to fail closed instead.
 
 Nothing written through the SDK updates the cache. After `Instantiate`, `Adjust`, `Licensing.Migrate`
 or a usage report, call `cache.Invalidate(ctx, orgID)` when the next read must see the change.
+`cache.InvalidateOnEvents(h)` registers the webhook events that change a license read
+(`organization.license.updated`, `organization.suspended`, `organization.reactivated`) on your
+handler, so changes made elsewhere drop the entry too. `OrganizationStatus` on the snapshot is
+`active` or `suspended`.
 
 A license read carries, per limit field, the latest reported usage and the status Anchor derives from
 it — `within_limit`, `at_limit`, `exceeded`, `stale`. `LicenseSnapshot.Limit` returns one as a

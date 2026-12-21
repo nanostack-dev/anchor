@@ -31,6 +31,7 @@ type AnchorAPI struct { //nolint:dupl // NewAPI takes each field as a parameter,
 	ProductRoleService            service.ProductRoleService
 	OrganizationRoleService       service.OrganizationRoleService
 	ProductUserService            service.ProductUserService
+	SuspensionService             service.SuspensionService
 	ResourcePermissionService     service.ResourcePermissionService
 	ResourceTypeService           rtservice.Service
 	ResourceService               resourceservice.Service
@@ -69,6 +70,7 @@ func NewAPI(
 	productRoleService service.ProductRoleService,
 	organizationRoleService service.OrganizationRoleService,
 	productUserService service.ProductUserService,
+	suspensionService service.SuspensionService,
 	resourcePermissionService service.ResourcePermissionService,
 	resourceTypeService rtservice.Service,
 	resourceService resourceservice.Service,
@@ -102,6 +104,7 @@ func NewAPI(
 		ProductRoleService:            productRoleService,
 		OrganizationRoleService:       organizationRoleService,
 		ProductUserService:            productUserService,
+		SuspensionService:             suspensionService,
 		ResourcePermissionService:     resourcePermissionService,
 		ResourceTypeService:           resourceTypeService,
 		ResourceService:               resourceService,

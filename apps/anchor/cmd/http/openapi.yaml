@@ -2100,27 +2100,58 @@ components:
     ProductUserStatus:
       type: string
       enum: [active, invited, suspended]   # Define possible statuses
-      description: The status of the product Product User account.
+      description: >-
+        The status of the product user. A `suspended` user is refused by access
+        evaluation with `SUBJECT_SUSPENDED` and cannot join an organization.
+        Create sets the initial status; afterwards only the
+        `suspendProductUser` and `reactivateProductUser` routes change it.
       examples: [active]
-    ProductUserRequest: # For Create and Update (PATCH)
+    SuspensionChangeRequest:
       type: object
+      description: >-
+        Why a platform user suspends or reactivates a product user or an
+        organization. Anchor stores the reason in a suspension record with the
+        acting platform user, taken from the session, and the time.
+      required: [reason]
       properties:
-        email:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: >-
+            Why, in the platform user's own words. Required for both actions.
+            A blank reason, or one longer than 500 characters, is refused with
+            400 `VALIDATION_ERROR`.
+          examples: ["Spam flows sent to third-party APIs"]
+    Suspension:
+      type: object
+      description: >-
+        The suspension in force: the latest suspend record of a suspended
+        product user or organization.
+      required: [reason, actor_email, suspended_at]
+      properties:
+        reason:
+          type: string
+          description: The reason the platform user gave.
+        actor_email:
           type: string
           format: email
           x-go-type: string
-          description: User's email address. Must be unique within the Product.
-          examples: ["end.Product User@example.com"]
-        name:
-          type: [string, "null"]
-          minLength: 1
-          maxLength: 100
-          description: User's display name.
-          examples: ["Jane Doe"]
-        status:
-          $ref: "#/components/schemas/ProductUserStatus"
-          description: Set the status (e.g., create as 'invited' or 'active', 
-            update to 'suspended').
+          description: The email address of the platform user who suspended.
+        suspended_at:
+          type: string
+          format: date-time
+          description: When the suspension took effect.
+    OrganizationStatus:
+      type: string
+      enum: [active, suspended]
+      x-enum-varnames: [OrganizationStatusActive, OrganizationStatusSuspended]
+      description: >-
+        Whether the organization may act. A `suspended` organization keeps its
+        members, roles, API keys and license, but access evaluation refuses
+        every member and API key of it with `ORGANIZATION_SUSPENDED`. Only the
+        `suspendOrganization` and `reactivateOrganization` routes change it.
+      examples: [active]
     ProductUserResponse:
       type: object
       properties:
@@ -2151,6 +2182,14 @@ components:
           examples: ["user_2nTFC..."]
         status:
           $ref: "#/components/schemas/ProductUserStatus"
+        suspension:
+          anyOf:
+          - $ref: "#/components/schemas/Suspension"
+          - type: "null"
+          description: >-
+            Who suspended the user, when and why: the latest suspend record
+            while the status is `suspended`. Null otherwise, and for a user
+            created suspended, which has no suspend record.
         created_at:
           type: string
           format: date-time
@@ -2164,6 +2203,7 @@ components:
       - product_id
       - email
       - status
+      - suspension
       - created_at
       - updated_at
     ProductUserListResponse:
@@ -2432,9 +2472,12 @@ components:
             metadata:
               $ref: "#/components/schemas/Metadata"
               description: Key-value metadata for the organization.
+            status:
+              $ref: "#/components/schemas/OrganizationStatus"
           required:
           - id
           - name
+          - status
         role:
           anyOf:
           - $ref: "#/components/schemas/UserOrganizationRoleResponse"
@@ -2756,6 +2799,7 @@ components:
       enum:
       - SUBJECT_NOT_SYNCED
       - SUBJECT_SUSPENDED
+      - ORGANIZATION_SUSPENDED
       - API_KEY_INVALID
       - API_KEY_INACTIVE
       - ORGANIZATION_NOT_FOUND
@@ -2769,6 +2813,8 @@ components:
       description: >-
         Why access is denied. `SUBJECT_NOT_SYNCED`: no product user has this external ID yet.
         `SUBJECT_SUSPENDED`: the product user is suspended; its memberships and roles are kept but grant nothing.
+        `ORGANIZATION_SUSPENDED`: the organization is suspended; it is returned only to a member of it or to one of its
+        own API keys, whose roles and permissions are kept but grant nothing.
         `API_KEY_INVALID`: no organization API key has this value. `API_KEY_INACTIVE`: the key is inactive or expired.
         `ORGANIZATION_NOT_FOUND`: the organization does not exist in this product. `NOT_A_MEMBER`: the user is not a member
         of the organization, or the key belongs to another organization. `MISSING_PERMISSION`: no role the subject holds on the resource or an
@@ -3106,6 +3152,15 @@ components:
         metadata:
           $ref: "#/components/schemas/Metadata"
           description: Key-value metadata for the organization.
+        status:
+          $ref: "#/components/schemas/OrganizationStatus"
+        suspension:
+          anyOf:
+          - $ref: "#/components/schemas/Suspension"
+          - type: "null"
+          description: >-
+            Who suspended the organization, when and why: the latest suspend
+            record while the status is `suspended`. Null otherwise.
         license:
           $ref: "#/components/schemas/OrganizationLicenseResponse"
           description: >-
@@ -3126,6 +3181,8 @@ components:
       - id
       - product_id
       - name
+      - status
+      - suspension
       - created_at
       - updated_at
     ProductOrganizationSearchRequest:
@@ -4609,6 +4666,7 @@ components:
       - id
       - product_id
       - organization_id
+      - organization_status
       - template_id
       - instantiated_at
       - values
@@ -4622,6 +4680,13 @@ components:
           $ref: '#/components/schemas/ksuid'
         organization_id:
           $ref: '#/components/schemas/ksuid'
+        organization_status:
+          allOf:
+          - $ref: '#/components/schemas/OrganizationStatus'
+          description: >-
+            The organization's status, read fresh on every call (never from a
+            cache). A consumer that caches the license drops its copy on the
+            `organization.suspended` and `organization.reactivated` events.
         template_id:
           allOf:
           - $ref: '#/components/schemas/ksuid'
@@ -7072,8 +7137,11 @@ paths:
                   examples: ["New User"]
                 status:
                   $ref: "#/components/schemas/ProductUserStatus"
-                  description: Initial status (e.g., 'active' or 'invited'). 
-                    Defaults might apply.
+                  description: >-
+                    The initial status only (`active` or `invited`). No route
+                    updates it afterwards except `suspendProductUser` and
+                    `reactivateProductUser`, which a platform user calls with a
+                    reason.
                 external_id:
                   type: string
                   minLength: 1
@@ -7184,6 +7252,88 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+  /v1/products/{product_id}/product-users/{product_user_id}/suspend:
+    parameters:
+    - $ref: "#/components/parameters/ProductIdParameter"
+    - $ref: "#/components/parameters/ProductUserIdParameter"
+    post:
+      summary: Suspend Product User
+      description: |-
+        Suspends the product user. Access evaluation then refuses the user with `SUBJECT_SUSPENDED` in every
+        organization, and membership create and invitation accept refuse the user with 409 `PRODUCT_USER_SUSPENDED`.
+        Memberships, roles and the user's data are kept. Anchor emits `product_user.suspended` and, when the product
+        has a Clerk integration with an API key and the user has an external ID, bans the user in Clerk.
+        The reason is required and stored, with the acting platform user and the time, in a suspension record
+        written in the same transaction as the status change.
+        Idempotent: on a product user already in the target status it answers 200 with the product user unchanged and writes
+        no record, emits no event and queues nothing.
+        Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+        404 `PRODUCT_USER_NOT_FOUND` when the product has no such product user.
+      operationId: suspendProductUser
+      tags: [ProductUser]
+      security:
+      - platformBearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SuspensionChangeRequest"
+      responses:
+        "200":
+          description: The product user, in the target status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductUserResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/products/{product_id}/product-users/{product_user_id}/reactivate:
+    parameters:
+    - $ref: "#/components/parameters/ProductIdParameter"
+    - $ref: "#/components/parameters/ProductUserIdParameter"
+    post:
+      summary: Reactivate Product User
+      description: |-
+        Reactivates a suspended product user: the status becomes `active`, and the memberships and roles kept during
+        the suspension apply again. Anchor emits `product_user.reactivated` and lifts the Clerk ban.
+        The reason is required and stored, with the acting platform user and the time, in a suspension record
+        written in the same transaction as the status change.
+        Idempotent: on a product user already in the target status it answers 200 with the product user unchanged and writes
+        no record, emits no event and queues nothing.
+        Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+        404 `PRODUCT_USER_NOT_FOUND` when the product has no such product user.
+      operationId: reactivateProductUser
+      tags: [ProductUser]
+      security:
+      - platformBearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SuspensionChangeRequest"
+      responses:
+        "200":
+          description: The product user, in the target status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductUserResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   # --- Product User Organization Memberships (User Perspective) ---
   /v1/products/{product_id}/product-users/{product_user_id}/organizations:
     parameters:
@@ -7236,13 +7386,15 @@ paths:
         including their role and membership details in each organization.
         Filter by `organization_ids` and `role_ids`. Pass
         `include=role_permissions` to read the permissions of every role in the
-        page. Requires an API Key with `product_user:read` permission.
+        page. Requires an API Key with `product_user:read` permission, or a
+        platform session with access to the product.
 
         Default order is `joined_at` ascending, then `organization_id`.
         Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
       operationId: searchUserOrganizations
       tags: [ProductUser]
       security:
+      - platformBearerAuth: []
       - productApiKeyAuth: ["product_user:read"]
       parameters:
       - name: include
@@ -7857,13 +8009,96 @@ paths:
           $ref: "#/components/responses/NotFound"
         '409':
           $ref: '#/components/responses/Conflict'
+  /v1/products/{product_id}/organizations/{organization_id}/suspend:
+    parameters:
+    - $ref: "#/components/parameters/ProductIdParameter"
+    - $ref: "#/components/parameters/OrganizationIdParameter"
+    post:
+      summary: Suspend Organization
+      description: |-
+        Suspends the organization. Access evaluation then refuses every member and every API key of it with
+        `ORGANIZATION_SUSPENDED`; the license read carries `organization_status: suspended`. Members, roles, API keys
+        and the license are kept. Anchor emits `organization.suspended`.
+        The reason is required and stored, with the acting platform user and the time, in a suspension record
+        written in the same transaction as the status change.
+        Idempotent: on a organization already in the target status it answers 200 with the organization unchanged and writes
+        no record, emits no event and queues nothing.
+        Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+        404 `ORGANIZATION_NOT_FOUND` when the product has no such organization.
+      operationId: suspendOrganization
+      tags: [ProductOrganization]
+      security:
+      - platformBearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SuspensionChangeRequest"
+      responses:
+        "200":
+          description: The organization, in the target status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductOrganizationResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/products/{product_id}/organizations/{organization_id}/reactivate:
+    parameters:
+    - $ref: "#/components/parameters/ProductIdParameter"
+    - $ref: "#/components/parameters/OrganizationIdParameter"
+    post:
+      summary: Reactivate Organization
+      description: |-
+        Reactivates a suspended organization: its members and API keys act again with the roles and permissions
+        they held. Anchor emits `organization.reactivated`.
+        The reason is required and stored, with the acting platform user and the time, in a suspension record
+        written in the same transaction as the status change.
+        Idempotent: on a organization already in the target status it answers 200 with the organization unchanged and writes
+        no record, emits no event and queues nothing.
+        Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+        404 `ORGANIZATION_NOT_FOUND` when the product has no such organization.
+      operationId: reactivateOrganization
+      tags: [ProductOrganization]
+      security:
+      - platformBearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SuspensionChangeRequest"
+      responses:
+        "200":
+          description: The organization, in the target status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductOrganizationResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /v1/products/{product_id}/organizations/{organization_id}/members:
     parameters:
     - $ref: '#/components/parameters/ProductIdParameter'
     - $ref: '#/components/parameters/OrganizationIdParameter'
     post:
       summary: Add Organization Member
-      description: Adds a user to an organization.
+      description: >-
+        Adds a user to an organization. A suspended product user is refused
+        with 409 `PRODUCT_USER_SUSPENDED`.
       operationId: addOrganizationMember
       tags:
       - OrganizationMember
@@ -8912,8 +9147,9 @@ paths:
         email address it has verified. Accept fails and changes nothing with a
         bad request when the Product User does not exist in the Product. It
         fails with a conflict when the invitation is accepted already, when it
-        is expired, or when the Product User is a member of the organization
-        already.
+        is expired, when the Product User is a member of the organization
+        already, or when the Product User is suspended
+        (`PRODUCT_USER_SUSPENDED`).
       operationId: acceptOrganizationInvitation
       tags:
       - OrganizationInvitation

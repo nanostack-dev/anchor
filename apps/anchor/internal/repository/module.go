@@ -22,5 +22,6 @@ var Module = nano.Module("repository", //nolint:gochecknoglobals // A nano modul
 		NewIntegrationEventRepository,
 		NewIntegrationAuditLogRepository,
 		NewOrganizationMembershipRepository,
+		NewSuspensionRecordRepository,
 	),
 )
