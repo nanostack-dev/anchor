@@ -614,7 +614,7 @@ export const zOrganizationApiKeyListResponse = zPagedListResponse.and(z.object({
 }));
 
 /**
- * The status of the product Product User account.
+ * The status of the product user. A `suspended` user is refused by access evaluation with `SUBJECT_SUSPENDED` and cannot join an organization. Create sets the initial status; afterwards only the `suspendProductUser` and `reactivateProductUser` routes change it.
  */
 export const zProductUserStatus = z.enum([
     'active',
@@ -622,11 +622,26 @@ export const zProductUserStatus = z.enum([
     'suspended'
 ]);
 
-export const zProductUserRequest = z.object({
-    email: z.email().optional(),
-    name: z.string().min(1).max(100).nullish(),
-    status: zProductUserStatus.optional()
+/**
+ * Why a platform user suspends or reactivates a product user or an organization. Anchor stores the reason in a suspension record with the acting platform user, taken from the session, and the time.
+ */
+export const zSuspensionChangeRequest = z.object({
+    reason: z.string().min(1).max(500)
 });
+
+/**
+ * The suspension in force: the latest suspend record of a suspended product user or organization.
+ */
+export const zSuspension = z.object({
+    reason: z.string(),
+    actor_email: z.email(),
+    suspended_at: z.iso.datetime()
+});
+
+/**
+ * Whether the organization may act. A `suspended` organization keeps its members, roles, API keys and license, but access evaluation refuses every member and API key of it with `ORGANIZATION_SUSPENDED`. Only the `suspendOrganization` and `reactivateOrganization` routes change it.
+ */
+export const zOrganizationStatus = z.enum(['active', 'suspended']);
 
 export const zProductUserResponse = z.object({
     id: zKsuid,
@@ -635,6 +650,7 @@ export const zProductUserResponse = z.object({
     name: z.string().nullish(),
     external_id: z.string().nullish(),
     status: zProductUserStatus,
+    suspension: zSuspension.nullable(),
     created_at: z.iso.datetime(),
     updated_at: z.iso.datetime()
 });
@@ -870,11 +886,12 @@ export const zAccessAction = z.object({
 });
 
 /**
- * Why access is denied. `SUBJECT_NOT_SYNCED`: no product user has this external ID yet. `SUBJECT_SUSPENDED`: the product user is suspended; its memberships and roles are kept but grant nothing. `API_KEY_INVALID`: no organization API key has this value. `API_KEY_INACTIVE`: the key is inactive or expired. `ORGANIZATION_NOT_FOUND`: the organization does not exist in this product. `NOT_A_MEMBER`: the user is not a member of the organization, or the key belongs to another organization. `MISSING_PERMISSION`: no role the subject holds on the resource or an ancestor, nor the key, holds the action. `NOT_EVALUATED`: a batch item skipped by short-circuiting. `RESOURCE_TYPE_NOT_FOUND`: the product declares no resource type of that slug. `RESOURCE_NOT_FOUND`: the resource is not registered in the organization and names no `properties.parent`, whether or not another organization registered the same ID, which names a different resource there; or the parent it names is registered in no organization of the product. `RESOURCE_NOT_IN_ORGANIZATION`: the parent the request names is registered only in another organization of the product, or is an organization other than the asked one, whether or not that ID exists. For a registered parent it reveals that the parent exists in another organization of the same product. `PARENT_TYPE_NOT_ALLOWED`: the parent's type is not one the resource's type may sit under. New values may be added.
+ * Why access is denied. `SUBJECT_NOT_SYNCED`: no product user has this external ID yet. `SUBJECT_SUSPENDED`: the product user is suspended; its memberships and roles are kept but grant nothing. `ORGANIZATION_SUSPENDED`: the organization is suspended; it is returned only to a member of it or to one of its own API keys, whose roles and permissions are kept but grant nothing. `API_KEY_INVALID`: no organization API key has this value. `API_KEY_INACTIVE`: the key is inactive or expired. `ORGANIZATION_NOT_FOUND`: the organization does not exist in this product. `NOT_A_MEMBER`: the user is not a member of the organization, or the key belongs to another organization. `MISSING_PERMISSION`: no role the subject holds on the resource or an ancestor, nor the key, holds the action. `NOT_EVALUATED`: a batch item skipped by short-circuiting. `RESOURCE_TYPE_NOT_FOUND`: the product declares no resource type of that slug. `RESOURCE_NOT_FOUND`: the resource is not registered in the organization and names no `properties.parent`, whether or not another organization registered the same ID, which names a different resource there; or the parent it names is registered in no organization of the product. `RESOURCE_NOT_IN_ORGANIZATION`: the parent the request names is registered only in another organization of the product, or is an organization other than the asked one, whether or not that ID exists. For a registered parent it reveals that the parent exists in another organization of the same product. `PARENT_TYPE_NOT_ALLOWED`: the parent's type is not one the resource's type may sit under. New values may be added.
  */
 export const zAccessDenyReason = z.enum([
     'SUBJECT_NOT_SYNCED',
     'SUBJECT_SUSPENDED',
+    'ORGANIZATION_SUSPENDED',
     'API_KEY_INVALID',
     'API_KEY_INACTIVE',
     'ORGANIZATION_NOT_FOUND',
@@ -1686,6 +1703,7 @@ export const zOrganizationLicenseResponse = z.object({
     id: zKsuid,
     product_id: zKsuid,
     organization_id: zKsuid,
+    organization_status: zOrganizationStatus,
     template_id: zKsuid,
     instantiated_at: z.iso.datetime(),
     values: zLicenseTemplateValues,
@@ -1701,6 +1719,8 @@ export const zProductOrganizationResponse = z.object({
     name: z.string(),
     description: z.string().nullish(),
     metadata: zMetadata.optional(),
+    status: zOrganizationStatus,
+    suspension: zSuspension.nullable(),
     license: zOrganizationLicenseResponse.optional(),
     created_at: z.iso.datetime(),
     updated_at: z.iso.datetime()
@@ -2622,6 +2642,30 @@ export const zGetProductUserPath = z.object({
  */
 export const zGetProductUserResponse = zProductUserResponse;
 
+export const zSuspendProductUserBody = zSuspensionChangeRequest;
+
+export const zSuspendProductUserPath = z.object({
+    product_id: zKsuid,
+    product_user_id: zKsuid
+});
+
+/**
+ * The product user, in the target status.
+ */
+export const zSuspendProductUserResponse = zProductUserResponse;
+
+export const zReactivateProductUserBody = zSuspensionChangeRequest;
+
+export const zReactivateProductUserPath = z.object({
+    product_id: zKsuid,
+    product_user_id: zKsuid
+});
+
+/**
+ * The product user, in the target status.
+ */
+export const zReactivateProductUserResponse = zProductUserResponse;
+
 export const zListUserOrganizationsPath = z.object({
     product_id: zKsuid,
     product_user_id: zKsuid
@@ -2850,6 +2894,30 @@ export const zUpdateProductOrganizationPath = z.object({
  * Product organization updated successfully.
  */
 export const zUpdateProductOrganizationResponse = zProductOrganizationResponse;
+
+export const zSuspendOrganizationBody = zSuspensionChangeRequest;
+
+export const zSuspendOrganizationPath = z.object({
+    product_id: zKsuid,
+    organization_id: zKsuid
+});
+
+/**
+ * The organization, in the target status.
+ */
+export const zSuspendOrganizationResponse = zProductOrganizationResponse;
+
+export const zReactivateOrganizationBody = zSuspensionChangeRequest;
+
+export const zReactivateOrganizationPath = z.object({
+    product_id: zKsuid,
+    organization_id: zKsuid
+});
+
+/**
+ * The organization, in the target status.
+ */
+export const zReactivateOrganizationResponse = zProductOrganizationResponse;
 
 export const zAddOrganizationMemberBody = zOrganizationMemberRequest;
 

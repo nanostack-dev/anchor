@@ -1126,7 +1126,7 @@ export type OrganizationApiKeyListResponse = PagedListResponse & {
 };
 
 /**
- * The status of the product Product User account.
+ * The status of the product user. A `suspended` user is refused by access evaluation with `SUBJECT_SUSPENDED` and cannot join an organization. Create sets the initial status; afterwards only the `suspendProductUser` and `reactivateProductUser` routes change it.
  */
 export enum ProductUserStatus {
     ACTIVE = 'active',
@@ -1134,20 +1134,47 @@ export enum ProductUserStatus {
     SUSPENDED = 'suspended'
 }
 
-export type ProductUserRequest = {
+/**
+ * Why a platform user suspends or reactivates a product user or an organization. Anchor stores the reason in a suspension record with the acting platform user, taken from the session, and the time.
+ */
+export type SuspensionChangeRequest = {
     /**
-     * User's email address. Must be unique within the Product.
+     * Why, in the platform user's own words. Required for both actions. A blank reason, or one longer than 500 characters, is refused with 400 `VALIDATION_ERROR`.
      */
-    email?: string;
-    /**
-     * User's display name.
-     */
-    name?: string | null;
-    /**
-     * Set the status (e.g., create as 'invited' or 'active', update to 'suspended').
-     */
-    status?: ProductUserStatus;
+    reason: string;
 };
+
+/**
+ * The suspension in force: the latest suspend record of a suspended product user or organization.
+ */
+export type Suspension = {
+    /**
+     * The reason the platform user gave.
+     */
+    reason: string;
+    /**
+     * The email address of the platform user who suspended.
+     */
+    actor_email: string;
+    /**
+     * When the suspension took effect.
+     */
+    suspended_at: string;
+};
+
+/**
+ * Whether the organization may act. A `suspended` organization keeps its members, roles, API keys and license, but access evaluation refuses every member and API key of it with `ORGANIZATION_SUSPENDED`. Only the `suspendOrganization` and `reactivateOrganization` routes change it.
+ */
+export enum OrganizationStatus {
+    /**
+     * OrganizationStatusActive
+     */
+    ORGANIZATION_STATUS_ACTIVE = 'active',
+    /**
+     * OrganizationStatusSuspended
+     */
+    ORGANIZATION_STATUS_SUSPENDED = 'suspended'
+}
 
 export type ProductUserResponse = {
     /**
@@ -1171,6 +1198,10 @@ export type ProductUserResponse = {
      */
     external_id?: string | null;
     status: ProductUserStatus;
+    /**
+     * Who suspended the user, when and why: the latest suspend record while the status is `suspended`. Null otherwise, and for a user created suspended, which has no suspend record.
+     */
+    suspension: Suspension | null;
     /**
      * Timestamp when the Product User record was created.
      */
@@ -1588,11 +1619,12 @@ export type AccessAction = {
 };
 
 /**
- * Why access is denied. `SUBJECT_NOT_SYNCED`: no product user has this external ID yet. `SUBJECT_SUSPENDED`: the product user is suspended; its memberships and roles are kept but grant nothing. `API_KEY_INVALID`: no organization API key has this value. `API_KEY_INACTIVE`: the key is inactive or expired. `ORGANIZATION_NOT_FOUND`: the organization does not exist in this product. `NOT_A_MEMBER`: the user is not a member of the organization, or the key belongs to another organization. `MISSING_PERMISSION`: no role the subject holds on the resource or an ancestor, nor the key, holds the action. `NOT_EVALUATED`: a batch item skipped by short-circuiting. `RESOURCE_TYPE_NOT_FOUND`: the product declares no resource type of that slug. `RESOURCE_NOT_FOUND`: the resource is not registered in the organization and names no `properties.parent`, whether or not another organization registered the same ID, which names a different resource there; or the parent it names is registered in no organization of the product. `RESOURCE_NOT_IN_ORGANIZATION`: the parent the request names is registered only in another organization of the product, or is an organization other than the asked one, whether or not that ID exists. For a registered parent it reveals that the parent exists in another organization of the same product. `PARENT_TYPE_NOT_ALLOWED`: the parent's type is not one the resource's type may sit under. New values may be added.
+ * Why access is denied. `SUBJECT_NOT_SYNCED`: no product user has this external ID yet. `SUBJECT_SUSPENDED`: the product user is suspended; its memberships and roles are kept but grant nothing. `ORGANIZATION_SUSPENDED`: the organization is suspended; it is returned only to a member of it or to one of its own API keys, whose roles and permissions are kept but grant nothing. `API_KEY_INVALID`: no organization API key has this value. `API_KEY_INACTIVE`: the key is inactive or expired. `ORGANIZATION_NOT_FOUND`: the organization does not exist in this product. `NOT_A_MEMBER`: the user is not a member of the organization, or the key belongs to another organization. `MISSING_PERMISSION`: no role the subject holds on the resource or an ancestor, nor the key, holds the action. `NOT_EVALUATED`: a batch item skipped by short-circuiting. `RESOURCE_TYPE_NOT_FOUND`: the product declares no resource type of that slug. `RESOURCE_NOT_FOUND`: the resource is not registered in the organization and names no `properties.parent`, whether or not another organization registered the same ID, which names a different resource there; or the parent it names is registered in no organization of the product. `RESOURCE_NOT_IN_ORGANIZATION`: the parent the request names is registered only in another organization of the product, or is an organization other than the asked one, whether or not that ID exists. For a registered parent it reveals that the parent exists in another organization of the same product. `PARENT_TYPE_NOT_ALLOWED`: the parent's type is not one the resource's type may sit under. New values may be added.
  */
 export enum AccessDenyReason {
     SUBJECT_NOT_SYNCED = 'SUBJECT_NOT_SYNCED',
     SUBJECT_SUSPENDED = 'SUBJECT_SUSPENDED',
+    ORGANIZATION_SUSPENDED = 'ORGANIZATION_SUSPENDED',
     API_KEY_INVALID = 'API_KEY_INVALID',
     API_KEY_INACTIVE = 'API_KEY_INACTIVE',
     ORGANIZATION_NOT_FOUND = 'ORGANIZATION_NOT_FOUND',
@@ -1827,6 +1859,11 @@ export type ProductOrganizationResponse = {
      * Key-value metadata for the organization.
      */
     metadata?: Metadata;
+    status: OrganizationStatus;
+    /**
+     * Who suspended the organization, when and why: the latest suspend record while the status is `suspended`. Null otherwise.
+     */
+    suspension: Suspension | null;
     /**
      * The organization's license. Present on the response to a create call that asked for one, and on a read passing `include=license`. Absent otherwise, which says nothing about whether the organization holds one. It never carries `usage` — the license route is where usage is computed.
      */
@@ -2798,6 +2835,10 @@ export type OrganizationLicenseResponse = {
     id: Ksuid;
     product_id: Ksuid;
     organization_id: Ksuid;
+    /**
+     * The organization's status, read fresh on every call (never from a cache). A consumer that caches the license drops its copy on the `organization.suspended` and `organization.reactivated` events.
+     */
+    organization_status: OrganizationStatus;
     /**
      * Which template this organization was sold, and the template this license follows: an edit to that template's values is propagated onto `values`, except on the fields in `adjusted_fields`.
      */
@@ -5491,7 +5532,7 @@ export type CreateProductUserData = {
          */
         name?: string | null;
         /**
-         * Initial status (e.g., 'active' or 'invited'). Defaults might apply.
+         * The initial status only (`active` or `invited`). No route updates it afterwards except `suspendProductUser` and `reactivateProductUser`, which a platform user calls with a reason.
          */
         status?: ProductUserStatus;
         /**
@@ -5671,6 +5712,98 @@ export type GetProductUserResponses = {
 };
 
 export type GetProductUserResponse = GetProductUserResponses[keyof GetProductUserResponses];
+
+export type SuspendProductUserData = {
+    body: SuspensionChangeRequest;
+    path: {
+        /**
+         * The KSUID of the product.
+         */
+        product_id: Ksuid;
+        /**
+         * The KSUID of the product Product User.
+         */
+        product_user_id: Ksuid;
+    };
+    query?: never;
+    url: '/v1/products/{product_id}/product-users/{product_user_id}/suspend';
+};
+
+export type SuspendProductUserErrors = {
+    /**
+     * The request is well-formed HTTP but the server will not process it. An entity named in the request body or the query string does not resolve, a field failed validation, or a non-credential header is absent or malformed. The `code` field says which.
+     */
+    400: ApiErrorResponse;
+    /**
+     * The request carried no credential, or one that failed to authenticate: absent, malformed, expired, revoked, or wrong. Authentication is the subject. Permissions are not consulted.
+     */
+    401: ApiErrorResponse;
+    /**
+     * The request authenticated, and the principal is not permitted to perform it. A resource outside the caller's tenant answers 404 rather than 403, so this status never confirms that an identifier names a real resource.
+     */
+    403: ApiErrorResponse;
+    /**
+     * A resource named in the URI path does not resolve. Every path segment counts: on a nested path, either identifier being absent answers this. The method does not enter the decision, so a custom action answers it exactly as the read does.
+     */
+    404: ApiErrorResponse;
+};
+
+export type SuspendProductUserError = SuspendProductUserErrors[keyof SuspendProductUserErrors];
+
+export type SuspendProductUserResponses = {
+    /**
+     * The product user, in the target status.
+     */
+    200: ProductUserResponse;
+};
+
+export type SuspendProductUserResponse = SuspendProductUserResponses[keyof SuspendProductUserResponses];
+
+export type ReactivateProductUserData = {
+    body: SuspensionChangeRequest;
+    path: {
+        /**
+         * The KSUID of the product.
+         */
+        product_id: Ksuid;
+        /**
+         * The KSUID of the product Product User.
+         */
+        product_user_id: Ksuid;
+    };
+    query?: never;
+    url: '/v1/products/{product_id}/product-users/{product_user_id}/reactivate';
+};
+
+export type ReactivateProductUserErrors = {
+    /**
+     * The request is well-formed HTTP but the server will not process it. An entity named in the request body or the query string does not resolve, a field failed validation, or a non-credential header is absent or malformed. The `code` field says which.
+     */
+    400: ApiErrorResponse;
+    /**
+     * The request carried no credential, or one that failed to authenticate: absent, malformed, expired, revoked, or wrong. Authentication is the subject. Permissions are not consulted.
+     */
+    401: ApiErrorResponse;
+    /**
+     * The request authenticated, and the principal is not permitted to perform it. A resource outside the caller's tenant answers 404 rather than 403, so this status never confirms that an identifier names a real resource.
+     */
+    403: ApiErrorResponse;
+    /**
+     * A resource named in the URI path does not resolve. Every path segment counts: on a nested path, either identifier being absent answers this. The method does not enter the decision, so a custom action answers it exactly as the read does.
+     */
+    404: ApiErrorResponse;
+};
+
+export type ReactivateProductUserError = ReactivateProductUserErrors[keyof ReactivateProductUserErrors];
+
+export type ReactivateProductUserResponses = {
+    /**
+     * The product user, in the target status.
+     */
+    200: ProductUserResponse;
+};
+
+export type ReactivateProductUserResponse = ReactivateProductUserResponses[keyof ReactivateProductUserResponses];
 
 export type ListUserOrganizationsData = {
     body?: never;
@@ -6512,6 +6645,98 @@ export type UpdateProductOrganizationResponses = {
 };
 
 export type UpdateProductOrganizationResponse = UpdateProductOrganizationResponses[keyof UpdateProductOrganizationResponses];
+
+export type SuspendOrganizationData = {
+    body: SuspensionChangeRequest;
+    path: {
+        /**
+         * The KSUID of the product.
+         */
+        product_id: Ksuid;
+        /**
+         * The KSUID of the organization.
+         */
+        organization_id: Ksuid;
+    };
+    query?: never;
+    url: '/v1/products/{product_id}/organizations/{organization_id}/suspend';
+};
+
+export type SuspendOrganizationErrors = {
+    /**
+     * The request is well-formed HTTP but the server will not process it. An entity named in the request body or the query string does not resolve, a field failed validation, or a non-credential header is absent or malformed. The `code` field says which.
+     */
+    400: ApiErrorResponse;
+    /**
+     * The request carried no credential, or one that failed to authenticate: absent, malformed, expired, revoked, or wrong. Authentication is the subject. Permissions are not consulted.
+     */
+    401: ApiErrorResponse;
+    /**
+     * The request authenticated, and the principal is not permitted to perform it. A resource outside the caller's tenant answers 404 rather than 403, so this status never confirms that an identifier names a real resource.
+     */
+    403: ApiErrorResponse;
+    /**
+     * A resource named in the URI path does not resolve. Every path segment counts: on a nested path, either identifier being absent answers this. The method does not enter the decision, so a custom action answers it exactly as the read does.
+     */
+    404: ApiErrorResponse;
+};
+
+export type SuspendOrganizationError = SuspendOrganizationErrors[keyof SuspendOrganizationErrors];
+
+export type SuspendOrganizationResponses = {
+    /**
+     * The organization, in the target status.
+     */
+    200: ProductOrganizationResponse;
+};
+
+export type SuspendOrganizationResponse = SuspendOrganizationResponses[keyof SuspendOrganizationResponses];
+
+export type ReactivateOrganizationData = {
+    body: SuspensionChangeRequest;
+    path: {
+        /**
+         * The KSUID of the product.
+         */
+        product_id: Ksuid;
+        /**
+         * The KSUID of the organization.
+         */
+        organization_id: Ksuid;
+    };
+    query?: never;
+    url: '/v1/products/{product_id}/organizations/{organization_id}/reactivate';
+};
+
+export type ReactivateOrganizationErrors = {
+    /**
+     * The request is well-formed HTTP but the server will not process it. An entity named in the request body or the query string does not resolve, a field failed validation, or a non-credential header is absent or malformed. The `code` field says which.
+     */
+    400: ApiErrorResponse;
+    /**
+     * The request carried no credential, or one that failed to authenticate: absent, malformed, expired, revoked, or wrong. Authentication is the subject. Permissions are not consulted.
+     */
+    401: ApiErrorResponse;
+    /**
+     * The request authenticated, and the principal is not permitted to perform it. A resource outside the caller's tenant answers 404 rather than 403, so this status never confirms that an identifier names a real resource.
+     */
+    403: ApiErrorResponse;
+    /**
+     * A resource named in the URI path does not resolve. Every path segment counts: on a nested path, either identifier being absent answers this. The method does not enter the decision, so a custom action answers it exactly as the read does.
+     */
+    404: ApiErrorResponse;
+};
+
+export type ReactivateOrganizationError = ReactivateOrganizationErrors[keyof ReactivateOrganizationErrors];
+
+export type ReactivateOrganizationResponses = {
+    /**
+     * The organization, in the target status.
+     */
+    200: ProductOrganizationResponse;
+};
+
+export type ReactivateOrganizationResponse = ReactivateOrganizationResponses[keyof ReactivateOrganizationResponses];
 
 export type AddOrganizationMemberData = {
     body: OrganizationMemberRequest;

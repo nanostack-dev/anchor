@@ -1,6 +1,7 @@
 import {
 	OrganizationLicenseSortField,
 	type OrganizationLicenseSummaryResponse,
+	OrganizationStatus,
 	SortDirection,
 } from "@/client";
 import {
@@ -28,6 +29,7 @@ const standard = {
 		id: "lic_standard",
 		product_id: path.product_id,
 		organization_id: "org_standard",
+		organization_status: OrganizationStatus.ORGANIZATION_STATUS_ACTIVE,
 		template_id: "ltpl_enterprise",
 		instantiated_at: timestamps.created_at,
 		values: { max_flows: 10000, sso: true },

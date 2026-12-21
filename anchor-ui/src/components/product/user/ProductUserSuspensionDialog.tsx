@@ -1,0 +1,282 @@
+import {
+	type ProductUserResponse,
+	ProductUserStatus,
+	reactivateProductUser,
+	suspendOrganization,
+	suspendProductUser,
+} from "@/client";
+import { SuspensionReasonDialog } from "@/components/suspension/SuspensionReasonDialog";
+import { SuspensionRecord } from "@/components/suspension/SuspensionStatus";
+import { invalidateSuspensionQueries } from "@/components/suspension/invalidate-suspension-queries";
+import { getApiErrorMessage } from "@/lib/api-error";
+import {
+	Alert,
+	Button,
+	Checkbox,
+	CheckboxGroup,
+	FieldGroup,
+	Inline,
+	ScrollArea,
+	Spinner,
+	Stack,
+	Text,
+	useToast,
+} from "@nanostackorg/design-system";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import {
+	SOLE_MEMBER_SCAN_LIMIT,
+	useSoleMemberOrganizations,
+} from "./useSoleMemberOrganizations";
+
+interface ProductUserSuspensionDialogProps {
+	productId: string;
+	user: ProductUserResponse;
+	onOpenChange: (open: boolean) => void;
+}
+
+interface FailedChange {
+	id: string;
+	name: string;
+	message: string;
+}
+
+interface PartialOutcome {
+	changed: string[];
+	failed: FailedChange[];
+}
+
+const SCROLL_PAST = 6;
+
+export function ProductUserSuspensionDialog({
+	productId,
+	user,
+	onOpenChange,
+}: ProductUserSuspensionDialogProps) {
+	const toast = useToast();
+	const queryClient = useQueryClient();
+	const suspended = user.status === ProductUserStatus.SUSPENDED;
+	const soleMember = useSoleMemberOrganizations(productId, user.id, !suspended);
+	const [selected, setSelected] = useState<string[]>([]);
+	const [outcome, setOutcome] = useState<PartialOutcome | null>(null);
+	const [changedOrganizationIds, setChangedOrganizationIds] = useState<
+		Set<string>
+	>(new Set());
+	const preselected = useRef(false);
+
+	useEffect(() => {
+		if (preselected.current || !soleMember.data) return;
+		preselected.current = true;
+		setSelected(soleMember.data.organizations.map((org) => org.id));
+	}, [soleMember.data]);
+
+	const organizations = soleMember.data?.organizations ?? [];
+	const userPath = { product_id: productId, product_user_id: user.id };
+
+	async function reactivate(reason: string) {
+		await reactivateProductUser({
+			path: userPath,
+			body: { reason },
+			throwOnError: true,
+		});
+		await invalidateSuspensionQueries(queryClient);
+		toast.show({ tone: "success", title: `${user.email} reactivated` });
+		return "close" as const;
+	}
+
+	async function suspend(reason: string) {
+		await suspendProductUser({
+			path: userPath,
+			body: { reason },
+			throwOnError: true,
+		});
+		const pending = organizations.filter(
+			(org) => selected.includes(org.id) && !changedOrganizationIds.has(org.id),
+		);
+		const results = await Promise.allSettled(
+			pending.map((org) =>
+				suspendOrganization({
+					path: { product_id: productId, organization_id: org.id },
+					body: { reason },
+					throwOnError: true,
+				}),
+			),
+		);
+		await invalidateSuspensionQueries(queryClient);
+
+		const nowChanged = new Set(changedOrganizationIds);
+		const failed: FailedChange[] = [];
+		results.forEach((result, index) => {
+			const org = pending[index];
+			if (result.status === "fulfilled") {
+				nowChanged.add(org.id);
+			} else {
+				failed.push({
+					id: org.id,
+					name: org.name,
+					message:
+						getApiErrorMessage(result.reason) ??
+						"The request did not go through.",
+				});
+			}
+		});
+		setChangedOrganizationIds(nowChanged);
+
+		const changedNames = organizations
+			.filter((org) => nowChanged.has(org.id))
+			.map((org) => org.name);
+		if (failed.length > 0) {
+			setOutcome({ changed: [user.email, ...changedNames], failed });
+			return "stay" as const;
+		}
+		toast.show({
+			tone: "success",
+			title: `${user.email} suspended`,
+			description:
+				changedNames.length > 0
+					? `Also suspended ${changedNames.length === 1 ? "1 organization" : `${changedNames.length} organizations`}.`
+					: undefined,
+		});
+		return "close" as const;
+	}
+
+	return (
+		<SuspensionReasonDialog
+			action={suspended ? "reactivate" : "suspend"}
+			title={suspended ? `Reactivate ${user.email}` : `Suspend ${user.email}`}
+			consequence={
+				suspended
+					? "The user can sign in again with the memberships and roles they had."
+					: "This blocks every request from the user and signs them out."
+			}
+			confirmLabel={suspended ? "Reactivate user" : "Suspend user"}
+			failureMessage={
+				suspended
+					? "The user was not reactivated."
+					: "The user was not suspended."
+			}
+			confirmDisabled={!suspended && soleMember.isPending}
+			onOpenChange={onOpenChange}
+			onConfirm={suspended ? reactivate : suspend}
+			outcome={outcome ? <PartialOutcomeAlert outcome={outcome} /> : null}
+		>
+			{suspended && user.suspension ? (
+				<SuspensionRecord suspension={user.suspension} />
+			) : null}
+			{suspended ? null : (
+				<SoleMemberOrganizationsField
+					state={soleMember}
+					selected={selected}
+					onSelectedChange={setSelected}
+					changed={changedOrganizationIds}
+				/>
+			)}
+		</SuspensionReasonDialog>
+	);
+}
+
+function SoleMemberOrganizationsField({
+	state,
+	selected,
+	onSelectedChange,
+	changed,
+}: {
+	state: ReturnType<typeof useSoleMemberOrganizations>;
+	selected: string[];
+	onSelectedChange: (selected: string[]) => void;
+	changed: Set<string>;
+}) {
+	if (state.isPending) {
+		return (
+			<Inline gap={2}>
+				<Spinner size="sm" label="" />
+				<Text tone="muted" size="sm">
+					Looking for organizations where this user is the only member
+				</Text>
+			</Inline>
+		);
+	}
+	if (state.isError) {
+		return (
+			<Alert
+				tone="warning"
+				title="Organizations where this user is the only member could not be listed"
+				action={
+					<Button size="sm" onClick={() => void state.refetch()}>
+						Retry
+					</Button>
+				}
+			>
+				You can still suspend the user, then suspend those organizations from
+				the Organizations page.
+			</Alert>
+		);
+	}
+	const { organizations, scanned, total } = state.data;
+	const truncated = scanned < total;
+	const truncationNote = truncated
+		? `Checked the first ${SOLE_MEMBER_SCAN_LIMIT} of ${total} organizations. Suspend others from the Organizations page.`
+		: undefined;
+	if (organizations.length === 0) {
+		return (
+			<Text tone="muted" size="sm">
+				{truncationNote ??
+					"This user is not the only member of any organization."}
+			</Text>
+		);
+	}
+	const checkboxes = (
+		<CheckboxGroup value={selected} onValueChange={onSelectedChange}>
+			{organizations.map((org) => (
+				<Checkbox
+					key={org.id}
+					value={org.id}
+					label={org.name}
+					disabled={changed.has(org.id)}
+					description={changed.has(org.id) ? "Suspended" : undefined}
+				/>
+			))}
+		</CheckboxGroup>
+	);
+	return (
+		<FieldGroup
+			legend="Also suspend organizations where this user is the only member"
+			description={truncationNote}
+		>
+			{organizations.length > SCROLL_PAST ? (
+				<ScrollArea label="Organizations to suspend" maxHeight="sm">
+					{checkboxes}
+				</ScrollArea>
+			) : (
+				checkboxes
+			)}
+		</FieldGroup>
+	);
+}
+
+function PartialOutcomeAlert({ outcome }: { outcome: PartialOutcome }) {
+	return (
+		<Alert
+			tone="warning"
+			live="assertive"
+			title="Some changes did not go through"
+		>
+			<Stack gap={2}>
+				<span className="break-words">
+					Suspended: {outcome.changed.join(", ")}.
+				</span>
+				<ul className="list-disc pl-5">
+					{outcome.failed.map((failure) => (
+						<li key={failure.id} className="break-words">
+							Not suspended: {failure.name}. {failure.message}
+						</li>
+					))}
+				</ul>
+				<span>
+					Select Suspend user again to retry. What already changed stays as it
+					is.
+				</span>
+			</Stack>
+		</Alert>
+	);
+}
