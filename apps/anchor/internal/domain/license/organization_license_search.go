@@ -47,5 +47,8 @@ func (in SearchOrganizationLicensesInput) Validate() error {
 type OrganizationLicenseSummary struct {
 	OrganizationID   string
 	OrganizationName string
-	License          *OrganizationLicense
+	// OrganizationStatus is the organization's status, active or suspended.
+	// A string: this package cannot import the organization domain.
+	OrganizationStatus string
+	License            *OrganizationLicense
 }

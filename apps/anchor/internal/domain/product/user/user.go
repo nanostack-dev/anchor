@@ -10,6 +10,7 @@ import (
 	"github.com/nanostack-dev/nanostack-framework/pkg/ids"
 
 	"anchor/internal/domain/product/role"
+	"anchor/internal/domain/suspension"
 )
 
 // ProductUserStatus is stored and returned in the contract's spelling: the
@@ -56,8 +57,12 @@ type ProductUser struct {
 	ExternalID        *string
 	Status            ProductUserStatus
 	LastSyncedEventAt *time.Time
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
+	// Suspension is the suspension in force while Status is suspended. It is
+	// set on the reads that attach it; nil otherwise, and for a user created
+	// suspended, which has no suspend record.
+	Suspension *suspension.Suspension
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 // GenerateID sets the product user's ID to a new prefixed KSUID.
@@ -73,7 +78,10 @@ type OrganizationMembership struct {
 	OrganizationName         string
 	OrganizationDescription  *string
 	OrganizationMetadataJSON json.RawMessage
-	Role                     *role.Ref
-	RolePermissions          []string // Only populated when include=role_permissions
-	JoinedAt                 time.Time
+	// OrganizationStatus lets access evaluation refuse a suspended
+	// organization without another read.
+	OrganizationStatus string
+	Role               *role.Ref
+	RolePermissions    []string // Only populated when include=role_permissions
+	JoinedAt           time.Time
 }

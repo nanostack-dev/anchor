@@ -78,8 +78,9 @@ func organizationsWithTheirLicense() postgres.ReadableTable {
 // license it holds, if any.
 func organizationLicenseRowToDomain(row organizationLicenseRow) license.OrganizationLicenseSummary {
 	summary := license.OrganizationLicenseSummary{
-		OrganizationID:   row.Organizations.ID,
-		OrganizationName: row.Organizations.Name,
+		OrganizationID:     row.Organizations.ID,
+		OrganizationName:   row.Organizations.Name,
+		OrganizationStatus: row.Organizations.Status,
 	}
 	if row.LicenseID == nil {
 		return summary

@@ -284,6 +284,7 @@ func mapProductUserToResponse(user user.ProductUser) ProductUserResponse {
 		Name:       name,
 		ExternalId: user.ExternalID,
 		Status:     ProductUserStatus(user.Status),
+		Suspension: mapSuspensionToResponse(user.Suspension),
 		CreatedAt:  user.CreatedAt,
 		UpdatedAt:  user.UpdatedAt,
 	}
@@ -328,6 +329,9 @@ func (s *AnchorAPI) SearchProductUsers(
 		)
 		return nil, err
 	}
+	if err = s.SuspensionService.AttachToProductUsers(ctx, request.ProductId, result.Items); err != nil {
+		return nil, err
+	}
 
 	// Using consistent structure with other list responses (items field)
 	return SearchProductUsers200JSONResponse{
@@ -348,7 +352,7 @@ func (s *AnchorAPI) GetProductUser(
 		ProductUserID: productUserID,
 	}
 
-	user, err := s.ProductUserService.Find(ctx, input)
+	found, err := s.ProductUserService.Find(ctx, input)
 	if err != nil {
 		log.ErrorTo(ctx, s.logger, err, "failed to get product user",
 			slog.String("product_id", request.ProductId),
@@ -357,7 +361,11 @@ func (s *AnchorAPI) GetProductUser(
 		return nil, err
 	}
 
-	return GetProductUser200JSONResponse(mapProductUserToResponse(user)), nil
+	users := []user.ProductUser{found}
+	if err = s.SuspensionService.AttachToProductUsers(ctx, request.ProductId, users); err != nil {
+		return nil, err
+	}
+	return GetProductUser200JSONResponse(mapProductUserToResponse(users[0])), nil
 }
 
 func (s *AnchorAPI) DeleteProductUser(

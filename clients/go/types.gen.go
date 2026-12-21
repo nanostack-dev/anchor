@@ -20,6 +20,7 @@ const (
 	NOTAMEMBER                AccessDenyReason = "NOT_A_MEMBER"
 	NOTEVALUATED              AccessDenyReason = "NOT_EVALUATED"
 	ORGANIZATIONNOTFOUND      AccessDenyReason = "ORGANIZATION_NOT_FOUND"
+	ORGANIZATIONSUSPENDED     AccessDenyReason = "ORGANIZATION_SUSPENDED"
 	PARENTTYPENOTALLOWED      AccessDenyReason = "PARENT_TYPE_NOT_ALLOWED"
 	RESOURCENOTFOUND          AccessDenyReason = "RESOURCE_NOT_FOUND"
 	RESOURCENOTINORGANIZATION AccessDenyReason = "RESOURCE_NOT_IN_ORGANIZATION"
@@ -42,6 +43,8 @@ func (e AccessDenyReason) Valid() bool {
 	case NOTEVALUATED:
 		return true
 	case ORGANIZATIONNOTFOUND:
+		return true
+	case ORGANIZATIONSUSPENDED:
 		return true
 	case PARENTTYPENOTALLOWED:
 		return true
@@ -705,6 +708,24 @@ func (e OrganizationRoleSearchRequestSortBy) Valid() bool {
 	}
 }
 
+// Defines values for OrganizationStatus.
+const (
+	OrganizationStatusActive    OrganizationStatus = "active"
+	OrganizationStatusSuspended OrganizationStatus = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the OrganizationStatus enum.
+func (e OrganizationStatus) Valid() bool {
+	switch e {
+	case OrganizationStatusActive:
+		return true
+	case OrganizationStatusSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PlatformInvitationSearchRequestSortBy.
 const (
 	PlatformInvitationSearchRequestSortByCreatedAt PlatformInvitationSearchRequestSortBy = "created_at"
@@ -1289,14 +1310,14 @@ type AccessDecisionContext struct {
 	Permissions *[]string          `json:"permissions,omitempty"`
 	ProductUser *AccessIdentityRef `json:"product_user,omitempty"`
 
-	// Reason Why access is denied. `SUBJECT_NOT_SYNCED`: no product user has this external ID yet. `SUBJECT_SUSPENDED`: the product user is suspended; its memberships and roles are kept but grant nothing. `API_KEY_INVALID`: no organization API key has this value. `API_KEY_INACTIVE`: the key is inactive or expired. `ORGANIZATION_NOT_FOUND`: the organization does not exist in this product. `NOT_A_MEMBER`: the user is not a member of the organization, or the key belongs to another organization. `MISSING_PERMISSION`: no role the subject holds on the resource or an ancestor, nor the key, holds the action. `NOT_EVALUATED`: a batch item skipped by short-circuiting. `RESOURCE_TYPE_NOT_FOUND`: the product declares no resource type of that slug. `RESOURCE_NOT_FOUND`: the resource is not registered in the organization and names no `properties.parent`, whether or not another organization registered the same ID, which names a different resource there; or the parent it names is registered in no organization of the product. `RESOURCE_NOT_IN_ORGANIZATION`: the parent the request names is registered only in another organization of the product, or is an organization other than the asked one, whether or not that ID exists. For a registered parent it reveals that the parent exists in another organization of the same product. `PARENT_TYPE_NOT_ALLOWED`: the parent's type is not one the resource's type may sit under. New values may be added.
+	// Reason Why access is denied. `SUBJECT_NOT_SYNCED`: no product user has this external ID yet. `SUBJECT_SUSPENDED`: the product user is suspended; its memberships and roles are kept but grant nothing. `ORGANIZATION_SUSPENDED`: the organization is suspended; it is returned only to a member of it or to one of its own API keys, whose roles and permissions are kept but grant nothing. `API_KEY_INVALID`: no organization API key has this value. `API_KEY_INACTIVE`: the key is inactive or expired. `ORGANIZATION_NOT_FOUND`: the organization does not exist in this product. `NOT_A_MEMBER`: the user is not a member of the organization, or the key belongs to another organization. `MISSING_PERMISSION`: no role the subject holds on the resource or an ancestor, nor the key, holds the action. `NOT_EVALUATED`: a batch item skipped by short-circuiting. `RESOURCE_TYPE_NOT_FOUND`: the product declares no resource type of that slug. `RESOURCE_NOT_FOUND`: the resource is not registered in the organization and names no `properties.parent`, whether or not another organization registered the same ID, which names a different resource there; or the parent it names is registered in no organization of the product. `RESOURCE_NOT_IN_ORGANIZATION`: the parent the request names is registered only in another organization of the product, or is an organization other than the asked one, whether or not that ID exists. For a registered parent it reveals that the parent exists in another organization of the same product. `PARENT_TYPE_NOT_ALLOWED`: the parent's type is not one the resource's type may sit under. New values may be added.
 	//
 	// Examples: RESOURCE_NOT_IN_ORGANIZATION
 	Reason *AccessDenyReason  `json:"reason,omitempty"`
 	Role   *AccessIdentityRef `json:"role,omitempty"`
 }
 
-// AccessDenyReason Why access is denied. `SUBJECT_NOT_SYNCED`: no product user has this external ID yet. `SUBJECT_SUSPENDED`: the product user is suspended; its memberships and roles are kept but grant nothing. `API_KEY_INVALID`: no organization API key has this value. `API_KEY_INACTIVE`: the key is inactive or expired. `ORGANIZATION_NOT_FOUND`: the organization does not exist in this product. `NOT_A_MEMBER`: the user is not a member of the organization, or the key belongs to another organization. `MISSING_PERMISSION`: no role the subject holds on the resource or an ancestor, nor the key, holds the action. `NOT_EVALUATED`: a batch item skipped by short-circuiting. `RESOURCE_TYPE_NOT_FOUND`: the product declares no resource type of that slug. `RESOURCE_NOT_FOUND`: the resource is not registered in the organization and names no `properties.parent`, whether or not another organization registered the same ID, which names a different resource there; or the parent it names is registered in no organization of the product. `RESOURCE_NOT_IN_ORGANIZATION`: the parent the request names is registered only in another organization of the product, or is an organization other than the asked one, whether or not that ID exists. For a registered parent it reveals that the parent exists in another organization of the same product. `PARENT_TYPE_NOT_ALLOWED`: the parent's type is not one the resource's type may sit under. New values may be added.
+// AccessDenyReason Why access is denied. `SUBJECT_NOT_SYNCED`: no product user has this external ID yet. `SUBJECT_SUSPENDED`: the product user is suspended; its memberships and roles are kept but grant nothing. `ORGANIZATION_SUSPENDED`: the organization is suspended; it is returned only to a member of it or to one of its own API keys, whose roles and permissions are kept but grant nothing. `API_KEY_INVALID`: no organization API key has this value. `API_KEY_INACTIVE`: the key is inactive or expired. `ORGANIZATION_NOT_FOUND`: the organization does not exist in this product. `NOT_A_MEMBER`: the user is not a member of the organization, or the key belongs to another organization. `MISSING_PERMISSION`: no role the subject holds on the resource or an ancestor, nor the key, holds the action. `NOT_EVALUATED`: a batch item skipped by short-circuiting. `RESOURCE_TYPE_NOT_FOUND`: the product declares no resource type of that slug. `RESOURCE_NOT_FOUND`: the resource is not registered in the organization and names no `properties.parent`, whether or not another organization registered the same ID, which names a different resource there; or the parent it names is registered in no organization of the product. `RESOURCE_NOT_IN_ORGANIZATION`: the parent the request names is registered only in another organization of the product, or is an organization other than the asked one, whether or not that ID exists. For a registered parent it reveals that the parent exists in another organization of the same product. `PARENT_TYPE_NOT_ALLOWED`: the parent's type is not one the resource's type may sit under. New values may be added.
 //
 // Examples: RESOURCE_NOT_IN_ORGANIZATION
 type AccessDenyReason string
@@ -2810,6 +2831,9 @@ type OrganizationLicenseResponse struct {
 	// Examples: prefix_2ikcVW44U7UtqJHCOTqHuwkgrBb
 	OrganizationId Ksuid `json:"organization_id"`
 
+	// OrganizationStatus The organization's status, read fresh on every call (never from a cache). A consumer that caches the license drops its copy on the `organization.suspended` and `organization.reactivated` events.
+	OrganizationStatus OrganizationStatus `json:"organization_status"`
+
 	// ProductId Unique identifier using KSUID format with a resource-specific prefix.
 	//
 	// Examples: prefix_2ikcVW44U7UtqJHCOTqHuwkgrBb
@@ -3023,6 +3047,11 @@ type OrganizationRoleSearchRequest struct {
 
 // OrganizationRoleSearchRequestSortBy Field to sort by
 type OrganizationRoleSearchRequestSortBy string
+
+// OrganizationStatus Whether the organization may act. A `suspended` organization keeps its members, roles, API keys and license, but access evaluation refuses every member and API key of it with `ORGANIZATION_SUSPENDED`. Only the `suspendOrganization` and `reactivateOrganization` routes change it.
+//
+// Examples: active
+type OrganizationStatus string
 
 // PagedListResponse defines model for PagedListResponse.
 type PagedListResponse struct {
@@ -3568,6 +3597,14 @@ type ProductOrganizationResponse struct {
 	//
 	// Examples: prod_2iABC...
 	ProductId Ksuid `json:"product_id"`
+
+	// Status Whether the organization may act. A `suspended` organization keeps its members, roles, API keys and license, but access evaluation refuses every member and API key of it with `ORGANIZATION_SUSPENDED`. Only the `suspendOrganization` and `reactivateOrganization` routes change it.
+	//
+	// Examples: active
+	Status OrganizationStatus `json:"status"`
+
+	// Suspension Who suspended the organization, when and why: the latest suspend record while the status is `suspended`. Null otherwise.
+	Suspension *Suspension `json:"suspension"`
 
 	// UpdatedAt Timestamp when the organization was last updated.
 	UpdatedAt time.Time `json:"updated_at"`
@@ -4128,10 +4165,13 @@ type ProductUserResponse struct {
 	// Examples: prod_2iABC...
 	ProductId Ksuid `json:"product_id"`
 
-	// Status The status of the product Product User account.
+	// Status The status of the product user. A `suspended` user is refused by access evaluation with `SUBJECT_SUSPENDED` and cannot join an organization. Create sets the initial status; afterwards only the `suspendProductUser` and `reactivateProductUser` routes change it.
 	//
 	// Examples: active
 	Status ProductUserStatus `json:"status"`
+
+	// Suspension Who suspended the user, when and why: the latest suspend record while the status is `suspended`. Null otherwise, and for a user created suspended, which has no suspend record.
+	Suspension *Suspension `json:"suspension"`
 
 	// UpdatedAt Timestamp when the Product User record was last updated.
 	UpdatedAt time.Time `json:"updated_at"`
@@ -4156,7 +4196,7 @@ type ProductUserSearchRequest struct {
 // ProductUserSearchRequestSortBy Field to sort by
 type ProductUserSearchRequestSortBy string
 
-// ProductUserStatus The status of the product Product User account.
+// ProductUserStatus The status of the product user. A `suspended` user is refused by access evaluation with `SUBJECT_SUSPENDED` and cannot join an organization. Create sets the initial status; afterwards only the `suspendProductUser` and `reactivateProductUser` routes change it.
 //
 // Examples: active
 type ProductUserStatus string
@@ -4440,6 +4480,26 @@ type SmtpIntegrationPublicConfigEncryption string
 
 // SortDirection Direction of the sort. With a `sort_by`, omitted means ASC. Without one, the operation's documented default order applies.
 type SortDirection string
+
+// Suspension The suspension in force: the latest suspend record of a suspended product user or organization.
+type Suspension struct {
+	// ActorEmail The email address of the platform user who suspended.
+	ActorEmail string `json:"actor_email"`
+
+	// Reason The reason the platform user gave.
+	Reason string `json:"reason"`
+
+	// SuspendedAt When the suspension took effect.
+	SuspendedAt time.Time `json:"suspended_at"`
+}
+
+// SuspensionChangeRequest Why a platform user suspends or reactivates a product user or an organization. Anchor stores the reason in a suspension record with the acting platform user, taken from the session, and the time.
+type SuspensionChangeRequest struct {
+	// Reason Why, in the platform user's own words. Required for both actions. A blank reason, or one longer than 500 characters, is refused with 400 `VALIDATION_ERROR`.
+	//
+	// Examples: Spam flows sent to third-party APIs
+	Reason string `json:"reason"`
+}
 
 // TemplateExample defines model for TemplateExample.
 type TemplateExample struct {
@@ -4870,7 +4930,7 @@ type CreateProductUserJSONBody struct {
 	// Examples: New User
 	Name *string `json:"name,omitempty"`
 
-	// Status Initial status (e.g., 'active' or 'invited'). Defaults might apply.
+	// Status The initial status only (`active` or `invited`). No route updates it afterwards except `suspendProductUser` and `reactivateProductUser`, which a platform user calls with a reason.
 	//
 	// Examples: active
 	Status *ProductUserStatus `json:"status,omitempty"`
@@ -5050,6 +5110,9 @@ type SearchOrganizationMembersJSONRequestBody = OrganizationMemberSearchRequest
 // UpdateOrganizationMemberRoleJSONRequestBody defines body for UpdateOrganizationMemberRole for application/json ContentType.
 type UpdateOrganizationMemberRoleJSONRequestBody = OrganizationMemberRoleRequest
 
+// ReactivateOrganizationJSONRequestBody defines body for ReactivateOrganization for application/json ContentType.
+type ReactivateOrganizationJSONRequestBody = SuspensionChangeRequest
+
 // SearchResourcesJSONRequestBody defines body for SearchResources for application/json ContentType.
 type SearchResourcesJSONRequestBody = ResourceSearchRequest
 
@@ -5071,6 +5134,9 @@ type SearchOrganizationRolesJSONRequestBody = OrganizationRoleSearchRequest
 // UpdateOrganizationRoleJSONRequestBody defines body for UpdateOrganizationRole for application/json ContentType.
 type UpdateOrganizationRoleJSONRequestBody = ProductRoleUpdateRequest
 
+// SuspendOrganizationJSONRequestBody defines body for SuspendOrganization for application/json ContentType.
+type SuspendOrganizationJSONRequestBody = SuspensionChangeRequest
+
 // SearchProductPermissionsJSONRequestBody defines body for SearchProductPermissions for application/json ContentType.
 type SearchProductPermissionsJSONRequestBody = ProductPermissionSearchRequest
 
@@ -5082,6 +5148,12 @@ type SearchProductUsersJSONRequestBody = ProductUserSearchRequest
 
 // SearchUserOrganizationsJSONRequestBody defines body for SearchUserOrganizations for application/json ContentType.
 type SearchUserOrganizationsJSONRequestBody = UserOrganizationSearchRequest
+
+// ReactivateProductUserJSONRequestBody defines body for ReactivateProductUser for application/json ContentType.
+type ReactivateProductUserJSONRequestBody = SuspensionChangeRequest
+
+// SuspendProductUserJSONRequestBody defines body for SuspendProductUser for application/json ContentType.
+type SuspendProductUserJSONRequestBody = SuspensionChangeRequest
 
 // CreateProductResourcePermissionJSONRequestBody defines body for CreateProductResourcePermission for application/json ContentType.
 type CreateProductResourcePermissionJSONRequestBody = CreateProductResourcePermissionRequest

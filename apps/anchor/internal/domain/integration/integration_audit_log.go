@@ -51,6 +51,9 @@ const (
 	AuditActionEventRetryScheduled = "EVENT_RETRY_SCHEDULED"
 	AuditActionReconcileCompleted  = "RECONCILE_COMPLETED"
 	AuditActionReconcileBatch      = "RECONCILE_BATCH"
+	// AuditActionBanSync marks the clerk_ban_sync job's outcome: a ban or an
+	// unban applied, a Clerk user not found, or a Clerk failure given up on.
+	AuditActionBanSync = "BAN_SYNC"
 )
 
 // AuditActions lists every action an audit entry can carry, the closed set a
@@ -72,5 +75,6 @@ func AuditActions() []string {
 		AuditActionEventRetryScheduled,
 		AuditActionReconcileCompleted,
 		AuditActionReconcileBatch,
+		AuditActionBanSync,
 	}
 }

@@ -483,6 +483,7 @@ func userOrgMembershipToDomain(row userOrgMembershipRow) user.OrganizationMember
 		OrganizationName:         row.Organization.Name,
 		OrganizationDescription:  row.Organization.Description,
 		OrganizationMetadataJSON: mapper.MetadataJSONToDomain(row.Organization.MetadataJSON),
+		OrganizationStatus:       row.Organization.Status,
 		Role:                     heldRole(row.OrganizationMemberships, row.Role),
 		RolePermissions:          permissions,
 		JoinedAt:                 row.OrganizationMemberships.CreatedAt,

@@ -8,6 +8,7 @@ import (
 
 	"anchor/internal/domain/organization"
 	"anchor/internal/domain/product/role"
+	"anchor/internal/domain/product/user"
 	"anchor/internal/domain/resourcetype"
 	"anchor/internal/events"
 	"anchor/internal/repository"
@@ -161,6 +162,9 @@ func (s *organizationMembershipService) AddMember(
 		events.MembershipCreated,
 		"failed to create membership", "member added to organization",
 		s.orgMembershipRepo.Create,
+		func(txCtx context.Context) error {
+			return s.refuseSuspendedUser(txCtx, input.ProductID, input.ProductUserID)
+		},
 		logger,
 	)
 }
@@ -194,6 +198,7 @@ func (s *organizationMembershipService) UpdateMemberRole(
 		events.MembershipUpdated,
 		"failed to update membership role", "member role updated",
 		s.orgMembershipRepo.Update,
+		nil,
 		logger,
 	)
 }
@@ -257,10 +262,16 @@ func (s *organizationMembershipService) applyMembership(
 	eventType events.Type,
 	failMsg, successMsg string,
 	repoFn func(context.Context, string, string, string, *string) (organization.Membership, error),
+	guard func(context.Context) error,
 	logger *slog.Logger,
 ) (organization.Membership, error) {
 	var membership organization.Membership
 	if txErr := s.transactor.InTx(ctx, func(txCtx context.Context) error {
+		if guard != nil {
+			if err := guard(txCtx); err != nil {
+				return err
+			}
+		}
 		var err error
 		membership, err = repoFn(txCtx, productID, organizationID, productUserID, roleID)
 		if err != nil {
@@ -273,6 +284,9 @@ func (s *organizationMembershipService) applyMembership(
 		}
 		if errors.Is(txErr, repository.ErrOrganizationMembershipRoleGone) {
 			return organization.Membership{}, NewBodyRoleNotFoundError(loggedRoleID(roleID))
+		}
+		if errors.Is(txErr, user.ErrProductUserSuspended) {
+			return organization.Membership{}, txErr
 		}
 		log.ErrorTo(ctx, logger, txErr, failMsg,
 			slog.String("product_id", productID),
@@ -440,7 +454,32 @@ func (s *organizationMembershipService) validateProductUser(
 	if found.IsAbsent() {
 		return NewBodyProductUserNotFoundError(productUserID)
 	}
+	if found.Value().Status == user.ProductUserStatusSuspended {
+		return user.ErrProductUserSuspended
+	}
 
+	return nil
+}
+
+// refuseSuspendedUser re-reads the product user under a share lock in the
+// transaction that adds the membership: a suspend holds the row FOR NO KEY
+// UPDATE, so a suspend that committed after validateProductUser is seen here
+// and one in flight waits for this membership.
+func (s *organizationMembershipService) refuseSuspendedUser(
+	ctx context.Context,
+	productID, productUserID string,
+) error {
+	found, err := s.productUserRepo.FindByProductIDAndID(transactor.ForShare(ctx), productID, productUserID)
+	if err != nil {
+		return err
+	}
+	current, exists := found.Get()
+	if !exists {
+		return NewBodyProductUserNotFoundError(productUserID)
+	}
+	if current.Status == user.ProductUserStatusSuspended {
+		return user.ErrProductUserSuspended
+	}
 	return nil
 }
 

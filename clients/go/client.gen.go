@@ -1252,7 +1252,7 @@ type ClientInterface interface {
 
 	// AcceptOrganizationInvitationWithBody Accept Organization Invitation
 	//
-	// Turns a pending invitation into a membership of the organization for an existing Product User, with the invited role. The membership and the accepted mark are written in one transaction. Accept never creates a Product User and never compares the email address of the Product User with the invitation email: the Product makes that check, against an email address it has verified. Accept fails and changes nothing with a bad request when the Product User does not exist in the Product. It fails with a conflict when the invitation is accepted already, when it is expired, or when the Product User is a member of the organization already.
+	// Turns a pending invitation into a membership of the organization for an existing Product User, with the invited role. The membership and the accepted mark are written in one transaction. Accept never creates a Product User and never compares the email address of the Product User with the invitation email: the Product makes that check, against an email address it has verified. Accept fails and changes nothing with a bad request when the Product User does not exist in the Product. It fails with a conflict when the invitation is accepted already, when it is expired, when the Product User is a member of the organization already, or when the Product User is suspended (`PRODUCT_USER_SUSPENDED`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1261,7 +1261,7 @@ type ClientInterface interface {
 
 	// AcceptOrganizationInvitation Accept Organization Invitation
 	//
-	// Turns a pending invitation into a membership of the organization for an existing Product User, with the invited role. The membership and the accepted mark are written in one transaction. Accept never creates a Product User and never compares the email address of the Product User with the invitation email: the Product makes that check, against an email address it has verified. Accept fails and changes nothing with a bad request when the Product User does not exist in the Product. It fails with a conflict when the invitation is accepted already, when it is expired, or when the Product User is a member of the organization already.
+	// Turns a pending invitation into a membership of the organization for an existing Product User, with the invited role. The membership and the accepted mark are written in one transaction. Accept never creates a Product User and never compares the email address of the Product User with the invitation email: the Product makes that check, against an email address it has verified. Accept fails and changes nothing with a bad request when the Product User does not exist in the Product. It fails with a conflict when the invitation is accepted already, when it is expired, when the Product User is a member of the organization already, or when the Product User is suspended (`PRODUCT_USER_SUSPENDED`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1387,7 +1387,7 @@ type ClientInterface interface {
 
 	// AddOrganizationMemberWithBody Add Organization Member
 	//
-	// Adds a user to an organization.
+	// Adds a user to an organization. A suspended product user is refused with 409 `PRODUCT_USER_SUSPENDED`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1396,7 +1396,7 @@ type ClientInterface interface {
 
 	// AddOrganizationMember Add Organization Member
 	//
-	// Adds a user to an organization.
+	// Adds a user to an organization. A suspended product user is refused with 409 `PRODUCT_USER_SUSPENDED`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1454,6 +1454,38 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /v1/products/{product_id}/organizations/{organization_id}/members/{product_user_id} (the `UpdateOrganizationMemberRole` operationId).
 	UpdateOrganizationMemberRole(ctx context.Context, productId ProductIdParameter, organizationId OrganizationIdParameter, productUserId Ksuid, body UpdateOrganizationMemberRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReactivateOrganizationWithBody Reactivate Organization
+	//
+	// Reactivates a suspended organization: its members and API keys act again with the roles and permissions
+	// they held. Anchor emits `organization.reactivated`.
+	// The reason is required and stored, with the acting platform user and the time, in a suspension record
+	// written in the same transaction as the status change.
+	// Idempotent: on a organization already in the target status it answers 200 with the organization unchanged and writes
+	// no record, emits no event and queues nothing.
+	// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+	// 404 `ORGANIZATION_NOT_FOUND` when the product has no such organization.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/products/{product_id}/organizations/{organization_id}/reactivate (the `ReactivateOrganization` operationId).
+	ReactivateOrganizationWithBody(ctx context.Context, productId ProductIdParameter, organizationId OrganizationIdParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReactivateOrganization Reactivate Organization
+	//
+	// Reactivates a suspended organization: its members and API keys act again with the roles and permissions
+	// they held. Anchor emits `organization.reactivated`.
+	// The reason is required and stored, with the acting platform user and the time, in a suspension record
+	// written in the same transaction as the status change.
+	// Idempotent: on a organization already in the target status it answers 200 with the organization unchanged and writes
+	// no record, emits no event and queues nothing.
+	// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+	// 404 `ORGANIZATION_NOT_FOUND` when the product has no such organization.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/products/{product_id}/organizations/{organization_id}/reactivate (the `ReactivateOrganization` operationId).
+	ReactivateOrganization(ctx context.Context, productId ProductIdParameter, organizationId OrganizationIdParameter, body ReactivateOrganizationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SearchResourcesWithBody Search Resources
 	//
@@ -1639,6 +1671,40 @@ type ClientInterface interface {
 	// Corresponds with PUT /v1/products/{product_id}/organizations/{organization_id}/roles/{role_id} (the `UpdateOrganizationRole` operationId).
 	UpdateOrganizationRole(ctx context.Context, productId ProductIdParameter, organizationId OrganizationIdParameter, roleId ProductRoleIdParameter, body UpdateOrganizationRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// SuspendOrganizationWithBody Suspend Organization
+	//
+	// Suspends the organization. Access evaluation then refuses every member and every API key of it with
+	// `ORGANIZATION_SUSPENDED`; the license read carries `organization_status: suspended`. Members, roles, API keys
+	// and the license are kept. Anchor emits `organization.suspended`.
+	// The reason is required and stored, with the acting platform user and the time, in a suspension record
+	// written in the same transaction as the status change.
+	// Idempotent: on a organization already in the target status it answers 200 with the organization unchanged and writes
+	// no record, emits no event and queues nothing.
+	// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+	// 404 `ORGANIZATION_NOT_FOUND` when the product has no such organization.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/products/{product_id}/organizations/{organization_id}/suspend (the `SuspendOrganization` operationId).
+	SuspendOrganizationWithBody(ctx context.Context, productId ProductIdParameter, organizationId OrganizationIdParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SuspendOrganization Suspend Organization
+	//
+	// Suspends the organization. Access evaluation then refuses every member and every API key of it with
+	// `ORGANIZATION_SUSPENDED`; the license read carries `organization_status: suspended`. Members, roles, API keys
+	// and the license are kept. Anchor emits `organization.suspended`.
+	// The reason is required and stored, with the acting platform user and the time, in a suspension record
+	// written in the same transaction as the status change.
+	// Idempotent: on a organization already in the target status it answers 200 with the organization unchanged and writes
+	// no record, emits no event and queues nothing.
+	// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+	// 404 `ORGANIZATION_NOT_FOUND` when the product has no such organization.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/products/{product_id}/organizations/{organization_id}/suspend (the `SuspendOrganization` operationId).
+	SuspendOrganization(ctx context.Context, productId ProductIdParameter, organizationId OrganizationIdParameter, body SuspendOrganizationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SearchProductPermissionsWithBody Search built-in Product Permissions
 	//
 	// Searches the built-in Anchor permissions available for a product. These permissions govern access to the product itself within Anchor (e.g. product:settings:read). They are system-defined and cannot be created or deleted via the API. Requires Platform Bearer token.
@@ -1774,6 +1840,74 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/products/{product_id}/product-users/{product_user_id}/organizations/{organization_id} (the `GetUserOrganization` operationId).
 	GetUserOrganization(ctx context.Context, productId ProductIdParameter, productUserId ProductUserIdParameter, organizationId OrganizationIdParameter, params *GetUserOrganizationParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReactivateProductUserWithBody Reactivate Product User
+	//
+	// Reactivates a suspended product user: the status becomes `active`, and the memberships and roles kept during
+	// the suspension apply again. Anchor emits `product_user.reactivated` and lifts the Clerk ban.
+	// The reason is required and stored, with the acting platform user and the time, in a suspension record
+	// written in the same transaction as the status change.
+	// Idempotent: on a product user already in the target status it answers 200 with the product user unchanged and writes
+	// no record, emits no event and queues nothing.
+	// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+	// 404 `PRODUCT_USER_NOT_FOUND` when the product has no such product user.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/products/{product_id}/product-users/{product_user_id}/reactivate (the `ReactivateProductUser` operationId).
+	ReactivateProductUserWithBody(ctx context.Context, productId ProductIdParameter, productUserId ProductUserIdParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReactivateProductUser Reactivate Product User
+	//
+	// Reactivates a suspended product user: the status becomes `active`, and the memberships and roles kept during
+	// the suspension apply again. Anchor emits `product_user.reactivated` and lifts the Clerk ban.
+	// The reason is required and stored, with the acting platform user and the time, in a suspension record
+	// written in the same transaction as the status change.
+	// Idempotent: on a product user already in the target status it answers 200 with the product user unchanged and writes
+	// no record, emits no event and queues nothing.
+	// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+	// 404 `PRODUCT_USER_NOT_FOUND` when the product has no such product user.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/products/{product_id}/product-users/{product_user_id}/reactivate (the `ReactivateProductUser` operationId).
+	ReactivateProductUser(ctx context.Context, productId ProductIdParameter, productUserId ProductUserIdParameter, body ReactivateProductUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SuspendProductUserWithBody Suspend Product User
+	//
+	// Suspends the product user. Access evaluation then refuses the user with `SUBJECT_SUSPENDED` in every
+	// organization, and membership create and invitation accept refuse the user with 409 `PRODUCT_USER_SUSPENDED`.
+	// Memberships, roles and the user's data are kept. Anchor emits `product_user.suspended` and, when the product
+	// has a Clerk integration with an API key and the user has an external ID, bans the user in Clerk.
+	// The reason is required and stored, with the acting platform user and the time, in a suspension record
+	// written in the same transaction as the status change.
+	// Idempotent: on a product user already in the target status it answers 200 with the product user unchanged and writes
+	// no record, emits no event and queues nothing.
+	// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+	// 404 `PRODUCT_USER_NOT_FOUND` when the product has no such product user.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/products/{product_id}/product-users/{product_user_id}/suspend (the `SuspendProductUser` operationId).
+	SuspendProductUserWithBody(ctx context.Context, productId ProductIdParameter, productUserId ProductUserIdParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SuspendProductUser Suspend Product User
+	//
+	// Suspends the product user. Access evaluation then refuses the user with `SUBJECT_SUSPENDED` in every
+	// organization, and membership create and invitation accept refuse the user with 409 `PRODUCT_USER_SUSPENDED`.
+	// Memberships, roles and the user's data are kept. Anchor emits `product_user.suspended` and, when the product
+	// has a Clerk integration with an API key and the user has an external ID, bans the user in Clerk.
+	// The reason is required and stored, with the acting platform user and the time, in a suspension record
+	// written in the same transaction as the status change.
+	// Idempotent: on a product user already in the target status it answers 200 with the product user unchanged and writes
+	// no record, emits no event and queues nothing.
+	// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+	// 404 `PRODUCT_USER_NOT_FOUND` when the product has no such product user.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/products/{product_id}/product-users/{product_user_id}/suspend (the `SuspendProductUser` operationId).
+	SuspendProductUser(ctx context.Context, productId ProductIdParameter, productUserId ProductUserIdParameter, body SuspendProductUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateProductResourcePermissionWithBody Create Product Resource Permission
 	//
@@ -4417,7 +4551,7 @@ func (c *Client) UpdateOrganizationInvitation(ctx context.Context, productId Pro
 
 // AcceptOrganizationInvitationWithBody Accept Organization Invitation
 //
-// Turns a pending invitation into a membership of the organization for an existing Product User, with the invited role. The membership and the accepted mark are written in one transaction. Accept never creates a Product User and never compares the email address of the Product User with the invitation email: the Product makes that check, against an email address it has verified. Accept fails and changes nothing with a bad request when the Product User does not exist in the Product. It fails with a conflict when the invitation is accepted already, when it is expired, or when the Product User is a member of the organization already.
+// Turns a pending invitation into a membership of the organization for an existing Product User, with the invited role. The membership and the accepted mark are written in one transaction. Accept never creates a Product User and never compares the email address of the Product User with the invitation email: the Product makes that check, against an email address it has verified. Accept fails and changes nothing with a bad request when the Product User does not exist in the Product. It fails with a conflict when the invitation is accepted already, when it is expired, when the Product User is a member of the organization already, or when the Product User is suspended (`PRODUCT_USER_SUSPENDED`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -4436,7 +4570,7 @@ func (c *Client) AcceptOrganizationInvitationWithBody(ctx context.Context, produ
 
 // AcceptOrganizationInvitation Accept Organization Invitation
 //
-// Turns a pending invitation into a membership of the organization for an existing Product User, with the invited role. The membership and the accepted mark are written in one transaction. Accept never creates a Product User and never compares the email address of the Product User with the invitation email: the Product makes that check, against an email address it has verified. Accept fails and changes nothing with a bad request when the Product User does not exist in the Product. It fails with a conflict when the invitation is accepted already, when it is expired, or when the Product User is a member of the organization already.
+// Turns a pending invitation into a membership of the organization for an existing Product User, with the invited role. The membership and the accepted mark are written in one transaction. Accept never creates a Product User and never compares the email address of the Product User with the invitation email: the Product makes that check, against an email address it has verified. Accept fails and changes nothing with a bad request when the Product User does not exist in the Product. It fails with a conflict when the invitation is accepted already, when it is expired, when the Product User is a member of the organization already, or when the Product User is suspended (`PRODUCT_USER_SUSPENDED`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -4691,7 +4825,7 @@ func (c *Client) GetOrganizationUsageSeries(ctx context.Context, productId Produ
 
 // AddOrganizationMemberWithBody Add Organization Member
 //
-// Adds a user to an organization.
+// Adds a user to an organization. A suspended product user is refused with 409 `PRODUCT_USER_SUSPENDED`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -4710,7 +4844,7 @@ func (c *Client) AddOrganizationMemberWithBody(ctx context.Context, productId Pr
 
 // AddOrganizationMember Add Organization Member
 //
-// Adds a user to an organization.
+// Adds a user to an organization. A suspended product user is refused with 409 `PRODUCT_USER_SUSPENDED`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -4829,6 +4963,58 @@ func (c *Client) UpdateOrganizationMemberRoleWithBody(ctx context.Context, produ
 // Corresponds with PUT /v1/products/{product_id}/organizations/{organization_id}/members/{product_user_id} (the `UpdateOrganizationMemberRole` operationId).
 func (c *Client) UpdateOrganizationMemberRole(ctx context.Context, productId ProductIdParameter, organizationId OrganizationIdParameter, productUserId Ksuid, body UpdateOrganizationMemberRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateOrganizationMemberRoleRequest(c.Server, productId, organizationId, productUserId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReactivateOrganizationWithBody Reactivate Organization
+//
+// Reactivates a suspended organization: its members and API keys act again with the roles and permissions
+// they held. Anchor emits `organization.reactivated`.
+// The reason is required and stored, with the acting platform user and the time, in a suspension record
+// written in the same transaction as the status change.
+// Idempotent: on a organization already in the target status it answers 200 with the organization unchanged and writes
+// no record, emits no event and queues nothing.
+// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+// 404 `ORGANIZATION_NOT_FOUND` when the product has no such organization.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/products/{product_id}/organizations/{organization_id}/reactivate (the `ReactivateOrganization` operationId).
+func (c *Client) ReactivateOrganizationWithBody(ctx context.Context, productId ProductIdParameter, organizationId OrganizationIdParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReactivateOrganizationRequestWithBody(c.Server, productId, organizationId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReactivateOrganization Reactivate Organization
+//
+// Reactivates a suspended organization: its members and API keys act again with the roles and permissions
+// they held. Anchor emits `organization.reactivated`.
+// The reason is required and stored, with the acting platform user and the time, in a suspension record
+// written in the same transaction as the status change.
+// Idempotent: on a organization already in the target status it answers 200 with the organization unchanged and writes
+// no record, emits no event and queues nothing.
+// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+// 404 `ORGANIZATION_NOT_FOUND` when the product has no such organization.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/products/{product_id}/organizations/{organization_id}/reactivate (the `ReactivateOrganization` operationId).
+func (c *Client) ReactivateOrganization(ctx context.Context, productId ProductIdParameter, organizationId OrganizationIdParameter, body ReactivateOrganizationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReactivateOrganizationRequest(c.Server, productId, organizationId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -5223,6 +5409,60 @@ func (c *Client) UpdateOrganizationRole(ctx context.Context, productId ProductId
 	return c.Client.Do(req)
 }
 
+// SuspendOrganizationWithBody Suspend Organization
+//
+// Suspends the organization. Access evaluation then refuses every member and every API key of it with
+// `ORGANIZATION_SUSPENDED`; the license read carries `organization_status: suspended`. Members, roles, API keys
+// and the license are kept. Anchor emits `organization.suspended`.
+// The reason is required and stored, with the acting platform user and the time, in a suspension record
+// written in the same transaction as the status change.
+// Idempotent: on a organization already in the target status it answers 200 with the organization unchanged and writes
+// no record, emits no event and queues nothing.
+// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+// 404 `ORGANIZATION_NOT_FOUND` when the product has no such organization.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/products/{product_id}/organizations/{organization_id}/suspend (the `SuspendOrganization` operationId).
+func (c *Client) SuspendOrganizationWithBody(ctx context.Context, productId ProductIdParameter, organizationId OrganizationIdParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSuspendOrganizationRequestWithBody(c.Server, productId, organizationId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SuspendOrganization Suspend Organization
+//
+// Suspends the organization. Access evaluation then refuses every member and every API key of it with
+// `ORGANIZATION_SUSPENDED`; the license read carries `organization_status: suspended`. Members, roles, API keys
+// and the license are kept. Anchor emits `organization.suspended`.
+// The reason is required and stored, with the acting platform user and the time, in a suspension record
+// written in the same transaction as the status change.
+// Idempotent: on a organization already in the target status it answers 200 with the organization unchanged and writes
+// no record, emits no event and queues nothing.
+// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+// 404 `ORGANIZATION_NOT_FOUND` when the product has no such organization.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/products/{product_id}/organizations/{organization_id}/suspend (the `SuspendOrganization` operationId).
+func (c *Client) SuspendOrganization(ctx context.Context, productId ProductIdParameter, organizationId OrganizationIdParameter, body SuspendOrganizationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSuspendOrganizationRequest(c.Server, productId, organizationId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // SearchProductPermissionsWithBody Search built-in Product Permissions
 //
 // Searches the built-in Anchor permissions available for a product. These permissions govern access to the product itself within Anchor (e.g. product:settings:read). They are system-defined and cannot be created or deleted via the API. Requires Platform Bearer token.
@@ -5478,6 +5718,114 @@ func (c *Client) SearchUserOrganizations(ctx context.Context, productId ProductI
 // Corresponds with GET /v1/products/{product_id}/product-users/{product_user_id}/organizations/{organization_id} (the `GetUserOrganization` operationId).
 func (c *Client) GetUserOrganization(ctx context.Context, productId ProductIdParameter, productUserId ProductUserIdParameter, organizationId OrganizationIdParameter, params *GetUserOrganizationParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetUserOrganizationRequest(c.Server, productId, productUserId, organizationId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReactivateProductUserWithBody Reactivate Product User
+//
+// Reactivates a suspended product user: the status becomes `active`, and the memberships and roles kept during
+// the suspension apply again. Anchor emits `product_user.reactivated` and lifts the Clerk ban.
+// The reason is required and stored, with the acting platform user and the time, in a suspension record
+// written in the same transaction as the status change.
+// Idempotent: on a product user already in the target status it answers 200 with the product user unchanged and writes
+// no record, emits no event and queues nothing.
+// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+// 404 `PRODUCT_USER_NOT_FOUND` when the product has no such product user.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/products/{product_id}/product-users/{product_user_id}/reactivate (the `ReactivateProductUser` operationId).
+func (c *Client) ReactivateProductUserWithBody(ctx context.Context, productId ProductIdParameter, productUserId ProductUserIdParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReactivateProductUserRequestWithBody(c.Server, productId, productUserId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReactivateProductUser Reactivate Product User
+//
+// Reactivates a suspended product user: the status becomes `active`, and the memberships and roles kept during
+// the suspension apply again. Anchor emits `product_user.reactivated` and lifts the Clerk ban.
+// The reason is required and stored, with the acting platform user and the time, in a suspension record
+// written in the same transaction as the status change.
+// Idempotent: on a product user already in the target status it answers 200 with the product user unchanged and writes
+// no record, emits no event and queues nothing.
+// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+// 404 `PRODUCT_USER_NOT_FOUND` when the product has no such product user.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/products/{product_id}/product-users/{product_user_id}/reactivate (the `ReactivateProductUser` operationId).
+func (c *Client) ReactivateProductUser(ctx context.Context, productId ProductIdParameter, productUserId ProductUserIdParameter, body ReactivateProductUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReactivateProductUserRequest(c.Server, productId, productUserId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SuspendProductUserWithBody Suspend Product User
+//
+// Suspends the product user. Access evaluation then refuses the user with `SUBJECT_SUSPENDED` in every
+// organization, and membership create and invitation accept refuse the user with 409 `PRODUCT_USER_SUSPENDED`.
+// Memberships, roles and the user's data are kept. Anchor emits `product_user.suspended` and, when the product
+// has a Clerk integration with an API key and the user has an external ID, bans the user in Clerk.
+// The reason is required and stored, with the acting platform user and the time, in a suspension record
+// written in the same transaction as the status change.
+// Idempotent: on a product user already in the target status it answers 200 with the product user unchanged and writes
+// no record, emits no event and queues nothing.
+// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+// 404 `PRODUCT_USER_NOT_FOUND` when the product has no such product user.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/products/{product_id}/product-users/{product_user_id}/suspend (the `SuspendProductUser` operationId).
+func (c *Client) SuspendProductUserWithBody(ctx context.Context, productId ProductIdParameter, productUserId ProductUserIdParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSuspendProductUserRequestWithBody(c.Server, productId, productUserId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SuspendProductUser Suspend Product User
+//
+// Suspends the product user. Access evaluation then refuses the user with `SUBJECT_SUSPENDED` in every
+// organization, and membership create and invitation accept refuse the user with 409 `PRODUCT_USER_SUSPENDED`.
+// Memberships, roles and the user's data are kept. Anchor emits `product_user.suspended` and, when the product
+// has a Clerk integration with an API key and the user has an external ID, bans the user in Clerk.
+// The reason is required and stored, with the acting platform user and the time, in a suspension record
+// written in the same transaction as the status change.
+// Idempotent: on a product user already in the target status it answers 200 with the product user unchanged and writes
+// no record, emits no event and queues nothing.
+// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+// 404 `PRODUCT_USER_NOT_FOUND` when the product has no such product user.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/products/{product_id}/product-users/{product_user_id}/suspend (the `SuspendProductUser` operationId).
+func (c *Client) SuspendProductUser(ctx context.Context, productId ProductIdParameter, productUserId ProductUserIdParameter, body SuspendProductUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSuspendProductUserRequest(c.Server, productId, productUserId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10560,6 +10908,60 @@ func NewUpdateOrganizationMemberRoleRequestWithBody(server string, productId Pro
 	return req, nil
 }
 
+// NewReactivateOrganizationRequest calls the generic ReactivateOrganization builder with application/json body
+func NewReactivateOrganizationRequest(server string, productId ProductIdParameter, organizationId OrganizationIdParameter, body ReactivateOrganizationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReactivateOrganizationRequestWithBody(server, productId, organizationId, "application/json", bodyReader)
+}
+
+// NewReactivateOrganizationRequestWithBody constructs an http.Request for the ReactivateOrganization method, with any body, and a specified content type
+func NewReactivateOrganizationRequestWithBody(server string, productId ProductIdParameter, organizationId OrganizationIdParameter, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "product_id", productId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "organization_id", organizationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/products/%s/organizations/%s/reactivate", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewSearchResourcesRequest calls the generic SearchResources builder with application/json body
 func NewSearchResourcesRequest(server string, productId ProductIdParameter, organizationId OrganizationIdParameter, body SearchResourcesJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -11351,6 +11753,60 @@ func NewUpdateOrganizationRoleRequestWithBody(server string, productId ProductId
 	return req, nil
 }
 
+// NewSuspendOrganizationRequest calls the generic SuspendOrganization builder with application/json body
+func NewSuspendOrganizationRequest(server string, productId ProductIdParameter, organizationId OrganizationIdParameter, body SuspendOrganizationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSuspendOrganizationRequestWithBody(server, productId, organizationId, "application/json", bodyReader)
+}
+
+// NewSuspendOrganizationRequestWithBody constructs an http.Request for the SuspendOrganization method, with any body, and a specified content type
+func NewSuspendOrganizationRequestWithBody(server string, productId ProductIdParameter, organizationId OrganizationIdParameter, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "product_id", productId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "organization_id", organizationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/products/%s/organizations/%s/suspend", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewSearchProductPermissionsRequest calls the generic SearchProductPermissions builder with application/json body
 func NewSearchProductPermissionsRequest(server string, productId ProductIdParameter, body SearchProductPermissionsJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -11835,6 +12291,114 @@ func NewGetUserOrganizationRequest(server string, productId ProductIdParameter, 
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewReactivateProductUserRequest calls the generic ReactivateProductUser builder with application/json body
+func NewReactivateProductUserRequest(server string, productId ProductIdParameter, productUserId ProductUserIdParameter, body ReactivateProductUserJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReactivateProductUserRequestWithBody(server, productId, productUserId, "application/json", bodyReader)
+}
+
+// NewReactivateProductUserRequestWithBody constructs an http.Request for the ReactivateProductUser method, with any body, and a specified content type
+func NewReactivateProductUserRequestWithBody(server string, productId ProductIdParameter, productUserId ProductUserIdParameter, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "product_id", productId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "product_user_id", productUserId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/products/%s/product-users/%s/reactivate", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSuspendProductUserRequest calls the generic SuspendProductUser builder with application/json body
+func NewSuspendProductUserRequest(server string, productId ProductIdParameter, productUserId ProductUserIdParameter, body SuspendProductUserJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSuspendProductUserRequestWithBody(server, productId, productUserId, "application/json", bodyReader)
+}
+
+// NewSuspendProductUserRequestWithBody constructs an http.Request for the SuspendProductUser method, with any body, and a specified content type
+func NewSuspendProductUserRequestWithBody(server string, productId ProductIdParameter, productUserId ProductUserIdParameter, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "product_id", productId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "product_user_id", productUserId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/products/%s/product-users/%s/suspend", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -13954,7 +14518,7 @@ type ClientWithResponsesInterface interface {
 
 	// AcceptOrganizationInvitationWithBodyWithResponse Accept Organization Invitation
 	//
-	// Turns a pending invitation into a membership of the organization for an existing Product User, with the invited role. The membership and the accepted mark are written in one transaction. Accept never creates a Product User and never compares the email address of the Product User with the invitation email: the Product makes that check, against an email address it has verified. Accept fails and changes nothing with a bad request when the Product User does not exist in the Product. It fails with a conflict when the invitation is accepted already, when it is expired, or when the Product User is a member of the organization already.
+	// Turns a pending invitation into a membership of the organization for an existing Product User, with the invited role. The membership and the accepted mark are written in one transaction. Accept never creates a Product User and never compares the email address of the Product User with the invitation email: the Product makes that check, against an email address it has verified. Accept fails and changes nothing with a bad request when the Product User does not exist in the Product. It fails with a conflict when the invitation is accepted already, when it is expired, when the Product User is a member of the organization already, or when the Product User is suspended (`PRODUCT_USER_SUSPENDED`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -13963,7 +14527,7 @@ type ClientWithResponsesInterface interface {
 
 	// AcceptOrganizationInvitationWithResponse Accept Organization Invitation
 	//
-	// Turns a pending invitation into a membership of the organization for an existing Product User, with the invited role. The membership and the accepted mark are written in one transaction. Accept never creates a Product User and never compares the email address of the Product User with the invitation email: the Product makes that check, against an email address it has verified. Accept fails and changes nothing with a bad request when the Product User does not exist in the Product. It fails with a conflict when the invitation is accepted already, when it is expired, or when the Product User is a member of the organization already.
+	// Turns a pending invitation into a membership of the organization for an existing Product User, with the invited role. The membership and the accepted mark are written in one transaction. Accept never creates a Product User and never compares the email address of the Product User with the invitation email: the Product makes that check, against an email address it has verified. Accept fails and changes nothing with a bad request when the Product User does not exist in the Product. It fails with a conflict when the invitation is accepted already, when it is expired, when the Product User is a member of the organization already, or when the Product User is suspended (`PRODUCT_USER_SUSPENDED`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -14097,7 +14661,7 @@ type ClientWithResponsesInterface interface {
 
 	// AddOrganizationMemberWithBodyWithResponse Add Organization Member
 	//
-	// Adds a user to an organization.
+	// Adds a user to an organization. A suspended product user is refused with 409 `PRODUCT_USER_SUSPENDED`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -14106,7 +14670,7 @@ type ClientWithResponsesInterface interface {
 
 	// AddOrganizationMemberWithResponse Add Organization Member
 	//
-	// Adds a user to an organization.
+	// Adds a user to an organization. A suspended product user is refused with 409 `PRODUCT_USER_SUSPENDED`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -14168,6 +14732,38 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /v1/products/{product_id}/organizations/{organization_id}/members/{product_user_id} (the `UpdateOrganizationMemberRole` operationId).
 	UpdateOrganizationMemberRoleWithResponse(ctx context.Context, productId ProductIdParameter, organizationId OrganizationIdParameter, productUserId Ksuid, body UpdateOrganizationMemberRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateOrganizationMemberRoleResponse, error)
+
+	// ReactivateOrganizationWithBodyWithResponse Reactivate Organization
+	//
+	// Reactivates a suspended organization: its members and API keys act again with the roles and permissions
+	// they held. Anchor emits `organization.reactivated`.
+	// The reason is required and stored, with the acting platform user and the time, in a suspension record
+	// written in the same transaction as the status change.
+	// Idempotent: on a organization already in the target status it answers 200 with the organization unchanged and writes
+	// no record, emits no event and queues nothing.
+	// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+	// 404 `ORGANIZATION_NOT_FOUND` when the product has no such organization.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/products/{product_id}/organizations/{organization_id}/reactivate (the `ReactivateOrganization` operationId).
+	ReactivateOrganizationWithBodyWithResponse(ctx context.Context, productId ProductIdParameter, organizationId OrganizationIdParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReactivateOrganizationResponse, error)
+
+	// ReactivateOrganizationWithResponse Reactivate Organization
+	//
+	// Reactivates a suspended organization: its members and API keys act again with the roles and permissions
+	// they held. Anchor emits `organization.reactivated`.
+	// The reason is required and stored, with the acting platform user and the time, in a suspension record
+	// written in the same transaction as the status change.
+	// Idempotent: on a organization already in the target status it answers 200 with the organization unchanged and writes
+	// no record, emits no event and queues nothing.
+	// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+	// 404 `ORGANIZATION_NOT_FOUND` when the product has no such organization.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/products/{product_id}/organizations/{organization_id}/reactivate (the `ReactivateOrganization` operationId).
+	ReactivateOrganizationWithResponse(ctx context.Context, productId ProductIdParameter, organizationId OrganizationIdParameter, body ReactivateOrganizationJSONRequestBody, reqEditors ...RequestEditorFn) (*ReactivateOrganizationResponse, error)
 
 	// SearchResourcesWithBodyWithResponse Search Resources
 	//
@@ -14365,6 +14961,40 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /v1/products/{product_id}/organizations/{organization_id}/roles/{role_id} (the `UpdateOrganizationRole` operationId).
 	UpdateOrganizationRoleWithResponse(ctx context.Context, productId ProductIdParameter, organizationId OrganizationIdParameter, roleId ProductRoleIdParameter, body UpdateOrganizationRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateOrganizationRoleResponse, error)
 
+	// SuspendOrganizationWithBodyWithResponse Suspend Organization
+	//
+	// Suspends the organization. Access evaluation then refuses every member and every API key of it with
+	// `ORGANIZATION_SUSPENDED`; the license read carries `organization_status: suspended`. Members, roles, API keys
+	// and the license are kept. Anchor emits `organization.suspended`.
+	// The reason is required and stored, with the acting platform user and the time, in a suspension record
+	// written in the same transaction as the status change.
+	// Idempotent: on a organization already in the target status it answers 200 with the organization unchanged and writes
+	// no record, emits no event and queues nothing.
+	// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+	// 404 `ORGANIZATION_NOT_FOUND` when the product has no such organization.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/products/{product_id}/organizations/{organization_id}/suspend (the `SuspendOrganization` operationId).
+	SuspendOrganizationWithBodyWithResponse(ctx context.Context, productId ProductIdParameter, organizationId OrganizationIdParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SuspendOrganizationResponse, error)
+
+	// SuspendOrganizationWithResponse Suspend Organization
+	//
+	// Suspends the organization. Access evaluation then refuses every member and every API key of it with
+	// `ORGANIZATION_SUSPENDED`; the license read carries `organization_status: suspended`. Members, roles, API keys
+	// and the license are kept. Anchor emits `organization.suspended`.
+	// The reason is required and stored, with the acting platform user and the time, in a suspension record
+	// written in the same transaction as the status change.
+	// Idempotent: on a organization already in the target status it answers 200 with the organization unchanged and writes
+	// no record, emits no event and queues nothing.
+	// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+	// 404 `ORGANIZATION_NOT_FOUND` when the product has no such organization.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/products/{product_id}/organizations/{organization_id}/suspend (the `SuspendOrganization` operationId).
+	SuspendOrganizationWithResponse(ctx context.Context, productId ProductIdParameter, organizationId OrganizationIdParameter, body SuspendOrganizationJSONRequestBody, reqEditors ...RequestEditorFn) (*SuspendOrganizationResponse, error)
+
 	// SearchProductPermissionsWithBodyWithResponse Search built-in Product Permissions
 	//
 	// Searches the built-in Anchor permissions available for a product. These permissions govern access to the product itself within Anchor (e.g. product:settings:read). They are system-defined and cannot be created or deleted via the API. Requires Platform Bearer token.
@@ -14510,6 +15140,74 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/products/{product_id}/product-users/{product_user_id}/organizations/{organization_id} (the `GetUserOrganization` operationId).
 	GetUserOrganizationWithResponse(ctx context.Context, productId ProductIdParameter, productUserId ProductUserIdParameter, organizationId OrganizationIdParameter, params *GetUserOrganizationParams, reqEditors ...RequestEditorFn) (*GetUserOrganizationResponse, error)
+
+	// ReactivateProductUserWithBodyWithResponse Reactivate Product User
+	//
+	// Reactivates a suspended product user: the status becomes `active`, and the memberships and roles kept during
+	// the suspension apply again. Anchor emits `product_user.reactivated` and lifts the Clerk ban.
+	// The reason is required and stored, with the acting platform user and the time, in a suspension record
+	// written in the same transaction as the status change.
+	// Idempotent: on a product user already in the target status it answers 200 with the product user unchanged and writes
+	// no record, emits no event and queues nothing.
+	// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+	// 404 `PRODUCT_USER_NOT_FOUND` when the product has no such product user.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/products/{product_id}/product-users/{product_user_id}/reactivate (the `ReactivateProductUser` operationId).
+	ReactivateProductUserWithBodyWithResponse(ctx context.Context, productId ProductIdParameter, productUserId ProductUserIdParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReactivateProductUserResponse, error)
+
+	// ReactivateProductUserWithResponse Reactivate Product User
+	//
+	// Reactivates a suspended product user: the status becomes `active`, and the memberships and roles kept during
+	// the suspension apply again. Anchor emits `product_user.reactivated` and lifts the Clerk ban.
+	// The reason is required and stored, with the acting platform user and the time, in a suspension record
+	// written in the same transaction as the status change.
+	// Idempotent: on a product user already in the target status it answers 200 with the product user unchanged and writes
+	// no record, emits no event and queues nothing.
+	// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+	// 404 `PRODUCT_USER_NOT_FOUND` when the product has no such product user.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/products/{product_id}/product-users/{product_user_id}/reactivate (the `ReactivateProductUser` operationId).
+	ReactivateProductUserWithResponse(ctx context.Context, productId ProductIdParameter, productUserId ProductUserIdParameter, body ReactivateProductUserJSONRequestBody, reqEditors ...RequestEditorFn) (*ReactivateProductUserResponse, error)
+
+	// SuspendProductUserWithBodyWithResponse Suspend Product User
+	//
+	// Suspends the product user. Access evaluation then refuses the user with `SUBJECT_SUSPENDED` in every
+	// organization, and membership create and invitation accept refuse the user with 409 `PRODUCT_USER_SUSPENDED`.
+	// Memberships, roles and the user's data are kept. Anchor emits `product_user.suspended` and, when the product
+	// has a Clerk integration with an API key and the user has an external ID, bans the user in Clerk.
+	// The reason is required and stored, with the acting platform user and the time, in a suspension record
+	// written in the same transaction as the status change.
+	// Idempotent: on a product user already in the target status it answers 200 with the product user unchanged and writes
+	// no record, emits no event and queues nothing.
+	// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+	// 404 `PRODUCT_USER_NOT_FOUND` when the product has no such product user.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/products/{product_id}/product-users/{product_user_id}/suspend (the `SuspendProductUser` operationId).
+	SuspendProductUserWithBodyWithResponse(ctx context.Context, productId ProductIdParameter, productUserId ProductUserIdParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SuspendProductUserResponse, error)
+
+	// SuspendProductUserWithResponse Suspend Product User
+	//
+	// Suspends the product user. Access evaluation then refuses the user with `SUBJECT_SUSPENDED` in every
+	// organization, and membership create and invitation accept refuse the user with 409 `PRODUCT_USER_SUSPENDED`.
+	// Memberships, roles and the user's data are kept. Anchor emits `product_user.suspended` and, when the product
+	// has a Clerk integration with an API key and the user has an external ID, bans the user in Clerk.
+	// The reason is required and stored, with the acting platform user and the time, in a suspension record
+	// written in the same transaction as the status change.
+	// Idempotent: on a product user already in the target status it answers 200 with the product user unchanged and writes
+	// no record, emits no event and queues nothing.
+	// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+	// 404 `PRODUCT_USER_NOT_FOUND` when the product has no such product user.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/products/{product_id}/product-users/{product_user_id}/suspend (the `SuspendProductUser` operationId).
+	SuspendProductUserWithResponse(ctx context.Context, productId ProductIdParameter, productUserId ProductUserIdParameter, body SuspendProductUserJSONRequestBody, reqEditors ...RequestEditorFn) (*SuspendProductUserResponse, error)
 
 	// CreateProductResourcePermissionWithBodyWithResponse Create Product Resource Permission
 	//
@@ -21343,6 +22041,75 @@ func (r UpdateOrganizationMemberRoleResponse) ContentType() string {
 	return ""
 }
 
+type ReactivateOrganizationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProductOrganizationResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReactivateOrganizationResponse) GetJSON200() *ProductOrganizationResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReactivateOrganizationResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReactivateOrganizationResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReactivateOrganizationResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReactivateOrganizationResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ReactivateOrganizationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReactivateOrganizationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReactivateOrganizationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReactivateOrganizationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SearchResourcesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -22219,6 +22986,75 @@ func (r UpdateOrganizationRoleResponse) ContentType() string {
 	return ""
 }
 
+type SuspendOrganizationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProductOrganizationResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SuspendOrganizationResponse) GetJSON200() *ProductOrganizationResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SuspendOrganizationResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SuspendOrganizationResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SuspendOrganizationResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SuspendOrganizationResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r SuspendOrganizationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SuspendOrganizationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SuspendOrganizationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SuspendOrganizationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SearchProductPermissionsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -22792,6 +23628,144 @@ func (r GetUserOrganizationResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetUserOrganizationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReactivateProductUserResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProductUserResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReactivateProductUserResponse) GetJSON200() *ProductUserResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReactivateProductUserResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReactivateProductUserResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReactivateProductUserResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReactivateProductUserResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ReactivateProductUserResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReactivateProductUserResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReactivateProductUserResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReactivateProductUserResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SuspendProductUserResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProductUserResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SuspendProductUserResponse) GetJSON200() *ProductUserResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SuspendProductUserResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SuspendProductUserResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SuspendProductUserResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SuspendProductUserResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r SuspendProductUserResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SuspendProductUserResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SuspendProductUserResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SuspendProductUserResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -26017,7 +26991,7 @@ func (c *ClientWithResponses) UpdateOrganizationInvitationWithResponse(ctx conte
 
 // AcceptOrganizationInvitationWithBodyWithResponse Accept Organization Invitation
 //
-// Turns a pending invitation into a membership of the organization for an existing Product User, with the invited role. The membership and the accepted mark are written in one transaction. Accept never creates a Product User and never compares the email address of the Product User with the invitation email: the Product makes that check, against an email address it has verified. Accept fails and changes nothing with a bad request when the Product User does not exist in the Product. It fails with a conflict when the invitation is accepted already, when it is expired, or when the Product User is a member of the organization already.
+// Turns a pending invitation into a membership of the organization for an existing Product User, with the invited role. The membership and the accepted mark are written in one transaction. Accept never creates a Product User and never compares the email address of the Product User with the invitation email: the Product makes that check, against an email address it has verified. Accept fails and changes nothing with a bad request when the Product User does not exist in the Product. It fails with a conflict when the invitation is accepted already, when it is expired, when the Product User is a member of the organization already, or when the Product User is suspended (`PRODUCT_USER_SUSPENDED`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -26032,7 +27006,7 @@ func (c *ClientWithResponses) AcceptOrganizationInvitationWithBodyWithResponse(c
 
 // AcceptOrganizationInvitationWithResponse Accept Organization Invitation
 //
-// Turns a pending invitation into a membership of the organization for an existing Product User, with the invited role. The membership and the accepted mark are written in one transaction. Accept never creates a Product User and never compares the email address of the Product User with the invitation email: the Product makes that check, against an email address it has verified. Accept fails and changes nothing with a bad request when the Product User does not exist in the Product. It fails with a conflict when the invitation is accepted already, when it is expired, or when the Product User is a member of the organization already.
+// Turns a pending invitation into a membership of the organization for an existing Product User, with the invited role. The membership and the accepted mark are written in one transaction. Accept never creates a Product User and never compares the email address of the Product User with the invitation email: the Product makes that check, against an email address it has verified. Accept fails and changes nothing with a bad request when the Product User does not exist in the Product. It fails with a conflict when the invitation is accepted already, when it is expired, when the Product User is a member of the organization already, or when the Product User is suspended (`PRODUCT_USER_SUSPENDED`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -26244,7 +27218,7 @@ func (c *ClientWithResponses) GetOrganizationUsageSeriesWithResponse(ctx context
 
 // AddOrganizationMemberWithBodyWithResponse Add Organization Member
 //
-// Adds a user to an organization.
+// Adds a user to an organization. A suspended product user is refused with 409 `PRODUCT_USER_SUSPENDED`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -26259,7 +27233,7 @@ func (c *ClientWithResponses) AddOrganizationMemberWithBodyWithResponse(ctx cont
 
 // AddOrganizationMemberWithResponse Add Organization Member
 //
-// Adds a user to an organization.
+// Adds a user to an organization. A suspended product user is refused with 409 `PRODUCT_USER_SUSPENDED`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -26362,6 +27336,50 @@ func (c *ClientWithResponses) UpdateOrganizationMemberRoleWithResponse(ctx conte
 		return nil, err
 	}
 	return ParseUpdateOrganizationMemberRoleResponse(rsp)
+}
+
+// ReactivateOrganizationWithBodyWithResponse Reactivate Organization
+//
+// Reactivates a suspended organization: its members and API keys act again with the roles and permissions
+// they held. Anchor emits `organization.reactivated`.
+// The reason is required and stored, with the acting platform user and the time, in a suspension record
+// written in the same transaction as the status change.
+// Idempotent: on a organization already in the target status it answers 200 with the organization unchanged and writes
+// no record, emits no event and queues nothing.
+// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+// 404 `ORGANIZATION_NOT_FOUND` when the product has no such organization.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/products/{product_id}/organizations/{organization_id}/reactivate (the `ReactivateOrganization` operationId).
+func (c *ClientWithResponses) ReactivateOrganizationWithBodyWithResponse(ctx context.Context, productId ProductIdParameter, organizationId OrganizationIdParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReactivateOrganizationResponse, error) {
+	rsp, err := c.ReactivateOrganizationWithBody(ctx, productId, organizationId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReactivateOrganizationResponse(rsp)
+}
+
+// ReactivateOrganizationWithResponse Reactivate Organization
+//
+// Reactivates a suspended organization: its members and API keys act again with the roles and permissions
+// they held. Anchor emits `organization.reactivated`.
+// The reason is required and stored, with the acting platform user and the time, in a suspension record
+// written in the same transaction as the status change.
+// Idempotent: on a organization already in the target status it answers 200 with the organization unchanged and writes
+// no record, emits no event and queues nothing.
+// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+// 404 `ORGANIZATION_NOT_FOUND` when the product has no such organization.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/products/{product_id}/organizations/{organization_id}/reactivate (the `ReactivateOrganization` operationId).
+func (c *ClientWithResponses) ReactivateOrganizationWithResponse(ctx context.Context, productId ProductIdParameter, organizationId OrganizationIdParameter, body ReactivateOrganizationJSONRequestBody, reqEditors ...RequestEditorFn) (*ReactivateOrganizationResponse, error) {
+	rsp, err := c.ReactivateOrganization(ctx, productId, organizationId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReactivateOrganizationResponse(rsp)
 }
 
 // SearchResourcesWithBodyWithResponse Search Resources
@@ -26680,6 +27698,52 @@ func (c *ClientWithResponses) UpdateOrganizationRoleWithResponse(ctx context.Con
 	return ParseUpdateOrganizationRoleResponse(rsp)
 }
 
+// SuspendOrganizationWithBodyWithResponse Suspend Organization
+//
+// Suspends the organization. Access evaluation then refuses every member and every API key of it with
+// `ORGANIZATION_SUSPENDED`; the license read carries `organization_status: suspended`. Members, roles, API keys
+// and the license are kept. Anchor emits `organization.suspended`.
+// The reason is required and stored, with the acting platform user and the time, in a suspension record
+// written in the same transaction as the status change.
+// Idempotent: on a organization already in the target status it answers 200 with the organization unchanged and writes
+// no record, emits no event and queues nothing.
+// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+// 404 `ORGANIZATION_NOT_FOUND` when the product has no such organization.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/products/{product_id}/organizations/{organization_id}/suspend (the `SuspendOrganization` operationId).
+func (c *ClientWithResponses) SuspendOrganizationWithBodyWithResponse(ctx context.Context, productId ProductIdParameter, organizationId OrganizationIdParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SuspendOrganizationResponse, error) {
+	rsp, err := c.SuspendOrganizationWithBody(ctx, productId, organizationId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSuspendOrganizationResponse(rsp)
+}
+
+// SuspendOrganizationWithResponse Suspend Organization
+//
+// Suspends the organization. Access evaluation then refuses every member and every API key of it with
+// `ORGANIZATION_SUSPENDED`; the license read carries `organization_status: suspended`. Members, roles, API keys
+// and the license are kept. Anchor emits `organization.suspended`.
+// The reason is required and stored, with the acting platform user and the time, in a suspension record
+// written in the same transaction as the status change.
+// Idempotent: on a organization already in the target status it answers 200 with the organization unchanged and writes
+// no record, emits no event and queues nothing.
+// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+// 404 `ORGANIZATION_NOT_FOUND` when the product has no such organization.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/products/{product_id}/organizations/{organization_id}/suspend (the `SuspendOrganization` operationId).
+func (c *ClientWithResponses) SuspendOrganizationWithResponse(ctx context.Context, productId ProductIdParameter, organizationId OrganizationIdParameter, body SuspendOrganizationJSONRequestBody, reqEditors ...RequestEditorFn) (*SuspendOrganizationResponse, error) {
+	rsp, err := c.SuspendOrganization(ctx, productId, organizationId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSuspendOrganizationResponse(rsp)
+}
+
 // SearchProductPermissionsWithBodyWithResponse Search built-in Product Permissions
 //
 // Searches the built-in Anchor permissions available for a product. These permissions govern access to the product itself within Anchor (e.g. product:settings:read). They are system-defined and cannot be created or deleted via the API. Requires Platform Bearer token.
@@ -26902,6 +27966,98 @@ func (c *ClientWithResponses) GetUserOrganizationWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseGetUserOrganizationResponse(rsp)
+}
+
+// ReactivateProductUserWithBodyWithResponse Reactivate Product User
+//
+// Reactivates a suspended product user: the status becomes `active`, and the memberships and roles kept during
+// the suspension apply again. Anchor emits `product_user.reactivated` and lifts the Clerk ban.
+// The reason is required and stored, with the acting platform user and the time, in a suspension record
+// written in the same transaction as the status change.
+// Idempotent: on a product user already in the target status it answers 200 with the product user unchanged and writes
+// no record, emits no event and queues nothing.
+// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+// 404 `PRODUCT_USER_NOT_FOUND` when the product has no such product user.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/products/{product_id}/product-users/{product_user_id}/reactivate (the `ReactivateProductUser` operationId).
+func (c *ClientWithResponses) ReactivateProductUserWithBodyWithResponse(ctx context.Context, productId ProductIdParameter, productUserId ProductUserIdParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReactivateProductUserResponse, error) {
+	rsp, err := c.ReactivateProductUserWithBody(ctx, productId, productUserId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReactivateProductUserResponse(rsp)
+}
+
+// ReactivateProductUserWithResponse Reactivate Product User
+//
+// Reactivates a suspended product user: the status becomes `active`, and the memberships and roles kept during
+// the suspension apply again. Anchor emits `product_user.reactivated` and lifts the Clerk ban.
+// The reason is required and stored, with the acting platform user and the time, in a suspension record
+// written in the same transaction as the status change.
+// Idempotent: on a product user already in the target status it answers 200 with the product user unchanged and writes
+// no record, emits no event and queues nothing.
+// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+// 404 `PRODUCT_USER_NOT_FOUND` when the product has no such product user.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/products/{product_id}/product-users/{product_user_id}/reactivate (the `ReactivateProductUser` operationId).
+func (c *ClientWithResponses) ReactivateProductUserWithResponse(ctx context.Context, productId ProductIdParameter, productUserId ProductUserIdParameter, body ReactivateProductUserJSONRequestBody, reqEditors ...RequestEditorFn) (*ReactivateProductUserResponse, error) {
+	rsp, err := c.ReactivateProductUser(ctx, productId, productUserId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReactivateProductUserResponse(rsp)
+}
+
+// SuspendProductUserWithBodyWithResponse Suspend Product User
+//
+// Suspends the product user. Access evaluation then refuses the user with `SUBJECT_SUSPENDED` in every
+// organization, and membership create and invitation accept refuse the user with 409 `PRODUCT_USER_SUSPENDED`.
+// Memberships, roles and the user's data are kept. Anchor emits `product_user.suspended` and, when the product
+// has a Clerk integration with an API key and the user has an external ID, bans the user in Clerk.
+// The reason is required and stored, with the acting platform user and the time, in a suspension record
+// written in the same transaction as the status change.
+// Idempotent: on a product user already in the target status it answers 200 with the product user unchanged and writes
+// no record, emits no event and queues nothing.
+// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+// 404 `PRODUCT_USER_NOT_FOUND` when the product has no such product user.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/products/{product_id}/product-users/{product_user_id}/suspend (the `SuspendProductUser` operationId).
+func (c *ClientWithResponses) SuspendProductUserWithBodyWithResponse(ctx context.Context, productId ProductIdParameter, productUserId ProductUserIdParameter, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SuspendProductUserResponse, error) {
+	rsp, err := c.SuspendProductUserWithBody(ctx, productId, productUserId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSuspendProductUserResponse(rsp)
+}
+
+// SuspendProductUserWithResponse Suspend Product User
+//
+// Suspends the product user. Access evaluation then refuses the user with `SUBJECT_SUSPENDED` in every
+// organization, and membership create and invitation accept refuse the user with 409 `PRODUCT_USER_SUSPENDED`.
+// Memberships, roles and the user's data are kept. Anchor emits `product_user.suspended` and, when the product
+// has a Clerk integration with an API key and the user has an external ID, bans the user in Clerk.
+// The reason is required and stored, with the acting platform user and the time, in a suspension record
+// written in the same transaction as the status change.
+// Idempotent: on a product user already in the target status it answers 200 with the product user unchanged and writes
+// no record, emits no event and queues nothing.
+// Only a platform user session can call it: a product API key is refused, so no product suspends on its own.
+// 404 `PRODUCT_USER_NOT_FOUND` when the product has no such product user.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/products/{product_id}/product-users/{product_user_id}/suspend (the `SuspendProductUser` operationId).
+func (c *ClientWithResponses) SuspendProductUserWithResponse(ctx context.Context, productId ProductIdParameter, productUserId ProductUserIdParameter, body SuspendProductUserJSONRequestBody, reqEditors ...RequestEditorFn) (*SuspendProductUserResponse, error) {
+	rsp, err := c.SuspendProductUser(ctx, productId, productUserId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSuspendProductUserResponse(rsp)
 }
 
 // CreateProductResourcePermissionWithBodyWithResponse Create Product Resource Permission
@@ -32583,6 +33739,60 @@ func ParseUpdateOrganizationMemberRoleResponse(rsp *http.Response) (*UpdateOrgan
 	return response, nil
 }
 
+// ParseReactivateOrganizationResponse parses an HTTP response from a ReactivateOrganizationWithResponse call
+func ParseReactivateOrganizationResponse(rsp *http.Response) (*ReactivateOrganizationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReactivateOrganizationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProductOrganizationResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseSearchResourcesResponse parses an HTTP response from a SearchResourcesWithResponse call
 func ParseSearchResourcesResponse(rsp *http.Response) (*SearchResourcesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -33273,6 +34483,60 @@ func ParseUpdateOrganizationRoleResponse(rsp *http.Response) (*UpdateOrganizatio
 	return response, nil
 }
 
+// ParseSuspendOrganizationResponse parses an HTTP response from a SuspendOrganizationWithResponse call
+func ParseSuspendOrganizationResponse(rsp *http.Response) (*SuspendOrganizationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SuspendOrganizationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProductOrganizationResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseSearchProductPermissionsResponse parses an HTTP response from a SearchProductPermissionsWithResponse call
 func ParseSearchProductPermissionsResponse(rsp *http.Response) (*SearchProductPermissionsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -33693,6 +34957,114 @@ func ParseGetUserOrganizationResponse(rsp *http.Response) (*GetUserOrganizationR
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReactivateProductUserResponse parses an HTTP response from a ReactivateProductUserWithResponse call
+func ParseReactivateProductUserResponse(rsp *http.Response) (*ReactivateProductUserResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReactivateProductUserResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProductUserResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSuspendProductUserResponse parses an HTTP response from a SuspendProductUserWithResponse call
+func ParseSuspendProductUserResponse(rsp *http.Response) (*SuspendProductUserResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SuspendProductUserResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProductUserResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthorized

@@ -11,6 +11,10 @@ const (
 	OrganizationCreated Type = "organization.created"
 	OrganizationUpdated Type = "organization.updated"
 	OrganizationDeleted Type = "organization.deleted"
+	// OrganizationSuspended and OrganizationReactivated follow a platform
+	// user's suspend or reactivate; their data carries the suspension record.
+	OrganizationSuspended   Type = "organization.suspended"
+	OrganizationReactivated Type = "organization.reactivated"
 
 	MembershipCreated Type = "organization.membership.created"
 	MembershipUpdated Type = "organization.membership.updated"
@@ -28,6 +32,10 @@ const (
 	ProductUserCreated Type = "product_user.created"
 	ProductUserUpdated Type = "product_user.updated"
 	ProductUserDeleted Type = "product_user.deleted"
+	// ProductUserSuspended and ProductUserReactivated follow a platform user's
+	// suspend or reactivate; their data carries the suspension record.
+	ProductUserSuspended   Type = "product_user.suspended"
+	ProductUserReactivated Type = "product_user.reactivated"
 
 	OrganizationLicenseUpdated Type = "organization.license.updated"
 
@@ -70,6 +78,15 @@ const (
 	FieldResourceTypeID = "resource_type_id"
 	FieldResourceType   = "resource_type"
 	FieldResourceID     = "resource_id"
+	// FieldExternalID is a product user's external ID, absent when it has none.
+	FieldExternalID = "external_id"
+	// FieldSuspensionRecordID and the four fields below report the suspension
+	// record of a suspend or reactivate event.
+	FieldSuspensionRecordID = "suspension_record_id"
+	FieldAction             = "action"
+	FieldReason             = "reason"
+	FieldActorEmail         = "actor_email"
+	FieldCreatedAt          = "created_at"
 	// FieldResourceRowID is Anchor's row ID of a resource. It names the
 	// resource in the relationship store for the observers; the emitter drops
 	// it from the data a product endpoint receives.

@@ -40,6 +40,11 @@ func WithoutAccess() []events.Type {
 		events.OrganizationInvitationDeleted, events.OrganizationInvitationAccepted,
 		// A product user holds access only through memberships.
 		events.ProductUserCreated, events.ProductUserUpdated,
+		// A suspension keeps every tuple: access evaluation refuses a
+		// suspended user or organization before it asks the authorization
+		// store, so lifting the suspension restores the same access.
+		events.ProductUserSuspended, events.ProductUserReactivated,
+		events.OrganizationSuspended, events.OrganizationReactivated,
 		// A deleted Clerk user also emits ProductUserDeleted.
 		events.ClerkUserCreated, events.ClerkUserUpdated, events.ClerkUserDeleted,
 	}

@@ -22,6 +22,7 @@ func (m *OrganizationMapper) ToDomain(entity model.Organizations) organization.O
 		Name:         entity.Name,
 		Description:  entity.Description,
 		MetadataJSON: MetadataJSONToDomain(entity.MetadataJSON),
+		Status:       organization.StatusOf(entity.Status),
 		CreatedAt:    entity.CreatedAt,
 		UpdatedAt:    entity.UpdatedAt,
 	}
@@ -34,6 +35,7 @@ func (m *OrganizationMapper) ToEntity(domain organization.Organization) model.Or
 		Name:         domain.Name,
 		Description:  domain.Description,
 		MetadataJSON: MetadataJSONToEntity(domain.MetadataJSON),
+		Status:       string(organization.StatusOf(string(domain.Status))),
 		CreatedAt:    domain.CreatedAt,
 		UpdatedAt:    domain.UpdatedAt,
 	}

@@ -5,6 +5,7 @@ import (
 	"github.com/nanostack-dev/nanostack-framework/pkg/functional"
 
 	"anchor/internal/domain/license"
+	"anchor/internal/domain/organization"
 )
 
 func mapFieldDeclarationsFromAPI(declarations []LicenseFieldDeclaration) []license.FieldDeclaration {
@@ -75,7 +76,11 @@ func mapLicenseTemplateToResponse(t license.Template) LicenseTemplateResponse {
 	return resp
 }
 
-func mapOrganizationLicenseToResponse(l license.OrganizationLicense) OrganizationLicenseResponse {
+// mapOrganizationLicenseToResponse takes the organization's status apart: a
+// license record holds none, and its cached copy must never answer for it.
+func mapOrganizationLicenseToResponse(
+	l license.OrganizationLicense, status organization.Status,
+) OrganizationLicenseResponse {
 	// A license that sets nothing reads back as an empty object, never as a
 	// null, so a client can index into it without a nil check.
 	values := l.Values
@@ -87,15 +92,16 @@ func mapOrganizationLicenseToResponse(l license.OrganizationLicense) Organizatio
 		adjustedFields = []string{}
 	}
 	return OrganizationLicenseResponse{
-		Id:             l.ID,
-		ProductId:      l.ProductID,
-		OrganizationId: l.OrganizationID,
-		TemplateId:     l.TemplateID,
-		InstantiatedAt: l.InstantiatedAt,
-		Values:         values,
-		AdjustedFields: adjustedFields,
-		CreatedAt:      l.CreatedAt,
-		UpdatedAt:      l.UpdatedAt,
+		Id:                 l.ID,
+		ProductId:          l.ProductID,
+		OrganizationId:     l.OrganizationID,
+		TemplateId:         l.TemplateID,
+		InstantiatedAt:     l.InstantiatedAt,
+		Values:             values,
+		AdjustedFields:     adjustedFields,
+		OrganizationStatus: OrganizationStatus(organization.StatusOf(string(status))),
+		CreatedAt:          l.CreatedAt,
+		UpdatedAt:          l.UpdatedAt,
 	}
 }
 
@@ -109,7 +115,7 @@ func mapOrganizationLicenseSummaryToResponse(
 		OrganizationName: s.OrganizationName,
 	}
 	if s.License != nil {
-		resp.License = new(mapOrganizationLicenseToResponse(*s.License))
+		resp.License = new(mapOrganizationLicenseToResponse(*s.License, organization.StatusOf(s.OrganizationStatus)))
 	}
 	return resp
 }
@@ -128,8 +134,10 @@ func mapFieldUsageToResponse(u license.FieldUsage) LicenseFieldUsageResponse {
 // uses it: instantiating or adjusting a license returns
 // mapOrganizationLicenseToResponse directly, without usage, since neither
 // write computes it.
-func mapOrganizationLicenseReadToResponse(l license.OrganizationLicenseRead) OrganizationLicenseResponse {
-	resp := mapOrganizationLicenseToResponse(l.OrganizationLicense)
+func mapOrganizationLicenseReadToResponse(
+	l license.OrganizationLicenseRead, status organization.Status,
+) OrganizationLicenseResponse {
+	resp := mapOrganizationLicenseToResponse(l.OrganizationLicense, status)
 	usage := make(map[string]LicenseFieldUsageResponse, len(l.Usage))
 	for name, u := range l.Usage {
 		usage[name] = mapFieldUsageToResponse(u)

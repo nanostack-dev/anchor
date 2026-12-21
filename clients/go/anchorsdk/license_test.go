@@ -819,3 +819,35 @@ func TestLicenseSnapshotLimitWithoutUsage(t *testing.T) {
 		t.Errorf("Limits() = %v, want nil on a response carrying no usage", got)
 	}
 }
+
+func TestLicenseCacheInvalidateOnEventsRefetchesAfterSuspendAndLicenseEvents(t *testing.T) {
+	for _, eventType := range []string{
+		"organization.license.updated", "organization.suspended", "organization.reactivated",
+	} {
+		t.Run(eventType, func(t *testing.T) {
+			stub, baseURL := newStubServer(t,
+				stubResponse{status: http.StatusOK, body: licenseBodyV1},
+				stubResponse{status: http.StatusOK, body: licenseBodyV2},
+			)
+			cache := newTestLicenseCache(t, baseURL, anchorsdk.LicenseCachePolicy{TTL: time.Hour})
+			secret := mustSigningSecret(t)
+			handler, err := anchorsdk.Events(secret)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cache.InvalidateOnEvents(handler)
+
+			if _, err = cache.Get(t.Context(), testOrgID); err != nil {
+				t.Fatalf("first Get: %v", err)
+			}
+			deliver(t, handler, secret, []byte(`{"type":"`+eventType+
+				`","timestamp":"2026-12-20T10:00:00.000000000Z","data":{"organization_id":"`+testOrgID+`"}}`))
+			if _, err = cache.Get(t.Context(), testOrgID); err != nil {
+				t.Fatalf("second Get: %v", err)
+			}
+			if got := len(stub.calls()); got != 2 {
+				t.Errorf("server saw %d requests, want 2: the event must drop the cached entry", got)
+			}
+		})
+	}
+}

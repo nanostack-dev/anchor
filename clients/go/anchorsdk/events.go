@@ -14,6 +14,8 @@ const (
 	eventTypeOrganizationCreated              = "organization.created"
 	eventTypeOrganizationUpdated              = "organization.updated"
 	eventTypeOrganizationDeleted              = "organization.deleted"
+	eventTypeOrganizationSuspended            = "organization.suspended"
+	eventTypeOrganizationReactivated          = "organization.reactivated"
 	eventTypeMembershipCreated                = "organization.membership.created"
 	eventTypeMembershipUpdated                = "organization.membership.updated"
 	eventTypeMembershipDeleted                = "organization.membership.deleted"
@@ -27,6 +29,8 @@ const (
 	eventTypeProductUserCreated               = "product_user.created"
 	eventTypeProductUserUpdated               = "product_user.updated"
 	eventTypeProductUserDeleted               = "product_user.deleted"
+	eventTypeProductUserSuspended             = "product_user.suspended"
+	eventTypeProductUserReactivated           = "product_user.reactivated"
 	eventTypeOrganizationLicenseUpdated       = "organization.license.updated"
 	eventTypeProductRoleCreated               = "product.role.created"
 	eventTypeProductRoleUpdated               = "product.role.updated"
@@ -143,6 +147,47 @@ type OrganizationLicenseUpdated struct {
 	OrganizationID string `json:"organization_id"`
 }
 
+// SuspensionChange is the suspension record a suspend or reactivate event
+// reports: who changed the status, why and when.
+type SuspensionChange struct {
+	SuspensionRecordID string    `json:"suspension_record_id"`
+	Reason             string    `json:"reason"`
+	ActorEmail         string    `json:"actor_email"`
+	CreatedAt          time.Time `json:"created_at"`
+}
+
+// OrganizationSuspended reports that a platform user suspended the
+// organization: Anchor denies its members and API keys every action with
+// ORGANIZATION_SUSPENDED until it is reactivated.
+type OrganizationSuspended struct {
+	OrganizationID string `json:"organization_id"`
+	SuspensionChange
+}
+
+// OrganizationReactivated reports that a platform user lifted the
+// organization's suspension.
+type OrganizationReactivated struct {
+	OrganizationID string `json:"organization_id"`
+	SuspensionChange
+}
+
+// ProductUserSuspended reports that a platform user suspended the product
+// user: Anchor denies it every action with SUBJECT_SUSPENDED until it is
+// reactivated. ExternalID is empty when the user has none.
+type ProductUserSuspended struct {
+	ProductUserID string `json:"product_user_id"`
+	ExternalID    string `json:"external_id,omitempty"`
+	SuspensionChange
+}
+
+// ProductUserReactivated reports that a platform user lifted the product
+// user's suspension. ExternalID is empty when the user has none.
+type ProductUserReactivated struct {
+	ProductUserID string `json:"product_user_id"`
+	ExternalID    string `json:"external_id,omitempty"`
+	SuspensionChange
+}
+
 type ProductRoleCreated struct {
 	RoleID string `json:"role_id"`
 }
@@ -191,6 +236,8 @@ func EventTypes() []string {
 		eventTypeOrganizationCreated,
 		eventTypeOrganizationUpdated,
 		eventTypeOrganizationDeleted,
+		eventTypeOrganizationSuspended,
+		eventTypeOrganizationReactivated,
 		eventTypeMembershipCreated,
 		eventTypeMembershipUpdated,
 		eventTypeMembershipDeleted,
@@ -204,6 +251,8 @@ func EventTypes() []string {
 		eventTypeProductUserCreated,
 		eventTypeProductUserUpdated,
 		eventTypeProductUserDeleted,
+		eventTypeProductUserSuspended,
+		eventTypeProductUserReactivated,
 		eventTypeOrganizationLicenseUpdated,
 		eventTypeProductRoleCreated,
 		eventTypeProductRoleUpdated,
@@ -232,6 +281,8 @@ type WebhookHandler struct {
 	onOrganizationCreated              []func(context.Context, OrganizationCreated) error
 	onOrganizationUpdated              []func(context.Context, OrganizationUpdated) error
 	onOrganizationDeleted              []func(context.Context, OrganizationDeleted) error
+	onOrganizationSuspended            []func(context.Context, OrganizationSuspended) error
+	onOrganizationReactivated          []func(context.Context, OrganizationReactivated) error
 	onMembershipCreated                []func(context.Context, MembershipCreated) error
 	onMembershipUpdated                []func(context.Context, MembershipUpdated) error
 	onMembershipDeleted                []func(context.Context, MembershipDeleted) error
@@ -245,6 +296,8 @@ type WebhookHandler struct {
 	onProductUserCreated               []func(context.Context, ProductUserCreated) error
 	onProductUserUpdated               []func(context.Context, ProductUserUpdated) error
 	onProductUserDeleted               []func(context.Context, ProductUserDeleted) error
+	onProductUserSuspended             []func(context.Context, ProductUserSuspended) error
+	onProductUserReactivated           []func(context.Context, ProductUserReactivated) error
 	onOrganizationLicenseUpdated       []func(context.Context, OrganizationLicenseUpdated) error
 	onProductRoleCreated               []func(context.Context, ProductRoleCreated) error
 	onProductRoleUpdated               []func(context.Context, ProductRoleUpdated) error
@@ -288,6 +341,20 @@ func (h *WebhookHandler) OrganizationUpdated(fn func(context.Context, Organizati
 
 func (h *WebhookHandler) OrganizationDeleted(fn func(context.Context, OrganizationDeleted) error) *WebhookHandler {
 	h.onOrganizationDeleted = append(h.onOrganizationDeleted, fn)
+	return h
+}
+
+func (h *WebhookHandler) OrganizationSuspended(
+	fn func(context.Context, OrganizationSuspended) error,
+) *WebhookHandler {
+	h.onOrganizationSuspended = append(h.onOrganizationSuspended, fn)
+	return h
+}
+
+func (h *WebhookHandler) OrganizationReactivated(
+	fn func(context.Context, OrganizationReactivated) error,
+) *WebhookHandler {
+	h.onOrganizationReactivated = append(h.onOrganizationReactivated, fn)
 	return h
 }
 
@@ -367,6 +434,20 @@ func (h *WebhookHandler) ProductUserUpdated(fn func(context.Context, ProductUser
 
 func (h *WebhookHandler) ProductUserDeleted(fn func(context.Context, ProductUserDeleted) error) *WebhookHandler {
 	h.onProductUserDeleted = append(h.onProductUserDeleted, fn)
+	return h
+}
+
+func (h *WebhookHandler) ProductUserSuspended(
+	fn func(context.Context, ProductUserSuspended) error,
+) *WebhookHandler {
+	h.onProductUserSuspended = append(h.onProductUserSuspended, fn)
+	return h
+}
+
+func (h *WebhookHandler) ProductUserReactivated(
+	fn func(context.Context, ProductUserReactivated) error,
+) *WebhookHandler {
+	h.onProductUserReactivated = append(h.onProductUserReactivated, fn)
 	return h
 }
 
@@ -501,6 +582,10 @@ func (h *WebhookHandler) dispatch(ctx context.Context, event Event) error {
 		return dispatchTyped(ctx, event.Data, h.onOrganizationUpdated)
 	case eventTypeOrganizationDeleted:
 		return dispatchTyped(ctx, event.Data, h.onOrganizationDeleted)
+	case eventTypeOrganizationSuspended:
+		return dispatchTyped(ctx, event.Data, h.onOrganizationSuspended)
+	case eventTypeOrganizationReactivated:
+		return dispatchTyped(ctx, event.Data, h.onOrganizationReactivated)
 	case eventTypeMembershipCreated:
 		return dispatchTyped(ctx, event.Data, h.onMembershipCreated)
 	case eventTypeMembershipUpdated:
@@ -527,6 +612,10 @@ func (h *WebhookHandler) dispatch(ctx context.Context, event Event) error {
 		return dispatchTyped(ctx, event.Data, h.onProductUserUpdated)
 	case eventTypeProductUserDeleted:
 		return dispatchTyped(ctx, event.Data, h.onProductUserDeleted)
+	case eventTypeProductUserSuspended:
+		return dispatchTyped(ctx, event.Data, h.onProductUserSuspended)
+	case eventTypeProductUserReactivated:
+		return dispatchTyped(ctx, event.Data, h.onProductUserReactivated)
 	case eventTypeOrganizationLicenseUpdated:
 		return dispatchTyped(ctx, event.Data, h.onOrganizationLicenseUpdated)
 	case eventTypeProductRoleCreated:

@@ -47,6 +47,7 @@ const (
 	NOTAMEMBER                AccessDenyReason = "NOT_A_MEMBER"
 	NOTEVALUATED              AccessDenyReason = "NOT_EVALUATED"
 	ORGANIZATIONNOTFOUND      AccessDenyReason = "ORGANIZATION_NOT_FOUND"
+	ORGANIZATIONSUSPENDED     AccessDenyReason = "ORGANIZATION_SUSPENDED"
 	PARENTTYPENOTALLOWED      AccessDenyReason = "PARENT_TYPE_NOT_ALLOWED"
 	RESOURCENOTFOUND          AccessDenyReason = "RESOURCE_NOT_FOUND"
 	RESOURCENOTINORGANIZATION AccessDenyReason = "RESOURCE_NOT_IN_ORGANIZATION"
@@ -69,6 +70,8 @@ func (e AccessDenyReason) Valid() bool {
 	case NOTEVALUATED:
 		return true
 	case ORGANIZATIONNOTFOUND:
+		return true
+	case ORGANIZATIONSUSPENDED:
 		return true
 	case PARENTTYPENOTALLOWED:
 		return true
@@ -150,6 +153,24 @@ const (
 func (e OrganizationMemberInclude) Valid() bool {
 	switch e {
 	case OrganizationMemberIncludeRolePermissions:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrganizationStatus.
+const (
+	OrganizationStatusActive    OrganizationStatus = "active"
+	OrganizationStatusSuspended OrganizationStatus = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the OrganizationStatus enum.
+func (e OrganizationStatus) Valid() bool {
+	switch e {
+	case OrganizationStatusActive:
+		return true
+	case OrganizationStatusSuspended:
 		return true
 	default:
 		return false
@@ -326,14 +347,14 @@ type AccessDecisionContext struct {
 	Permissions *[]string          `json:"permissions,omitempty"`
 	ProductUser *AccessIdentityRef `json:"product_user,omitempty"`
 
-	// Reason Why access is denied. `SUBJECT_NOT_SYNCED`: no product user has this external ID yet. `SUBJECT_SUSPENDED`: the product user is suspended; its memberships and roles are kept but grant nothing. `API_KEY_INVALID`: no organization API key has this value. `API_KEY_INACTIVE`: the key is inactive or expired. `ORGANIZATION_NOT_FOUND`: the organization does not exist in this product. `NOT_A_MEMBER`: the user is not a member of the organization, or the key belongs to another organization. `MISSING_PERMISSION`: no role the subject holds on the resource or an ancestor, nor the key, holds the action. `NOT_EVALUATED`: a batch item skipped by short-circuiting. `RESOURCE_TYPE_NOT_FOUND`: the product declares no resource type of that slug. `RESOURCE_NOT_FOUND`: the resource is not registered in the organization and names no `properties.parent`, whether or not another organization registered the same ID, which names a different resource there; or the parent it names is registered in no organization of the product. `RESOURCE_NOT_IN_ORGANIZATION`: the parent the request names is registered only in another organization of the product, or is an organization other than the asked one, whether or not that ID exists. For a registered parent it reveals that the parent exists in another organization of the same product. `PARENT_TYPE_NOT_ALLOWED`: the parent's type is not one the resource's type may sit under. New values may be added.
+	// Reason Why access is denied. `SUBJECT_NOT_SYNCED`: no product user has this external ID yet. `SUBJECT_SUSPENDED`: the product user is suspended; its memberships and roles are kept but grant nothing. `ORGANIZATION_SUSPENDED`: the organization is suspended; it is returned only to a member of it or to one of its own API keys, whose roles and permissions are kept but grant nothing. `API_KEY_INVALID`: no organization API key has this value. `API_KEY_INACTIVE`: the key is inactive or expired. `ORGANIZATION_NOT_FOUND`: the organization does not exist in this product. `NOT_A_MEMBER`: the user is not a member of the organization, or the key belongs to another organization. `MISSING_PERMISSION`: no role the subject holds on the resource or an ancestor, nor the key, holds the action. `NOT_EVALUATED`: a batch item skipped by short-circuiting. `RESOURCE_TYPE_NOT_FOUND`: the product declares no resource type of that slug. `RESOURCE_NOT_FOUND`: the resource is not registered in the organization and names no `properties.parent`, whether or not another organization registered the same ID, which names a different resource there; or the parent it names is registered in no organization of the product. `RESOURCE_NOT_IN_ORGANIZATION`: the parent the request names is registered only in another organization of the product, or is an organization other than the asked one, whether or not that ID exists. For a registered parent it reveals that the parent exists in another organization of the same product. `PARENT_TYPE_NOT_ALLOWED`: the parent's type is not one the resource's type may sit under. New values may be added.
 	//
 	// Examples: RESOURCE_NOT_IN_ORGANIZATION
 	Reason *AccessDenyReason  `json:"reason,omitempty"`
 	Role   *AccessIdentityRef `json:"role,omitempty"`
 }
 
-// AccessDenyReason Why access is denied. `SUBJECT_NOT_SYNCED`: no product user has this external ID yet. `SUBJECT_SUSPENDED`: the product user is suspended; its memberships and roles are kept but grant nothing. `API_KEY_INVALID`: no organization API key has this value. `API_KEY_INACTIVE`: the key is inactive or expired. `ORGANIZATION_NOT_FOUND`: the organization does not exist in this product. `NOT_A_MEMBER`: the user is not a member of the organization, or the key belongs to another organization. `MISSING_PERMISSION`: no role the subject holds on the resource or an ancestor, nor the key, holds the action. `NOT_EVALUATED`: a batch item skipped by short-circuiting. `RESOURCE_TYPE_NOT_FOUND`: the product declares no resource type of that slug. `RESOURCE_NOT_FOUND`: the resource is not registered in the organization and names no `properties.parent`, whether or not another organization registered the same ID, which names a different resource there; or the parent it names is registered in no organization of the product. `RESOURCE_NOT_IN_ORGANIZATION`: the parent the request names is registered only in another organization of the product, or is an organization other than the asked one, whether or not that ID exists. For a registered parent it reveals that the parent exists in another organization of the same product. `PARENT_TYPE_NOT_ALLOWED`: the parent's type is not one the resource's type may sit under. New values may be added.
+// AccessDenyReason Why access is denied. `SUBJECT_NOT_SYNCED`: no product user has this external ID yet. `SUBJECT_SUSPENDED`: the product user is suspended; its memberships and roles are kept but grant nothing. `ORGANIZATION_SUSPENDED`: the organization is suspended; it is returned only to a member of it or to one of its own API keys, whose roles and permissions are kept but grant nothing. `API_KEY_INVALID`: no organization API key has this value. `API_KEY_INACTIVE`: the key is inactive or expired. `ORGANIZATION_NOT_FOUND`: the organization does not exist in this product. `NOT_A_MEMBER`: the user is not a member of the organization, or the key belongs to another organization. `MISSING_PERMISSION`: no role the subject holds on the resource or an ancestor, nor the key, holds the action. `NOT_EVALUATED`: a batch item skipped by short-circuiting. `RESOURCE_TYPE_NOT_FOUND`: the product declares no resource type of that slug. `RESOURCE_NOT_FOUND`: the resource is not registered in the organization and names no `properties.parent`, whether or not another organization registered the same ID, which names a different resource there; or the parent it names is registered in no organization of the product. `RESOURCE_NOT_IN_ORGANIZATION`: the parent the request names is registered only in another organization of the product, or is an organization other than the asked one, whether or not that ID exists. For a registered parent it reveals that the parent exists in another organization of the same product. `PARENT_TYPE_NOT_ALLOWED`: the parent's type is not one the resource's type may sit under. New values may be added.
 //
 // Examples: RESOURCE_NOT_IN_ORGANIZATION
 type AccessDenyReason string
@@ -1786,6 +1807,9 @@ type OrganizationLicenseResponse struct {
 	// Examples: prefix_2ikcVW44U7UtqJHCOTqHuwkgrBb
 	OrganizationId Ksuid `json:"organization_id"`
 
+	// OrganizationStatus The organization's status, read fresh on every call (never from a cache). A consumer that caches the license drops its copy on the `organization.suspended` and `organization.reactivated` events.
+	OrganizationStatus OrganizationStatus `json:"organization_status"`
+
 	// ProductId Unique identifier using KSUID format with a resource-specific prefix.
 	//
 	// Examples: prefix_2ikcVW44U7UtqJHCOTqHuwkgrBb
@@ -1993,6 +2017,11 @@ type OrganizationRoleSearchRequest struct {
 	// SortDirection Direction of the sort. With a `sort_by`, omitted means ASC. Without one, the operation's documented default order applies.
 	SortDirection *SortDirection `json:"sort_direction,omitempty"`
 }
+
+// OrganizationStatus Whether the organization may act. A `suspended` organization keeps its members, roles, API keys and license, but access evaluation refuses every member and API key of it with `ORGANIZATION_SUSPENDED`. Only the `suspendOrganization` and `reactivateOrganization` routes change it.
+//
+// Examples: active
+type OrganizationStatus string
 
 // PagedListResponse defines model for PagedListResponse.
 type PagedListResponse struct {
@@ -2520,6 +2549,14 @@ type ProductOrganizationResponse struct {
 	//
 	// Examples: prod_2iABC...
 	ProductId Ksuid `json:"product_id"`
+
+	// Status Whether the organization may act. A `suspended` organization keeps its members, roles, API keys and license, but access evaluation refuses every member and API key of it with `ORGANIZATION_SUSPENDED`. Only the `suspendOrganization` and `reactivateOrganization` routes change it.
+	//
+	// Examples: active
+	Status OrganizationStatus `json:"status"`
+
+	// Suspension Who suspended the organization, when and why: the latest suspend record while the status is `suspended`. Null otherwise.
+	Suspension *Suspension `json:"suspension"`
 
 	// UpdatedAt Timestamp when the organization was last updated.
 	UpdatedAt time.Time `json:"updated_at"`
@@ -3065,10 +3102,13 @@ type ProductUserResponse struct {
 	// Examples: prod_2iABC...
 	ProductId Ksuid `json:"product_id"`
 
-	// Status The status of the product Product User account.
+	// Status The status of the product user. A `suspended` user is refused by access evaluation with `SUBJECT_SUSPENDED` and cannot join an organization. Create sets the initial status; afterwards only the `suspendProductUser` and `reactivateProductUser` routes change it.
 	//
 	// Examples: active
 	Status ProductUserStatus `json:"status"`
+
+	// Suspension Who suspended the user, when and why: the latest suspend record while the status is `suspended`. Null otherwise, and for a user created suspended, which has no suspend record.
+	Suspension *Suspension `json:"suspension"`
 
 	// UpdatedAt Timestamp when the Product User record was last updated.
 	UpdatedAt time.Time `json:"updated_at"`
@@ -3090,7 +3130,7 @@ type ProductUserSearchRequest struct {
 	SortDirection *SortDirection `json:"sort_direction,omitempty"`
 }
 
-// ProductUserStatus The status of the product Product User account.
+// ProductUserStatus The status of the product user. A `suspended` user is refused by access evaluation with `SUBJECT_SUSPENDED` and cannot join an organization. Create sets the initial status; afterwards only the `suspendProductUser` and `reactivateProductUser` routes change it.
 //
 // Examples: active
 type ProductUserStatus string
@@ -3374,6 +3414,26 @@ type SmtpIntegrationPublicConfigEncryption string
 
 // SortDirection Direction of the sort. With a `sort_by`, omitted means ASC. Without one, the operation's documented default order applies.
 type SortDirection = search.SortDirection
+
+// Suspension The suspension in force: the latest suspend record of a suspended product user or organization.
+type Suspension struct {
+	// ActorEmail The email address of the platform user who suspended.
+	ActorEmail string `json:"actor_email"`
+
+	// Reason The reason the platform user gave.
+	Reason string `json:"reason"`
+
+	// SuspendedAt When the suspension took effect.
+	SuspendedAt time.Time `json:"suspended_at"`
+}
+
+// SuspensionChangeRequest Why a platform user suspends or reactivates a product user or an organization. Anchor stores the reason in a suspension record with the acting platform user, taken from the session, and the time.
+type SuspensionChangeRequest struct {
+	// Reason Why, in the platform user's own words. Required for both actions. A blank reason, or one longer than 500 characters, is refused with 400 `VALIDATION_ERROR`.
+	//
+	// Examples: Spam flows sent to third-party APIs
+	Reason string `json:"reason"`
+}
 
 // TemplateExample defines model for TemplateExample.
 type TemplateExample struct {
@@ -3801,7 +3861,7 @@ type CreateProductUserJSONBody struct {
 	// Examples: New User
 	Name *string `json:"name,omitempty"`
 
-	// Status Initial status (e.g., 'active' or 'invited'). Defaults might apply.
+	// Status The initial status only (`active` or `invited`). No route updates it afterwards except `suspendProductUser` and `reactivateProductUser`, which a platform user calls with a reason.
 	//
 	// Examples: active
 	Status *ProductUserStatus `json:"status,omitempty"`
@@ -3981,6 +4041,9 @@ type SearchOrganizationMembersJSONRequestBody = OrganizationMemberSearchRequest
 // UpdateOrganizationMemberRoleJSONRequestBody defines body for UpdateOrganizationMemberRole for application/json ContentType.
 type UpdateOrganizationMemberRoleJSONRequestBody = OrganizationMemberRoleRequest
 
+// ReactivateOrganizationJSONRequestBody defines body for ReactivateOrganization for application/json ContentType.
+type ReactivateOrganizationJSONRequestBody = SuspensionChangeRequest
+
 // SearchResourcesJSONRequestBody defines body for SearchResources for application/json ContentType.
 type SearchResourcesJSONRequestBody = ResourceSearchRequest
 
@@ -4002,6 +4065,9 @@ type SearchOrganizationRolesJSONRequestBody = OrganizationRoleSearchRequest
 // UpdateOrganizationRoleJSONRequestBody defines body for UpdateOrganizationRole for application/json ContentType.
 type UpdateOrganizationRoleJSONRequestBody = ProductRoleUpdateRequest
 
+// SuspendOrganizationJSONRequestBody defines body for SuspendOrganization for application/json ContentType.
+type SuspendOrganizationJSONRequestBody = SuspensionChangeRequest
+
 // SearchProductPermissionsJSONRequestBody defines body for SearchProductPermissions for application/json ContentType.
 type SearchProductPermissionsJSONRequestBody = ProductPermissionSearchRequest
 
@@ -4013,6 +4079,12 @@ type SearchProductUsersJSONRequestBody = ProductUserSearchRequest
 
 // SearchUserOrganizationsJSONRequestBody defines body for SearchUserOrganizations for application/json ContentType.
 type SearchUserOrganizationsJSONRequestBody = UserOrganizationSearchRequest
+
+// ReactivateProductUserJSONRequestBody defines body for ReactivateProductUser for application/json ContentType.
+type ReactivateProductUserJSONRequestBody = SuspensionChangeRequest
+
+// SuspendProductUserJSONRequestBody defines body for SuspendProductUser for application/json ContentType.
+type SuspendProductUserJSONRequestBody = SuspensionChangeRequest
 
 // CreateProductResourcePermissionJSONRequestBody defines body for CreateProductResourcePermission for application/json ContentType.
 type CreateProductResourcePermissionJSONRequestBody = CreateProductResourcePermissionRequest
@@ -4537,6 +4609,9 @@ type ServerInterface interface {
 	// UpdateOrganizationMemberRole Update Member Role
 	// (PUT /v1/products/{product_id}/organizations/{organization_id}/members/{product_user_id})
 	UpdateOrganizationMemberRole(w http.ResponseWriter, r *http.Request, productId ProductIdParameter, organizationId OrganizationIdParameter, productUserId Ksuid)
+	// ReactivateOrganization Reactivate Organization
+	// (POST /v1/products/{product_id}/organizations/{organization_id}/reactivate)
+	ReactivateOrganization(w http.ResponseWriter, r *http.Request, productId ProductIdParameter, organizationId OrganizationIdParameter)
 	// SearchResources Search Resources
 	// (POST /v1/products/{product_id}/organizations/{organization_id}/resources/search)
 	SearchResources(w http.ResponseWriter, r *http.Request, productId ProductIdParameter, organizationId OrganizationIdParameter)
@@ -4576,6 +4651,9 @@ type ServerInterface interface {
 	// UpdateOrganizationRole Update Organization Custom Role
 	// (PUT /v1/products/{product_id}/organizations/{organization_id}/roles/{role_id})
 	UpdateOrganizationRole(w http.ResponseWriter, r *http.Request, productId ProductIdParameter, organizationId OrganizationIdParameter, roleId ProductRoleIdParameter)
+	// SuspendOrganization Suspend Organization
+	// (POST /v1/products/{product_id}/organizations/{organization_id}/suspend)
+	SuspendOrganization(w http.ResponseWriter, r *http.Request, productId ProductIdParameter, organizationId OrganizationIdParameter)
 	// SearchProductPermissions Search built-in Product Permissions
 	// (POST /v1/products/{product_id}/permissions/search)
 	SearchProductPermissions(w http.ResponseWriter, r *http.Request, productId ProductIdParameter)
@@ -4605,6 +4683,12 @@ type ServerInterface interface {
 	// GetUserOrganization Get User Organization
 	// (GET /v1/products/{product_id}/product-users/{product_user_id}/organizations/{organization_id})
 	GetUserOrganization(w http.ResponseWriter, r *http.Request, productId ProductIdParameter, productUserId ProductUserIdParameter, organizationId OrganizationIdParameter, params GetUserOrganizationParams)
+	// ReactivateProductUser Reactivate Product User
+	// (POST /v1/products/{product_id}/product-users/{product_user_id}/reactivate)
+	ReactivateProductUser(w http.ResponseWriter, r *http.Request, productId ProductIdParameter, productUserId ProductUserIdParameter)
+	// SuspendProductUser Suspend Product User
+	// (POST /v1/products/{product_id}/product-users/{product_user_id}/suspend)
+	SuspendProductUser(w http.ResponseWriter, r *http.Request, productId ProductIdParameter, productUserId ProductUserIdParameter)
 	// CreateProductResourcePermission Create Product Resource Permission
 	// (POST /v1/products/{product_id}/resource-permissions)
 	CreateProductResourcePermission(w http.ResponseWriter, r *http.Request, productId ProductIdParameter)
@@ -5233,6 +5317,12 @@ func (_ Unimplemented) UpdateOrganizationMemberRole(w http.ResponseWriter, r *ht
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ReactivateOrganization Reactivate Organization
+// (POST /v1/products/{product_id}/organizations/{organization_id}/reactivate)
+func (_ Unimplemented) ReactivateOrganization(w http.ResponseWriter, r *http.Request, productId ProductIdParameter, organizationId OrganizationIdParameter) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // SearchResources Search Resources
 // (POST /v1/products/{product_id}/organizations/{organization_id}/resources/search)
 func (_ Unimplemented) SearchResources(w http.ResponseWriter, r *http.Request, productId ProductIdParameter, organizationId OrganizationIdParameter) {
@@ -5311,6 +5401,12 @@ func (_ Unimplemented) UpdateOrganizationRole(w http.ResponseWriter, r *http.Req
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// SuspendOrganization Suspend Organization
+// (POST /v1/products/{product_id}/organizations/{organization_id}/suspend)
+func (_ Unimplemented) SuspendOrganization(w http.ResponseWriter, r *http.Request, productId ProductIdParameter, organizationId OrganizationIdParameter) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // SearchProductPermissions Search built-in Product Permissions
 // (POST /v1/products/{product_id}/permissions/search)
 func (_ Unimplemented) SearchProductPermissions(w http.ResponseWriter, r *http.Request, productId ProductIdParameter) {
@@ -5364,6 +5460,18 @@ func (_ Unimplemented) SearchUserOrganizations(w http.ResponseWriter, r *http.Re
 // GetUserOrganization Get User Organization
 // (GET /v1/products/{product_id}/product-users/{product_user_id}/organizations/{organization_id})
 func (_ Unimplemented) GetUserOrganization(w http.ResponseWriter, r *http.Request, productId ProductIdParameter, productUserId ProductUserIdParameter, organizationId OrganizationIdParameter, params GetUserOrganizationParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReactivateProductUser Reactivate Product User
+// (POST /v1/products/{product_id}/product-users/{product_user_id}/reactivate)
+func (_ Unimplemented) ReactivateProductUser(w http.ResponseWriter, r *http.Request, productId ProductIdParameter, productUserId ProductUserIdParameter) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SuspendProductUser Suspend Product User
+// (POST /v1/products/{product_id}/product-users/{product_user_id}/suspend)
+func (_ Unimplemented) SuspendProductUser(w http.ResponseWriter, r *http.Request, productId ProductIdParameter, productUserId ProductUserIdParameter) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -8601,6 +8709,41 @@ func (siw *ServerInterfaceWrapper) UpdateOrganizationMemberRole(w http.ResponseW
 	handler.ServeHTTP(w, r)
 }
 
+// ReactivateOrganization operation middleware
+func (siw *ServerInterfaceWrapper) ReactivateOrganization(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productId ProductIdParameter
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", chi.URLParam(r, "product_id"), &productId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "organization_id" -------------
+	var organizationId OrganizationIdParameter
+
+	err = runtime.BindStyledParameterWithOptions("simple", "organization_id", chi.URLParam(r, "organization_id"), &organizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "organization_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReactivateOrganization(w, r, productId, organizationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SearchResources operation middleware
 func (siw *ServerInterfaceWrapper) SearchResources(w http.ResponseWriter, r *http.Request) {
 
@@ -9252,6 +9395,41 @@ func (siw *ServerInterfaceWrapper) UpdateOrganizationRole(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// SuspendOrganization operation middleware
+func (siw *ServerInterfaceWrapper) SuspendOrganization(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productId ProductIdParameter
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", chi.URLParam(r, "product_id"), &productId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "organization_id" -------------
+	var organizationId OrganizationIdParameter
+
+	err = runtime.BindStyledParameterWithOptions("simple", "organization_id", chi.URLParam(r, "organization_id"), &organizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "organization_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SuspendOrganization(w, r, productId, organizationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SearchProductPermissions operation middleware
 func (siw *ServerInterfaceWrapper) SearchProductPermissions(w http.ResponseWriter, r *http.Request) {
 
@@ -9588,6 +9766,76 @@ func (siw *ServerInterfaceWrapper) GetUserOrganization(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetUserOrganization(w, r, productId, productUserId, organizationId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReactivateProductUser operation middleware
+func (siw *ServerInterfaceWrapper) ReactivateProductUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productId ProductIdParameter
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", chi.URLParam(r, "product_id"), &productId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "product_user_id" -------------
+	var productUserId ProductUserIdParameter
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_user_id", chi.URLParam(r, "product_user_id"), &productUserId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_user_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReactivateProductUser(w, r, productId, productUserId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SuspendProductUser operation middleware
+func (siw *ServerInterfaceWrapper) SuspendProductUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productId ProductIdParameter
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", chi.URLParam(r, "product_id"), &productId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "product_user_id" -------------
+	var productUserId ProductUserIdParameter
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_user_id", chi.URLParam(r, "product_user_id"), &productUserId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_user_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SuspendProductUser(w, r, productId, productUserId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10452,6 +10700,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/products/{product_id}/product-users/{product_user_id}", wrapper.GetProductUser)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/products/{product_id}/product-users/{product_user_id}/suspend", wrapper.SuspendProductUser)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/products/{product_id}/product-users/{product_user_id}/reactivate", wrapper.ReactivateProductUser)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/products/{product_id}/product-users/{product_user_id}/organizations", wrapper.ListUserOrganizations)
 	})
 	r.Group(func(r chi.Router) {
@@ -10501,6 +10755,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/v1/products/{product_id}/organizations/{organization_id}", wrapper.UpdateProductOrganization)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/products/{product_id}/organizations/{organization_id}/suspend", wrapper.SuspendOrganization)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/products/{product_id}/organizations/{organization_id}/reactivate", wrapper.ReactivateOrganization)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/products/{product_id}/organizations/{organization_id}/members", wrapper.AddOrganizationMember)
@@ -18492,6 +18752,86 @@ func (response UpdateOrganizationMemberRole409JSONResponse) VisitUpdateOrganizat
 	return err
 }
 
+type ReactivateOrganizationRequestObject struct {
+	ProductId      ProductIdParameter      `json:"product_id"`
+	OrganizationId OrganizationIdParameter `json:"organization_id"`
+	Body           *ReactivateOrganizationJSONRequestBody
+}
+
+type ReactivateOrganizationResponseObject interface {
+	VisitReactivateOrganizationResponse(w http.ResponseWriter) error
+}
+
+type ReactivateOrganization200JSONResponse ProductOrganizationResponse
+
+func (response ReactivateOrganization200JSONResponse) VisitReactivateOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReactivateOrganization400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ReactivateOrganization400JSONResponse) VisitReactivateOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReactivateOrganization401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ReactivateOrganization401JSONResponse) VisitReactivateOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReactivateOrganization403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ReactivateOrganization403JSONResponse) VisitReactivateOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReactivateOrganization404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ReactivateOrganization404JSONResponse) VisitReactivateOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SearchResourcesRequestObject struct {
 	ProductId      ProductIdParameter      `json:"product_id"`
 	OrganizationId OrganizationIdParameter `json:"organization_id"`
@@ -19529,6 +19869,86 @@ func (response UpdateOrganizationRole409JSONResponse) VisitUpdateOrganizationRol
 	return err
 }
 
+type SuspendOrganizationRequestObject struct {
+	ProductId      ProductIdParameter      `json:"product_id"`
+	OrganizationId OrganizationIdParameter `json:"organization_id"`
+	Body           *SuspendOrganizationJSONRequestBody
+}
+
+type SuspendOrganizationResponseObject interface {
+	VisitSuspendOrganizationResponse(w http.ResponseWriter) error
+}
+
+type SuspendOrganization200JSONResponse ProductOrganizationResponse
+
+func (response SuspendOrganization200JSONResponse) VisitSuspendOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuspendOrganization400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SuspendOrganization400JSONResponse) VisitSuspendOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuspendOrganization401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SuspendOrganization401JSONResponse) VisitSuspendOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuspendOrganization403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response SuspendOrganization403JSONResponse) VisitSuspendOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuspendOrganization404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SuspendOrganization404JSONResponse) VisitSuspendOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SearchProductPermissionsRequestObject struct {
 	ProductId ProductIdParameter `json:"product_id"`
 	Body      *SearchProductPermissionsJSONRequestBody
@@ -20158,6 +20578,166 @@ func (response GetUserOrganization403JSONResponse) VisitGetUserOrganizationRespo
 type GetUserOrganization404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response GetUserOrganization404JSONResponse) VisitGetUserOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReactivateProductUserRequestObject struct {
+	ProductId     ProductIdParameter     `json:"product_id"`
+	ProductUserId ProductUserIdParameter `json:"product_user_id"`
+	Body          *ReactivateProductUserJSONRequestBody
+}
+
+type ReactivateProductUserResponseObject interface {
+	VisitReactivateProductUserResponse(w http.ResponseWriter) error
+}
+
+type ReactivateProductUser200JSONResponse ProductUserResponse
+
+func (response ReactivateProductUser200JSONResponse) VisitReactivateProductUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReactivateProductUser400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ReactivateProductUser400JSONResponse) VisitReactivateProductUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReactivateProductUser401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ReactivateProductUser401JSONResponse) VisitReactivateProductUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReactivateProductUser403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ReactivateProductUser403JSONResponse) VisitReactivateProductUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReactivateProductUser404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ReactivateProductUser404JSONResponse) VisitReactivateProductUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuspendProductUserRequestObject struct {
+	ProductId     ProductIdParameter     `json:"product_id"`
+	ProductUserId ProductUserIdParameter `json:"product_user_id"`
+	Body          *SuspendProductUserJSONRequestBody
+}
+
+type SuspendProductUserResponseObject interface {
+	VisitSuspendProductUserResponse(w http.ResponseWriter) error
+}
+
+type SuspendProductUser200JSONResponse ProductUserResponse
+
+func (response SuspendProductUser200JSONResponse) VisitSuspendProductUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuspendProductUser400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SuspendProductUser400JSONResponse) VisitSuspendProductUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuspendProductUser401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SuspendProductUser401JSONResponse) VisitSuspendProductUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuspendProductUser403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response SuspendProductUser403JSONResponse) VisitSuspendProductUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SuspendProductUser404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SuspendProductUser404JSONResponse) VisitSuspendProductUserResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -21941,6 +22521,9 @@ type StrictServerInterface interface {
 	// UpdateOrganizationMemberRole Update Member Role
 	// (PUT /v1/products/{product_id}/organizations/{organization_id}/members/{product_user_id})
 	UpdateOrganizationMemberRole(ctx context.Context, request UpdateOrganizationMemberRoleRequestObject) (UpdateOrganizationMemberRoleResponseObject, error)
+	// ReactivateOrganization Reactivate Organization
+	// (POST /v1/products/{product_id}/organizations/{organization_id}/reactivate)
+	ReactivateOrganization(ctx context.Context, request ReactivateOrganizationRequestObject) (ReactivateOrganizationResponseObject, error)
 	// SearchResources Search Resources
 	// (POST /v1/products/{product_id}/organizations/{organization_id}/resources/search)
 	SearchResources(ctx context.Context, request SearchResourcesRequestObject) (SearchResourcesResponseObject, error)
@@ -21980,6 +22563,9 @@ type StrictServerInterface interface {
 	// UpdateOrganizationRole Update Organization Custom Role
 	// (PUT /v1/products/{product_id}/organizations/{organization_id}/roles/{role_id})
 	UpdateOrganizationRole(ctx context.Context, request UpdateOrganizationRoleRequestObject) (UpdateOrganizationRoleResponseObject, error)
+	// SuspendOrganization Suspend Organization
+	// (POST /v1/products/{product_id}/organizations/{organization_id}/suspend)
+	SuspendOrganization(ctx context.Context, request SuspendOrganizationRequestObject) (SuspendOrganizationResponseObject, error)
 	// SearchProductPermissions Search built-in Product Permissions
 	// (POST /v1/products/{product_id}/permissions/search)
 	SearchProductPermissions(ctx context.Context, request SearchProductPermissionsRequestObject) (SearchProductPermissionsResponseObject, error)
@@ -22009,6 +22595,12 @@ type StrictServerInterface interface {
 	// GetUserOrganization Get User Organization
 	// (GET /v1/products/{product_id}/product-users/{product_user_id}/organizations/{organization_id})
 	GetUserOrganization(ctx context.Context, request GetUserOrganizationRequestObject) (GetUserOrganizationResponseObject, error)
+	// ReactivateProductUser Reactivate Product User
+	// (POST /v1/products/{product_id}/product-users/{product_user_id}/reactivate)
+	ReactivateProductUser(ctx context.Context, request ReactivateProductUserRequestObject) (ReactivateProductUserResponseObject, error)
+	// SuspendProductUser Suspend Product User
+	// (POST /v1/products/{product_id}/product-users/{product_user_id}/suspend)
+	SuspendProductUser(ctx context.Context, request SuspendProductUserRequestObject) (SuspendProductUserResponseObject, error)
 	// CreateProductResourcePermission Create Product Resource Permission
 	// (POST /v1/products/{product_id}/resource-permissions)
 	CreateProductResourcePermission(ctx context.Context, request CreateProductResourcePermissionRequestObject) (CreateProductResourcePermissionResponseObject, error)
@@ -24936,6 +25528,40 @@ func (sh *strictHandler) UpdateOrganizationMemberRole(w http.ResponseWriter, r *
 	}
 }
 
+// ReactivateOrganization operation middleware
+func (sh *strictHandler) ReactivateOrganization(w http.ResponseWriter, r *http.Request, productId ProductIdParameter, organizationId OrganizationIdParameter) {
+	var request ReactivateOrganizationRequestObject
+
+	request.ProductId = productId
+	request.OrganizationId = organizationId
+
+	var body ReactivateOrganizationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReactivateOrganization(ctx, request.(ReactivateOrganizationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReactivateOrganization")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReactivateOrganizationResponseObject); ok {
+		if err := validResponse.VisitReactivateOrganizationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // SearchResources operation middleware
 func (sh *strictHandler) SearchResources(w http.ResponseWriter, r *http.Request, productId ProductIdParameter, organizationId OrganizationIdParameter) {
 	var request SearchResourcesRequestObject
@@ -25357,6 +25983,40 @@ func (sh *strictHandler) UpdateOrganizationRole(w http.ResponseWriter, r *http.R
 	}
 }
 
+// SuspendOrganization operation middleware
+func (sh *strictHandler) SuspendOrganization(w http.ResponseWriter, r *http.Request, productId ProductIdParameter, organizationId OrganizationIdParameter) {
+	var request SuspendOrganizationRequestObject
+
+	request.ProductId = productId
+	request.OrganizationId = organizationId
+
+	var body SuspendOrganizationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SuspendOrganization(ctx, request.(SuspendOrganizationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SuspendOrganization")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SuspendOrganizationResponseObject); ok {
+		if err := validResponse.VisitSuspendOrganizationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // SearchProductPermissions operation middleware
 func (sh *strictHandler) SearchProductPermissions(w http.ResponseWriter, r *http.Request, productId ProductIdParameter) {
 	var request SearchProductPermissionsRequestObject
@@ -25622,6 +26282,74 @@ func (sh *strictHandler) GetUserOrganization(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetUserOrganizationResponseObject); ok {
 		if err := validResponse.VisitGetUserOrganizationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReactivateProductUser operation middleware
+func (sh *strictHandler) ReactivateProductUser(w http.ResponseWriter, r *http.Request, productId ProductIdParameter, productUserId ProductUserIdParameter) {
+	var request ReactivateProductUserRequestObject
+
+	request.ProductId = productId
+	request.ProductUserId = productUserId
+
+	var body ReactivateProductUserJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReactivateProductUser(ctx, request.(ReactivateProductUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReactivateProductUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReactivateProductUserResponseObject); ok {
+		if err := validResponse.VisitReactivateProductUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SuspendProductUser operation middleware
+func (sh *strictHandler) SuspendProductUser(w http.ResponseWriter, r *http.Request, productId ProductIdParameter, productUserId ProductUserIdParameter) {
+	var request SuspendProductUserRequestObject
+
+	request.ProductId = productId
+	request.ProductUserId = productUserId
+
+	var body SuspendProductUserJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SuspendProductUser(ctx, request.(SuspendProductUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SuspendProductUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SuspendProductUserResponseObject); ok {
+		if err := validResponse.VisitSuspendProductUserResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

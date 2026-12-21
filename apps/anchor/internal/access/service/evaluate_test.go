@@ -12,6 +12,7 @@ import (
 
 	accesssvc "anchor/internal/access/service"
 	"anchor/internal/applog"
+	"anchor/internal/domain/organization"
 	orgapikey "anchor/internal/domain/organization/apikey"
 	"anchor/internal/domain/resource"
 	"anchor/internal/domain/resourcetype"
@@ -87,8 +88,8 @@ func (r registry) Ancestors(
 
 func evaluatorWith(resources resourcerepository.Repository) accesssvc.Evaluator {
 	discard := slog.New(slog.DiscardHandler)
-	return accesssvc.NewEvaluator(nil, nil, nil, keyService{}, holdsAll{}, documentTypes{}, resources, nil,
-		discard, applog.Scoped{Logger: discard})
+	return accesssvc.NewEvaluator(nil, nil, organizations{status: organization.StatusActive}, keyService{},
+		holdsAll{}, documentTypes{}, resources, nil, discard, applog.Scoped{Logger: discard})
 }
 
 func explained() accesssvc.Request {

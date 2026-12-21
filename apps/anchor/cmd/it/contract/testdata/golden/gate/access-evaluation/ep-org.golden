@@ -10,7 +10,7 @@ header X-Request-Id: ct/access-evaluation/ep-org
 header-names: Content-Type, Vary, X-Request-Id
 
 body:
-{"created_at":"<timestamp.frac>","id":"{{ep-org.orgId}}","license":{"adjusted_fields":[],"created_at":"<timestamp.frac>","id":"lic_<id>","instantiated_at":"<timestamp.frac>","organization_id":"{{ep-org.orgId}}","product_id":"{{nanostackProductId}}","template_id":"{{beta.templateId}}","updated_at":"<timestamp.frac>","values":{"flows":100}},"name":"eptest-access-{{$runId}}","product_id":"{{nanostackProductId}}","updated_at":"<timestamp.frac>"}
+{"created_at":"<timestamp.frac>","id":"{{ep-org.orgId}}","license":{"adjusted_fields":[],"created_at":"<timestamp.frac>","id":"lic_<id>","instantiated_at":"<timestamp.frac>","organization_id":"{{ep-org.orgId}}","organization_status":"active","product_id":"{{nanostackProductId}}","template_id":"{{beta.templateId}}","updated_at":"<timestamp.frac>","values":{"flows":100}},"name":"eptest-access-{{$runId}}","product_id":"{{nanostackProductId}}","status":"active","suspension":null,"updated_at":"<timestamp.frac>"}
 
 logs: 1 line(s)
 {"api_key_id":"{{ep-key.id}}","api_key_name":"eptest-access-{{$runId}}","bytes_out":"<int:=body-length>","caller":"/<path>/<file>.go:<line>","client_ip":"<ip>","duration":"<duration:number:ms>","env":"development","level":"info","message":"POST /v1/products/{{nanostackProductId}}/organizations -> 201 (<duration>)","method":"POST","path":"/v1/products/{{nanostackProductId}}/organizations","principal_type":"api_key","request_body":"<present>","request_id":"ct/access-evaluation/ep-org","status":201,"tenant_id":"tenant_<id>","time":"<time:timestamp>","user_agent":"anchor-contract/1"}

@@ -13,22 +13,13 @@ import (
 	itshared "anchor/cmd/it/shared"
 )
 
-// givenSuspendedMember creates a product user suspended on create, with an
-// external ID, and makes it a member of organization A holding the world's role.
+// givenSuspendedMember creates a product user with an external ID, makes it a
+// member of organization A holding the world's role, then suspends it: a
+// suspended user cannot join an organization.
 func (w accessWorld) givenSuspendedMember(t *testing.T) (ct.ProductUserResponse, string) {
 	t.Helper()
-	externalID := "user_clerk_" + itshared.Faker.UUID().V4()
-	name := itshared.Faker.Person().Name()
-	status := ct.Suspended
-	client, _ := w.product.CreateAPIKeyClientWithScopes([]string{"product_user:create"})
-	resp, err := client.CreateProductUserWithResponse(context.Background(), w.product.ProductID,
-		ct.CreateProductUserJSONRequestBody{
-			Email: itshared.Faker.Internet().Email(), Name: &name, Status: &status, ExternalId: &externalID,
-		})
-	require.NoError(t, err)
-	require.Equal(t, http.StatusCreated, resp.StatusCode(), string(resp.Body))
-	createDSLMembership(t, w.product, resp.JSON201.Id, w.orgA.Id, w.role.ID)
-	return *resp.JSON201, externalID
+	user, externalID := w.member(t, w.orgA.Id, w.role.ID)
+	return suspensionsOf(t, w.product).suspendUser(user.ID, "Fraud review"), externalID
 }
 
 func TestAccessEvaluationSuspendedUser(t *testing.T) {
