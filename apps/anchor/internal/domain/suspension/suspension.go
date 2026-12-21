@@ -63,7 +63,9 @@ type Record struct {
 	CreatedAt           time.Time
 }
 
-// NewRecord builds the record of input on subjectType, stamped at now.
+// NewRecord builds the record of input on subjectType, stamped at now. The stamp
+// keeps microseconds, as PostgreSQL stores it, so the suspension the change
+// returns equals the one every later read returns.
 func NewRecord(subjectType SubjectType, input ChangeInput, now time.Time) Record {
 	return Record{
 		ID:                  ids.MustNew("susp"),
@@ -74,7 +76,7 @@ func NewRecord(subjectType SubjectType, input ChangeInput, now time.Time) Record
 		Reason:              input.Reason,
 		ActorPlatformUserID: input.Actor.PlatformUserID,
 		ActorEmail:          input.Actor.Email,
-		CreatedAt:           now,
+		CreatedAt:           now.Truncate(time.Microsecond),
 	}
 }
 
