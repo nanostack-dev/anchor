@@ -174,6 +174,16 @@ The design is Echopoint's
   every call, never from the license cache.
 - The records are kept when their subject is deleted. They go with the product.
 
+In the admin UI the Product users and Organizations tables carry a Suspend or
+Reactivate row action, and a suspended row shows the reason, the acting platform
+user and the date. The user dialog offers, preselected, the organizations where the
+user is the only member and suspends them after the user; a failed organization call
+keeps the dialog open, names what changed and what failed, and confirming again
+retries what failed. A platform session cannot call `searchUserOrganizations`, so
+the dialog reads up to 200 of the product's organizations and asks each for its
+member count, and says when the product has more
+(`anchor-ui/src/components/product/user/useSoleMemberOrganizations.ts`).
+
 A suspended product user is refused with `SUBJECT_SUSPENDED` before its membership
 is read, so the answer does not say whether it belongs to the organization. Its
 memberships and roles are kept and grant nothing while it is suspended: reactivating

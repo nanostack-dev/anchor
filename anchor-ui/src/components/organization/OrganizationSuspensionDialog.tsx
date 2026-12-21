@@ -54,8 +54,8 @@ export function OrganizationSuspensionDialog({
 				toast.show({
 					tone: "success",
 					title: suspended
-						? `${organization.name} reactivated`
-						: `${organization.name} suspended`,
+						? "Organization reactivated"
+						: "Organization suspended",
 				});
 				return "close";
 			}}

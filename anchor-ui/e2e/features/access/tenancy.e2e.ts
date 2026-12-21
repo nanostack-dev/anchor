@@ -1,6 +1,8 @@
 import type {
 	CreatedOrganizationApiKeyResponse,
 	OrganizationInvitationResponse,
+	ProductOrganizationResponse,
+	ProductUserResponse,
 } from "../../../src/client";
 import { expect, test } from "../../support/fixtures";
 import { selectProduct } from "../../support/ui";
@@ -251,4 +253,165 @@ test("access.organization-keys: organization selection, search and status show o
 	await expect(
 		page.getByText("No organization API keys yet", { exact: true }),
 	).toBeVisible();
+});
+
+// Covers: PRODUCT_USERS
+test("access.product-users: suspending a user with a reason also suspends the organization where they are the only member, and reactivating restores them", async ({
+	page,
+	world,
+}) => {
+	const [target, colleague] = await Promise.all([
+		user(world, "suspend-target"),
+		user(world, "suspend-colleague"),
+	]);
+	const [solo, shared] = await Promise.all([
+		organization(world, "Solo organization"),
+		organization(world, "Shared organization"),
+	]);
+	const tenantAPI = await world.productAPI();
+	await tenantAPI.post(
+		`${world.productPath}/organizations/${solo.id}/members`,
+		{ product_user_id: target.id },
+	);
+	await Promise.all(
+		[target, colleague].map((member) =>
+			tenantAPI.post(
+				`${world.productPath}/organizations/${shared.id}/members`,
+				{ product_user_id: member.id },
+			),
+		),
+	);
+
+	await selectProduct(page, world.product);
+	await page.goto("/products/users");
+	await rowAction(page, target.email, "Suspend user");
+	const suspendDialog = page.getByRole("dialog", {
+		name: `Suspend ${target.email}`,
+	});
+	await expect(
+		suspendDialog.getByRole("checkbox", { name: solo.name, exact: true }),
+	).toBeChecked();
+	await expect(
+		suspendDialog.getByRole("checkbox", { name: shared.name, exact: true }),
+	).toHaveCount(0);
+	await suspendDialog
+		.getByRole("button", { name: "Suspend user", exact: true })
+		.click();
+	await expect(
+		suspendDialog.getByText("Enter a reason.", { exact: true }),
+	).toBeVisible();
+	await suspendDialog
+		.getByRole("textbox", { name: "Reason", exact: true })
+		.fill("Card testing from many accounts");
+	await suspendDialog
+		.getByRole("button", { name: "Suspend user", exact: true })
+		.click();
+	await expect(suspendDialog).toBeHidden();
+
+	const targetRow = row(page, target.email);
+	await expect(targetRow.getByText("Suspended", { exact: true })).toBeVisible();
+	await expect(
+		targetRow.getByText("Card testing from many accounts", { exact: true }),
+	).toBeVisible();
+	await expect(
+		row(page, colleague.email).getByText("Active", { exact: true }),
+	).toBeVisible();
+	const suspendedUser = await tenantAPI.get<ProductUserResponse>(
+		`${world.productPath}/product-users/${target.id}`,
+	);
+	expect(suspendedUser.status).toBe("suspended");
+	expect(suspendedUser.suspension?.reason).toBe(
+		"Card testing from many accounts",
+	);
+	const [soloAfter, sharedAfter] = await Promise.all(
+		[solo, shared].map((org) =>
+			tenantAPI.get<ProductOrganizationResponse>(
+				`${world.productPath}/organizations/${org.id}`,
+			),
+		),
+	);
+	expect(soloAfter.status).toBe("suspended");
+	expect(sharedAfter.status).toBe("active");
+
+	await page.reload();
+	await expect(
+		row(page, target.email).getByText("Suspended", { exact: true }),
+	).toBeVisible();
+	await rowAction(page, target.email, "Reactivate user");
+	const reactivateDialog = page.getByRole("dialog", {
+		name: `Reactivate ${target.email}`,
+	});
+	await expect(
+		reactivateDialog.getByText("Card testing from many accounts", {
+			exact: true,
+		}),
+	).toBeVisible();
+	await reactivateDialog
+		.getByRole("textbox", { name: "Reason", exact: true })
+		.fill("Appeal accepted");
+	await reactivateDialog
+		.getByRole("button", { name: "Reactivate user", exact: true })
+		.click();
+	await expect(reactivateDialog).toBeHidden();
+	await expect(
+		row(page, target.email).getByText("Active", { exact: true }),
+	).toBeVisible();
+	const reactivatedUser = await tenantAPI.get<ProductUserResponse>(
+		`${world.productPath}/product-users/${target.id}`,
+	);
+	expect(reactivatedUser.status).toBe("active");
+	expect(reactivatedUser.suspension).toBeNull();
+});
+
+// Covers: ORGANIZATIONS
+test("access.organizations: suspending an organization with a reason shows Suspended with the reason, and reactivating restores it", async ({
+	page,
+	world,
+}) => {
+	const target = await organization(world, "Suspended organization");
+	await selectProduct(page, world.product);
+	await page.goto("/organizations");
+	await expect(
+		row(page, target.name).getByText("Active", { exact: true }),
+	).toBeVisible();
+	await rowAction(page, target.name, "Suspend organization");
+	const suspendDialog = page.getByRole("dialog", {
+		name: `Suspend ${target.name}`,
+	});
+	await suspendDialog
+		.getByRole("textbox", { name: "Reason", exact: true })
+		.fill("Chargebacks on every invoice");
+	await suspendDialog
+		.getByRole("button", { name: "Suspend organization", exact: true })
+		.click();
+	await expect(suspendDialog).toBeHidden();
+	const targetRow = row(page, target.name);
+	await expect(targetRow.getByText("Suspended", { exact: true })).toBeVisible();
+	await expect(
+		targetRow.getByText("Chargebacks on every invoice", { exact: true }),
+	).toBeVisible();
+	const tenantAPI = await world.productAPI();
+	const suspended = await tenantAPI.get<ProductOrganizationResponse>(
+		`${world.productPath}/organizations/${target.id}`,
+	);
+	expect(suspended.status).toBe("suspended");
+
+	await rowAction(page, target.name, "Reactivate organization");
+	const reactivateDialog = page.getByRole("dialog", {
+		name: `Reactivate ${target.name}`,
+	});
+	await reactivateDialog
+		.getByRole("textbox", { name: "Reason", exact: true })
+		.fill("Balance paid");
+	await reactivateDialog
+		.getByRole("button", { name: "Reactivate organization", exact: true })
+		.click();
+	await expect(reactivateDialog).toBeHidden();
+	await expect(
+		row(page, target.name).getByText("Active", { exact: true }),
+	).toBeVisible();
+	const reactivated = await tenantAPI.get<ProductOrganizationResponse>(
+		`${world.productPath}/organizations/${target.id}`,
+	);
+	expect(reactivated.status).toBe("active");
 });

@@ -80,7 +80,7 @@ export function ProductUserSuspensionDialog({
 			throwOnError: true,
 		});
 		await invalidateSuspensionQueries(queryClient);
-		toast.show({ tone: "success", title: `${user.email} reactivated` });
+		toast.show({ tone: "success", title: "User reactivated" });
 		return "close" as const;
 	}
 
@@ -131,7 +131,7 @@ export function ProductUserSuspensionDialog({
 		}
 		toast.show({
 			tone: "success",
-			title: `${user.email} suspended`,
+			title: "User suspended",
 			description:
 				changedNames.length > 0
 					? `Also suspended ${changedNames.length === 1 ? "1 organization" : `${changedNames.length} organizations`}.`

@@ -72,7 +72,9 @@ export function SuspensionReasonDialog({
 					const next = await onConfirm(reason.trim());
 					if (next === "close") onOpenChange(false);
 				} catch (error) {
-					setRequestError(getApiErrorMessage(error) ?? failureMessage);
+					setRequestError(
+						getApiErrorMessage(error) ?? "Nothing changed. Try again.",
+					);
 				} finally {
 					setPending(false);
 				}
@@ -108,7 +110,7 @@ export function SuspensionReasonDialog({
 						maxRows={8}
 					/>
 				</Field>
-				<FormAlert message={requestError} />
+				<FormAlert title={failureMessage} message={requestError} />
 				{outcome}
 			</Stack>
 		</Dialog>

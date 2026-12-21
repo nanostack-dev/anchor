@@ -174,6 +174,12 @@ function denyCopy(
 				detail:
 					"A suspended product user keeps its memberships and roles, but they grant nothing until the suspension ends.",
 			};
+		case AccessDenyReason.ORGANIZATION_SUSPENDED:
+			return {
+				title: `${organization} is suspended.`,
+				detail:
+					"A suspended Organization keeps its members, roles and API keys, but they grant nothing until a platform user reactivates it.",
+			};
 		case AccessDenyReason.ORGANIZATION_NOT_FOUND:
 			return {
 				title: `${organization} doesn't exist in this product.`,

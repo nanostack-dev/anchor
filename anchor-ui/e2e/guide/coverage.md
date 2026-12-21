@@ -9,7 +9,7 @@ branch, device, browser or API coverage.
 Generated from `playwright.app.config.ts` discovery. Refresh with
 `pnpm update:e2e:coverage`; CI checks this block with `pnpm check:e2e:coverage`.
 
-The managed app suite declares **70 scenarios in 17 spec files**.
+The managed app suite declares **72 scenarios in 17 spec files**.
 
 | Spec | Scenarios |
 | --- | ---: |
@@ -18,7 +18,7 @@ The managed app suite declares **70 scenarios in 17 spec files**.
 | [access/resource-types.e2e.ts](../features/access/resource-types.e2e.ts) | 3 |
 | [access/roles.e2e.ts](../features/access/roles.e2e.ts) | 6 |
 | [access/scoped-roles.e2e.ts](../features/access/scoped-roles.e2e.ts) | 5 |
-| [access/tenancy.e2e.ts](../features/access/tenancy.e2e.ts) | 5 |
+| [access/tenancy.e2e.ts](../features/access/tenancy.e2e.ts) | 7 |
 | [auth/bootstrap.e2e.ts](../features/auth/bootstrap.e2e.ts) | 1 |
 | [auth/session.e2e.ts](../features/auth/session.e2e.ts) | 4 |
 | [integrations/email.e2e.ts](../features/integrations/email.e2e.ts) | 5 |
@@ -87,7 +87,7 @@ Specs: [management keys](../features/platform/api-keys.e2e.ts),
 | `PRODUCT_API_KEYS` — `/products/product-api-keys` | Search, Name/Status facets and clear recovery, name sort, pagination, edit navigation, single/bulk deletion, persisted empty list and absence of clear key after reload. | Immutable keys are API prerequisites; mutable key is created through the UI. | management keys |
 | `PRODUCT_API_KEY_NEW` — `/products/product-api-keys/new` | Required name, mutable switch, permission search/select-all-visible/Selected filter, review/back, create, reveal and copy clear key once. | Built-in management permissions come from the real catalog. | management keys |
 | `PRODUCT_API_KEY_EDIT` — `/products/product-api-keys/$apiKeyId/edit` | Mutable name/grant update, immutable metadata update with grants locked, missing-key recovery. | API persistence assertions and an API-deleted missing fixture. | management keys |
-| `PRODUCT_USERS` — `/products/users` | Email search, Status facet, pagination, empty recovery and no user mutation buttons. Clerk ingestion also appears here. | Product users are API fixtures or signed Clerk ingestion. Read-only admin list. | tenancy, integrations |
+| `PRODUCT_USERS` — `/products/users` | Email search, Status facet, pagination, empty recovery and no create, edit or delete buttons. Suspend from the row menu: required reason, the only-member organization preselected and a shared one left out, Suspended badge with the reason, reload, then reactivate. Clerk ingestion also appears here. | Product users, organizations and memberships are API fixtures or signed Clerk ingestion; API reads check the persisted user and organization status. Partial failure of the organization calls is story-only. | tenancy, integrations |
 | `PRODUCT_PERMISSIONS` — `/products/permissions` | Built-in catalog search, Name facet, pagination, clear empty search and no create/delete controls. | Software-managed Anchor permission catalog, distinct from resource permissions. | permissions |
 | `PRODUCT_RESOURCES_PERMISSIONS` — `/products/resources/permissions` | Create link, Name facet, sort, pagination, search/empty recovery, single/bulk delete and affected-role warning; Resource type column, the roles holding each permission (one roles search per page) and the `resource_type` filter opened from the canvas. | API permissions prepare list/bulk data; a role holds a grant for deletion impact; API scoped roles fill the Roles column. | permissions, scoped roles |
 | `PRODUCT_RESOURCE_PERMISSION_NEW` — `/products/resources/new-permission` | Resource type chosen first with no preset, `{slug}:` name prefill, create and the detail it opens; opened from an empty scope, the type and prefix are preset. | Outside `/permissions/` because a permission may be named `new`. | permissions, scoped roles |
@@ -105,7 +105,7 @@ coverage of a browser create/assign flow.
 
 | Route key and path | Browser actions asserted | Preparation or boundary | Spec |
 | --- | --- | --- | --- |
-| `ORGANIZATIONS` — `/organizations` | Search, Name facet, name sort, pagination and no selection/mutation controls. | Twelve API organizations; read-only overview. | tenancy |
+| `ORGANIZATIONS` — `/organizations` | Search, Name facet, name sort, pagination and no selection, create, edit or delete controls. Suspend from the row menu with a reason, Suspended badge with the reason, then reactivate. | Twelve API organizations for the overview; API reads check the persisted status. A failed reactivation is story-only. | tenancy |
 | `ORGANIZATIONS_APIS_KEYS` — `/organizations/api-keys` | Organization picker, scoped search/Status facet, obfuscated key and grants, no clear key or mutation controls, empty recovery. | Two organizations and API-created organization keys; read-only list. | tenancy |
 | `ORGANIZATION_MEMBERSHIPS` — `/organization-memberships` | Organization picker, twelve-member pagination, email/name search, role display and empty recovery. Invitations tab: Status facet, cancel, single/bulk delete and organization isolation. | API users, roles, memberships and invitations; invitation create/accept are not browser controls here. | tenancy |
 
