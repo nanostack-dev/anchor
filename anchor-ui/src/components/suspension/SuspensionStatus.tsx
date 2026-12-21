@@ -33,7 +33,7 @@ export function SuspensionStatus({
 export function SuspensionRecord({ suspension }: { suspension: Suspension }) {
 	return (
 		<DescriptionList>
-			<DescriptionItem term="Reason">
+			<DescriptionItem term="Suspended for">
 				<span className="whitespace-pre-wrap break-words">
 					{suspension.reason}
 				</span>

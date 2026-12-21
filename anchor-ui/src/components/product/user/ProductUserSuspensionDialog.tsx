@@ -6,7 +6,6 @@ import {
 	suspendProductUser,
 } from "@/client";
 import { SuspensionReasonDialog } from "@/components/suspension/SuspensionReasonDialog";
-import { SuspensionRecord } from "@/components/suspension/SuspensionStatus";
 import { invalidateSuspensionQueries } from "@/components/suspension/invalidate-suspension-queries";
 import { getApiErrorMessage } from "@/lib/api-error";
 import {
@@ -42,7 +41,8 @@ interface FailedChange {
 }
 
 interface PartialOutcome {
-	changed: string[];
+	userEmail: string;
+	changedOrganizations: number;
 	failed: FailedChange[];
 }
 
@@ -71,6 +71,9 @@ export function ProductUserSuspensionDialog({
 	}, [soleMember.data]);
 
 	const organizations = soleMember.data?.organizations ?? [];
+	const remaining = organizations.filter(
+		(org) => selected.includes(org.id) && !changedOrganizationIds.has(org.id),
+	).length;
 	const userPath = { product_id: productId, product_user_id: user.id };
 
 	async function reactivate(reason: string) {
@@ -122,19 +125,23 @@ export function ProductUserSuspensionDialog({
 		});
 		setChangedOrganizationIds(nowChanged);
 
-		const changedNames = organizations
-			.filter((org) => nowChanged.has(org.id))
-			.map((org) => org.name);
+		const changedCount = organizations.filter((org) =>
+			nowChanged.has(org.id),
+		).length;
 		if (failed.length > 0) {
-			setOutcome({ changed: [user.email, ...changedNames], failed });
+			setOutcome({
+				userEmail: user.email,
+				changedOrganizations: changedCount,
+				failed,
+			});
 			return "stay" as const;
 		}
 		toast.show({
 			tone: "success",
 			title: "User suspended",
 			description:
-				changedNames.length > 0
-					? `Also suspended ${changedNames.length === 1 ? "1 organization" : `${changedNames.length} organizations`}.`
+				changedCount > 0
+					? `Also suspended ${organizationCount(changedCount)}.`
 					: undefined,
 		});
 		return "close" as const;
@@ -147,22 +154,26 @@ export function ProductUserSuspensionDialog({
 			consequence={
 				suspended
 					? "The user can sign in again with the memberships and roles they had."
-					: "This blocks every request from the user and signs them out."
+					: "This signs the user out and blocks every request from them until they are reactivated."
 			}
-			confirmLabel={suspended ? "Reactivate user" : "Suspend user"}
+			confirmLabel={
+				suspended
+					? "Reactivate user"
+					: outcome && remaining > 0
+						? `Retry ${organizationCount(remaining)}`
+						: "Suspend user"
+			}
 			failureMessage={
 				suspended
 					? "The user was not reactivated."
 					: "The user was not suspended."
 			}
 			confirmDisabled={!suspended && soleMember.isPending}
+			record={suspended ? user.suspension : null}
 			onOpenChange={onOpenChange}
 			onConfirm={suspended ? reactivate : suspend}
 			outcome={outcome ? <PartialOutcomeAlert outcome={outcome} /> : null}
 		>
-			{suspended && user.suspension ? (
-				<SuspensionRecord suspension={user.suspension} />
-			) : null}
 			{suspended ? null : (
 				<SoleMemberOrganizationsField
 					state={soleMember}
@@ -200,15 +211,15 @@ function SoleMemberOrganizationsField({
 		return (
 			<Alert
 				tone="warning"
-				title="Organizations where this user is the only member could not be listed"
+				title="Could not check this user’s organizations"
 				action={
 					<Button size="sm" onClick={() => void state.refetch()}>
 						Retry
 					</Button>
 				}
 			>
-				You can still suspend the user, then suspend those organizations from
-				the Organizations page.
+				You can still suspend the user, then suspend the organizations where
+				they are the only member from the Organizations page.
 			</Alert>
 		);
 	}
@@ -254,28 +265,31 @@ function SoleMemberOrganizationsField({
 	);
 }
 
+function organizationCount(count: number) {
+	return count === 1 ? "1 organization" : `${count} organizations`;
+}
+
 function PartialOutcomeAlert({ outcome }: { outcome: PartialOutcome }) {
+	const { userEmail, changedOrganizations, failed } = outcome;
 	return (
 		<Alert
 			tone="warning"
 			live="assertive"
-			title="Some changes did not go through"
+			title={`${organizationCount(failed.length)} not suspended`}
 		>
 			<Stack gap={2}>
 				<span className="break-words">
-					Suspended: {outcome.changed.join(", ")}.
+					{changedOrganizations > 0
+						? `${userEmail} and ${organizationCount(changedOrganizations)} are suspended.`
+						: `${userEmail} is suspended.`}
 				</span>
 				<ul className="list-disc pl-5">
-					{outcome.failed.map((failure) => (
+					{failed.map((failure) => (
 						<li key={failure.id} className="break-words">
-							Not suspended: {failure.name}. {failure.message}
+							{failure.name}: {failure.message}
 						</li>
 					))}
 				</ul>
-				<span>
-					Select Suspend user again to retry. What already changed stays as it
-					is.
-				</span>
 			</Stack>
 		</Alert>
 	);

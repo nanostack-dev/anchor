@@ -1,15 +1,17 @@
+import type { Suspension } from "@/client";
 import { FormAlert } from "@/components/common/FormAlert";
 import { getApiErrorMessage } from "@/lib/api-error";
 import {
 	Button,
 	Dialog,
 	DialogClose,
+	Divider,
 	Field,
 	Stack,
-	Text,
 	Textarea,
 } from "@nanostackorg/design-system";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
+import { SuspensionRecord } from "./SuspensionStatus";
 import {
 	SUSPENSION_REASON_MAX_LENGTH,
 	suspensionReasonError,
@@ -18,7 +20,7 @@ import {
 export type SuspensionAction = "suspend" | "reactivate";
 
 const reasonAudience: Record<SuspensionAction, string> = {
-	suspend: "Platform users see it next to your email and the date.",
+	suspend: "Platform users see it with your email and the date.",
 	reactivate: "Kept with the record of this change.",
 };
 
@@ -30,6 +32,7 @@ interface SuspensionReasonDialogProps {
 	onOpenChange: (open: boolean) => void;
 	onConfirm: (reason: string) => Promise<"close" | "stay">;
 	failureMessage: string;
+	record?: Suspension | null;
 	children?: ReactNode;
 	outcome?: ReactNode;
 	confirmDisabled?: boolean;
@@ -43,6 +46,7 @@ export function SuspensionReasonDialog({
 	onOpenChange,
 	onConfirm,
 	failureMessage,
+	record,
 	children,
 	outcome,
 	confirmDisabled = false,
@@ -51,6 +55,7 @@ export function SuspensionReasonDialog({
 	const [submitted, setSubmitted] = useState(false);
 	const [pending, setPending] = useState(false);
 	const [requestError, setRequestError] = useState<string | null>(null);
+	const reasonField = useRef<HTMLTextAreaElement>(null);
 
 	const reasonError = submitted ? suspensionReasonError(reason) : undefined;
 
@@ -62,6 +67,8 @@ export function SuspensionReasonDialog({
 			}}
 			dismissible={false}
 			title={title}
+			description={consequence}
+			initialFocus={reasonField}
 			onSubmit={async (event) => {
 				event.preventDefault();
 				setSubmitted(true);
@@ -95,14 +102,20 @@ export function SuspensionReasonDialog({
 			}
 		>
 			<Stack gap={4}>
-				<Text>{consequence}</Text>
+				{record ? (
+					<>
+						<SuspensionRecord suspension={record} />
+						<Divider />
+					</>
+				) : null}
 				{children}
 				<Field
 					label="Reason"
-					description={`${reason.length} of ${SUSPENSION_REASON_MAX_LENGTH} characters. ${reasonAudience[action]}`}
+					description={`${reasonAudience[action]} ${reason.length} of ${SUSPENSION_REASON_MAX_LENGTH} characters.`}
 					error={reasonError}
 				>
 					<Textarea
+						ref={reasonField}
 						value={reason}
 						onValueChange={setReason}
 						maxLength={SUSPENSION_REASON_MAX_LENGTH}

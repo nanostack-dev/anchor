@@ -123,7 +123,7 @@ export const SuspendUser: Story = {
 		).toBeVisible();
 		await expect(
 			dialog.getByText(
-				"This blocks every request from the user and signs them out.",
+				"This signs the user out and blocks every request from them until they are reactivated.",
 			),
 		).toBeVisible();
 		const solo = await dialog.findByRole("checkbox", { name: "Ada's sandbox" });
@@ -146,7 +146,7 @@ export const SuspendUser: Story = {
 			dialog.getByRole("textbox", { name: "Reason" }),
 			"Card testing",
 		);
-		await expect(dialog.getByText(/^15 of 500 characters/)).toBeVisible();
+		await expect(dialog.getByText(/15 of 500 characters\.$/)).toBeVisible();
 		await userEvent.click(dialog.getByRole("button", { name: "Suspend user" }));
 
 		await waitFor(() =>
@@ -245,7 +245,7 @@ export const WorstCase: Story = {
 		);
 		await userEvent.click(dialog.getByRole("textbox", { name: "Reason" }));
 		await userEvent.paste(`${LONG_REASON}overflow`);
-		await expect(dialog.getByText(/^500 of 500 characters/)).toBeVisible();
+		await expect(dialog.getByText(/500 of 500 characters\.$/)).toBeVisible();
 		await userEvent.click(dialog.getByRole("button", { name: "Suspend user" }));
 
 		const outcome = within(
@@ -253,20 +253,20 @@ export const WorstCase: Story = {
 				const alert = dialog
 					.getAllByRole("alert")
 					.find((candidate) =>
-						candidate.textContent?.includes("Some changes did not go through"),
+						candidate.textContent?.includes("2 organizations not suspended"),
 					);
 				if (!alert) throw new Error("No partial outcome alert yet");
 				return alert;
 			}),
 		);
-		await expect(outcome.getByText(/^Suspended: /)).toHaveTextContent(
-			LONG_EMAIL,
-		);
 		await expect(
-			outcome.getAllByText(/^Not suspended: /).map((item) => item.textContent),
+			outcome.getByText(`${LONG_EMAIL} and 22 organizations are suspended.`),
+		).toBeVisible();
+		await expect(
+			outcome.getAllByRole("listitem").map((item) => item.textContent),
 		).toEqual([
-			expect.stringContaining("Working Group 4"),
-			expect.stringContaining("Working Group 8"),
+			expect.stringContaining("Working Group 4: "),
+			expect.stringContaining("Working Group 8: "),
 		]);
 		await expect(
 			dialog.getByRole("checkbox", { name: /Working Group 1$/ }),
@@ -274,7 +274,9 @@ export const WorstCase: Story = {
 
 		backend.state.failingOrganizationIds = [];
 		const changesBeforeRetry = backend.changes.length;
-		await userEvent.click(dialog.getByRole("button", { name: "Suspend user" }));
+		await userEvent.click(
+			dialog.getByRole("button", { name: "Retry 2 organizations" }),
+		);
 		await waitFor(() =>
 			expect(
 				screen.queryByRole("dialog", { name: SUSPENSION_DIALOG }),
@@ -285,5 +287,57 @@ export const WorstCase: Story = {
 				.slice(changesBeforeRetry)
 				.map((change) => change.path.split("/").slice(-2).join("/")),
 		).toEqual(["pusr_long/suspend", "org_3/suspend", "org_7/suspend"]);
+	},
+};
+
+/** A failed organization keeps the dialog open: the alert names what changed and what failed, and the confirm button retries what failed. */
+export const PartialFailure: Story = {
+	beforeEach: () => {
+		const state = featureState();
+		state.organizations.push(storyOrganization("org_lab", "Ada's lab"));
+		state.members.org_lab = ["pusr_ada"];
+		state.failingOrganizationIds = ["org_lab"];
+		backend = createSuspensionBackend(state);
+		return backend.install();
+	},
+	play: async ({ canvasElement }) => {
+		const dialog = await openRowAction(
+			canvasElement,
+			"ada@example.com",
+			"Suspend user",
+		);
+		const reason = dialog.getByRole("textbox", { name: "Reason" });
+		await waitFor(() => expect(reason).toHaveFocus());
+		await waitFor(() =>
+			expect(dialog.getAllByRole("checkbox", { checked: true })).toHaveLength(
+				2,
+			),
+		);
+		await userEvent.type(reason, "Card testing");
+		await userEvent.click(dialog.getByRole("button", { name: "Suspend user" }));
+
+		const outcome = within(
+			await waitFor(() => {
+				const alert = dialog
+					.getAllByRole("alert")
+					.find((candidate) =>
+						candidate.textContent?.includes("1 organization not suspended"),
+					);
+				if (!alert) throw new Error("No partial outcome alert yet");
+				return alert;
+			}),
+		);
+		await expect(
+			outcome.getByText("ada@example.com and 1 organization are suspended."),
+		).toBeVisible();
+		await expect(outcome.getByRole("listitem")).toHaveTextContent(
+			/^Ada's lab: /,
+		);
+		await expect(
+			dialog.getByRole("checkbox", { name: "Ada's sandbox" }),
+		).toHaveAttribute("aria-disabled", "true");
+		await expect(
+			dialog.getByRole("button", { name: "Retry 1 organization" }),
+		).toBeEnabled();
 	},
 };

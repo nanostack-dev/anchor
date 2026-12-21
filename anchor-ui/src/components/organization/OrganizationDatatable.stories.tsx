@@ -97,7 +97,7 @@ export const SuspendOrganization: Story = {
 		).toBeVisible();
 		await expect(
 			dialog.getByText(
-				"This blocks every member and API key of the organization and stops its runs.",
+				"This blocks every member and API key of the organization until it is reactivated.",
 			),
 		).toBeVisible();
 		await userEvent.type(

@@ -4,7 +4,6 @@ import {
 	suspendOrganization,
 } from "@/client";
 import { SuspensionReasonDialog } from "@/components/suspension/SuspensionReasonDialog";
-import { SuspensionRecord } from "@/components/suspension/SuspensionStatus";
 import { invalidateSuspensionQueries } from "@/components/suspension/invalidate-suspension-queries";
 import { useToast } from "@nanostackorg/design-system";
 import { useQueryClient } from "@tanstack/react-query";
@@ -36,7 +35,7 @@ export function OrganizationSuspensionDialog({
 			consequence={
 				suspended
 					? "Its members and API keys work again with the roles and permissions they had."
-					: "This blocks every member and API key of the organization and stops its runs."
+					: "This blocks every member and API key of the organization until it is reactivated."
 			}
 			confirmLabel={
 				suspended ? "Reactivate organization" : "Suspend organization"
@@ -46,6 +45,7 @@ export function OrganizationSuspensionDialog({
 					? "The organization was not reactivated."
 					: "The organization was not suspended."
 			}
+			record={suspended ? organization.suspension : null}
 			onOpenChange={onOpenChange}
 			onConfirm={async (reason) => {
 				const change = suspended ? reactivateOrganization : suspendOrganization;
@@ -59,10 +59,6 @@ export function OrganizationSuspensionDialog({
 				});
 				return "close";
 			}}
-		>
-			{suspended && organization.suspension ? (
-				<SuspensionRecord suspension={organization.suspension} />
-			) : null}
-		</SuspensionReasonDialog>
+		/>
 	);
 }
