@@ -250,11 +250,18 @@ func TestClerkBanSync(t *testing.T) {
 		t.Parallel()
 		w := newBanSyncWorld(t, fakeKey)
 		u := w.givenSuspendedUser(t, "user_"+uuid.NewString())
+		// The copies wait an hour, so the suite's own worker never claims one
+		// before this run sees it pending.
+		later := time.Now().Add(time.Hour)
+		payload, err := json.Marshal(map[string]any{
+			"product_id": w.productID, "product_user_id": u.ID, "enqueued_at": time.Now(),
+		})
+		require.NoError(t, err)
 		for range 3 {
-			tx, err := TestDB.BeginTx(t.Context(), nil)
+			_, err = Queue.Enqueue(t.Context(), queue.EnqueueParams{
+				QueueName: service.ClerkBanSyncQueueName, Payload: payload, AvailableAt: &later,
+			})
 			require.NoError(t, err)
-			require.NoError(t, service.EnqueueClerkBanSync(t.Context(), tx, Queue, w.productID, u.ID))
-			require.NoError(t, tx.Commit())
 		}
 
 		require.NoError(t, w.sync.ProcessQueueJob(t.Context(), w.job(t, u.ID, time.Now(), 1)))
