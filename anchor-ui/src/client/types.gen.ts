@@ -1409,6 +1409,7 @@ export type UserOrganizationResponse = {
          * Key-value metadata for the organization.
          */
         metadata?: Metadata;
+        status: OrganizationStatus;
     };
     /**
      * The user's role within the organization. A member may hold no Organization role. They belong to the Organization and hold no permission there, and `role` is null. A client that always names a role when it adds a member never sees null.

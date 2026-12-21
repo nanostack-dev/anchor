@@ -103,6 +103,7 @@ func userOrganizationToDomain(row userOrganizationRow) user.OrganizationMembersh
 		OrganizationName:         row.OrganizationName,
 		OrganizationDescription:  row.OrganizationDescription,
 		OrganizationMetadataJSON: mapper.MetadataJSONToDomain(row.OrganizationMetadataJSON),
+		OrganizationStatus:       row.OrganizationStatus,
 		Role: heldRole(
 			row.OrganizationMemberships,
 			model.ProductRoles{Name: derefString(row.RoleName)},
@@ -151,6 +152,7 @@ type userOrganizationRow struct {
 	OrganizationName         string  `alias:"organizations.name"`
 	OrganizationDescription  *string `alias:"organizations.description"`
 	OrganizationMetadataJSON *string `alias:"organizations.metadata_json"`
+	OrganizationStatus       string  `alias:"organizations.status"`
 	RoleName                 *string `alias:"product_roles.name"`
 }
 

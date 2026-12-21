@@ -744,7 +744,8 @@ export const zUserOrganizationResponse = z.object({
         id: zKsuid,
         name: z.string(),
         description: z.string().nullish(),
-        metadata: zMetadata.optional()
+        metadata: zMetadata.optional(),
+        status: zOrganizationStatus
     }),
     role: zUserOrganizationRoleResponse.nullable(),
     joined_at: z.iso.datetime()

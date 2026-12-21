@@ -112,6 +112,34 @@ export function createSuspensionBackend(state: SuspensionBackendState) {
 				count: state.users.length,
 			});
 		}
+		const userOrganizations = path.match(
+			/\/product-users\/([^/]+)\/organizations\/search$/,
+		);
+		if (userOrganizations) {
+			const memberOf = state.organizations.filter((organization) =>
+				(state.members[organization.id] ?? []).includes(userOrganizations[1]),
+			);
+			const start = Number(body.pagination?.cursor ?? 0);
+			const limit = body.pagination?.limit ?? 10;
+			const items = memberOf
+				.slice(start, start + limit)
+				.map((organization) => ({
+					organization: {
+						id: organization.id,
+						name: organization.name,
+						status: organization.status,
+					},
+					role: null,
+					joined_at: STAMP,
+				}));
+			const next = start + items.length;
+			return Response.json({
+				items,
+				total: memberOf.length,
+				count: items.length,
+				next_cursor: next < memberOf.length ? String(next) : undefined,
+			});
+		}
 		if (path.endsWith("/organizations/search")) {
 			const start = Number(
 				body.pagination?.cursor ?? body.pagination?.offset ?? 0,

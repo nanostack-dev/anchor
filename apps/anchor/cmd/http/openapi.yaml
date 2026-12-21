@@ -2472,9 +2472,12 @@ components:
             metadata:
               $ref: "#/components/schemas/Metadata"
               description: Key-value metadata for the organization.
+            status:
+              $ref: "#/components/schemas/OrganizationStatus"
           required:
           - id
           - name
+          - status
         role:
           anyOf:
           - $ref: "#/components/schemas/UserOrganizationRoleResponse"
@@ -7383,13 +7386,15 @@ paths:
         including their role and membership details in each organization.
         Filter by `organization_ids` and `role_ids`. Pass
         `include=role_permissions` to read the permissions of every role in the
-        page. Requires an API Key with `product_user:read` permission.
+        page. Requires an API Key with `product_user:read` permission, or a
+        platform session with access to the product.
 
         Default order is `joined_at` ascending, then `organization_id`.
         Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
       operationId: searchUserOrganizations
       tags: [ProductUser]
       security:
+      - platformBearerAuth: []
       - productApiKeyAuth: ["product_user:read"]
       parameters:
       - name: include

@@ -869,12 +869,12 @@ export const listUserOrganizations = <ThrowOnError extends boolean = false>(opti
 /**
  * Search User Organizations
  *
- * Searches the organizations that the specified product user belongs to, including their role and membership details in each organization. Filter by `organization_ids` and `role_ids`. Pass `include=role_permissions` to read the permissions of every role in the page. Requires an API Key with `product_user:read` permission.
+ * Searches the organizations that the specified product user belongs to, including their role and membership details in each organization. Filter by `organization_ids` and `role_ids`. Pass `include=role_permissions` to read the permissions of every role in the page. Requires an API Key with `product_user:read` permission, or a platform session with access to the product.
  * Default order is `joined_at` ascending, then `organization_id`. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
  */
 export const searchUserOrganizations = <ThrowOnError extends boolean = false>(options: Options<SearchUserOrganizationsData, ThrowOnError>) => (options.client ?? client).post<SearchUserOrganizationsResponses, SearchUserOrganizationsErrors, ThrowOnError>({
     querySerializer: { parameters: { include: { array: { explode: false } } } },
-    security: [{ name: 'X-Product-API-Key', type: 'apiKey' }],
+    security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-Product-API-Key', type: 'apiKey' }],
     url: '/v1/products/{product_id}/product-users/{product_user_id}/organizations/search',
     ...options,
     headers: {

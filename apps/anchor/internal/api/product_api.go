@@ -532,5 +532,6 @@ func mapUserOrgMembershipToResponse(
 	response.Organization.Name = m.OrganizationName
 	response.Organization.Description = m.OrganizationDescription
 	response.Organization.Metadata = mapMetadataToResponse(m.OrganizationMetadataJSON)
+	response.Organization.Status = OrganizationStatus(m.OrganizationStatus)
 	return response
 }

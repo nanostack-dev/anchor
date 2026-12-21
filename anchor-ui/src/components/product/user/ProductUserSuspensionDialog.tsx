@@ -215,7 +215,7 @@ function SoleMemberOrganizationsField({
 	const { organizations, scanned, total } = state.data;
 	const truncated = scanned < total;
 	const truncationNote = truncated
-		? `Checked the first ${SOLE_MEMBER_SCAN_LIMIT} of ${total} organizations. Suspend others from the Organizations page.`
+		? `Checked the first ${SOLE_MEMBER_SCAN_LIMIT} of this user’s ${total} organizations. Suspend others from the Organizations page.`
 		: undefined;
 	if (organizations.length === 0) {
 		return (

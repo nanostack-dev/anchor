@@ -3588,6 +3588,11 @@ type UserOrganizationResponse struct {
 		//
 		// Examples: Acme Corporation
 		Name string `json:"name"`
+
+		// Status Whether the organization may act. A `suspended` organization keeps its members, roles, API keys and license, but access evaluation refuses every member and API key of it with `ORGANIZATION_SUSPENDED`. Only the `suspendOrganization` and `reactivateOrganization` routes change it.
+		//
+		// Examples: active
+		Status OrganizationStatus `json:"status"`
 	} `json:"organization"`
 
 	// Role The user's role within the organization. A member may hold no Organization role. They belong to the Organization and hold no permission there, and `role` is null. A client that always names a role when it adds a member never sees null.

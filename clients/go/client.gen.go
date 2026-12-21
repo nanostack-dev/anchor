@@ -1814,7 +1814,7 @@ type ClientInterface interface {
 
 	// SearchUserOrganizationsWithBody Search User Organizations
 	//
-	// Searches the organizations that the specified product user belongs to, including their role and membership details in each organization. Filter by `organization_ids` and `role_ids`. Pass `include=role_permissions` to read the permissions of every role in the page. Requires an API Key with `product_user:read` permission.
+	// Searches the organizations that the specified product user belongs to, including their role and membership details in each organization. Filter by `organization_ids` and `role_ids`. Pass `include=role_permissions` to read the permissions of every role in the page. Requires an API Key with `product_user:read` permission, or a platform session with access to the product.
 	// Default order is `joined_at` ascending, then `organization_id`. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 	//
 	// Takes any type of body and a specified content type.
@@ -1824,7 +1824,7 @@ type ClientInterface interface {
 
 	// SearchUserOrganizations Search User Organizations
 	//
-	// Searches the organizations that the specified product user belongs to, including their role and membership details in each organization. Filter by `organization_ids` and `role_ids`. Pass `include=role_permissions` to read the permissions of every role in the page. Requires an API Key with `product_user:read` permission.
+	// Searches the organizations that the specified product user belongs to, including their role and membership details in each organization. Filter by `organization_ids` and `role_ids`. Pass `include=role_permissions` to read the permissions of every role in the page. Requires an API Key with `product_user:read` permission, or a platform session with access to the product.
 	// Default order is `joined_at` ascending, then `organization_id`. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 	//
 	// Takes a body of the `application/json` content type.
@@ -5671,7 +5671,7 @@ func (c *Client) ListUserOrganizations(ctx context.Context, productId ProductIdP
 
 // SearchUserOrganizationsWithBody Search User Organizations
 //
-// Searches the organizations that the specified product user belongs to, including their role and membership details in each organization. Filter by `organization_ids` and `role_ids`. Pass `include=role_permissions` to read the permissions of every role in the page. Requires an API Key with `product_user:read` permission.
+// Searches the organizations that the specified product user belongs to, including their role and membership details in each organization. Filter by `organization_ids` and `role_ids`. Pass `include=role_permissions` to read the permissions of every role in the page. Requires an API Key with `product_user:read` permission, or a platform session with access to the product.
 // Default order is `joined_at` ascending, then `organization_id`. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 //
 // Takes any type of body and a specified content type.
@@ -5691,7 +5691,7 @@ func (c *Client) SearchUserOrganizationsWithBody(ctx context.Context, productId 
 
 // SearchUserOrganizations Search User Organizations
 //
-// Searches the organizations that the specified product user belongs to, including their role and membership details in each organization. Filter by `organization_ids` and `role_ids`. Pass `include=role_permissions` to read the permissions of every role in the page. Requires an API Key with `product_user:read` permission.
+// Searches the organizations that the specified product user belongs to, including their role and membership details in each organization. Filter by `organization_ids` and `role_ids`. Pass `include=role_permissions` to read the permissions of every role in the page. Requires an API Key with `product_user:read` permission, or a platform session with access to the product.
 // Default order is `joined_at` ascending, then `organization_id`. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 //
 // Takes a body of the `application/json` content type.
@@ -15112,7 +15112,7 @@ type ClientWithResponsesInterface interface {
 
 	// SearchUserOrganizationsWithBodyWithResponse Search User Organizations
 	//
-	// Searches the organizations that the specified product user belongs to, including their role and membership details in each organization. Filter by `organization_ids` and `role_ids`. Pass `include=role_permissions` to read the permissions of every role in the page. Requires an API Key with `product_user:read` permission.
+	// Searches the organizations that the specified product user belongs to, including their role and membership details in each organization. Filter by `organization_ids` and `role_ids`. Pass `include=role_permissions` to read the permissions of every role in the page. Requires an API Key with `product_user:read` permission, or a platform session with access to the product.
 	// Default order is `joined_at` ascending, then `organization_id`. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -15122,7 +15122,7 @@ type ClientWithResponsesInterface interface {
 
 	// SearchUserOrganizationsWithResponse Search User Organizations
 	//
-	// Searches the organizations that the specified product user belongs to, including their role and membership details in each organization. Filter by `organization_ids` and `role_ids`. Pass `include=role_permissions` to read the permissions of every role in the page. Requires an API Key with `product_user:read` permission.
+	// Searches the organizations that the specified product user belongs to, including their role and membership details in each organization. Filter by `organization_ids` and `role_ids`. Pass `include=role_permissions` to read the permissions of every role in the page. Requires an API Key with `product_user:read` permission, or a platform session with access to the product.
 	// Default order is `joined_at` ascending, then `organization_id`. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -27921,7 +27921,7 @@ func (c *ClientWithResponses) ListUserOrganizationsWithResponse(ctx context.Cont
 
 // SearchUserOrganizationsWithBodyWithResponse Search User Organizations
 //
-// Searches the organizations that the specified product user belongs to, including their role and membership details in each organization. Filter by `organization_ids` and `role_ids`. Pass `include=role_permissions` to read the permissions of every role in the page. Requires an API Key with `product_user:read` permission.
+// Searches the organizations that the specified product user belongs to, including their role and membership details in each organization. Filter by `organization_ids` and `role_ids`. Pass `include=role_permissions` to read the permissions of every role in the page. Requires an API Key with `product_user:read` permission, or a platform session with access to the product.
 // Default order is `joined_at` ascending, then `organization_id`. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -27937,7 +27937,7 @@ func (c *ClientWithResponses) SearchUserOrganizationsWithBodyWithResponse(ctx co
 
 // SearchUserOrganizationsWithResponse Search User Organizations
 //
-// Searches the organizations that the specified product user belongs to, including their role and membership details in each organization. Filter by `organization_ids` and `role_ids`. Pass `include=role_permissions` to read the permissions of every role in the page. Requires an API Key with `product_user:read` permission.
+// Searches the organizations that the specified product user belongs to, including their role and membership details in each organization. Filter by `organization_ids` and `role_ids`. Pass `include=role_permissions` to read the permissions of every role in the page. Requires an API Key with `product_user:read` permission, or a platform session with access to the product.
 // Default order is `joined_at` ascending, then `organization_id`. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).

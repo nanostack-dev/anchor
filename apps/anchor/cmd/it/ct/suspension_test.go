@@ -378,6 +378,28 @@ func TestSuspendOrganization(t *testing.T) {
 		assert.Equal(t, suspended.Suspension, read.JSON200.Suspension)
 	})
 
+	t.Run("The owner's session lists a user's organizations with their status", func(t *testing.T) {
+		t.Parallel()
+		w := newAccessWorld(t)
+		createDSLMembership(t, w.product, w.userID, w.orgB.Id, w.role.ID)
+		s := suspensionsOf(t, w.product)
+		s.suspendOrganization(w.orgB.Id, "Unpaid invoices")
+
+		resp, err := s.client.SearchUserOrganizationsWithResponse(context.Background(), w.product.ProductID,
+			w.userID, nil, ct.SearchUserOrganizationsJSONRequestBody{})
+
+		require.NoError(t, err)
+		require.Equal(t, http.StatusOK, resp.StatusCode(), string(resp.Body))
+		statuses := map[string]ct.OrganizationStatus{}
+		for _, item := range resp.JSON200.Items {
+			statuses[item.Organization.Id] = item.Organization.Status
+		}
+		assert.Equal(t, map[string]ct.OrganizationStatus{
+			w.orgA.Id: ct.OrganizationStatusActive,
+			w.orgB.Id: ct.OrganizationStatusSuspended,
+		}, statuses)
+	})
+
 	t.Run("Another organization's members are not affected", func(t *testing.T) {
 		t.Parallel()
 		w := newAccessWorld(t)

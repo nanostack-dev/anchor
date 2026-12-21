@@ -179,9 +179,10 @@ Reactivate row action, and a suspended row shows the reason, the acting platform
 user and the date. The user dialog offers, preselected, the organizations where the
 user is the only member and suspends them after the user; a failed organization call
 keeps the dialog open, names what changed and what failed, and confirming again
-retries what failed. A platform session cannot call `searchUserOrganizations`, so
-the dialog reads up to 200 of the product's organizations and asks each for its
-member count, and says when the product has more
+retries what failed. The dialog reads up to 200 of the user's organizations with
+`searchUserOrganizations` (which accepts a platform session and returns each
+organization's `status`), skips the suspended ones, asks each other for its member
+count, and says when the user belongs to more
 (`anchor-ui/src/components/product/user/useSoleMemberOrganizations.ts`).
 
 A suspended product user is refused with `SUBJECT_SUSPENDED` before its membership

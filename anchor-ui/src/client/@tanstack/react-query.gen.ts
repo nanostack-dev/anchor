@@ -1263,7 +1263,7 @@ export const searchUserOrganizationsQueryKey = (options: Options<SearchUserOrgan
 /**
  * Search User Organizations
  *
- * Searches the organizations that the specified product user belongs to, including their role and membership details in each organization. Filter by `organization_ids` and `role_ids`. Pass `include=role_permissions` to read the permissions of every role in the page. Requires an API Key with `product_user:read` permission.
+ * Searches the organizations that the specified product user belongs to, including their role and membership details in each organization. Filter by `organization_ids` and `role_ids`. Pass `include=role_permissions` to read the permissions of every role in the page. Requires an API Key with `product_user:read` permission, or a platform session with access to the product.
  * Default order is `joined_at` ascending, then `organization_id`. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
  */
 export const searchUserOrganizationsOptions = (options: Options<SearchUserOrganizationsData>) => queryOptions<SearchUserOrganizationsResponse, SearchUserOrganizationsError, SearchUserOrganizationsResponse, ReturnType<typeof searchUserOrganizationsQueryKey>>({

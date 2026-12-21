@@ -538,6 +538,7 @@
     ]
   },
   "POST /v1/products/{product_id}/product-users/{product_user_id}/organizations/search": {
+    "platformBearerAuth": [],
     "productApiKeyAuth": [
       "product_user:read"
     ]
