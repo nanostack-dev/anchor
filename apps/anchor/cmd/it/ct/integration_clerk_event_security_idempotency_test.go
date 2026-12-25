@@ -247,22 +247,10 @@ func fixedSvixHeaderEditorWithoutID(
 	timestamp string,
 ) func(context.Context, *http.Request) error {
 	t.Helper()
-
-	secretKey := secret
-	if len(secretKey) > 6 && secretKey[:6] == "whsec_" {
-		secretKey = secretKey[6:]
-	}
-	secretBytes, err := base64.StdEncoding.DecodeString(secretKey)
-	require.NoError(t, err)
-
-	toSign := fmt.Sprintf("%s.%s.%s", msgID, timestamp, string(payload))
-	mac := hmac.New(sha256.New, secretBytes)
-	mac.Write([]byte(toSign))
-	signature := "v1," + base64.StdEncoding.EncodeToString(mac.Sum(nil))
-
-	return func(_ context.Context, req *http.Request) error {
-		req.Header.Set("Svix-Timestamp", timestamp)
-		req.Header.Set("Svix-Signature", signature)
-		return nil
+	sign := fixedSvixHeaderEditor(t, payload, secret, msgID, timestamp)
+	return func(ctx context.Context, req *http.Request) error {
+		err := sign(ctx, req)
+		req.Header.Del("Svix-Id")
+		return err
 	}
 }

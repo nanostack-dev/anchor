@@ -52,8 +52,8 @@ func givenIDORWorld(t *testing.T) idorWorld {
 	user := createDSLProductUser(t, w.product)
 	addMember(t, w.product, w.otherOrg.Id, user.ID, w.orgMember.Id)
 	w.otherMember = user.ID
-	w.ownCustom = createCustomRole(t, w.product, w.org.Id, "folder")
-	w.otherCustom = createCustomRole(t, w.product, w.otherOrg.Id, "folder")
+	w.ownCustom = createCustomFolderRole(t, w.product, w.org.Id)
+	w.otherCustom = createCustomFolderRole(t, w.product, w.otherOrg.Id)
 
 	w.otherProduct = createTestProductContext(t)
 	declareDocumentTree(t, w.otherProduct)
@@ -65,13 +65,15 @@ func givenIDORWorld(t *testing.T) idorWorld {
 	return w
 }
 
-func createCustomRole(
-	t *testing.T, product *itdsl.ProductContext, organizationID, resourceType string,
+func createCustomFolderRole(
+	t *testing.T, product *itdsl.ProductContext, organizationID string, permissions ...string,
 ) ct.ProductRoleResponse {
 	t.Helper()
 	resp, err := product.AllScopeAPIKeyClient().CreateOrganizationRoleWithResponse(
 		context.Background(), product.ProductID, organizationID,
-		ct.CreateOrganizationRoleJSONRequestBody{Name: "Custom " + ids.MustNew("ct"), ResourceType: resourceType},
+		ct.CreateOrganizationRoleJSONRequestBody{
+			Name: "Custom " + ids.MustNew("ct"), ResourceType: "folder", Permissions: permissions,
+		},
 	)
 	require.NoError(t, err)
 	require.Equal(t, http.StatusCreated, resp.StatusCode(), string(resp.Body))

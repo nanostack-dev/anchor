@@ -47,8 +47,8 @@ fixtures and evidence; keep verified Anchor troubleshooting in this guide.
   for unrelated features. It covers browser features including mutations.
 - `test:e2e:smoke`: existing read-only deployed-dev login smoke, using your local
   dev account. Its credentials and recording policy remain separate.
-- `test:e2e`: previous local bulk-delete regression. Storybook/unit/backend
-  suites retain their distinct component and contract responsibilities.
+- Storybook/unit/backend suites retain their distinct component and contract
+  responsibilities.
 - `test:e2e:ui`: loopback Playwright UI for selection, inspection and reruns.
   Worker fixtures bootstrap lazily when UI mode omits dependency projects.
 

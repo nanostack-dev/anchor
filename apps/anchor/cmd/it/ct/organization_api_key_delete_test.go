@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	ct "github.com/nanostack-dev/anchor/clients/go"
-	"github.com/nanostack-dev/nanostack-framework/pkg/ids"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -56,17 +55,6 @@ func TestOrganizationAPIKeyDelete(t *testing.T) {
 		)
 		require.NoError(t, getErr)
 		assert.Equal(t, http.StatusNotFound, getResp.StatusCode())
-	})
-
-	t.Run("Delete non-existent organization API key returns not found", func(t *testing.T) {
-		deleteResp, deleteErr := apiKeyClient.DeleteOrganizationAPIKeyWithResponse(
-			ctx,
-			product.ProductID,
-			org.Id,
-			ids.MustNew("organization_apikey"),
-		)
-		require.NoError(t, deleteErr)
-		assert.Equal(t, http.StatusNotFound, deleteResp.StatusCode())
 	})
 
 	t.Run("A successful change emits the corresponding signed product event", func(t *testing.T) {

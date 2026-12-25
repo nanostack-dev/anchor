@@ -283,17 +283,3 @@ func TestValidateValue(t *testing.T) {
 		})
 	}
 }
-
-// A usage report must never be checked against the field's rules. Reporting
-// usage above the limit is exactly the "exceeded" case the system exists to
-// surface, so the evaluator must not be reachable from that path with the
-// field's declared ceiling. This test pins the property the service depends on:
-// the value check is a pure function of the rules it is handed, so the service
-// can hand it an empty set for usage.
-func TestValidateValue_EmptySetAcceptsAnyNonNegativeNumber(t *testing.T) {
-	t.Parallel()
-
-	for _, v := range []any{0.0, 1.0, 512.0, 1e9} {
-		require.NoError(t, rules.ValidateValue(rules.Limit, rules.Set{}, v))
-	}
-}

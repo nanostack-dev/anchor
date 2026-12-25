@@ -24,19 +24,7 @@ func createDSLProductRole(
 	description *string,
 ) *itdsl.ProductRole {
 	t.Helper()
-	alias := "product.role." + itshared.Faker.UUID().V4()
-	return itdsl.Given(t).
-		ExistingProduct(itdsl.ExistingProductOpts{Alias: "product.ctx", Context: productCtx}).
-		ProductRole(
-			itdsl.ProductRoleOpts{
-				Alias:        alias,
-				ProductAlias: "product.ctx",
-				Name:         name,
-				Description:  description,
-			},
-		).
-		Build().
-		ProductRole(alias)
+	return createDSLProductRoleWithPermissions(t, productCtx, name, description, nil)
 }
 
 func createDSLProductRoleWithPermissions(

@@ -30,18 +30,18 @@ func TestDocsPinsItsExternalAssets(t *testing.T) {
 	_ = docsResp.Body.Close()
 	require.NoError(t, err)
 
-	if docsResp.StatusCode == http.StatusOK {
-		tags := append(
-			caseExternalScriptTag.FindAllString(string(docsBody), -1),
-			caseExternalStyleTag.FindAllString(string(docsBody), -1)...,
-		)
-		for _, tag := range tags {
-			m := caseTagURL.FindStringSubmatch(tag)
-			require.Len(t, m, 2)
-			url := m[1]
-			hasIntegrity := caseIntegrityAttr.MatchString(tag)
-			pinned := casePinnedVersion.MatchString(url)
-			assert.True(t, hasIntegrity && pinned, "%s needs a pinned version and an integrity hash", url)
-		}
+	require.Equal(t, http.StatusOK, docsResp.StatusCode)
+	tags := append(
+		caseExternalScriptTag.FindAllString(string(docsBody), -1),
+		caseExternalStyleTag.FindAllString(string(docsBody), -1)...,
+	)
+	require.NotEmpty(t, tags)
+	for _, tag := range tags {
+		m := caseTagURL.FindStringSubmatch(tag)
+		require.Len(t, m, 2)
+		url := m[1]
+		hasIntegrity := caseIntegrityAttr.MatchString(tag)
+		pinned := casePinnedVersion.MatchString(url)
+		assert.True(t, hasIntegrity && pinned, "%s needs a pinned version and an integrity hash", url)
 	}
 }

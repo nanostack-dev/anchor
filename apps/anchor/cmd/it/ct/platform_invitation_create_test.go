@@ -16,22 +16,6 @@ func TestCreatePlatformInvitation(t *testing.T) {
 	assert.NotEmpty(t, testOwnerUser(t).AccessToken)
 
 	t.Run(
-		"A valid platform invitation can be created or read with its stored details", func(t *testing.T) {
-			inviteReq := ct.CreatePlatformInvitationJSONRequestBody{
-				Email: "invitee_create@example.com",
-			}
-			resp, err := testOwnerClient(t).CreatePlatformInvitationWithResponse(
-				context.Background(), inviteReq,
-			)
-			require.NoError(t, err, "invitation creation should not error")
-			assert.NotNil(t, resp)
-			assert.Equal(t, http.StatusCreated, resp.StatusCode())
-			assert.NotNil(t, resp.JSON201)
-			assert.Equal(t, "invitee_create@example.com", resp.JSON201.Email)
-		},
-	)
-
-	t.Run(
 		"Creating an invitation for an already invited email is refused", func(t *testing.T) {
 			// First invitation (should succeed)
 			inviteReq := ct.CreatePlatformInvitationJSONRequestBody{

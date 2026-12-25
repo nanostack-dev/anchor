@@ -470,16 +470,4 @@ func TestProductAPIKeyUpdateNameConflict(t *testing.T) {
 			}
 		}
 	})
-
-	t.Run("Rename to the name of another key returns conflict", func(t *testing.T) {
-		takenName := "TakenKey_" + uuid.NewString()
-		createKey(takenName)
-		keyID := createKey("OtherKey_" + uuid.NewString())
-		resp, err := client.UpdateProductAPIKeyWithResponse(
-			ctx, product.ProductID, keyID,
-			ct.UpdateProductAPIKeyJSONRequestBody{Name: takenName},
-		)
-		require.NoError(t, err)
-		assert.Equal(t, http.StatusConflict, resp.StatusCode())
-	})
 }

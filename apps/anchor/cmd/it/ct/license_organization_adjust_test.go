@@ -17,7 +17,8 @@ func TestAdjustOrganizationLicense(t *testing.T) {
 		adjusted := w.License().Adjust(ct.LicenseTemplateValues{"flows": 800})
 
 		// A bespoke arrangement for one customer, expressed as an edit to that
-		// customer's own record rather than as a new tier.
+		// customer's own record rather than as a new tier. An omitted field keeps
+		// its value, where a template write would remove it.
 		assertValues(t, adjusted.Values, ct.LicenseTemplateValues{
 			"flows": 800, "sso": true, "support_tier": "priority", "region": "ca-central",
 		})
@@ -31,16 +32,6 @@ func TestAdjustOrganizationLicense(t *testing.T) {
 		assertValues(t, adjusted.Values, ct.LicenseTemplateValues{
 			"flows": 900, "sso": false, "support_tier": "priority", "region": "ca-central",
 		})
-	})
-
-	t.Run("An omitted license field is left alone rather than unset", func(t *testing.T) {
-		w := newLicensedWorld(t)
-
-		// The opposite of a template write, where an omitted license field is a
-		// removal. A license is adjusted one field at a time, so a request that
-		// names one field must not silently revert the others.
-		adjusted := w.License().Adjust(ct.LicenseTemplateValues{"flows": 800})
-		assert.Len(t, adjusted.Values, len(templateSchemaFields()))
 	})
 
 	t.Run("The API leaves the provenance alone", func(t *testing.T) {

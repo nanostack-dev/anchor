@@ -56,12 +56,10 @@ func TestEmailTemplateCreate(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, http.StatusConflict, second.StatusCode())
 		require.NotNil(t, second.JSON409)
-		assertEmailAPIError(
-			t,
-			second.JSON409.Errors,
-			"EMAIL_TEMPLATE_SLUG_TAKEN",
-			"An email template with this slug already exists for the product",
-		)
+		AssertAPIError(t, second.JSON409.Errors, ct.ApiError{
+			Code:    "EMAIL_TEMPLATE_SLUG_TAKEN",
+			Message: "An email template with this slug already exists for the product",
+		})
 	})
 
 	t.Run("The API rejects missing required fields", func(t *testing.T) {

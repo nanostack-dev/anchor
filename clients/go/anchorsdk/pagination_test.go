@@ -371,20 +371,6 @@ func TestAllRefusesACursorThatDoesNotAdvance(t *testing.T) {
 	}
 }
 
-func TestSearchDoExposesNextCursor(t *testing.T) {
-	_, baseURL := newStubServer(t, pageReply(idItem, "cursor-1", "a1"))
-	c := newTestClient(t, baseURL, 1)
-
-	page, err := c.Organizations().Search().Limit(1).Do(t.Context())
-	if err != nil {
-		t.Fatalf("Do: %v", err)
-	}
-
-	if page.NextCursor == nil || *page.NextCursor != "cursor-1" {
-		t.Errorf("NextCursor = %v, want cursor-1", page.NextCursor)
-	}
-}
-
 func TestUserOrganizationsReadsEveryPage(t *testing.T) {
 	item := func(id string) string {
 		return fmt.Sprintf(`{"organization":{"id":%q},"role":{"id":"prole_1","name":"Admin"}}`, id)

@@ -1,7 +1,12 @@
 import type { ProductResponse } from "../../../src/client";
 import { expect, test } from "../../support/fixtures";
 import { captureReviewCheckpoint } from "../../support/review";
-import { bulkDelete, searchTable, selectProduct } from "../../support/ui";
+import {
+	bulkDelete,
+	expectPagingAndSort,
+	searchTable,
+	selectProduct,
+} from "../../support/ui";
 
 // Covers: PRODUCTS, PRODUCT_EDIT
 test(
@@ -200,28 +205,7 @@ test(
 				`Switch product, current: Platform, ${world.product.name}`,
 			);
 			await searchTable(page, "Search products", "/v1/products/search", prefix);
-			await expect(
-				page.getByRole("row").filter({ hasText: prefix }),
-			).toHaveCount(10);
-			await page
-				.getByRole("button", { name: "Next page", exact: true })
-				.click();
-			await expect(
-				page.getByRole("row").filter({ hasText: prefix }),
-			).toHaveCount(2);
-			await page
-				.getByRole("button", { name: "Previous page", exact: true })
-				.click();
-			await expect(
-				page.getByRole("row").filter({ hasText: prefix }),
-			).toHaveCount(10);
-			await page
-				.getByRole("columnheader", { name: "Name", exact: true })
-				.getByRole("button")
-				.click();
-			await expect(
-				page.getByRole("row").filter({ hasText: prefix }).first(),
-			).toContainText(products[0].name);
+			await expectPagingAndSort(page, prefix, "Name", products[0].name);
 			await page
 				.getByRole("button", { name: "Name", exact: true })
 				.filter({ has: page.getByText("Name", { exact: true }) })

@@ -75,9 +75,8 @@ func TestSearchPlatformUsers(t *testing.T) {
 			require.NoError(t, err, "search platform users with email filter should not error")
 			assert.Equal(t, http.StatusOK, resp.StatusCode())
 			assert.NotNil(t, resp.JSON200)
-			if len(resp.JSON200.Items) > 0 {
-				assert.Equal(t, resp.JSON200.Items[0].Email, testOwnerUser(t).Email)
-			}
+			require.NotEmpty(t, resp.JSON200.Items)
+			assert.Equal(t, resp.JSON200.Items[0].Email, testOwnerUser(t).Email)
 		},
 	)
 
@@ -97,9 +96,8 @@ func TestSearchPlatformUsers(t *testing.T) {
 			require.NoError(t, err, "search platform users with role filter should not error")
 			assert.Equal(t, http.StatusOK, resp.StatusCode())
 			assert.NotNil(t, resp.JSON200)
-			if len(resp.JSON200.Items) > 0 {
-				assert.Equal(t, ct.OWNER, resp.JSON200.Items[0].Role)
-			}
+			require.NotEmpty(t, resp.JSON200.Items)
+			assert.Equal(t, ct.OWNER, resp.JSON200.Items[0].Role)
 		},
 	)
 
@@ -118,9 +116,8 @@ func TestSearchPlatformUsers(t *testing.T) {
 			require.NoError(t, err, "search platform users with role filter should not error")
 			assert.Equal(t, http.StatusOK, resp.StatusCode())
 			assert.NotNil(t, resp.JSON200)
-			if len(resp.JSON200.Items) > 0 {
-				assert.Equal(t, ct.OWNER, resp.JSON200.Items[0].Role)
-			}
+			require.NotEmpty(t, resp.JSON200.Items)
+			assert.Equal(t, ct.OWNER, resp.JSON200.Items[0].Role)
 		},
 	)
 

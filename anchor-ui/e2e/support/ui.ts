@@ -60,6 +60,28 @@ export async function searchTable(
 	expect((await response).status()).toBe(200);
 }
 
+/** Pages through the 12 rows named after prefix, then sorts them by column. */
+export async function expectPagingAndSort(
+	page: Page,
+	prefix: string,
+	column: string,
+	first: string,
+) {
+	const rows = page.getByRole("row").filter({ hasText: prefix });
+	await expect(rows).toHaveCount(10);
+	await page.getByRole("button", { name: "Next page", exact: true }).click();
+	await expect(rows).toHaveCount(2);
+	await page
+		.getByRole("button", { name: "Previous page", exact: true })
+		.click();
+	await expect(rows).toHaveCount(10);
+	await page
+		.getByRole("columnheader", { name: column, exact: true })
+		.getByRole("button")
+		.click();
+	await expect(rows.first()).toContainText(first);
+}
+
 export async function bulkDelete(page: Page, count: number) {
 	await page.getByRole("button", { name: "Bulk actions", exact: true }).click();
 	await page

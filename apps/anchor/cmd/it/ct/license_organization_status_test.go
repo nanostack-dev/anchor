@@ -19,7 +19,8 @@ func requireFieldUsage(t *testing.T, license ct.OrganizationLicenseResponse) ct.
 }
 
 // TestOrganizationLicenseUsageStatus covers every derived status the license
-// read can carry for a limit field, a limit adjustment that flips a
+// read can carry for a limit field once usage was reported (the stale status
+// before that is in TestGetOrganizationLicense), a limit adjustment that flips a
 // compliant organization to exceeded, and the two cache-consistency
 // guarantees the read makes.
 func TestOrganizationLicenseUsageStatus(t *testing.T) {
@@ -55,16 +56,6 @@ func TestOrganizationLicenseUsageStatus(t *testing.T) {
 		assert.Equal(t, ct.Exceeded, usage.Status)
 		require.NotNil(t, usage.Usage)
 		assert.InDelta(t, 9000.0, *usage.Usage, 0)
-	})
-
-	t.Run("Stale: nothing has ever been reported", func(t *testing.T) {
-		w := newLicensedWorld(t)
-
-		usage := requireFieldUsage(t, w.License().Get())
-
-		assert.Equal(t, ct.Stale, usage.Status)
-		assert.Nil(t, usage.Usage)
-		assert.Nil(t, usage.LastReportedAt)
 	})
 
 	t.Run("A limit adjusted so a previously-compliant organization becomes exceeded", func(t *testing.T) {

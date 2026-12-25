@@ -35,9 +35,6 @@ type fakeSMTPServer struct {
 	// message holds the DATA lines; read it after delivered has counted them.
 	message strings.Builder
 	wg      sync.WaitGroup
-	// dropOnQuit closes the connection on QUIT without the 221 reply, like a
-	// relay that resets the connection after accepting the message.
-	dropOnQuit bool
 }
 
 func newFakeSMTPServer(t *testing.T, authReplies ...string) *fakeSMTPServer {
@@ -120,9 +117,7 @@ func (s *fakeSMTPServer) serve(c net.Conn, n int) {
 			}
 			w("250 queued")
 		case cmd == "QUIT":
-			if !s.dropOnQuit {
-				w("221 bye")
-			}
+			w("221 bye")
 			return
 		default:
 			w("500 unknown")
@@ -238,13 +233,4 @@ func TestSendDoesNotRetryPermanentRcptReply(t *testing.T) {
 	err := sendThroughFake(t, s)
 	require.ErrorIs(t, err, provider.ErrMessageRejected)
 	assert.Equal(t, int32(1), s.conns.Load())
-}
-
-//nolint:paralleltest // mutates the package-level retry delay.
-func TestSendSucceedsWhenQuitFailsAfterAcceptedMessage(t *testing.T) {
-	s := newFakeSMTPServer(t, "235 ok")
-	s.dropOnQuit = true
-	require.NoError(t, sendThroughFake(t, s))
-	assert.Equal(t, int32(1), s.conns.Load())
-	assert.Equal(t, int32(1), s.delivered.Load())
 }

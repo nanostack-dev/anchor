@@ -74,34 +74,19 @@ func TestProductAPIKeyGet(t *testing.T) {
 	t.Run(
 		"Get API key validation scenarios", func(t *testing.T) {
 			testCases := []struct {
-				name           string
-				productID      string
-				apiKeyID       string
-				expectedStatus int
+				name      string
+				productID string
+				apiKeyID  string
 			}{
 				{
-					name:           "Valid product and API key IDs",
-					productID:      product.ProductID,
-					apiKeyID:       apiKeyID,
-					expectedStatus: 200,
+					name:      "Invalid product ID",
+					productID: ids.MustNew("prd"),
+					apiKeyID:  apiKeyID,
 				},
 				{
-					name:           "Invalid product ID",
-					productID:      ids.MustNew("prd"),
-					apiKeyID:       apiKeyID,
-					expectedStatus: 404,
-				},
-				{
-					name:           "Invalid API key ID",
-					productID:      product.ProductID,
-					apiKeyID:       ids.MustNew("product_apikey"),
-					expectedStatus: 404,
-				},
-				{
-					name:           "Both IDs invalid",
-					productID:      ids.MustNew("prd"),
-					apiKeyID:       ids.MustNew("product_apikey"),
-					expectedStatus: 404,
+					name:      "Invalid API key ID",
+					productID: product.ProductID,
+					apiKeyID:  ids.MustNew("product_apikey"),
 				},
 			}
 
@@ -112,15 +97,8 @@ func TestProductAPIKeyGet(t *testing.T) {
 							ctx, tc.productID, tc.apiKeyID,
 						)
 						require.NoError(t, testErr)
-						assert.Equal(t, tc.expectedStatus, getResp.StatusCode())
-
-						if tc.expectedStatus == 200 {
-							assert.NotNil(t, getResp.JSON200)
-							assert.Equal(t, tc.apiKeyID, getResp.JSON200.Id)
-							assert.Equal(t, tc.productID, getResp.JSON200.ProductId)
-						} else {
-							assert.Nil(t, getResp.JSON200)
-						}
+						assert.Equal(t, http.StatusNotFound, getResp.StatusCode())
+						assert.Nil(t, getResp.JSON200)
 					},
 				)
 			}

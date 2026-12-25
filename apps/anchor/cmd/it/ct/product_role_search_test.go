@@ -23,41 +23,9 @@ func TestProductRole_Search(t *testing.T) {
 	role2Name := "Viewer_" + ids.MustNew("test")
 	role3Name := "Admin_" + ids.MustNew("test")
 
-	createResp1, err := testCtx.OwnerAuthenticatedClient().CreateProductRoleWithResponse(
-		ctx, productID, ct.CreateProductRoleJSONRequestBody{
-			ResourceType: "organization",
-			Name:         role1Name,
-		},
-	)
-	require.NoError(t, err)
-	require.Equal(
-		t, http.StatusCreated,
-		createResp1.StatusCode(),
-	)
-
-	createResp2, err := testCtx.OwnerAuthenticatedClient().CreateProductRoleWithResponse(
-		ctx, productID, ct.CreateProductRoleJSONRequestBody{
-			ResourceType: "organization",
-			Name:         role2Name,
-		},
-	)
-	require.NoError(t, err)
-	require.Equal(
-		t, http.StatusCreated,
-		createResp2.StatusCode(),
-	)
-
-	createResp3, err := testCtx.OwnerAuthenticatedClient().CreateProductRoleWithResponse(
-		ctx, productID, ct.CreateProductRoleJSONRequestBody{
-			ResourceType: "organization",
-			Name:         role3Name,
-		},
-	)
-	require.NoError(t, err)
-	require.Equal(
-		t, http.StatusCreated,
-		createResp3.StatusCode(),
-	)
+	role1 := createDSLProductRole(t, testCtx, role1Name, nil)
+	role2 := createDSLProductRole(t, testCtx, role2Name, nil)
+	createDSLProductRole(t, testCtx, role3Name, nil)
 
 	t.Run(
 		"Searching all product roles succeeds", func(t *testing.T) {
@@ -136,7 +104,7 @@ func TestProductRole_Search(t *testing.T) {
 
 	t.Run(
 		"Searching product roles by IDs succeeds", func(t *testing.T) {
-			roleIDs := []string{createResp1.JSON201.Id, createResp2.JSON201.Id}
+			roleIDs := []string{role1.ID, role2.ID}
 			searchResp, idFilterErr := testCtx.OwnerAuthenticatedClient().SearchProductRolesWithResponse(
 				ctx, productID, ct.SearchProductRolesJSONRequestBody{
 					Filter: &ct.ProductRoleFilter{
@@ -153,8 +121,8 @@ func TestProductRole_Search(t *testing.T) {
 			for _, role := range searchResp.JSON200.Items {
 				foundIDs[role.Id] = true
 			}
-			assert.True(t, foundIDs[createResp1.JSON201.Id])
-			assert.True(t, foundIDs[createResp2.JSON201.Id])
+			assert.True(t, foundIDs[role1.ID])
+			assert.True(t, foundIDs[role2.ID])
 		},
 	)
 

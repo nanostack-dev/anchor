@@ -18,7 +18,7 @@ func AssertProductAPIKeyInsufficientPermissions(
 	currentScopes []string,
 ) {
 	statusCode := getStatusCode(response)
-	json403 := getJSON403(response)
+	json403 := getJSONBody(response, "JSON403")
 
 	assert.Equal(
 		t, http.StatusForbidden, statusCode,
@@ -74,28 +74,6 @@ func getStatusCode(response any) int {
 	return 0
 }
 
-func getJSON403(response any) *anchorClient.ApiErrorResponse {
-	value := reflect.ValueOf(response)
-
-	if value.Kind() == reflect.Pointer {
-		if value.IsNil() {
-			return nil
-		}
-		value = value.Elem()
-	}
-
-	if value.Kind() == reflect.Struct {
-		json403Field := value.FieldByName("JSON403")
-		if json403Field.IsValid() && !json403Field.IsNil() {
-			if apiErrorResp, ok := reflect.TypeAssert[*anchorClient.ApiErrorResponse](json403Field); ok {
-				return apiErrorResp
-			}
-		}
-	}
-
-	return nil
-}
-
 func getJSONBody(response any, field string) *anchorClient.ApiErrorResponse {
 	value := reflect.ValueOf(response)
 
@@ -107,9 +85,9 @@ func getJSONBody(response any, field string) *anchorClient.ApiErrorResponse {
 	}
 
 	if value.Kind() == reflect.Struct {
-		json400Field := value.FieldByName(field)
-		if json400Field.IsValid() && !json400Field.IsNil() {
-			if apiErrorResp, ok := reflect.TypeAssert[*anchorClient.ApiErrorResponse](json400Field); ok {
+		bodyField := value.FieldByName(field)
+		if bodyField.IsValid() && !bodyField.IsNil() {
+			if apiErrorResp, ok := reflect.TypeAssert[*anchorClient.ApiErrorResponse](bodyField); ok {
 				return apiErrorResp
 			}
 		}

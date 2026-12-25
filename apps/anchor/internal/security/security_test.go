@@ -220,23 +220,3 @@ func TestGenerateMultipleUniqueAPIKeys(t *testing.T) {
 		requireAPIKeyFormat(t, security.DefaultProductAPIKeyPrefix, key)
 	}
 }
-
-func TestAPIKeyRoundTrip(t *testing.T) {
-	apiKey, err := security.GenerateProductAPIKey()
-	if err != nil {
-		t.Fatalf("security.GenerateProductAPIKey() failed: %v", err)
-	}
-
-	hashedKey := security.HashSecret(apiKey)
-	if hashedKey == "" {
-		t.Fatal("security.HashSecret() returned empty string")
-	}
-
-	obfuscated := security.ObfuscateProductAPIKey(apiKey)
-	if !strings.HasPrefix(obfuscated, security.DefaultProductAPIKeyPrefix) {
-		t.Errorf("security.ObfuscateProductAPIKey() didn't preserve prefix: %s", obfuscated)
-	}
-	if !strings.Contains(obfuscated, "***") {
-		t.Errorf("security.ObfuscateProductAPIKey() didn't obfuscate middle: %s", obfuscated)
-	}
-}

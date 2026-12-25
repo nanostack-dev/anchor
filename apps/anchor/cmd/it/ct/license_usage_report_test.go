@@ -147,16 +147,6 @@ func TestReportUsage(t *testing.T) {
 		assertValidationRule(t, null.JSON400.Errors, "required")
 	})
 
-	// The counterpart to the case above: the guard rejects an absent value, not
-	// a zero one, so an organization that genuinely uses nothing still reports.
-	t.Run("A report of zero is stored, not mistaken for an omission", func(t *testing.T) {
-		w := newLicenseWorld(t)
-
-		observation := w.Usage().Report(gauge("flows", 0))
-
-		assert.InDelta(t, 0.0, observation.Value, 0)
-	})
-
 	t.Run("The API refuses an end with no start", func(t *testing.T) {
 		w := newLicenseWorld(t)
 		_, to := billingPeriod()

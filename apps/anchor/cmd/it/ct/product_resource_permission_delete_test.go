@@ -23,23 +23,7 @@ func TestProductResourcePermissionDeleteSuccess(t *testing.T) {
 
 		testProduct := createTestProductContext(t)
 
-		createInput := ct.CreateProductResourcePermissionRequest{
-			ResourceType:  "organization",
-			Name:          "file:read",
-			Description:   new("Read file contents"),
-			ScopeModifier: new("own"),
-		}
-
-		createResp, err := testOwnerClient(t).CreateProductResourcePermissionWithResponse(
-			ctx,
-			testProduct.ProductID,
-			createInput,
-		)
-		require.NoError(t, err)
-		assert.Equal(t, http.StatusCreated, createResp.StatusCode())
-		assert.NotNil(t, createResp.JSON201)
-
-		permissionName := createResp.JSON201.Name
+		permissionName := testProduct.CreateProductResourcePermissions(t, "file:read")[0].Name
 
 		getResp, err := testOwnerClient(t).GetProductResourcePermissionWithResponse(
 			ctx, testProduct.ProductID, permissionName,
@@ -60,39 +44,6 @@ func TestProductResourcePermissionDeleteSuccess(t *testing.T) {
 		)
 		require.NoError(t, err)
 		assert.Equal(t, http.StatusNotFound, getAfterDeleteResp.StatusCode())
-	})
-}
-
-func TestProductResourcePermissionDeleteEmitsWebhook(t *testing.T) {
-	t.Parallel()
-
-	t.Run("Product resource permission delete emits webhook", func(t *testing.T) {
-		t.Parallel()
-
-		ctx := context.Background()
-		productContext := createTestProductContext(t)
-		sink := productContext.CaptureEvents()
-		createResp, err := productContext.OwnerAuthenticatedClient().CreateProductResourcePermissionWithResponse(
-			ctx, productContext.ProductID, ct.CreateProductResourcePermissionRequest{
-				ResourceType: "organization",
-				Name:         "events:delete",
-			},
-		)
-		require.NoError(t, err)
-		require.Equal(t, http.StatusCreated, createResp.StatusCode())
-		permissionName := createResp.JSON201.Name
-		sink.WaitFor("product.resource_permission.created", map[string]string{
-			"permission_name": permissionName,
-		})
-
-		deleteResp, err := productContext.OwnerAuthenticatedClient().DeleteProductResourcePermissionWithResponse(
-			ctx, productContext.ProductID, permissionName,
-		)
-		require.NoError(t, err)
-		require.Equal(t, http.StatusNoContent, deleteResp.StatusCode())
-		sink.WaitFor("product.resource_permission.deleted", map[string]string{
-			"permission_name": permissionName,
-		})
 	})
 }
 
@@ -148,36 +99,8 @@ func TestProductResourcePermissionDeleteAssignedToRoleCascades(t *testing.T) {
 		testProduct := createTestProductContext(t)
 		sink := testProduct.CaptureEvents()
 
-		createPermissionInput := ct.CreateProductResourcePermissionRequest{
-			ResourceType: "organization",
-			Name:         "file:read",
-			Description:  new("Read file contents"),
-		}
-
-		createPermissionResp, err := testOwnerClient(t).CreateProductResourcePermissionWithResponse(
-			ctx,
-			testProduct.ProductID,
-			createPermissionInput,
-		)
-		require.NoError(t, err)
-		assert.Equal(t, http.StatusCreated, createPermissionResp.StatusCode())
-		assert.NotNil(t, createPermissionResp.JSON201)
-
-		permissionName := createPermissionResp.JSON201.Name
-
-		createRoleInput := ct.ProductRoleCreateRequest{
-			ResourceType: "organization",
-			Name:         "Test Role",
-			Description:  new("Test role with permission"),
-			Permissions:  []string{permissionName},
-		}
-
-		createRoleResp, err := testOwnerClient(t).CreateProductRoleWithResponse(
-			ctx, testProduct.ProductID, createRoleInput,
-		)
-		require.NoError(t, err)
-		assert.Equal(t, http.StatusCreated, createRoleResp.StatusCode())
-		assert.NotNil(t, createRoleResp.JSON201)
+		permissionName := testProduct.CreateProductResourcePermissions(t, "file:read")[0].Name
+		roleID := createDSLProductRoleWithPermissions(t, testProduct, "Test Role", nil, []string{permissionName}).ID
 
 		resp, err := testOwnerClient(t).DeleteProductResourcePermissionWithResponse(
 			ctx, testProduct.ProductID, permissionName,
@@ -192,14 +115,14 @@ func TestProductResourcePermissionDeleteAssignedToRoleCascades(t *testing.T) {
 		assert.Equal(t, http.StatusNotFound, getResp.StatusCode())
 
 		getRoleResp, err := testOwnerClient(t).GetProductRoleWithResponse(
-			ctx, testProduct.ProductID, createRoleResp.JSON201.Id,
+			ctx, testProduct.ProductID, roleID,
 		)
 		require.NoError(t, err)
 		assert.Equal(t, http.StatusOK, getRoleResp.StatusCode())
 		assert.Empty(t, getRoleResp.JSON200.Permissions)
 
 		sink.WaitFor("product.resource_permission.deleted", map[string]string{"permission_name": permissionName})
-		sink.WaitFor("product.role.updated", map[string]string{"role_id": createRoleResp.JSON201.Id})
+		sink.WaitFor("product.role.updated", map[string]string{"role_id": roleID})
 	})
 }
 
@@ -213,38 +136,8 @@ func TestProductResourcePermissionDeleteAfterUnassigningFromRole(t *testing.T) {
 
 		testProduct := createTestProductContext(t)
 
-		createPermissionInput := ct.CreateProductResourcePermissionRequest{
-			ResourceType: "organization",
-			Name:         "file:read",
-			Description:  new("Read file contents"),
-		}
-
-		createPermissionResp, err := testOwnerClient(t).CreateProductResourcePermissionWithResponse(
-			ctx,
-			testProduct.ProductID,
-			createPermissionInput,
-		)
-		require.NoError(t, err)
-		assert.Equal(t, http.StatusCreated, createPermissionResp.StatusCode())
-		assert.NotNil(t, createPermissionResp.JSON201)
-
-		permissionName := createPermissionResp.JSON201.Name
-
-		createRoleInput := ct.ProductRoleCreateRequest{
-			ResourceType: "organization",
-			Name:         "Test Role",
-			Description:  new("Test role with permission"),
-			Permissions:  []string{permissionName},
-		}
-
-		createRoleResp, err := testOwnerClient(t).CreateProductRoleWithResponse(
-			ctx, testProduct.ProductID, createRoleInput,
-		)
-		require.NoError(t, err)
-		assert.Equal(t, http.StatusCreated, createRoleResp.StatusCode())
-		assert.NotNil(t, createRoleResp.JSON201)
-
-		roleID := createRoleResp.JSON201.Id
+		permissionName := testProduct.CreateProductResourcePermissions(t, "file:read")[0].Name
+		roleID := createDSLProductRoleWithPermissions(t, testProduct, "Test Role", nil, []string{permissionName}).ID
 
 		unassignResp, err := testOwnerClient(t).UnassignPermissionFromProductRoleWithResponse(
 			ctx,

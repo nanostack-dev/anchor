@@ -330,7 +330,8 @@ func TestOrganizationAPIKeyValidation(t *testing.T) {
 		secondReload := secondReloadOpt.ToPtr()
 		require.NotNil(t, secondReload.LastUsedAt)
 
-		assert.WithinDuration(t, *firstReload.LastUsedAt, *secondReload.LastUsedAt, time.Second)
+		assert.True(t, firstReload.LastUsedAt.Equal(*secondReload.LastUsedAt),
+			"a second use within the hour keeps the recorded time")
 	})
 }
 

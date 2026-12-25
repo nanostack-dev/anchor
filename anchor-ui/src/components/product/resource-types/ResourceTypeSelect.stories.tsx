@@ -6,27 +6,7 @@ import { useState } from "react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { ResourceTypeSelect } from "./ResourceTypeSelect";
-
-const PRODUCT_ID = "prd_2Nq8xKf3pLmR";
-
-function resourceType(
-	slug: string,
-	name: string,
-	parentTypes: string[] = ["organization"],
-): ProductResourceTypeResponse {
-	return {
-		id: `rtype_${slug}`,
-		product_id: PRODUCT_ID,
-		slug,
-		name,
-		parent_types: parentTypes,
-		nests_in_itself: false,
-		allows_custom_roles: false,
-		built_in: slug === "organization",
-		created_at: "2026-10-24T09:12:31Z",
-		updated_at: "2026-10-24T09:12:31Z",
-	};
-}
+import { PRODUCT_ID, resourceType } from "./check-access.fixtures";
 
 const ORGANIZATION = resourceType("organization", "Organization", []);
 

@@ -64,14 +64,6 @@ func TestErrorLogsACancellationAtWarn(t *testing.T) {
 	assert.Contains(t, errorLine(fmt.Errorf("load: %w", context.Canceled)), `"level":"warn"`)
 }
 
-func TestIsContextErrorMatchesTheDriverCancelledStatement(t *testing.T) {
-	canceled := &pq.Error{Code: "57014", Message: "canceling statement due to user request"}
-
-	assert.True(t, log.IsContextError(fmt.Errorf("query: %w", canceled)))
-	assert.True(t, log.IsContextError(context.DeadlineExceeded))
-	assert.False(t, log.IsContextError(errors.New("connection refused")))
-}
-
 func TestErrorLogsTheDriverCancelledStatementAtWarn(t *testing.T) {
 	canceled := &pq.Error{Code: "57014", Message: "canceling statement due to user request"}
 

@@ -266,32 +266,11 @@ func TestProductRole_Update(t *testing.T) {
 			role1Name := "Role1_" + ids.MustNew("test")
 			role2Name := "Role2_" + ids.MustNew("test")
 
-			createResp1, err := testCtx.OwnerAuthenticatedClient().CreateProductRoleWithResponse(
-				ctx, productID, ct.CreateProductRoleJSONRequestBody{
-					ResourceType: "organization",
-					Name:         role1Name,
-				},
-			)
-			require.NoError(t, err)
-			require.Equal(
-				t, http.StatusCreated,
-				createResp1.StatusCode(),
-			)
-
-			createResp2, err := testCtx.OwnerAuthenticatedClient().CreateProductRoleWithResponse(
-				ctx, productID, ct.CreateProductRoleJSONRequestBody{
-					ResourceType: "organization",
-					Name:         role2Name,
-				},
-			)
-			require.NoError(t, err)
-			require.Equal(
-				t, http.StatusCreated,
-				createResp2.StatusCode(),
-			)
+			createDSLProductRole(t, testCtx, role1Name, nil)
+			role2 := createDSLProductRole(t, testCtx, role2Name, nil)
 
 			updateResp, err := testCtx.OwnerAuthenticatedClient().UpdateProductRoleWithResponse(
-				ctx, productID, createResp2.JSON201.Id, ct.UpdateProductRoleJSONRequestBody{
+				ctx, productID, role2.ID, ct.UpdateProductRoleJSONRequestBody{
 					Name: role1Name,
 				},
 			)

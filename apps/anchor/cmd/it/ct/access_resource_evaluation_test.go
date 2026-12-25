@@ -157,6 +157,8 @@ func TestAccessEvaluationOnResources(t *testing.T) {
 	t.Run("A role on a folder grants nothing on the organization", func(t *testing.T) {
 		response := w.access.User(w.memberExternalID).InOrganization(w.org.Id).Can(documentView).Decide()
 		requireDenied(t, response, ct.MISSINGPERMISSION)
+		require.NotNil(t, response.Context.Role)
+		assert.Equal(t, w.orgMember.Id, response.Context.Role.Id)
 	})
 
 	t.Run("A role on a folder grants only the permissions its role holds", func(t *testing.T) {

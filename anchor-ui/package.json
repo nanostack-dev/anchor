@@ -11,7 +11,6 @@
     "typecheck:app": "tsc",
     "serve": "vite preview",
     "test": "vitest run --passWithNoTests",
-    "test:e2e": "playwright test",
     "test:e2e:smoke": "playwright test --config playwright.smoke.config.ts",
     "test:e2e:app": "playwright test --config playwright.app.config.ts",
     "test:e2e:review": "playwright test --config playwright.review.config.ts",

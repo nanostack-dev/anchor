@@ -1,7 +1,6 @@
 package ct_test
 
 import (
-	"context"
 	"net/http"
 	"testing"
 
@@ -17,13 +16,9 @@ func createScopedRole(
 	t *testing.T, product *itdsl.ProductContext, resourceType string, permissions ...string,
 ) ct.ProductRoleResponse {
 	t.Helper()
-	resp, err := product.OwnerAuthenticatedClient().CreateProductRoleWithResponse(
-		context.Background(), product.ProductID, ct.CreateProductRoleJSONRequestBody{
-			Name: "role-" + ids.MustNew("ct"), ResourceType: resourceType, Permissions: permissions,
-		})
-	require.NoError(t, err)
-	require.Equal(t, http.StatusCreated, resp.StatusCode(), string(resp.Body))
-	return *resp.JSON201
+	return createManagedRole(t, product, ct.CreateProductRoleJSONRequestBody{
+		Name: "role-" + ids.MustNew("ct"), ResourceType: resourceType, Permissions: permissions,
+	})
 }
 
 func TestCreatePermissionWithoutResourceType(t *testing.T) {

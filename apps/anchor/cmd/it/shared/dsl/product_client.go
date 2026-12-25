@@ -126,18 +126,7 @@ func (tp *ProductContext) CreateAPIKeyClientWithScopes(scopes []string) (
 	)
 	require.NoError(tp.testingContext, err)
 
-	client, err := nanostackClient.NewClientWithResponses(
-		tp.ServerURL,
-		nanostackClient.WithRequestEditorFn(
-			func(_ context.Context, req *http.Request) error {
-				req.Header.Add("X-Product-Api-Key", clearAPIKey)
-				return nil
-			},
-		),
-	)
-	require.NoError(tp.testingContext, err)
-
-	return client, createdKey.ID
+	return tp.ClientWithProductKeyHeader(clearAPIKey), createdKey.ID
 }
 
 // ClientWithProductKeyHeader sends a raw key as the product API key, for

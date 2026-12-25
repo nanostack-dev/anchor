@@ -27,6 +27,7 @@ func TestGetPlatformInvitation(t *testing.T) {
 			require.NoError(t, err, "invitation creation should not error")
 			assert.Equal(t, http.StatusCreated, createResp.StatusCode())
 			assert.NotNil(t, createResp.JSON201)
+			assert.Equal(t, "invitee_get@example.com", createResp.JSON201.Email)
 			invitationID := createResp.JSON201.Id
 
 			// Get invitation

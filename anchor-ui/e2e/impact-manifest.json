@@ -84,7 +84,6 @@
 				"anchor-ui/vite.config.js",
 				"anchor-ui/vite.config.ts",
 				"anchor-ui/playwright.app.config.ts",
-				"anchor-ui/playwright.config.ts",
 				"anchor-ui/playwright.smoke.config.ts",
 				"anchor-ui/vitest.workspace.ts",
 				"anchor-ui/tsconfig.json",

@@ -133,12 +133,14 @@ func TestAcceptInvitation_RefusesUnknownProductUser(t *testing.T) {
 
 		w := newWorld(t)
 		created := w.invite(uniqueEmail())
+		usersBefore := w.productUserCount()
 
 		resp := w.acceptRaw(created.Id, ids.MustNew("pusr"))
 
 		require.Equal(t, http.StatusBadRequest, resp.StatusCode(), string(resp.Body))
 		assert.Equal(t, "PRODUCT_USER_NOT_FOUND_IN_REQUEST", errorCode(t, resp.JSON400.Errors))
 		assert.Equal(t, ct.Pending, w.invitations.Get(w.organizationID, created.Id).Status)
+		assert.Equal(t, usersBefore, w.productUserCount(), "accepting never creates a product user")
 	})
 }
 
@@ -158,23 +160,6 @@ func TestAcceptInvitation_RefusesProductUserOfAnotherProduct(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, resp.StatusCode(), string(resp.Body))
 		assert.Equal(t, "PRODUCT_USER_NOT_FOUND_IN_REQUEST", errorCode(t, resp.JSON400.Errors))
 		assert.Equal(t, ct.Pending, w.invitations.Get(w.organizationID, created.Id).Status)
-	})
-}
-
-func TestAcceptInvitation_NeverCreatesAProductUser(t *testing.T) {
-	t.Parallel()
-
-	t.Run("Never creates a product user during accept invitation", func(t *testing.T) {
-		t.Parallel()
-
-		w := newWorld(t)
-		email := uniqueEmail()
-		created := w.invite(email)
-		usersBefore := w.productUserCount()
-
-		w.acceptRaw(created.Id, ids.MustNew("pusr"))
-
-		assert.Equal(t, usersBefore, w.productUserCount())
 	})
 }
 

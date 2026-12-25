@@ -45,42 +45,11 @@ const (
 		`"free_seats":{"limit":0,"usage":0,"status":"at_limit","last_reported_at":"2026-03-03T00:00:00Z"}}}`
 )
 
-// newLicenseTestClient is [newTestClient] with retries fixed at a single
-// attempt — retry behaviour itself is already covered by TestRetry, and every
-// test below asserts an exact request count, which a retried attempt would
-// throw off.
-func newLicenseTestClient(t *testing.T, baseURL string) *anchorsdk.Client {
-	t.Helper()
-
-	c, err := anchorsdk.New(anchorsdk.Config{
-		BaseURL:       baseURL,
-		ProductID:     testProductID,
-		ProductAPIKey: testAPIKey,
-		Retry: anchorsdk.RetryPolicy{
-			MaxAttempts: 1,
-			BaseDelay:   time.Millisecond,
-			MaxDelay:    time.Millisecond,
-		},
-	})
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-
-	return c
-}
-
 func TestLicenseRoutesAndRequests(t *testing.T) {
 	from := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
 	to := time.Date(2026, time.February, 1, 0, 0, 0, 0, time.UTC)
 
-	tests := []struct {
-		name       string
-		reply      stubResponse
-		call       func(context.Context, *anchorsdk.Client) error
-		wantMethod string
-		wantPath   string
-		wantBody   string // empty means no request body to check (a GET)
-	}{
+	runRequestCases(t, []requestCase{
 		{
 			name:  "get",
 			reply: stubResponse{status: http.StatusOK, body: licenseBodyV1},
@@ -164,32 +133,7 @@ func TestLicenseRoutesAndRequests(t *testing.T) {
 			wantPath:   "/v1/products/prd_test/organizations/org_1/license/usage",
 			wantBody:   `{"key":"monthly_runs","value":412,"from":"2026-01-01T00:00:00Z"}`,
 		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			stub, baseURL := newStubServer(t, tt.reply)
-			c := newTestClient(t, baseURL, 1)
-
-			if err := tt.call(t.Context(), c); err != nil {
-				t.Fatalf("call: %v", err)
-			}
-
-			calls := stub.calls()
-			if len(calls) != 1 {
-				t.Fatalf("server saw %d requests, want exactly one", len(calls))
-			}
-			if calls[0].method != tt.wantMethod {
-				t.Errorf("method = %s, want %s", calls[0].method, tt.wantMethod)
-			}
-			if calls[0].path != tt.wantPath {
-				t.Errorf("path = %s, want %s", calls[0].path, tt.wantPath)
-			}
-			if tt.wantBody != "" {
-				assertJSONEqual(t, calls[0].body, tt.wantBody)
-			}
-		})
-	}
+	})
 }
 
 func TestLicenseGetDecodesEveryFieldValue(t *testing.T) {
@@ -388,7 +332,7 @@ func TestLicenseDeclaredStatusRealPayloadClassifiesCorrectly(t *testing.T) {
 func newTestLicenseCache(t *testing.T, baseURL string, policy anchorsdk.LicenseCachePolicy) *anchorsdk.LicenseCache {
 	t.Helper()
 
-	return anchorsdk.NewLicenseCache(newLicenseTestClient(t, baseURL), nil, policy)
+	return anchorsdk.NewLicenseCache(newTestClient(t, baseURL, 1), nil, policy)
 }
 
 func TestLicenseGetIsUncached(t *testing.T) {
@@ -396,7 +340,7 @@ func TestLicenseGetIsUncached(t *testing.T) {
 		stubResponse{status: http.StatusOK, body: licenseBodyV1},
 		stubResponse{status: http.StatusOK, body: licenseBodyV2},
 	)
-	org := newLicenseTestClient(t, baseURL).Organization(testOrgID)
+	org := newTestClient(t, baseURL, 1).Organization(testOrgID)
 
 	first, err := org.License().Get(t.Context())
 	if err != nil {
@@ -578,7 +522,7 @@ func TestLicenseCacheDoesNotStoreAfterConcurrentInvalidate(t *testing.T) {
 	stub, baseURL := newStubServer(t, stubResponse{status: http.StatusOK, body: licenseBodyV1})
 	inner := anchorsdk.NewMemoryLicenseCacheStore()
 	cache := anchorsdk.NewLicenseCache(
-		newLicenseTestClient(t, baseURL),
+		newTestClient(t, baseURL, 1),
 		invalidateAfterLoadStore{inner},
 		anchorsdk.LicenseCachePolicy{TTL: time.Minute},
 	)
@@ -613,7 +557,7 @@ func TestLicenseCacheLoadErrorCountsAsMiss(t *testing.T) {
 	stub, baseURL := newStubServer(t, stubResponse{status: http.StatusOK, body: licenseBodyV1})
 	inner := anchorsdk.NewMemoryLicenseCacheStore()
 	cache := anchorsdk.NewLicenseCache(
-		newLicenseTestClient(t, baseURL), failingLoadStore{inner}, anchorsdk.LicenseCachePolicy{},
+		newTestClient(t, baseURL, 1), failingLoadStore{inner}, anchorsdk.LicenseCachePolicy{},
 	)
 
 	if _, err := cache.Get(t.Context(), testOrgID); err != nil {

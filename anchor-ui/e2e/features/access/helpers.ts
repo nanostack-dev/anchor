@@ -8,6 +8,7 @@ import type {
 	ProductUserResponse,
 } from "../../../src/client";
 import { type World, expect } from "../../support/fixtures";
+import { bulkDelete as confirmBulkDelete } from "../../support/ui";
 
 export const paths = {
 	resourceTypes: "/products/resources/types",
@@ -26,29 +27,14 @@ export async function rowAction(page: Page, name: string, action: string) {
 	await page.getByRole("menuitem", { name: action, exact: true }).click();
 }
 
-export async function permission(world: World, prefix = "document:read") {
-	return world.api.post<ProductResourcePermissionResponse>(
-		`${world.productPath}/resource-permissions`,
-		{
-			name: world.name(prefix),
-			description: "Read the test document",
-			resource_type: "organization",
-		},
-	);
-}
+export const permission = (world: World, prefix = "document:read") =>
+	scopedPermission(world, "organization", prefix);
 
-export async function role(
+export const role = (
 	world: World,
 	permissions: string[] = [],
 	prefix = "Test role",
-) {
-	return world.api.post<ProductRoleResponse>(`${world.productPath}/roles`, {
-		name: world.name(prefix),
-		description: "Browser fixture role",
-		resource_type: "organization",
-		permissions,
-	});
-}
+) => scopedRole(world, "organization", permissions, prefix);
 
 export async function organization(world: World, prefix = "Test organization") {
 	return (await world.productAPI()).post<ProductOrganizationResponse>(
@@ -107,19 +93,20 @@ export async function facet(
 export async function bulkDelete(page: Page, names: string[]) {
 	for (const name of names)
 		await row(page, name).getByRole("checkbox", { name: "Select row" }).check();
-	await page.getByRole("button", { name: "Bulk actions", exact: true }).click();
-	await page
-		.getByRole("menuitem", { name: "Delete selected", exact: true })
-		.click();
-	await page
-		.getByRole("alertdialog")
-		.getByRole("button", { name: "Delete selected", exact: true })
-		.click();
-	await expect(
-		page.getByText(`${names.length} succeeded. 0 failed.`, { exact: true }),
-	).toBeVisible();
+	await confirmBulkDelete(page, names.length);
 	for (const name of names) await expect(row(page, name)).toHaveCount(0);
 }
+
+export const documentTree = [
+	{ slug: "project", name: "Project", parent_types: ["organization"] },
+	{
+		slug: "folder",
+		name: "Folder",
+		parent_types: ["project"],
+		nests_in_itself: true,
+	},
+	{ slug: "document", name: "Document", parent_types: ["folder", "project"] },
+];
 
 export async function resourceTypeTree(
 	world: World,

@@ -28,6 +28,7 @@ func TestGetOrganizationLicense(t *testing.T) {
 		usage := requireFieldUsage(t, organizationLicense)
 		assert.Equal(t, ct.Stale, usage.Status)
 		assert.Nil(t, usage.Usage)
+		assert.Nil(t, usage.LastReportedAt)
 		assert.InDelta(t, 500.0, usage.Limit, 0)
 	})
 

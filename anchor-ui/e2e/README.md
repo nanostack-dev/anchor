@@ -131,18 +131,6 @@ build against the dev API. Configure repository secrets `ANCHOR_E2E_EMAIL` and
 `ANCHOR_E2E_PASSWORD` before running it. It intentionally does not upload login
 reports or browser state. Normal PR checks continue to run without dev secrets.
 
-## Mutating local suite
-
-The existing bulk-delete suite stays separate and refuses remote backends:
-
-```sh
-ANCHOR_E2E_API_URL=http://127.0.0.1:8080 pnpm test:e2e
-```
-
-Run it only against a local disposable database. Its test account is created on
-an uninitialized backend, so reusing a backend initialized with another account
-requires resetting that disposable database.
-
 ## Extending coverage
 
 Use the domain folders under `e2e/features/`, following [the guide](guide/README.md).

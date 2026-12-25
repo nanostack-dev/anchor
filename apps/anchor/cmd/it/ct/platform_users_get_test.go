@@ -51,7 +51,7 @@ func TestGetPlatformUser(t *testing.T) {
 			require.NoError(
 				t, err, "get with invalid productuserservice ID request should not error",
 			)
-			assert.GreaterOrEqual(t, resp.StatusCode(), 400, "should return client error")
+			assert.Equal(t, http.StatusBadRequest, resp.StatusCode())
 		},
 	)
 

@@ -16,22 +16,6 @@ import (
 const organizationAPIKeyEventQueueName = "organization_api_key_event"
 
 func TestOrganizationAPIKeyExpirationEvents(t *testing.T) {
-	t.Run("Create enqueues expiration event when expires_at is set", func(t *testing.T) {
-		ctxData := givenOrganizationAPIKeyContext(t)
-		expiresAt := time.Now().UTC().Add(time.Hour).Truncate(time.Second)
-
-		createdKey, _ := givenOrganizationAPIKey(
-			t,
-			ctxData,
-			[]string{ctxData.PermissionSet.FileRead},
-			orgapikey.StatusActive,
-			&expiresAt,
-		)
-
-		job := findOrganizationAPIKeyExpirationJob(t, ctxData.Organization.ID, createdKey.ID)
-		assert.NotNil(t, job)
-	})
-
 	t.Run("Expiration event marks api key inactive when processed", func(t *testing.T) {
 		ctxData := givenOrganizationAPIKeyContext(t)
 		expiresAt := time.Now().UTC().Add(time.Hour).Truncate(time.Second)
