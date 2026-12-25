@@ -11,6 +11,7 @@ import (
 	"anchor/internal/applog"
 
 	"github.com/nanostack-dev/nanostack-framework/core/log"
+	"github.com/nanostack-dev/nanostack-framework/pg/nanopg"
 
 	"github.com/nanostack-dev/pgkit/pglock"
 	"github.com/nanostack-dev/pgkit/queue"
@@ -27,13 +28,21 @@ func NewIntegrationLock(db *sql.DB) (*pglock.Client, error) {
 	return pglock.New(db)
 }
 
+// NewIntegrationQueue creates the queue client of every Anchor worker. The pool
+// is lib/pq, which pgkit cannot listen with, so OnEnqueue workers share one
+// extra connection opened with the same settings.
 func NewIntegrationQueue(
+	postgres nanopg.Config,
 	db *sql.DB,
 	logger *slog.Logger,
 ) (*queue.Client, error) {
 	queueClient, err := queue.New(db)
 	if err != nil {
 		return nil, err
+	}
+
+	if listenErr := queueClient.ListenOn(postgres.DSN()); listenErr != nil {
+		return nil, listenErr
 	}
 
 	queueClient.SetLogger(slogQueueAdapter{logger: logger.With(slog.String("component", "pgqueue"))})

@@ -383,3 +383,14 @@ func TestTheBreakerCooldownStopsAtAnHour(t *testing.T) {
 
 	require.EqualValues(t, 1, hits.Load())
 }
+
+func TestADeploymentWakesTheWorkerOnEnqueueInsteadOfPolling(t *testing.T) {
+	t.Parallel()
+	for _, environment := range []string{"production", "prod", "dev", "development"} {
+		t.Run(environment, func(t *testing.T) {
+			t.Parallel()
+			pickup := events.WorkerPickupForTest(&serviceconfig.CoreConfig{Environment: environment})
+			require.Equal(t, queue.OnEnqueue().RescanEvery(5*time.Second), pickup)
+		})
+	}
+}
