@@ -21,7 +21,7 @@ func TestClerkWebhookFailedCommandAudit(t *testing.T) {
 		productContext := createTestProductContext(t)
 		instance := createActiveClerkIntegrationInstance(t, productContext)
 
-		email := itshared.Faker.Internet().Email()
+		email := itshared.UniqueEmail()
 		first := clerkUserCreatedPayload(
 			t, "user_clerk_"+itshared.Faker.UUID().V4(), email, "First", "Holder",
 		)

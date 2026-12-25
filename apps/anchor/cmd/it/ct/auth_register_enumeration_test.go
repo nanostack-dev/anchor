@@ -31,7 +31,7 @@ func TestRegisterDoesNotLeakAccountExistence(t *testing.T) {
 		ctx := context.Background()
 
 		// Arrange: register a real account so this email is known to exist.
-		existingEmail := itshared.Faker.Internet().Email()
+		existingEmail := itshared.UniqueEmail()
 		inviteCode := createPlatformInvitation(t, existingEmail)
 
 		seedResp, err := testTenant(t).NoAuthClient.RegisterWithResponse(ctx, ct.RegisterJSONRequestBody{
@@ -54,7 +54,7 @@ func TestRegisterDoesNotLeakAccountExistence(t *testing.T) {
 		require.NoError(t, err, "probe of existing email should not error")
 
 		unknownResp, err := testTenant(t).NoAuthClient.RegisterWithResponse(ctx, ct.RegisterJSONRequestBody{
-			Email:          itshared.Faker.Internet().Email(),
+			Email:          itshared.UniqueEmail(),
 			Password:       "ValidPassword123!",
 			InvitationCode: &invalidCode,
 		})

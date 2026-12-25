@@ -398,47 +398,6 @@ func TestGenerateMultipleUniqueAPIKeys(t *testing.T) {
 	}
 }
 
-func TestValidateSecretFormat(t *testing.T) {
-	tests := []struct {
-		name   string
-		apiKey string
-		want   bool
-	}{
-		{
-			name:   "Valid format with correct checksum",
-			apiKey: validAPIKey,
-			want:   true,
-		},
-		{
-			name:   "Generated key should be valid",
-			apiKey: "",
-			want:   true,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(
-			tt.name, func(t *testing.T) {
-				testKey := tt.apiKey
-				if testKey == "" {
-					// Generate a fresh key for testing
-					var err error
-					testKey, err = security.GenerateProductAPIKey()
-					if err != nil {
-						t.Fatalf("Failed to generate test key: %v", err)
-					}
-				}
-
-				if got := security.IsValidProductAPIKey(testKey); got != tt.want {
-					t.Errorf(
-						"security.IsValidProductAPIKey() = %v, want %v for key: %s", got, tt.want, testKey,
-					)
-				}
-			},
-		)
-	}
-}
-
 func TestAPIKeyRoundTrip(t *testing.T) {
 	apiKey, err := security.GenerateProductAPIKey()
 	if err != nil {

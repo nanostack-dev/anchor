@@ -33,7 +33,7 @@ func TestClerkWebhookIdempotencyDuplicateSvixIDIgnored(t *testing.T) {
 			createActiveClerkIntegrationInstance(t, productContext)
 
 			externalID := "user_clerk_" + itshared.Faker.UUID().V4()
-			email := itshared.Faker.Internet().Email()
+			email := itshared.UniqueEmail()
 			payload := clerkUserCreatedPayload(t, externalID, email, "Idempotent", "User")
 			payloadBytes, err := json.Marshal(payload)
 			require.NoError(t, err)
@@ -86,7 +86,7 @@ func TestClerkWebhookConcurrentDuplicateSvixIDsGetTheSequentialDuplicateResponse
 			payload := clerkUserCreatedPayload(
 				t,
 				"user_clerk_"+itshared.Faker.UUID().V4(),
-				itshared.Faker.Internet().Email(),
+				itshared.UniqueEmail(),
 				"Concurrent",
 				"Delivery",
 			)
@@ -156,7 +156,7 @@ func TestClerkWebhookSignatureValidationBadSignatureReturns401(t *testing.T) {
 		createActiveClerkIntegrationInstance(t, productContext)
 
 		externalID := "user_clerk_" + itshared.Faker.UUID().V4()
-		payload := clerkUserCreatedPayload(t, externalID, itshared.Faker.Internet().Email(), "John", "Doe")
+		payload := clerkUserCreatedPayload(t, externalID, itshared.UniqueEmail(), "John", "Doe")
 
 		wrongSecret := "whsec_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 		resp := sendClerkWebhook(t, productContext.ProductID, payload, wrongSecret)
@@ -184,7 +184,7 @@ func TestClerkWebhookSignatureValidationMissingSvixIDReturns401(t *testing.T) {
 		createActiveClerkIntegrationInstance(t, productContext)
 
 		externalID := "user_clerk_" + itshared.Faker.UUID().V4()
-		payload := clerkUserCreatedPayload(t, externalID, itshared.Faker.Internet().Email(), "No", "Header")
+		payload := clerkUserCreatedPayload(t, externalID, itshared.UniqueEmail(), "No", "Header")
 		payloadBytes, err := json.Marshal(payload)
 		require.NoError(t, err)
 

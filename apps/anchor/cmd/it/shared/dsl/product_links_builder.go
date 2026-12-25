@@ -201,7 +201,7 @@ func (b *Builder) ProductUser(opts ProductUserOpts) *Builder {
 	}
 	email := opts.Email
 	if email == "" {
-		email = itshared.Faker.Internet().Email()
+		email = itshared.UniqueEmail()
 	}
 	status := nanostackClient.Active
 	resp, err := apiKeyClient.CreateProductUserWithResponse(

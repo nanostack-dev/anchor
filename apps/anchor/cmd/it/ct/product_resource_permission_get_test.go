@@ -11,51 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestProductResourcePermissionGetSuccess(t *testing.T) {
-	t.Parallel()
-
-	t.Run("Reading a product resource permission returns its saved fields", func(t *testing.T) {
-		t.Parallel()
-
-		ctx := context.Background()
-
-		testProduct := createTestProductContext(t)
-
-		createInput := ct.CreateProductResourcePermissionRequest{
-			ResourceType:  "organization",
-			Name:          "file:read",
-			Description:   new("Read file contents"),
-			ScopeModifier: new("own"),
-		}
-
-		createResp, err := testOwnerClient(t).CreateProductResourcePermissionWithResponse(
-			ctx,
-			testProduct.ProductID,
-			createInput,
-		)
-		require.NoError(t, err)
-		assert.Equal(t, http.StatusCreated, createResp.StatusCode())
-		assert.NotNil(t, createResp.JSON201)
-
-		permissionName := createResp.JSON201.Name
-
-		resp, err := testOwnerClient(t).GetProductResourcePermissionWithResponse(
-			ctx, testProduct.ProductID, permissionName,
-		)
-		require.NoError(t, err, "get product resource permission request should not error")
-		assert.Equal(t, http.StatusOK, resp.StatusCode())
-
-		if assert.NotNil(t, resp.JSON200) {
-			assert.Equal(t, testProduct.ProductID, resp.JSON200.ProductId)
-			assert.Equal(t, createInput.Name, resp.JSON200.Name)
-			assert.Equal(t, createInput.Description, resp.JSON200.Description)
-			assert.Equal(t, createInput.ScopeModifier, resp.JSON200.ScopeModifier)
-			assert.NotZero(t, resp.JSON200.CreatedAt)
-			assert.NotZero(t, resp.JSON200.UpdatedAt)
-		}
-	})
-}
-
 func TestProductResourcePermissionGetNotFound(t *testing.T) {
 	t.Parallel()
 

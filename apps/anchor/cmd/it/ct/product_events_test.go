@@ -162,7 +162,7 @@ func TestProductEventsConfigAndDelivery(t *testing.T) {
 	)
 
 	t.Run("Product-user creation and deletion each emit the matching product event", func(t *testing.T) {
-		email := itshared.Faker.Internet().Email()
+		email := itshared.UniqueEmail()
 		name := itshared.Faker.Person().Name()
 		created, err := client.CreateProductUserWithResponse(
 			ctx,

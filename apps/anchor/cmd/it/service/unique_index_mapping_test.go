@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"maps"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -122,9 +121,9 @@ func TestEveryUniqueGuardMapsToADomainError(t *testing.T) {
 // pgerr.IsUniqueViolation under internal/.
 func mappedUniqueGuards(t *testing.T) []string {
 	t.Helper()
-	_, thisFile, _, ok := runtime.Caller(0)
-	require.True(t, ok)
-	root := filepath.Join(filepath.Dir(thisFile), "..", "..", "..", "internal")
+	// go test runs in the package directory. runtime.Caller has no real path
+	// when GOFLAGS sets -trimpath.
+	root := filepath.Join("..", "..", "..", "internal")
 
 	fset := token.NewFileSet()
 	filesByDir := map[string][]*ast.File{}

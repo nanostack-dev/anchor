@@ -20,7 +20,7 @@ func TestClerkIntegrationConfigAndStatus(t *testing.T) {
 		createClerkIntegrationInstance(t, productContext)
 
 		externalID := "user_clerk_" + itshared.Faker.UUID().V4()
-		payload := clerkUserCreatedPayload(t, externalID, itshared.Faker.Internet().Email(), "John", "Doe")
+		payload := clerkUserCreatedPayload(t, externalID, itshared.UniqueEmail(), "John", "Doe")
 
 		resp := sendClerkWebhook(t, productContext.ProductID, payload, clerkTestWebhookSecret)
 		assert.Equal(t, http.StatusConflict, resp.StatusCode())
@@ -34,7 +34,7 @@ func TestClerkIntegrationConfigAndStatus(t *testing.T) {
 		instance := createActiveClerkIntegrationInstance(t, productContext)
 
 		externalID := "user_clerk_" + itshared.Faker.UUID().V4()
-		email := itshared.Faker.Internet().Email()
+		email := itshared.UniqueEmail()
 		payload := clerkUserCreatedPayload(t, externalID, email, "Config", "Ready")
 
 		webhookResp := sendClerkWebhook(t, productContext.ProductID, payload, clerkTestWebhookSecret)
@@ -68,7 +68,7 @@ func TestClerkIntegrationConfigAndStatus(t *testing.T) {
 		assert.Equal(t, ct.IntegrationInstanceStatusINACTIVE, updated.Status)
 
 		externalID := "user_clerk_" + itshared.Faker.UUID().V4()
-		payload := clerkUserCreatedPayload(t, externalID, itshared.Faker.Internet().Email(), "John", "Doe")
+		payload := clerkUserCreatedPayload(t, externalID, itshared.UniqueEmail(), "John", "Doe")
 
 		resp := sendClerkWebhook(t, productContext.ProductID, payload, clerkTestWebhookSecret)
 		assert.Equal(t, http.StatusConflict, resp.StatusCode())

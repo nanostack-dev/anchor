@@ -7,12 +7,10 @@ package repository_test
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"testing"
 	"time"
@@ -181,13 +179,8 @@ func repositoryPostgresConfig(ctx context.Context, container *tcpostgres.Postgre
 	return cfg, nil
 }
 
+// repositoryProjectRootPath starts from the package directory, where go test
+// runs. runtime.Caller has no real path when GOFLAGS sets -trimpath.
 func repositoryProjectRootPath(parts ...string) (string, error) {
-	_, currentFile, _, ok := runtime.Caller(0)
-	if !ok {
-		return "", errors.New("resolve current file path")
-	}
-
-	root := filepath.Clean(filepath.Join(filepath.Dir(currentFile), "..", "..", ".."))
-	segments := append([]string{root}, parts...)
-	return filepath.Join(segments...), nil
+	return filepath.Abs(filepath.Join(append([]string{"..", "..", ".."}, parts...)...))
 }

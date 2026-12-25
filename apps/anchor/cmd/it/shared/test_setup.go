@@ -55,6 +55,13 @@ var (
 	Faker                        = faker.New()                               //nolint:gochecknoglobals // Required for test setup
 )
 
+// UniqueEmail is an address no other test uses. Faker's addresses are drawn
+// from a small pool: two users of one product got the same one in CI, and the
+// email conflict hid the conflict under test.
+func UniqueEmail() string {
+	return "garbage+" + Faker.UUID().V4() + "@nanostack.dev"
+}
+
 const postgresReadyLogOccurrences = 2
 
 const defaultTestEncryptionKey = "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA="

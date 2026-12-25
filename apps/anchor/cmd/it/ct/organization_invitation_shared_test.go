@@ -71,7 +71,7 @@ func (w world) newProductUser(email string) string {
 }
 
 func uniqueEmail() string {
-	return "invitee-" + itshared.Faker.UUID().V4() + "@example.com"
+	return itshared.UniqueEmail()
 }
 
 func (w world) invite(email string) ct.OrganizationInvitationResponse {

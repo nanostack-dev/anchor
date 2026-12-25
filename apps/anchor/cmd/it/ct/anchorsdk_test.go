@@ -194,7 +194,7 @@ func TestAnchorSDK(t *testing.T) {
 	})
 
 	t.Run("The SDK manages product users and reads their organization memberships", func(t *testing.T) {
-		email := itshared.Faker.Internet().Email()
+		email := itshared.UniqueEmail()
 
 		created, err := sdk.Users().Create(email).
 			Name("SDK User").

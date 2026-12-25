@@ -73,7 +73,7 @@ func TestRegister(t *testing.T) {
 
 	t.Run(
 		"Registration requires a valid invitation code before creating the account", func(t *testing.T) {
-			email := itshared.Faker.Internet().Email()
+			email := itshared.UniqueEmail()
 			// Setup: Create invitation using platform owner
 			invitationCode := createPlatformInvitation(t, email)
 
@@ -100,7 +100,7 @@ func TestRegister(t *testing.T) {
 			t.Run(
 				"Registration refuses a request without its required invitation code", func(t *testing.T) {
 					registerReq := ct.RegisterJSONRequestBody{
-						Email:    itshared.Faker.Internet().Email(),
+						Email:    itshared.UniqueEmail(),
 						Password: "ValidPassword123!",
 					}
 					resp, err := testTenant(t).NoAuthClient.RegisterWithResponse(
@@ -119,7 +119,7 @@ func TestRegister(t *testing.T) {
 
 			t.Run(
 				"Registration refuses an invalid invitation code", func(t *testing.T) {
-					email = itshared.Faker.Internet().Email()
+					email = itshared.UniqueEmail()
 					invitationCode = createPlatformInvitation(t, email)
 					invalidCode := "invalid-code-123"
 					registerReq := ct.RegisterJSONRequestBody{

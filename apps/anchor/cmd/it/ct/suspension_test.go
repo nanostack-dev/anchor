@@ -200,7 +200,7 @@ func TestSuspendProductUser(t *testing.T) {
 		createActiveClerkIntegrationInstance(t, w.product)
 		suspensionsOf(t, w.product).suspendUser(w.userID, "Fraud review")
 
-		updatedEmail := itshared.Faker.Internet().Email()
+		updatedEmail := itshared.UniqueEmail()
 		resp := sendClerkWebhook(t, w.product.ProductID,
 			clerkUserUpdatedPayload(t, w.externalID, updatedEmail, "Renamed", "In Clerk"), clerkTestWebhookSecret)
 		require.Equal(t, http.StatusOK, resp.StatusCode(), string(resp.Body))

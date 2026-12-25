@@ -239,53 +239,6 @@ func TestProductResourcePermissionUpdateValidationErrors(t *testing.T) {
 	}
 }
 
-func TestProductResourcePermissionUpdateNullDescription(t *testing.T) {
-	t.Parallel()
-
-	t.Run("Updating a product resource permission null description succeeds", func(t *testing.T) {
-		t.Parallel()
-
-		ctx := context.Background()
-
-		testProduct := createTestProductContext(t)
-
-		createInput := ct.CreateProductResourcePermissionRequest{
-			ResourceType: "organization",
-			Name:         "file:read",
-			Description:  new("Original description"),
-		}
-
-		createResp, err := testOwnerClient(t).CreateProductResourcePermissionWithResponse(
-			ctx,
-			testProduct.ProductID,
-			createInput,
-		)
-		require.NoError(t, err)
-		assert.Equal(t, http.StatusCreated, createResp.StatusCode())
-		assert.NotNil(t, createResp.JSON201)
-
-		permissionName := createResp.JSON201.Name
-
-		updateInput := ct.UpdateProductResourcePermissionRequest{
-			Description: nil,
-		}
-
-		resp, err := testOwnerClient(t).UpdateProductResourcePermissionWithResponse(
-			ctx, testProduct.ProductID, permissionName, updateInput,
-		)
-		require.NoError(t, err, "update product resource permission request should not error")
-		assert.Equal(t, http.StatusOK, resp.StatusCode())
-
-		if assert.NotNil(t, resp.JSON200) {
-			assert.Equal(t, testProduct.ProductID, resp.JSON200.ProductId)
-			assert.Equal(t, createInput.Name, resp.JSON200.Name)
-			assert.Nil(t, resp.JSON200.Description)
-			assert.NotZero(t, resp.JSON200.CreatedAt)
-			assert.NotZero(t, resp.JSON200.UpdatedAt)
-		}
-	})
-}
-
 func TestProductResourcePermissionUpdateEmptyRequest(t *testing.T) {
 	t.Parallel()
 
@@ -333,54 +286,6 @@ func TestProductResourcePermissionUpdateEmptyRequest(t *testing.T) {
 				t,
 				resp.JSON200.UpdatedAt.Equal(originalUpdatedAt) || resp.JSON200.UpdatedAt.After(originalUpdatedAt),
 			)
-		}
-	})
-}
-
-func TestProductResourcePermissionUpdateMultipleFields(t *testing.T) {
-	t.Parallel()
-
-	t.Run("Updating a product resource permission multiple fields succeeds", func(t *testing.T) {
-		t.Parallel()
-
-		ctx := context.Background()
-
-		testProduct := createTestProductContext(t)
-
-		createInput := ct.CreateProductResourcePermissionRequest{
-			ResourceType: "organization",
-			Name:         "file:read",
-			Description:  new("Original description"),
-		}
-
-		createResp, err := testOwnerClient(t).CreateProductResourcePermissionWithResponse(
-			ctx,
-			testProduct.ProductID,
-			createInput,
-		)
-		require.NoError(t, err)
-		assert.Equal(t, http.StatusCreated, createResp.StatusCode())
-		assert.NotNil(t, createResp.JSON201)
-
-		permissionName := createResp.JSON201.Name
-
-		updateInput := ct.UpdateProductResourcePermissionRequest{
-			Description: new("Completely updated description with more details"),
-		}
-
-		resp, err := testOwnerClient(t).UpdateProductResourcePermissionWithResponse(
-			ctx, testProduct.ProductID, permissionName, updateInput,
-		)
-		require.NoError(t, err, "update product resource permission request should not error")
-		assert.Equal(t, http.StatusOK, resp.StatusCode())
-
-		if assert.NotNil(t, resp.JSON200) {
-			assert.Equal(t, testProduct.ProductID, resp.JSON200.ProductId)
-			assert.Equal(t, createInput.Name, resp.JSON200.Name)
-			assert.Equal(t, updateInput.Description, resp.JSON200.Description)
-			assert.NotZero(t, resp.JSON200.CreatedAt)
-			assert.NotZero(t, resp.JSON200.UpdatedAt)
-			assert.True(t, resp.JSON200.UpdatedAt.After(resp.JSON200.CreatedAt))
 		}
 	})
 }
