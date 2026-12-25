@@ -227,6 +227,22 @@ async function poll(check, description, timeout = 60_000, signal = undefined) {
 	throw new Error(`Timed out waiting for ${description}.`);
 }
 
+// Waits for every task before failing with the first error, so the cleanup that
+// follows never races a task that is still starting something.
+export async function settleAll(tasks) {
+	let failure;
+	const results = await Promise.allSettled(
+		tasks.map((task) =>
+			task.catch((error) => {
+				failure ??= { error };
+				throw error;
+			}),
+		),
+	);
+	if (failure) throw failure.error;
+	return results.map(({ value }) => value);
+}
+
 async function mappedPort(metadata, service, port) {
 	const address = await compose(metadata, ["port", service, String(port)]);
 	const parsed = Number(address.split(":").at(-1));
@@ -451,39 +467,44 @@ export async function startRuntime({
 			console.error(
 				`[E2E startup] ${name}: ${Math.round(performance.now() - startedAt)} ms`,
 			);
-		await compose(
-			metadata,
-			["up", "--detach", "--wait", "--wait-timeout", "90"],
-			{ signal },
-		);
-		phase("containers healthy");
-		metadata.postgresPort = await mappedPort(metadata, "postgres", 5432);
-		metadata.redisPort = await mappedPort(metadata, "redis", 6379);
-		metadata.smtpPort = await mappedPort(metadata, "mailpit", 1025);
-		metadata.mailpitURL = `http://127.0.0.1:${await mappedPort(metadata, "mailpit", 8025)}`;
-		await poll(
-			() => probe(`${metadata.mailpitURL}/api/v1/messages`),
-			"Mailpit HTTP API",
-			60_000,
-			signal,
-		);
-		const binDirectory = join(localDirectory, "bin");
-		await mkdir(binDirectory, { recursive: true });
-		metadata.executable = join(binDirectory, `anchor-${fingerprint}`);
-		try {
-			await access(metadata.executable);
-		} catch {
-			await run("go", ["build", "-o", metadata.executable, "./cmd"], {
-				cwd: appDirectory,
-				timeout: 300_000,
+		const startContainers = async () => {
+			await compose(
+				metadata,
+				["up", "--detach", "--wait", "--wait-timeout", "90"],
+				{ signal },
+			);
+			phase("containers healthy");
+			metadata.postgresPort = await mappedPort(metadata, "postgres", 5432);
+			metadata.redisPort = await mappedPort(metadata, "redis", 6379);
+			metadata.smtpPort = await mappedPort(metadata, "mailpit", 1025);
+			metadata.mailpitURL = `http://127.0.0.1:${await mappedPort(metadata, "mailpit", 8025)}`;
+			await poll(
+				() => probe(`${metadata.mailpitURL}/api/v1/messages`),
+				"Mailpit HTTP API",
+				60_000,
 				signal,
-				env: {
-					...process.env,
-					GOCACHE: process.env.GOCACHE || join(localDirectory, "go-build"),
-				},
-			});
-			phase("Anchor built");
-		}
+			);
+		};
+		const binDirectory = join(localDirectory, "bin");
+		metadata.executable = join(binDirectory, `anchor-${fingerprint}`);
+		const buildBackend = async () => {
+			await mkdir(binDirectory, { recursive: true });
+			try {
+				await access(metadata.executable);
+			} catch {
+				await run("go", ["build", "-o", metadata.executable, "./cmd"], {
+					cwd: appDirectory,
+					timeout: 300_000,
+					signal,
+					env: {
+						...process.env,
+						GOCACHE: process.env.GOCACHE || join(localDirectory, "go-build"),
+					},
+				});
+				phase("Anchor built");
+			}
+		};
+		await settleAll([startContainers(), buildBackend()]);
 		const apiPort = await allocatePort();
 		metadata.apiURL = `http://127.0.0.1:${apiPort}`;
 		const logFile = await open(join(metadata.directory, "api.log"), "a", 0o600);

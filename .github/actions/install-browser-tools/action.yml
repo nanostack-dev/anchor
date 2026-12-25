@@ -1,0 +1,42 @@
+name: Install the browser test tools
+description: >-
+  Installs pnpm, Node, anchor-ui's dependencies and Playwright's Chromium. The
+  browser download is cached per Playwright version (go.yml's Storybook shards
+  share the cache, and main keeps it warm). Its system libraries are on the
+  runner image already (it ships Chrome); apt runs only when one is missing.
+  `playwright install --with-deps` took a median 36 s on every run.
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@91ab88e2619ed1f46221f0ba42d1492c02baf788 # v6.0.6
+      with:
+        version: 11.1.0
+    - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+      with:
+        node-version: 24
+        cache: pnpm
+        cache-dependency-path: pnpm-lock.yaml
+    - shell: bash
+      working-directory: anchor-ui
+      run: pnpm install --frozen-lockfile
+    - id: playwright
+      shell: bash
+      working-directory: anchor-ui
+      run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+    - id: browser
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+    - if: steps.browser.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: anchor-ui
+      run: pnpm exec playwright install chromium
+    - shell: bash
+      working-directory: anchor-ui
+      run: |
+        shopt -s nullglob
+        shell=(~/.cache/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell)
+        if [[ ${#shell[@]} -eq 0 ]] || ldd "${shell[0]}" | grep 'not found'; then
+          pnpm exec playwright install-deps chromium
+        fi
