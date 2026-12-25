@@ -648,7 +648,7 @@ func roleSearchFilterCondition(
 				table.ProductRoleResourcePermissions.ProductRoleID.EQ(table.ProductRoles.ID).
 					AND(table.ProductRoleResourcePermissions.ProductID.EQ(postgres.String(productID))).
 					AND(postgres.LOWER(table.ProductRoleResourcePermissions.PermissionName).IN(
-						jetx.ToStringExpressions(lowerResourcePermissionStrings(filter.Permissions))...,
+						jetx.ToStringExpressions(lowerStrings(filter.Permissions))...,
 					)),
 			),
 		))

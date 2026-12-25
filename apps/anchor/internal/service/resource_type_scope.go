@@ -18,24 +18,18 @@ import (
 	"github.com/nanostack-dev/nanostack-framework/pkg/validate"
 )
 
-// scopeSlug names the scope a stored role or permission holds.
-func scopeSlug(tree resourcetype.Tree, id string) string {
-	return tree.ByID(id).Map(func(rt resourcetype.ResourceType) string { return rt.Slug }).
-		OrElse(resourcetype.OrganizationSlug)
-}
-
 func withPermissionScope(
 	tree resourcetype.Tree,
 ) func(resourcepermission.ProductResourcePermission) resourcepermission.ProductResourcePermission {
 	return func(perm resourcepermission.ProductResourcePermission) resourcepermission.ProductResourcePermission {
-		perm.ResourceType = scopeSlug(tree, perm.ResourceTypeID)
+		perm.ResourceType = tree.ScopeSlug(perm.ResourceTypeID)
 		return perm
 	}
 }
 
 func withRoleScope(tree resourcetype.Tree) func(role.ProductRole) role.ProductRole {
 	return func(r role.ProductRole) role.ProductRole {
-		r.ResourceType = scopeSlug(tree, r.ResourceTypeID)
+		r.ResourceType = tree.ScopeSlug(r.ResourceTypeID)
 		return r
 	}
 }
@@ -48,11 +42,11 @@ func checkPermissionScopes(
 	below := tree.Below(roleScope)
 	outside, found := functional.Slice(permissions).
 		FindFirst(func(perm resourcepermission.ProductResourcePermission) bool {
-			return !below[scopeSlug(tree, perm.ResourceTypeID)]
+			return !below[tree.ScopeSlug(perm.ResourceTypeID)]
 		}).
 		Get()
 	if found {
-		return role.NewPermissionOutsideScopeError(outside.Name, scopeSlug(tree, outside.ResourceTypeID), roleScope)
+		return role.NewPermissionOutsideScopeError(outside.Name, tree.ScopeSlug(outside.ResourceTypeID), roleScope)
 	}
 	return nil
 }

@@ -18,12 +18,12 @@ import (
 	"net"
 	"net/url"
 	"strconv"
-	"strings"
 	"sync/atomic"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/core/log"
 
+	"github.com/lib/pq"
 	"github.com/nanostack-dev/nanostack-framework/pg/nanopg"
 	"github.com/nanostack-dev/pgkit/pglock"
 	openfgav1 "github.com/openfga/api/proto/openfga/v1"
@@ -242,15 +242,14 @@ func (p *provider) repairInvalidIndexes(ctx context.Context) error {
 	}
 	for _, name := range invalid {
 		p.logger.WarnContext(ctx, "rebuilding an invalid openfga index", slog.String("index", name))
-		if _, err = p.db.ExecContext(ctx, "REINDEX INDEX CONCURRENTLY "+schema+"."+quoteIdentifier(name)); err != nil {
+		if _, err = p.db.ExecContext(
+			ctx,
+			"REINDEX INDEX CONCURRENTLY "+schema+"."+pq.QuoteIdentifier(name),
+		); err != nil {
 			return fmt.Errorf("reindex %s: %w", name, err)
 		}
 	}
 	return nil
-}
-
-func quoteIdentifier(name string) string {
-	return `"` + strings.ReplaceAll(name, `"`, `""`) + `"`
 }
 
 // datastoreURI points OpenFGA at Anchor's database with the openfga schema as

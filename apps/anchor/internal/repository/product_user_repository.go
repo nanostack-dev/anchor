@@ -360,16 +360,7 @@ func (r *productUserRepositoryImpl) AdoptExternalID(
 	status user.ProductUserStatus,
 	eventAt *time.Time,
 ) (functional.Option[user.ProductUser], error) {
-	var namePtr *string
-	if name != "" {
-		namePtr = &name
-	}
-	var syncedAt any
-	if eventAt != nil {
-		syncedAt = eventAt.UTC()
-	}
-
-	rows, err := transactor.Executor(ctx, r.db).QueryContext(
+	adopted, err := r.updateFromSync(
 		ctx,
 		`UPDATE product_users
 		 SET external_id = $1,
@@ -381,37 +372,12 @@ func (r *productUserRepositoryImpl) AdoptExternalID(
 		     END
 		 WHERE product_id = $5 AND id = $6 AND external_id IS NULL
 		 RETURNING id, product_id, email, name, external_id, status, created_at, updated_at, last_synced_event_at`,
-		externalID, namePtr, string(status), syncedAt, productID, id,
+		productID, id, externalID, name, status, eventAt,
 	)
-	if err != nil {
-		if pgerr.IsUniqueViolation(err, productUserExternalIDUniqueConstraint) {
-			return functional.None[user.ProductUser](), ErrProductUserExternalIDExists
-		}
-		return functional.None[user.ProductUser](), err
+	if pgerr.IsUniqueViolation(err, productUserExternalIDUniqueConstraint) {
+		return adopted, ErrProductUserExternalIDExists
 	}
-	defer func() { _ = rows.Close() }()
-
-	if !rows.Next() {
-		if rowsErr := rows.Err(); rowsErr != nil {
-			if pgerr.IsUniqueViolation(rowsErr, productUserExternalIDUniqueConstraint) {
-				return functional.None[user.ProductUser](), ErrProductUserExternalIDExists
-			}
-			return functional.None[user.ProductUser](), rowsErr
-		}
-		return functional.None[user.ProductUser](), nil
-	}
-	var dbRow model.ProductUsers
-	if scanErr := rows.Scan(
-		&dbRow.ID, &dbRow.ProductID, &dbRow.Email, &dbRow.Name,
-		&dbRow.ExternalID, &dbRow.Status, &dbRow.CreatedAt, &dbRow.UpdatedAt, &dbRow.LastSyncedEventAt,
-	); scanErr != nil {
-		return functional.None[user.ProductUser](), scanErr
-	}
-	mapped, err := r.productUserMapper.ToDomain(dbRow)
-	if err != nil {
-		return functional.None[user.ProductUser](), err
-	}
-	return functional.Some(mapped), nil
+	return adopted, err
 }
 
 func (r *productUserRepositoryImpl) UpdateSynced(
@@ -420,16 +386,7 @@ func (r *productUserRepositoryImpl) UpdateSynced(
 	status user.ProductUserStatus,
 	eventAt *time.Time,
 ) (user.ProductUser, error) {
-	var namePtr *string
-	if name != "" {
-		namePtr = &name
-	}
-	var syncedAt any
-	if eventAt != nil {
-		syncedAt = eventAt.UTC()
-	}
-
-	rows, err := transactor.Executor(ctx, r.db).QueryContext(
+	updated, err := r.updateFromSync(
 		ctx,
 		`UPDATE product_users
 		 SET email = $1,
@@ -441,33 +398,52 @@ func (r *productUserRepositoryImpl) UpdateSynced(
 		     END
 		 WHERE product_id = $5 AND id = $6
 		 RETURNING id, product_id, email, name, external_id, status, created_at, updated_at, last_synced_event_at`,
-		email, namePtr, string(status), syncedAt, productID, id,
+		productID, id, email, name, status, eventAt,
+	)
+	if pgerr.IsUniqueViolation(err, productUserEmailUniqueConstraint) {
+		return user.ProductUser{}, ErrProductUserEmailExists
+	}
+	if err != nil {
+		return user.ProductUser{}, err
+	}
+	return updated.ToResult(sql.ErrNoRows).Value()
+}
+
+// updateFromSync runs an update that sets one unique column to value, beside
+// the name, the status and the sync time, and reads the row it returns.
+func (r *productUserRepositoryImpl) updateFromSync(
+	ctx context.Context,
+	query, productID, id, value, name string,
+	status user.ProductUserStatus,
+	eventAt *time.Time,
+) (functional.Option[user.ProductUser], error) {
+	none := functional.None[user.ProductUser]()
+	var namePtr *string
+	if name != "" {
+		namePtr = &name
+	}
+	var syncedAt any
+	if eventAt != nil {
+		syncedAt = eventAt.UTC()
+	}
+
+	rows, err := transactor.Executor(ctx, r.db).QueryContext(
+		ctx, query, value, namePtr, string(status), syncedAt, productID, id,
 	)
 	if err != nil {
-		if pgerr.IsUniqueViolation(err, productUserEmailUniqueConstraint) {
-			return user.ProductUser{}, ErrProductUserEmailExists
-		}
-		return user.ProductUser{}, err
+		return none, err
 	}
 	defer func() { _ = rows.Close() }()
 
 	if !rows.Next() {
-		if rowsErr := rows.Err(); rowsErr != nil {
-			if pgerr.IsUniqueViolation(rowsErr, productUserEmailUniqueConstraint) {
-				return user.ProductUser{}, ErrProductUserEmailExists
-			}
-			return user.ProductUser{}, rowsErr
-		}
-		return user.ProductUser{}, sql.ErrNoRows
+		return none, rows.Err()
 	}
 	var dbRow model.ProductUsers
-	if scanErr := rows.Scan(
+	err = rows.Scan(
 		&dbRow.ID, &dbRow.ProductID, &dbRow.Email, &dbRow.Name,
 		&dbRow.ExternalID, &dbRow.Status, &dbRow.CreatedAt, &dbRow.UpdatedAt, &dbRow.LastSyncedEventAt,
-	); scanErr != nil {
-		return user.ProductUser{}, scanErr
-	}
-	return r.productUserMapper.ToDomain(dbRow)
+	)
+	return r.optional(functional.Some(dbRow), err)
 }
 
 func (r *productUserRepositoryImpl) AdvanceLastSyncedEventAt(

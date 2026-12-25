@@ -33,16 +33,8 @@ type FieldDifference struct {
 // zero-length slice, so a caller can compare against nil. A nil set on either
 // side reads as empty.
 func DiffValues(licenseValues, templateValues TemplateValues) []FieldDifference {
-	names := make(map[string]struct{}, len(licenseValues)+len(templateValues))
-	for name := range licenseValues {
-		names[name] = struct{}{}
-	}
-	for name := range templateValues {
-		names[name] = struct{}{}
-	}
-
 	var differences []FieldDifference
-	for _, name := range slices.Sorted(maps.Keys(names)) {
+	for _, name := range sortedFieldNames(licenseValues, templateValues) {
 		licenseValue, inLicense := licenseValues[name]
 		templateValue, inTemplate := templateValues[name]
 
@@ -98,4 +90,12 @@ func asFloat(value any) (float64, bool) {
 	default:
 		return 0, false
 	}
+}
+
+// sortedFieldNames lists the fields either set has, once each.
+func sortedFieldNames(a, b TemplateValues) []string {
+	names := make(TemplateValues, len(a)+len(b))
+	maps.Copy(names, a)
+	maps.Copy(names, b)
+	return slices.Sorted(maps.Keys(names))
 }

@@ -76,9 +76,10 @@ func (t Tables) catalog(ctx context.Context, productID string, tree resourcetype
 		})
 	}
 	for _, p := range permissions {
-		scope := tree.ByID(p.ResourceTypeID).Map(func(rt resourcetype.ResourceType) string { return rt.Slug }).
-			OrElse(resourcetype.OrganizationSlug)
-		catalog.Permissions = append(catalog.Permissions, model.Permission{Name: p.Name, Scope: scope})
+		catalog.Permissions = append(
+			catalog.Permissions,
+			model.Permission{Name: p.Name, Scope: tree.ScopeSlug(p.ResourceTypeID)},
+		)
 	}
 	return catalog, nil
 }

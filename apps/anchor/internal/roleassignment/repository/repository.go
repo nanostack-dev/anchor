@@ -27,8 +27,6 @@ type Repository interface {
 	// MembershipExists reports whether the product user is a member of the
 	// Organization.
 	MembershipExists(ctx context.Context, organizationID, productUserID string) (bool, error)
-	// FindMembership reads the membership row.
-	FindMembership(ctx context.Context, organizationID, productUserID string) error
 	// Find reads the roles a member holds on a resource, in role order.
 	Find(ctx context.Context, resourceRowID, productUserID string) (functional.Option[roleassignment.Member], error)
 	Insert(ctx context.Context, organizationID, resourceRowID, productUserID string, roleRowIDs []string) error
@@ -45,8 +43,6 @@ type Repository interface {
 	// FindUserMemberships reads every membership of the product user in the
 	// product, in Organization order.
 	FindUserMemberships(ctx context.Context, productID, productUserID string) error
-	// FindUser reads the product user's row within the product.
-	FindUser(ctx context.Context, productID, productUserID string) error
 	// HeldInOrganization lists every assignment held in an Organization.
 	HeldInOrganization(ctx context.Context, organizationID string) ([]roleassignment.Held, error)
 	// HeldByUser lists every assignment the product user holds in the product.
@@ -92,13 +88,6 @@ func (r *repositoryImpl) MembershipExists(ctx context.Context, organizationID, p
 			WHERE(membership(organizationID, productUserID)),
 	)
 	return found.IsPresent(), err
-}
-
-func (r *repositoryImpl) FindMembership(ctx context.Context, organizationID, productUserID string) error {
-	return transactor.Exec(ctx, r.db,
-		table.OrganizationMemberships.SELECT(table.OrganizationMemberships.ProductUserID).
-			WHERE(membership(organizationID, productUserID)),
-	).Err()
 }
 
 func (r *repositoryImpl) FindOrganization(ctx context.Context, productID, organizationID string) error {
@@ -149,15 +138,6 @@ func (r *repositoryImpl) FindUserMemberships(ctx context.Context, productID, pro
 					AND(table.OrganizationMemberships.OrganizationID.IN(productOrganizations)),
 			).
 			ORDER_BY(table.OrganizationMemberships.OrganizationID.ASC()),
-	).Err()
-}
-
-func (r *repositoryImpl) FindUser(ctx context.Context, productID, productUserID string) error {
-	return transactor.Exec(ctx, r.db,
-		table.ProductUsers.SELECT(table.ProductUsers.ID).WHERE(
-			table.ProductUsers.ID.EQ(postgres.String(productUserID)).
-				AND(table.ProductUsers.ProductID.EQ(postgres.String(productID))),
-		),
 	).Err()
 }
 

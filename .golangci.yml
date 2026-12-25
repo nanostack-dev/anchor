@@ -480,9 +480,6 @@ linters:
       - path: 'internal/buildinfo/buildinfo\.go$'
         linters: [ gochecknoglobals ]
       # Exclude generated files from all linters
-      - path: '.*/db/gen/.*\.go$'
-        linters:
-          - ALL
       - path: '.*\.gen\.go$'
         linters:
           - ALL

@@ -1,8 +1,6 @@
 package license
 
 import (
-	"maps"
-	"slices"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/pkg/ids"
@@ -83,16 +81,8 @@ func NewInstantiationChange(
 func NewAdjustmentChanges(
 	organizationLicense OrganizationLicense, previous TemplateValues, changedAt time.Time,
 ) []OrganizationLicenseChange {
-	names := make(map[string]struct{}, len(previous)+len(organizationLicense.Values))
-	for name := range previous {
-		names[name] = struct{}{}
-	}
-	for name := range organizationLicense.Values {
-		names[name] = struct{}{}
-	}
-
 	var changes []OrganizationLicenseChange
-	for _, name := range slices.Sorted(maps.Keys(names)) {
+	for _, name := range sortedFieldNames(previous, organizationLicense.Values) {
 		oldValue := previous[name]
 		newValue := organizationLicense.Values[name]
 		if valuesEqual(oldValue, newValue) {

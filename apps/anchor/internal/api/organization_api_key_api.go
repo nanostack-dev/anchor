@@ -2,8 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
-	"net/http"
 
 	"github.com/nanostack-dev/nanostack-framework/db/search"
 	"github.com/nanostack-dev/nanostack-framework/pkg/functional"
@@ -188,12 +186,11 @@ func (s *AnchorAPI) ValidateOrganizationAPIKey(
 		})
 
 	if result.Inactive || len(result.MissingPrivileges) > 0 {
-		response := OrganizationAPIKeyValidateResponse{
+		return ValidateOrganizationAPIKey403JSONResponse{
 			ApiKey:            mapOrganizationAPIKeyToResponse(result.APIKey),
 			Permissions:       permissions,
 			MissingPrivileges: result.MissingPrivileges,
-		}
-		return validateOrganizationAPIKeyForbiddenResponse{response}, nil
+		}, nil
 	}
 	response := OrganizationAPIKeyValidateResponse{
 		ApiKey:            mapOrganizationAPIKeyToResponse(result.APIKey),
@@ -202,19 +199,6 @@ func (s *AnchorAPI) ValidateOrganizationAPIKey(
 	}
 
 	return ValidateOrganizationAPIKey200JSONResponse(response), nil
-}
-
-type validateOrganizationAPIKeyForbiddenResponse struct {
-	OrganizationAPIKeyValidateResponse
-}
-
-func (response validateOrganizationAPIKeyForbiddenResponse) VisitValidateOrganizationAPIKeyResponse(
-	w http.ResponseWriter,
-) error {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusForbidden)
-
-	return json.NewEncoder(w).Encode(response.OrganizationAPIKeyValidateResponse)
 }
 
 // IntrospectOrganizationAPIKey resolves a raw organization API key within the
