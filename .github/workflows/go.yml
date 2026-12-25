@@ -485,7 +485,7 @@ jobs:
           short="sha-${GITHUB_SHA:0:7}"
           if [ "$EVENT_NAME" = pull_request ]; then
             tags="pr-${PR_NUMBER},${short}"; version="pr-${PR_NUMBER}"
-            arches="amd64 arm64"
+            arches="amd64"
           else
             ref_tag="$(printf '%s' "$REF_NAME" | tr -c 'A-Za-z0-9_.-' '-')"
             tags="${ref_tag},${short}"; version="$ref_tag"

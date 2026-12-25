@@ -1,5 +1,7 @@
 package repository
 
+// Measuring CI.
+
 import (
 	"context"
 	"database/sql"
