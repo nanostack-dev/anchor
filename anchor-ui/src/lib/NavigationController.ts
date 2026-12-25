@@ -34,6 +34,28 @@ const toURLSearchParams = (search: Record<string, unknown> | undefined) => {
 	return params;
 };
 
+const REWRITTEN_BY_BROWSER = /[\p{Cc}\\]/u;
+
+/**
+ * Returns an address as the browser would open it when it is a path of this
+ * app, and null for anything else. A path that starts with two slashes names
+ * another host when it is read again without the origin.
+ */
+const toAppPath = (address: string): string | null => {
+	if (!address.startsWith("/") || REWRITTEN_BY_BROWSER.test(address)) {
+		return null;
+	}
+
+	try {
+		const { origin } = window.location;
+		const url = new URL(address, origin);
+		const path = url.pathname + url.search + url.hash;
+		return url.origin === origin && !path.startsWith("//") ? path : null;
+	} catch {
+		return null;
+	}
+};
+
 /**
  * NavigationController handles redirect management and post-authentication navigation
  * This class provides centralized navigation logic for the authentication flow
@@ -149,31 +171,7 @@ export class NavigationController {
 	 * @param url - The URL to validate
 	 */
 	isValidRedirectUrl(url: string): boolean {
-		if (!url || typeof url !== "string") {
-			return false;
-		}
-
-		try {
-			if (url.startsWith("/")) {
-				if (url.startsWith("//")) {
-					return false;
-				}
-
-				return this.isInternalRoute(url);
-			}
-
-			const redirectUrl = new URL(url, window.location.origin);
-			const currentOrigin = window.location.origin;
-
-			if (redirectUrl.origin !== currentOrigin) {
-				return false;
-			}
-
-			return this.isInternalRoute(redirectUrl.pathname);
-		} catch (error) {
-			console.warn("NavigationController: Invalid redirect URL format:", url);
-			return false;
-		}
+		return this.toSafePath(url) !== null;
 	}
 
 	/**
@@ -185,11 +183,16 @@ export class NavigationController {
 		redirectUrl?: string,
 		fallback: string = this.DEFAULT_HOME_ROUTE,
 	): string {
-		if (!redirectUrl) {
-			return fallback;
+		return this.toSafePath(redirectUrl) ?? fallback;
+	}
+
+	private toSafePath(url: unknown): string | null {
+		if (typeof url !== "string") {
+			return null;
 		}
 
-		return this.isValidRedirectUrl(redirectUrl) ? redirectUrl : fallback;
+		const path = toAppPath(url);
+		return path !== null && this.isInternalRoute(path) ? path : null;
 	}
 
 	/**
@@ -222,7 +225,8 @@ export class NavigationController {
 			return this.DEFAULT_HOME_ROUTE;
 		}
 
-		if (!this.isValidRedirectUrl(redirectUrl)) {
+		const redirectPath = this.toSafePath(redirectUrl);
+		if (redirectPath === null) {
 			console.warn(
 				"NavigationController: Invalid redirect URL, using fallback:",
 				redirectUrl,
@@ -230,12 +234,8 @@ export class NavigationController {
 			return this.DEFAULT_HOME_ROUTE;
 		}
 
-		const redirectPath = this.extractPathFromUrl(redirectUrl);
-		if (this.isAuthPage(redirectPath)) {
-			return this.DEFAULT_HOME_ROUTE;
-		}
-
-		return redirectUrl;
+		const { pathname } = new URL(redirectPath, window.location.origin);
+		return this.isAuthPage(pathname) ? this.DEFAULT_HOME_ROUTE : redirectPath;
 	}
 
 	/**
@@ -251,10 +251,6 @@ export class NavigationController {
 	 * @param path - The path to check
 	 */
 	private isInternalRoute(path: string): boolean {
-		if (!path.startsWith("/")) {
-			return false;
-		}
-
 		const suspiciousPatterns = [
 			"javascript:",
 			"data:",
@@ -268,25 +264,6 @@ export class NavigationController {
 
 		const lowerPath = path.toLowerCase();
 		return !suspiciousPatterns.some((pattern) => lowerPath.includes(pattern));
-	}
-
-	/**
-	 * Extracts the path from a URL string
-	 * @param url - The URL to extract path from
-	 */
-	private extractPathFromUrl(url: string): string {
-		try {
-			if (url.startsWith("/")) {
-				// Already a path, extract just the pathname part
-				const urlObj = new URL(url, window.location.origin);
-				return urlObj.pathname;
-			}
-
-			const urlObj = new URL(url);
-			return urlObj.pathname;
-		} catch {
-			return url.startsWith("/") ? url.split("?")[0] : "/";
-		}
 	}
 }
 

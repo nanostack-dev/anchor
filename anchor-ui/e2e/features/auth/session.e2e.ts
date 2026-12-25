@@ -145,19 +145,27 @@ test(
 	},
 );
 
-test(
-	"external login redirect stays on the Anchor origin",
-	{ tag: "@auth" },
-	async ({ page, session }) => {
-		await page.goto("/login?redirect=https%3A%2F%2Fexample.invalid%2Fsteal");
-		await page.getByLabel("Email", { exact: true }).fill(session.account.email);
-		await page
-			.getByLabel("Password", { exact: true })
-			.fill(session.account.password);
-		await page.getByRole("button", { name: "Log in", exact: true }).click();
-		await expect(page).toHaveURL("http://127.0.0.1:3015/");
-		await expect(
-			page.getByRole("heading", { name: "Dashboard", exact: true }),
-		).toBeVisible();
-	},
-);
+for (const [name, address] of [
+	["another site", "https://example.invalid/page"],
+	["a backslash", "/\\example.invalid"],
+	["a tab", "/\t/example"],
+]) {
+	test(
+		`login opens the home page when the link names ${name}`,
+		{ tag: "@auth" },
+		async ({ page, session }) => {
+			await page.goto(`/login?redirect=${encodeURIComponent(address)}`);
+			await page
+				.getByLabel("Email", { exact: true })
+				.fill(session.account.email);
+			await page
+				.getByLabel("Password", { exact: true })
+				.fill(session.account.password);
+			await page.getByRole("button", { name: "Log in", exact: true }).click();
+			await expect(page).toHaveURL("http://127.0.0.1:3015/");
+			await expect(
+				page.getByRole("heading", { name: "Dashboard", exact: true }),
+			).toBeVisible();
+		},
+	);
+}
