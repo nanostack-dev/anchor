@@ -52,6 +52,7 @@ import {
 	Text,
 	Textarea,
 	Tooltip,
+	useToast,
 } from "@nanostackorg/design-system";
 import {
 	CheckIcon,
@@ -1526,6 +1527,7 @@ export function EmailTemplateBuilder({
 	productId: string;
 	templateId: string;
 }) {
+	const toast = useToast();
 	const queryClient = useQueryClient();
 	const isMobile = !useMediaQuery("(min-width: 768px)");
 
@@ -1594,6 +1596,12 @@ export function EmailTemplateBuilder({
 			});
 			invalidateEmailTemplates(queryClient, productId);
 		},
+		onError: (err) =>
+			toast.show({
+				tone: "critical",
+				title: "The template was not renamed",
+				description: getApiErrorMessage(err) ?? "Try again.",
+			}),
 	});
 
 	function handleNameChange(val: string) {

@@ -10,7 +10,7 @@ import { StoryRouter } from "@/lib/storybook/story-router";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { EmailTemplateBuilder } from "./EmailTemplateBuilder";
 
 const timestamps = {
@@ -150,8 +150,18 @@ const meta = {
 					}
 					return Response.json({ examples });
 				}
-				if (url.pathname.endsWith(`/templates/${template.id}`))
+				if (url.pathname.endsWith(`/templates/${template.id}`)) {
+					if (parameters.failRename && request.method !== "GET")
+						return Response.json(
+							{
+								errors: [
+									{ code: "INTERNAL_ERROR", message: "Templates unavailable" },
+								],
+							},
+							{ status: 503 },
+						);
 					return Response.json(template);
+				}
 				throw new Error(`Unexpected request ${request.method} ${url.pathname}`);
 			},
 		});
@@ -445,6 +455,25 @@ export const FailedSaveBlocksPublish: Story = {
 			"The template was not publishedDrafts unavailable",
 		);
 		await expect(publishRequest).not.toHaveBeenCalled();
+	},
+};
+
+export const FailedRenameIsReported: Story = {
+	parameters: { failRename: true },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.type(
+			await canvas.findByRole("textbox", { name: "Template name" }),
+			" v2",
+		);
+		await expect(
+			await screen.findByText(
+				"The template was not renamed",
+				{},
+				{ timeout: 5000 },
+			),
+		).toBeVisible();
+		await expect(screen.getByText("Templates unavailable")).toBeVisible();
 	},
 };
 

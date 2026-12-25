@@ -11,6 +11,7 @@ import {
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { AnchorDataTable } from "@/components/common/datatable/AnchorDataTable";
 import { useProduct } from "@/context/product/ProductContext";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
 	EmptyState,
@@ -21,6 +22,7 @@ import {
 	MenuLinkItem,
 	MenuSeparator,
 	Text,
+	useToast,
 } from "@nanostackorg/design-system";
 import {
 	DotsThreeIcon,
@@ -45,6 +47,7 @@ const columnHelper = createColumnHelper<EmailTemplateResponse>();
 export function EmailTemplatesDatatable() {
 	const { currentProduct } = useProduct();
 	const queryClient = useQueryClient();
+	const toast = useToast();
 	const navigate = useNavigate();
 	const productId = currentProduct?.id ?? "";
 
@@ -80,6 +83,12 @@ export function EmailTemplatesDatatable() {
 			if (currentProduct)
 				void invalidateEmailTemplates(queryClient, currentProduct.id);
 		},
+		onError: (err) =>
+			toast.show({
+				tone: "critical",
+				title: "The template was not deleted",
+				description: getApiErrorMessage(err) ?? "Try again.",
+			}),
 	});
 
 	const columns = useMemo(

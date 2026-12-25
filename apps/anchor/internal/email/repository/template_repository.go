@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/pkg/db/transactor"
@@ -122,9 +123,11 @@ func (r *templateRepositoryImpl) SaveExamples(
 ) error {
 	examplesJSON := "[]"
 	if len(examples) > 0 {
-		if b, err := json.Marshal(examples); err == nil {
-			examplesJSON = string(b)
+		encoded, err := json.Marshal(examples)
+		if err != nil {
+			return fmt.Errorf("encode template examples: %w", err)
 		}
+		examplesJSON = string(encoded)
 	}
 	now := time.Now()
 	entity := model.EmailTemplates{
