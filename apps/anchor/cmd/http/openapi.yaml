@@ -5537,7 +5537,8 @@ paths:
 
         A refresh token answers 401 once it is expired, rotated past the grace
         period, or belongs to a session ended by logout or by deleting the
-        platform user.
+        platform user. Only that answer removes the cookie: after any other error
+        the client can retry with the same token.
 
         By default, a refresh token expires after 7 days without a refresh, and
         a session lasts at most 30 days from the password login that started it, however
@@ -5570,6 +5571,8 @@ paths:
             Set-Cookie:
               schema:
                 type: string
+        "500":
+          $ref: "#/components/responses/InternalServerError"
   /v1/auth/register:
     post:
       security: []

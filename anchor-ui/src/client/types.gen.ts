@@ -3395,6 +3395,10 @@ export type RefreshTokenErrors = {
      * Unauthorized
      */
     401: unknown;
+    /**
+     * The server failed for a reason the caller could not have influenced. The `code` is `UNEXPECTED_ERROR` unless the failure is a modelled operational outcome that carries its own stable code.
+     */
+    500: ApiErrorResponse;
 };
 
 export type RefreshTokenError = RefreshTokenErrors[keyof RefreshTokenErrors];

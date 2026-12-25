@@ -109,6 +109,9 @@ type SendRecordRepository interface {
 	UpdateStatus(
 		ctx context.Context, tenantID string, id string, status email.SendStatus, lastError *string, sentAt *time.Time,
 	) error
+	// RequeueFailed moves a FAILED send back to QUEUED. It returns None when
+	// the send is no longer FAILED, so of two concurrent retries one gets it.
+	RequeueFailed(ctx context.Context, tenantID string, id string) (functional.Option[email.SendRecord], error)
 	// FindByTenantAndProductAndDedupeKey returns the send record
 	// with the dedupe key within the tenant and product.
 	FindByTenantAndProductAndDedupeKey(

@@ -133,7 +133,7 @@ func NewOrganizationAPIKeyNameExistsError(
 
 func NewOrganizationAPIKeyInactiveOrExpiredError(apiKeyID string) *fault.Error {
 	return fault.Conflict("ORGANIZATION_API_KEY_INACTIVE_OR_EXPIRED",
-		"You cannot activate an expired organization API key. Extend the expiration date first.").
+		"You cannot activate an expired organization API key. Create a new key instead.").
 		Metadata(map[string]any{
 			errorDetailAPIKeyID: apiKeyID,
 		})

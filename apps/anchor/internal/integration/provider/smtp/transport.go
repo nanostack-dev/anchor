@@ -215,7 +215,7 @@ func sendMessage(client *smtp.Client, cfg Config, msg provider.OutboundMessage) 
 		messageID = generateMessageID(from.Email)
 	}
 
-	body, err := buildRFC5322Message(from, msg.To, msg.ReplyTo, messageID, msg.Subject, msg.HTML, msg.Text, msg.Headers)
+	body, err := buildRFC5322Message(from, msg.To, cfg.ReplyTo, messageID, msg.Subject, msg.HTML, msg.Text)
 	if err != nil {
 		_ = wc.Close()
 		return "", err
@@ -273,26 +273,22 @@ func isPermanentSMTPRejection(err error) bool {
 func buildRFC5322Message(
 	from provider.Address,
 	to []provider.Address,
-	replyTo *provider.Address,
+	replyTo string,
 	messageID string,
 	subject, html, text string,
-	extraHeaders map[string]string,
 ) ([]byte, error) {
 	var b strings.Builder
 
 	hdr := textproto.MIMEHeader{}
 	hdr.Set("From", formatAddress(from))
 	hdr.Set("To", formatAddressList(to))
-	if replyTo != nil && strings.TrimSpace(replyTo.Email) != "" {
-		hdr.Set("Reply-To", formatAddress(*replyTo))
+	if replyTo = strings.TrimSpace(replyTo); replyTo != "" {
+		hdr.Set("Reply-To", formatAddress(provider.Address{Email: replyTo}))
 	}
 	hdr.Set("Subject", encodeHeader(subject))
 	hdr.Set("Message-ID", "<"+messageID+">")
 	hdr.Set("Date", time.Now().UTC().Format(time.RFC1123Z))
 	hdr.Set("MIME-Version", "1.0")
-	for k, v := range extraHeaders {
-		hdr.Set(k, v)
-	}
 
 	boundary := "anchor-bnd-" + ids.MustNew("mp")
 	hdr.Set("Content-Type", `multipart/alternative; boundary="`+boundary+`"`)

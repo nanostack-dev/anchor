@@ -136,17 +136,23 @@ func (b *OrgCreateBuilder) License(templateID string) *OrgCreateBuilder {
 	return b
 }
 
-// Do creates the organization.
+// Do creates the organization. It retries only a create with a founding member:
+// Anchor answers that one with the organization the first attempt made. Without
+// one, a retry after a lost response would create a second organization.
 func (b *OrgCreateBuilder) Do(ctx context.Context) (*nanoclient.ProductOrganizationResponse, error) {
 	const op = "Organizations.Create"
 
-	return retrying(ctx, b.c, func(ctx context.Context) (*nanoclient.ProductOrganizationResponse, error) {
+	create := func(ctx context.Context) (*nanoclient.ProductOrganizationResponse, error) {
 		resp, err := b.c.api.CreateProductOrganizationWithResponse(ctx, b.c.productID, b.req)
 		if err != nil {
 			return nil, transportError(op, err)
 		}
 		return decode(op, resp.StatusCode(), resp.Body, resp.JSON201)
-	})
+	}
+	if b.req.FoundingMember == nil {
+		return create(ctx)
+	}
+	return retrying(ctx, b.c, create)
 }
 
 // OrgUpdateBuilder accumulates an organization update. Setter methods chain;

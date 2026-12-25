@@ -129,11 +129,9 @@ type Mailer interface {
 type OutboundMessage struct {
 	From      Address
 	To        []Address
-	ReplyTo   *Address
 	Subject   string
 	HTML      string
 	Text      string
-	Headers   map[string]string
 	MessageID string
 }
 

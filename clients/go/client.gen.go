@@ -138,7 +138,8 @@ type ClientInterface interface {
 	//
 	// A refresh token answers 401 once it is expired, rotated past the grace
 	// period, or belongs to a session ended by logout or by deleting the
-	// platform user.
+	// platform user. Only that answer removes the cookie: after any other error
+	// the client can retry with the same token.
 	//
 	// By default, a refresh token expires after 7 days without a refresh, and
 	// a session lasts at most 30 days from the password login that started it, however
@@ -2241,7 +2242,8 @@ func (c *Client) Logout(ctx context.Context, reqEditors ...RequestEditorFn) (*ht
 //
 // A refresh token answers 401 once it is expired, rotated past the grace
 // period, or belongs to a session ended by logout or by deleting the
-// platform user.
+// platform user. Only that answer removes the cookie: after any other error
+// the client can retry with the same token.
 //
 // By default, a refresh token expires after 7 days without a refresh, and
 // a session lasts at most 30 days from the password login that started it, however
@@ -13336,7 +13338,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// A refresh token answers 401 once it is expired, rotated past the grace
 	// period, or belongs to a session ended by logout or by deleting the
-	// platform user.
+	// platform user. Only that answer removes the cookie: after any other error
+	// the client can retry with the same token.
 	//
 	// By default, a refresh token expires after 7 days without a refresh, and
 	// a session lasts at most 30 days from the password login that started it, however
@@ -15604,6 +15607,8 @@ type RefreshTokenResponse struct {
 	JSON200 *AuthTokenResponse
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *BadRequest
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
 	// Headers200 the parsed response headers for an HTTP 200 response
 	Headers200 *RefreshTokenResponse200Headers
 	// Headers401 the parsed response headers for an HTTP 401 response
@@ -15618,6 +15623,11 @@ func (r RefreshTokenResponse) GetJSON200() *AuthTokenResponse {
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
 func (r RefreshTokenResponse) GetJSON400() *BadRequest {
 	return r.JSON400
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r RefreshTokenResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
 }
 
 // GetBody returns the raw response body bytes
@@ -25089,7 +25099,8 @@ func (c *ClientWithResponses) LogoutWithResponse(ctx context.Context, reqEditors
 //
 // A refresh token answers 401 once it is expired, rotated past the grace
 // period, or belongs to a session ended by logout or by deleting the
-// platform user.
+// platform user. Only that answer removes the cookie: after any other error
+// the client can retry with the same token.
 //
 // By default, a refresh token expires after 7 days without a refresh, and
 // a session lasts at most 30 days from the password login that started it, however
@@ -28626,6 +28637,13 @@ func ParseRefreshTokenResponse(rsp *http.Response) (*RefreshTokenResponse, error
 
 	case rsp.StatusCode == 401:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	}
 

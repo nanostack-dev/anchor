@@ -238,6 +238,9 @@ func (p *Provider) resolveConfig(configJSON []byte) (Config, error) {
 	if err := json.Unmarshal(configJSON, &cfg); err != nil {
 		return Config{}, fmt.Errorf("invalid smtp config: %w", err)
 	}
+	cfg.Port = cmp.Or(cfg.Port, defaultPort)
+	cfg.Encryption = cmp.Or(cfg.Encryption, EncryptionStartTLS)
+	cfg.AuthMethod = cmp.Or(cfg.AuthMethod, AuthMethodPlain)
 
 	password := strings.TrimSpace(cfg.Password)
 	if password == "" {
@@ -259,16 +262,6 @@ func (p *Provider) resolveConfig(configJSON []byte) (Config, error) {
 		return Config{}, fmt.Errorf("failed to decrypt smtp password: %w", err)
 	}
 	cfg.Password = decrypted
-
-	if cfg.Port == 0 {
-		cfg.Port = defaultPort
-	}
-	if cfg.Encryption == "" {
-		cfg.Encryption = EncryptionStartTLS
-	}
-	if cfg.AuthMethod == "" {
-		cfg.AuthMethod = AuthMethodPlain
-	}
 
 	return cfg, nil
 }

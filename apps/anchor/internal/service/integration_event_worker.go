@@ -270,6 +270,7 @@ func seedReconcileScheduler(
 		return
 	}
 
+	seeded := false
 	acquired, err := lock.TryWithLock(ctx, lockKeyReconcileSchedulerSeed, func(ctx context.Context, _ *sql.Tx) error {
 		// Inside the lock: check whether at least one Clerk instance has an API key.
 		instances, listErr := instanceRepo.ListByProviderInternal(
@@ -297,6 +298,7 @@ func seedReconcileScheduler(
 			return nil // Already queued or processing
 		}
 
+		seeded = true
 		return enqueueReconcileSchedulerJob(ctx, queueClient, nil)
 	})
 	if err != nil {
@@ -305,6 +307,9 @@ func seedReconcileScheduler(
 	}
 	if !acquired {
 		logger.DebugContext(ctx, "reconcile scheduler seed lock not acquired, another replica is seeding")
+		return
+	}
+	if !seeded {
 		return
 	}
 

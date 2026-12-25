@@ -70,6 +70,7 @@ var (
 	IntegrationInstanceRepo repository.IntegrationInstanceRepository
 	IntegrationAuditLogRepo repository.IntegrationAuditLogRepository
 	IntegrationEventRepo    repository.IntegrationEventRepository
+	Components              *app.Components
 )
 
 func TestMain(m *testing.M) {
@@ -87,6 +88,7 @@ func TestMain(m *testing.M) {
 			TenantRepository:             &TenantRepository,
 			UserRepository:               &UserRepository,
 			Populate: func(c *app.Components) {
+				Components = c
 				Queue = c.QueueClient
 				APIKeyEventSvc = c.OrganizationAPIKeyEventService
 				ResourcePermissionRepo = c.ProductResourcePermissionRepository
