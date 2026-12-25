@@ -63,6 +63,7 @@ func TestUsageSeries(t *testing.T) {
 		w := newLicenseWorld(t)
 		before := time.Now().Add(-time.Minute)
 		w.Usage().Report(gauge("flows", 37))
+		refreshAggregates(t)
 
 		series := w.Usage().Series(seriesQuery("sso", ct.MINUTE, before, time.Now().Add(time.Minute)))
 
@@ -72,10 +73,24 @@ func TestUsageSeries(t *testing.T) {
 	t.Run("The API filters by time range: a point outside the window is excluded", func(t *testing.T) {
 		w := newLicenseWorld(t)
 		w.Usage().Report(gauge("flows", 37))
+		refreshAggregates(t)
 		longAgo := time.Now().Add(-48 * time.Hour)
 
 		series := w.Usage().Series(seriesQuery(
 			"flows", ct.MINUTE, longAgo.Add(-time.Hour), longAgo.Add(time.Hour),
+		))
+
+		assert.Empty(t, series.Items)
+	})
+
+	t.Run("Usage reported for one organization does not appear under another", func(t *testing.T) {
+		w := newLicenseWorld(t)
+		second := w.NewOrganization()
+		w.Usage().Report(gauge("flows", 37))
+		refreshAggregates(t)
+
+		series := w.Usage().For(second).Series(seriesQuery(
+			"flows", ct.MINUTE, time.Now().Add(-time.Hour), time.Now().Add(time.Hour),
 		))
 
 		assert.Empty(t, series.Items)
@@ -166,18 +181,6 @@ func TestUsageSeriesIsolation(t *testing.T) {
 		)
 
 		assert.Equal(t, http.StatusNotFound, resp.StatusCode(), string(resp.Body))
-	})
-
-	t.Run("Usage reported for one organization does not appear under another", func(t *testing.T) {
-		w := newLicenseWorld(t)
-		second := w.NewOrganization()
-		w.Usage().Report(gauge("flows", 37))
-
-		series := w.Usage().For(second).Series(seriesQuery(
-			"flows", ct.MINUTE, time.Now().Add(-time.Hour), time.Now().Add(time.Hour),
-		))
-
-		assert.Empty(t, series.Items)
 	})
 }
 

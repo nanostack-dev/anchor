@@ -2,9 +2,11 @@ package security_test
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -154,25 +156,9 @@ func writeGolden(t *testing.T, actual map[string]map[string][]string) {
 }
 
 func sameSchemes(a, b map[string][]string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for scheme, aScopes := range a {
-		bScopes, ok := b[scheme]
-		if !ok || len(aScopes) != len(bScopes) {
-			return false
-		}
-		x := append([]string(nil), aScopes...)
-		y := append([]string(nil), bScopes...)
-		sort.Strings(x)
-		sort.Strings(y)
-		for i := range x {
-			if x[i] != y[i] {
-				return false
-			}
-		}
-	}
-	return true
+	return maps.EqualFunc(a, b, func(x, y []string) bool {
+		return slices.Equal(slices.Sorted(slices.Values(x)), slices.Sorted(slices.Values(y)))
+	})
 }
 
 func union(a, b map[string]map[string][]string) []string {

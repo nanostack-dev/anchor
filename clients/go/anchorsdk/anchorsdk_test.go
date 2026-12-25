@@ -429,17 +429,52 @@ func TestEmailSend(t *testing.T) {
 	}
 }
 
+// requestCase is one SDK call and the single request it must send.
+type requestCase struct {
+	name       string
+	reply      stubResponse
+	call       func(context.Context, *anchorsdk.Client) error
+	wantMethod string
+	wantPath   string
+	wantQuery  string
+	wantBody   string // empty: the body is not checked
+}
+
+func runRequestCases(t *testing.T, cases []requestCase) {
+	t.Helper()
+
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			stub, baseURL := newStubServer(t, tt.reply)
+
+			if err := tt.call(t.Context(), newTestClient(t, baseURL, 1)); err != nil {
+				t.Fatalf("call: %v", err)
+			}
+
+			calls := stub.calls()
+			if len(calls) != 1 {
+				t.Fatalf("server saw %d requests, want exactly one", len(calls))
+			}
+
+			got := calls[0]
+			if got.method != tt.wantMethod || got.path != tt.wantPath || got.query != tt.wantQuery {
+				t.Errorf("request = %s %s?%s, want %s %s?%s",
+					got.method, got.path, got.query, tt.wantMethod, tt.wantPath, tt.wantQuery)
+			}
+			if key := got.header.Get(authHeader); key != testAPIKey {
+				t.Errorf("%s = %q, want %q", authHeader, key, testAPIKey)
+			}
+			if tt.wantBody != "" {
+				assertJSONEqual(t, got.body, tt.wantBody)
+			}
+		})
+	}
+}
+
 func TestBuildersProduceExpectedRequests(t *testing.T) {
 	expiry := time.Date(2030, time.January, 2, 3, 4, 5, 0, time.UTC)
 
-	tests := []struct {
-		name       string
-		reply      stubResponse
-		call       func(context.Context, *anchorsdk.Client) error
-		wantMethod string
-		wantPath   string
-		wantBody   string
-	}{
+	runRequestCases(t, []requestCase{
 		{
 			name:  "email send",
 			reply: stubResponse{status: http.StatusCreated, body: sendRecord("SENT")},
@@ -674,45 +709,11 @@ func TestBuildersProduceExpectedRequests(t *testing.T) {
 			wantBody: `{"evaluations":[],"options":{"evaluations_semantic":"deny_on_first_deny"},` +
 				`"resource":{"type":"organization"},"subject":{"id":"anchor_org_apikey_x","type":"organization_api_key"}}`,
 		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			stub, baseURL := newStubServer(t, tt.reply)
-			c := newTestClient(t, baseURL, 1)
-
-			if err := tt.call(t.Context(), c); err != nil {
-				t.Fatalf("call: %v", err)
-			}
-
-			calls := stub.calls()
-			if len(calls) != 1 {
-				t.Fatalf("server saw %d requests, want exactly one", len(calls))
-			}
-
-			got := calls[0]
-			if got.method != tt.wantMethod {
-				t.Errorf("method = %s, want %s", got.method, tt.wantMethod)
-			}
-			if got.path != tt.wantPath {
-				t.Errorf("path = %s, want %s", got.path, tt.wantPath)
-			}
-			if key := got.header.Get(authHeader); key != testAPIKey {
-				t.Errorf("%s = %q, want %q", authHeader, key, testAPIKey)
-			}
-			assertJSONEqual(t, got.body, tt.wantBody)
-		})
-	}
+	})
 }
 
 func TestReadOperationsUseExpectedRoutes(t *testing.T) {
-	tests := []struct {
-		name       string
-		reply      stubResponse
-		call       func(context.Context, *anchorsdk.Client) error
-		wantMethod string
-		wantPath   string
-	}{
+	runRequestCases(t, []requestCase{
 		{
 			name:  "organization get",
 			reply: stubResponse{status: http.StatusOK, body: orgBody},
@@ -760,6 +761,7 @@ func TestReadOperationsUseExpectedRoutes(t *testing.T) {
 			},
 			wantMethod: http.MethodGet,
 			wantPath:   "/v1/products/prd_test/organizations/org_1/members/pusr_1",
+			wantQuery:  "include=role_permissions",
 		},
 		{
 			name:  "invitation list",
@@ -830,29 +832,7 @@ func TestReadOperationsUseExpectedRoutes(t *testing.T) {
 			wantMethod: http.MethodGet,
 			wantPath:   "/v1/products/prd_test/product-users/pusr_1/organizations/org_1",
 		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			stub, baseURL := newStubServer(t, tt.reply)
-			c := newTestClient(t, baseURL, 1)
-
-			if err := tt.call(t.Context(), c); err != nil {
-				t.Fatalf("call: %v", err)
-			}
-
-			calls := stub.calls()
-			if len(calls) != 1 {
-				t.Fatalf("server saw %d requests, want exactly one", len(calls))
-			}
-			if calls[0].method != tt.wantMethod {
-				t.Errorf("method = %s, want %s", calls[0].method, tt.wantMethod)
-			}
-			if calls[0].path != tt.wantPath {
-				t.Errorf("path = %s, want %s", calls[0].path, tt.wantPath)
-			}
-		})
-	}
+	})
 }
 
 func TestNewValidatesConfig(t *testing.T) {

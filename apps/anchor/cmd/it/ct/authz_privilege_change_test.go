@@ -116,14 +116,9 @@ func TestCustomRoleOnAResource(t *testing.T) {
 			t.Parallel()
 			w := givenResourceAccessWorld(t)
 			switchCustomRoles(t, w.product, "folder", true)
-			resp, err := w.product.AllScopeAPIKeyClient().CreateOrganizationRoleWithResponse(
-				t.Context(), w.product.ProductID, w.org.Id, ct.CreateOrganizationRoleJSONRequestBody{
-					Name: "Reviewer " + ids.MustNew("ct"), ResourceType: "folder", Permissions: []string{documentView},
-				})
-			require.NoError(t, err)
-			require.Equal(t, http.StatusCreated, resp.StatusCode(), string(resp.Body))
+			role := createCustomFolderRole(t, w.product, w.org.Id, documentView)
 			reviewer, reviewerExternal := w.newMember(t, w.orgMember.Id)
-			w.members("folder", w.folder).Put(reviewer, resp.JSON201.Id)
+			w.members("folder", w.folder).Put(reviewer, role.Id)
 			ask := func(resourceType, id string) ct.AccessEvaluationsResponse {
 				return w.access.User(reviewerExternal).OnResource(w.org.Id, resourceType, id).Can(documentView).Decide()
 			}
@@ -138,13 +133,8 @@ func TestCustomRoleOnAResource(t *testing.T) {
 		w := givenResourceAccessWorld(t)
 		switchCustomRoles(t, w.product, "folder", true)
 		client := w.product.AllScopeAPIKeyClient()
-		created, err := client.CreateOrganizationRoleWithResponse(
-			t.Context(), w.product.ProductID, w.org.Id, ct.CreateOrganizationRoleJSONRequestBody{
-				Name: "Reviewer " + ids.MustNew("ct"), ResourceType: "folder", Permissions: []string{documentView},
-			})
-		require.NoError(t, err)
-		require.Equal(t, http.StatusCreated, created.StatusCode(), string(created.Body))
-		w.members("folder", w.folder).Put(w.member, created.JSON201.Id)
+		role := createCustomFolderRole(t, w.product, w.org.Id, documentView)
+		w.members("folder", w.folder).Put(w.member, role.Id)
 		w.requireBriefAllowed(t)
 
 		none := []string{}
@@ -152,8 +142,8 @@ func TestCustomRoleOnAResource(t *testing.T) {
 			t.Context(),
 			w.product.ProductID,
 			w.org.Id,
-			created.JSON201.Id,
-			ct.UpdateOrganizationRoleJSONRequestBody{Name: created.JSON201.Name, Permissions: &none},
+			role.Id,
+			ct.UpdateOrganizationRoleJSONRequestBody{Name: role.Name, Permissions: &none},
 		)
 		require.NoError(t, err)
 		require.Equal(t, http.StatusOK, updated.StatusCode(), string(updated.Body))
@@ -177,16 +167,5 @@ func TestRoleAssignmentPrivileges(t *testing.T) {
 		requireAPIError(t, assigned, assigned.Body, http.StatusUnauthorized, "INVALID_PRODUCT_API_KEY")
 		requireAPIError(t, removed, removed.Body, http.StatusUnauthorized, "INVALID_PRODUCT_API_KEY")
 		w.requireBriefAllowed(t)
-	})
-
-	t.Run("A resource role never changes the member's Organization role", func(t *testing.T) {
-		t.Parallel()
-		w := givenResourceAccessWorld(t)
-
-		decision := w.access.User(w.memberExternalID).InOrganization(w.org.Id).Can(documentView).Decide()
-
-		requireDenied(t, decision, ct.MISSINGPERMISSION)
-		require.NotNil(t, decision.Context.Role)
-		assert.Equal(t, w.orgMember.Id, decision.Context.Role.Id)
 	})
 }

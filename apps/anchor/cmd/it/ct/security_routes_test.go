@@ -95,7 +95,5 @@ func TestSecurityCoverageAllRoutesExplicitAndCovered(t *testing.T) {
 			}
 			seenOperationIDs[route.OperationID] = struct{}{}
 		}
-
-		require.Len(t, seenOperationIDs, len(routes))
 	})
 }

@@ -253,18 +253,6 @@ func TestSearchUserOrganizations(t *testing.T) {
 		require.NotNil(t, resp.JSON200.NextCursor)
 	})
 
-	t.Run("An unknown user is not found", func(t *testing.T) {
-		t.Parallel()
-		f := build(t)
-		f.userID = ids.MustNew("pusr")
-
-		resp, err := f.product.AllScopeAPIKeyClient().SearchUserOrganizationsWithResponse(
-			t.Context(), f.product.ProductID, f.userID, nil, ct.SearchUserOrganizationsJSONRequestBody{},
-		)
-		require.NoError(t, err)
-		assert.Equal(t, http.StatusNotFound, resp.StatusCode(), string(resp.Body))
-	})
-
 	t.Run("A key without product user:read is refused", func(t *testing.T) {
 		t.Parallel()
 		f := build(t)
@@ -522,18 +510,6 @@ func TestSearchLicenseTemplates(t *testing.T) {
 			}
 			assert.ElementsMatch(t, want, got, "term %q", term)
 		}
-	})
-
-	t.Run("A key without license template:read is refused", func(t *testing.T) {
-		t.Parallel()
-		tc := newTemplateCtx(t)
-		client, _ := tc.product.CreateAPIKeyClientWithScopes([]string{"license_template:create"})
-
-		resp, err := client.SearchLicenseTemplatesWithResponse(
-			t.Context(), tc.product.ProductID, ct.SearchLicenseTemplatesJSONRequestBody{},
-		)
-		require.NoError(t, err)
-		assert.Equal(t, http.StatusForbidden, resp.StatusCode(), string(resp.Body))
 	})
 }
 

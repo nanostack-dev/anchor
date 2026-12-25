@@ -62,7 +62,6 @@ func TestRegister(t *testing.T) {
 			require.NoError(t, err, "registration should not error")
 			assert.Equal(t, http.StatusBadRequest, resp.StatusCode())
 			assert.NotNil(t, resp.JSON400)
-			assert.Equal(t, http.StatusBadRequest, resp.StatusCode())
 			assert.Equal(t, "VALIDATION_ERROR", resp.JSON400.Errors[0].Code)
 			assert.Equal(t, "Password is a required field", resp.JSON400.Errors[0].Message)
 		},

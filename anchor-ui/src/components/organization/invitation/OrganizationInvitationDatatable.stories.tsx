@@ -206,32 +206,6 @@ export const DeleteRemovesRow: Story = {
 };
 
 /**
- * Cancel leaves the row and sends no delete.
- */
-export const DeleteCancelKeepsRow: Story = {
-	beforeEach: () => {
-		const backend = createInvitationBackend(backendState());
-		return backend.install();
-	},
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await userEvent.click(
-			await canvas.findByRole("button", {
-				name: "Actions for grace@example.com",
-			}),
-		);
-		await userEvent.click(
-			await screen.findByRole("menuitem", { name: "Delete invitation" }),
-		);
-		await userEvent.click(
-			await screen.findByRole("button", { name: "Cancel" }),
-		);
-
-		await expect(canvas.getByText("grace@example.com")).toBeVisible();
-	},
-};
-
-/**
  * Choosing Pending sends the status filter and keeps only pending rows.
  */
 export const FilterKeepsOnlyChosenStatus: Story = {

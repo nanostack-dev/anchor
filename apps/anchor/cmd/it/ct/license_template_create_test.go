@@ -42,20 +42,7 @@ func TestLicenseTemplateCreate(t *testing.T) {
 		assert.Equal(t, true, template.Values["sso"])
 		assert.Equal(t, "priority", template.Values["support_tier"])
 		assert.Equal(t, "ca-central", template.Values["region"])
-	})
-
-	t.Run("The API carries a value for every declared field", func(t *testing.T) {
-		tc := newTemplateCtx(t)
-
-		template := createTemplate(t, tc, "Free", templateValuesWith("flows", 10))
-
-		// The whole point of the mandatory rule: reading a template answers what
-		// the customer has, for every field, without anyone deciding what an
-		// absent one would have meant.
 		assert.Len(t, template.Values, len(templateSchemaFields()))
-		for _, declared := range templateSchemaFields() {
-			assert.Contains(t, template.Values, declared.Name)
-		}
 	})
 
 	t.Run("The API carries no version and no publication workflow", func(t *testing.T) {

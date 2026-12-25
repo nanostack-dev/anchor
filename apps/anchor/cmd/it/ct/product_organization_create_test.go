@@ -2,6 +2,7 @@ package ct_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	ct "github.com/nanostack-dev/anchor/clients/go"
@@ -141,7 +142,7 @@ func TestProductOrganizationCreate(t *testing.T) {
 				testProduct.ProductID,
 				ct.CreateProductOrganizationJSONRequestBody{
 					Name:        "Valid Organization Name",
-					Description: new(generateString(501)), // Too long (maximum is 500)
+					Description: new(strings.Repeat("a", 501)), // Too long (maximum is 500)
 				},
 			)
 
@@ -210,26 +211,4 @@ func TestProductOrganizationCreate(t *testing.T) {
 			)
 		},
 	)
-
-	t.Run("A successful change emits the corresponding signed product event", func(t *testing.T) {
-		product := createTestProductContext(t)
-		sink := product.CaptureEvents()
-		client, _ := product.CreateAPIKeyClientWithAllScopes()
-		response, err := client.CreateProductOrganizationWithResponse(
-			ctx,
-			product.ProductID,
-			ct.CreateProductOrganizationJSONRequestBody{Name: "Webhook Org"},
-		)
-		require.NoError(t, err)
-		require.Equal(t, 201, response.StatusCode())
-		sink.WaitFor("organization.created", map[string]string{"organization_id": response.JSON201.Id})
-	})
-}
-
-func generateString(length int) string {
-	result := make([]byte, length)
-	for i := range result {
-		result[i] = 'a'
-	}
-	return string(result)
 }

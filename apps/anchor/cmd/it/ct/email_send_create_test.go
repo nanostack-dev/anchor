@@ -183,11 +183,9 @@ func TestEmailSendCreate(t *testing.T) {
 		require.NoError(t, sendErr)
 		assert.Equal(t, http.StatusConflict, resp.StatusCode())
 		require.NotNil(t, resp.JSON409)
-		assertEmailAPIError(
-			t,
-			resp.JSON409.Errors,
-			"EMAIL_TEMPLATE_NOT_PUBLISHED",
-			"This template has no published version. Publish the template before you send with it.",
-		)
+		AssertAPIError(t, resp.JSON409.Errors, ct.ApiError{
+			Code:    "EMAIL_TEMPLATE_NOT_PUBLISHED",
+			Message: "This template has no published version. Publish the template before you send with it.",
+		})
 	})
 }

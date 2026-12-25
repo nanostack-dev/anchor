@@ -34,21 +34,7 @@ func TestEmailSendSenderIdentityFailure(t *testing.T) {
 		seedUndecryptableSMTPInstance(t, tc)
 		client := tc.product.OwnerAuthenticatedClient()
 
-		created, err := client.CreateEmailTemplateWithResponse(
-			context.Background(),
-			tc.product.ProductID,
-			ct.CreateEmailTemplateJSONRequestBody{
-				Slug:     uniqueSlug(),
-				Name:     "Transactional",
-				Subject:  "Hello {{ .name }}",
-				BodyHtml: "<p>Hi {{ .name }}</p>",
-			},
-		)
-		require.NoError(t, err)
-		tplID := created.JSON201.Id
-
-		_, err = client.PublishEmailTemplateWithResponse(context.Background(), tc.product.ProductID, tplID)
-		require.NoError(t, err)
+		tplID := publishTemplate(t, client, tc, "Hello {{ .name }}", "<p>Hi {{ .name }}</p>")
 
 		vars := map[string]any{"name": "Bob"}
 		resp, sendErr := client.SendEmailWithResponse(

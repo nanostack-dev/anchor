@@ -77,32 +77,6 @@ func TestClerkIntegrationConfigAndStatus(t *testing.T) {
 		assert.Equal(t, "INTEGRATION_INSTANCE_DISABLED", resp.JSON409.Errors[0].Code)
 	})
 
-	t.Run("Enabling an inactive Clerk integration makes it active when its secret is configured", func(t *testing.T) {
-		productContext := createTestProductContext(t)
-		instance := createActiveClerkIntegrationInstance(t, productContext)
-
-		updatedToInactive := updateClerkIntegrationInstance(
-			t,
-			productContext,
-			instance.Id,
-			ct.UpdateIntegrationInstanceJSONRequestBody{IsEnabled: new(false)},
-		)
-		assert.Equal(t, ct.IntegrationInstanceStatusINACTIVE, updatedToInactive.Status)
-
-		updatedToActive := updateClerkIntegrationInstance(
-			t,
-			productContext,
-			instance.Id,
-			ct.UpdateIntegrationInstanceJSONRequestBody{IsEnabled: new(true)},
-		)
-		assert.Equal(t, ct.IntegrationInstanceStatusACTIVE, updatedToActive.Status)
-		assert.True(t, updatedToActive.IsEnabled)
-
-		fetched := getIntegrationInstance(t, productContext, instance.Id)
-		assert.Equal(t, ct.IntegrationInstanceStatusACTIVE, fetched.Status)
-		assert.True(t, fetched.IsEnabled)
-	})
-
 	t.Run("Enable flag does not promote configuring to active", func(t *testing.T) {
 		productContext := createTestProductContext(t)
 		instance := createClerkIntegrationInstance(t, productContext)
@@ -168,6 +142,7 @@ func TestClerkIntegrationConfigAndStatus(t *testing.T) {
 			ct.UpdateIntegrationInstanceJSONRequestBody{IsEnabled: new(true)},
 		)
 		assert.Equal(t, ct.IntegrationInstanceStatusACTIVE, updatedToActiveAgain.Status)
+		assert.True(t, updatedToActiveAgain.IsEnabled)
 
 		listResp := listIntegrationInstances(t, productContext)
 		require.Len(t, listResp.Items, 1)

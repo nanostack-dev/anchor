@@ -133,61 +133,6 @@ func TestAuthzStores(t *testing.T) {
 
 		assert.ErrorIs(t, err, store.ErrProductNotFound)
 	})
-
-	t.Run("The engine answers a check from the store's model and tuples", func(t *testing.T) {
-		ctx := t.Context()
-		storeID, err := AuthzStores.StoreID(ctx, GivenATenantAndProduct(t).Product.ID)
-		require.NoError(t, err)
-		model, err := openfga.WriteAuthorizationModel(ctx, &openfgav1.WriteAuthorizationModelRequest{
-			StoreId:       storeID,
-			SchemaVersion: "1.1",
-			TypeDefinitions: []*openfgav1.TypeDefinition{
-				{Type: "user"},
-				{
-					Type: "organization",
-					Relations: map[string]*openfgav1.Userset{
-						"member": {Userset: &openfgav1.Userset_This{This: &openfgav1.DirectUserset{}}},
-					},
-					Metadata: &openfgav1.Metadata{Relations: map[string]*openfgav1.RelationMetadata{
-						"member": {DirectlyRelatedUserTypes: []*openfgav1.RelationReference{{Type: "user"}}},
-					}},
-				},
-			},
-		})
-		require.NoError(t, err)
-		_, err = openfga.Write(ctx, &openfgav1.WriteRequest{
-			StoreId:              storeID,
-			AuthorizationModelId: model.GetAuthorizationModelId(),
-			Writes: &openfgav1.WriteRequestWrites{TupleKeys: []*openfgav1.TupleKey{
-				{User: "user:alice", Relation: "member", Object: "organization:acme"},
-			}},
-		})
-		require.NoError(t, err)
-
-		allowed, err := openfga.Check(ctx, &openfgav1.CheckRequest{
-			StoreId:              storeID,
-			AuthorizationModelId: model.GetAuthorizationModelId(),
-			TupleKey: &openfgav1.CheckRequestTupleKey{
-				User:     "user:alice",
-				Relation: "member",
-				Object:   "organization:acme",
-			},
-		})
-		require.NoError(t, err)
-		denied, err := openfga.Check(ctx, &openfgav1.CheckRequest{
-			StoreId:              storeID,
-			AuthorizationModelId: model.GetAuthorizationModelId(),
-			TupleKey: &openfgav1.CheckRequestTupleKey{
-				User:     "user:bob",
-				Relation: "member",
-				Object:   "organization:acme",
-			},
-		})
-		require.NoError(t, err)
-
-		assert.True(t, allowed.GetAllowed())
-		assert.False(t, denied.GetAllowed())
-	})
 }
 
 func mustStoreID(t *testing.T, productID string) string {

@@ -4,22 +4,12 @@ import { type World, expect, test } from "../../support/fixtures";
 import { captureReviewCheckpoint } from "../../support/review";
 import { selectProduct } from "../../support/ui";
 import {
+	documentTree,
 	paths,
 	resourceTypeTree,
 	scopedPermission,
 	scopedRole,
 } from "./helpers";
-
-const documentTree = [
-	{ slug: "project", name: "Project", parent_types: ["organization"] },
-	{
-		slug: "folder",
-		name: "Folder",
-		parent_types: ["project"],
-		nests_in_itself: true,
-	},
-	{ slug: "document", name: "Document", parent_types: ["folder", "project"] },
-];
 
 const typeNode = (page: Page, name: string) =>
 	page

@@ -7,7 +7,12 @@ import { createAPI } from "../../support/api";
 import { expect, test, unique } from "../../support/fixtures";
 import { captureReviewCheckpoint } from "../../support/review";
 import { owner, runtime } from "../../support/runtime";
-import { bulkDelete, revealAccountButton, searchTable } from "../../support/ui";
+import {
+	bulkDelete,
+	expectPagingAndSort,
+	revealAccountButton,
+	searchTable,
+} from "../../support/ui";
 
 // Covers: PLATFORM_INVITATIONS, REGISTER
 test(
@@ -126,28 +131,7 @@ test(
 				"/v1/platform-invitations/search",
 				prefix,
 			);
-			await expect(
-				page.getByRole("row").filter({ hasText: prefix }),
-			).toHaveCount(10);
-			await page
-				.getByRole("button", { name: "Next page", exact: true })
-				.click();
-			await expect(
-				page.getByRole("row").filter({ hasText: prefix }),
-			).toHaveCount(2);
-			await page
-				.getByRole("button", { name: "Previous page", exact: true })
-				.click();
-			await expect(
-				page.getByRole("row").filter({ hasText: prefix }),
-			).toHaveCount(10);
-			await page
-				.getByRole("columnheader", { name: "Email", exact: true })
-				.getByRole("button")
-				.click();
-			await expect(
-				page.getByRole("row").filter({ hasText: prefix }).first(),
-			).toContainText(invitations[0].email);
+			await expectPagingAndSort(page, prefix, "Email", invitations[0].email);
 			await page
 				.getByRole("button", {
 					name: `Actions for ${invitations[0].email}`,
@@ -239,28 +223,7 @@ test(
 				"/v1/platform-users/search",
 				prefix,
 			);
-			await expect(
-				page.getByRole("row").filter({ hasText: prefix }),
-			).toHaveCount(10);
-			await page
-				.getByRole("button", { name: "Next page", exact: true })
-				.click();
-			await expect(
-				page.getByRole("row").filter({ hasText: prefix }),
-			).toHaveCount(2);
-			await page
-				.getByRole("button", { name: "Previous page", exact: true })
-				.click();
-			await expect(
-				page.getByRole("row").filter({ hasText: prefix }),
-			).toHaveCount(10);
-			await page
-				.getByRole("columnheader", { name: "Email", exact: true })
-				.getByRole("button")
-				.click();
-			await expect(
-				page.getByRole("row").filter({ hasText: prefix }).first(),
-			).toContainText(users[0].email);
+			await expectPagingAndSort(page, prefix, "Email", users[0].email);
 			await page
 				.getByRole("button", {
 					name: `Actions for ${users[0].email}`,

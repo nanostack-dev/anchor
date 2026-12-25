@@ -3,7 +3,6 @@ package events_test
 import (
 	"context"
 	"net/http"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -67,20 +66,6 @@ func TestEndpointURLRefusesNonPublicAddresses(t *testing.T) {
 
 func TestDeliveryRefusesNonPublicAddressesAfterDNS(t *testing.T) {
 	t.Parallel()
-
-	t.Run("A name that resolves to loopback is refused when the delivery dials", func(t *testing.T) {
-		t.Parallel()
-		server, hits := countingServer(t, http.StatusOK)
-		target := goneTarget(strings.Replace(server.URL, "127.0.0.1", "localhost", 1))
-		store := &fakeEndpointStore{url: target.URL}
-
-		err := events.DeliverForTest(context.Background(), fakeEndpoints{target: target}, store,
-			events.DeliveryClientForTest(false), "prd_test")
-
-		require.NoError(t, err, "a refused address completes the job: it is the Product's configuration")
-		require.Zero(t, hits.Load())
-		require.EqualValues(t, 1, store.failures)
-	})
 
 	t.Run("The test suites deliver to a loopback endpoint", func(t *testing.T) {
 		t.Parallel()

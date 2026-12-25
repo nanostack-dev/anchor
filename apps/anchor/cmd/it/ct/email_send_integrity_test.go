@@ -86,7 +86,7 @@ func TestSendEmailRetryOfAFailedSendKeepsItsMessage(t *testing.T) {
 		owner := tc.product.OwnerAuthenticatedClient()
 		keyClient, _ := tc.product.CreateAPIKeyClientWithScopes([]string{"email:send"})
 		instance := unreachableSMTPInstance(t, tc)
-		tplID := createPublishedTemplate(t, owner, tc)
+		tplID := publishTemplate(t, owner, tc, "Hello {{ .name }}", "<p>Hi {{ .name }}</p>")
 		dedupeKey := ids.MustNew("dkey")
 		send := func(name string) *ct.SendEmailResponse {
 			vars := map[string]any{"name": name}
@@ -135,9 +135,14 @@ func smtpConfigJSON(t *testing.T, host string, port int) []byte {
 
 func unreachableSMTPInstance(t *testing.T, tc emailTestCtx) domainintegration.Instance {
 	t.Helper()
+	return seedSMTPInstanceAt(t, tc, "127.0.0.1", 1)
+}
+
+func seedSMTPInstanceAt(t *testing.T, tc emailTestCtx, host string, port int) domainintegration.Instance {
+	t.Helper()
 	instance := domainintegration.Instance{
 		PlatformTenantID: tc.tenantID, ProductID: tc.product.ProductID,
-		ProviderType: domainintegration.ProviderTypeSMTP, ConfigJSON: smtpConfigJSON(t, "127.0.0.1", 1),
+		ProviderType: domainintegration.ProviderTypeSMTP, ConfigJSON: smtpConfigJSON(t, host, port),
 		ConfigVersion: 1, IsEnabled: true, Status: domainintegration.StatusActive,
 	}
 	instance.GenerateID()

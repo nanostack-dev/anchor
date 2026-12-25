@@ -2,7 +2,6 @@ package ct_test
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"testing"
 
@@ -18,7 +17,7 @@ func TestDeletePlatformInvitation(t *testing.T) {
 	assert.NotEmpty(t, testOwnerUser(t).AccessToken)
 
 	t.Run(
-		"Deleting an existing platform invitation removes it from subsequent searches", func(t *testing.T) {
+		"Deleting an existing platform invitation makes it unreadable", func(t *testing.T) {
 			// Create invitation first
 			inviteReq := ct.CreatePlatformInvitationJSONRequestBody{
 				Email: "invitee_delete@example.com",
@@ -30,10 +29,8 @@ func TestDeletePlatformInvitation(t *testing.T) {
 			require.NoError(t, err, "invitation creation should not error")
 			assert.Equal(t, http.StatusCreated, createResp.StatusCode())
 
-			var invitationResp ct.PlatformInvitationResponse
-			err = json.Unmarshal(createResp.Body, &invitationResp)
-			require.NoError(t, err, "should unmarshal invitation response")
-			invitationID := invitationResp.Id
+			require.NotNil(t, createResp.JSON201)
+			invitationID := createResp.JSON201.Id
 
 			// Delete invitation
 			delResp, err := testOwnerClient(t).DeletePlatformInvitationWithResponse(
@@ -41,6 +38,10 @@ func TestDeletePlatformInvitation(t *testing.T) {
 			)
 			require.NoError(t, err, "invitation deletion should not error")
 			assert.Equal(t, http.StatusNoContent, delResp.StatusCode())
+
+			getResp, err := testOwnerClient(t).GetPlatformInvitationWithResponse(context.Background(), invitationID)
+			require.NoError(t, err)
+			assert.Equal(t, http.StatusNotFound, getResp.StatusCode())
 		},
 	)
 

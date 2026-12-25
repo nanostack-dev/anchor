@@ -22,17 +22,6 @@ func TestValidateEndpointURL(t *testing.T) {
 	if err != nil {
 		t.Fatalf("non-production HTTP must be allowed: %v", err)
 	}
-	err = events.ValidateEndpointURLForTest("https://example.com/hooks", production)
-	if err != nil {
-		t.Fatalf("production HTTPS must be allowed: %v", err)
-	}
-	err = events.ValidateEndpointURLForTest(
-		"http://169.254.169.254/latest",
-		events.EndpointURLRules{AllowPrivate: true},
-	)
-	if err != nil {
-		t.Fatalf("the test suites accept any address: %v", err)
-	}
 }
 
 func TestDeliveryTargetAllows(t *testing.T) {

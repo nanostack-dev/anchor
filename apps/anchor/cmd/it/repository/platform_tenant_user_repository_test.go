@@ -44,26 +44,10 @@ func createAuthUser(t *testing.T) string {
 	return id
 }
 
-// createPlatformUser inserts a platform user fixture under tenantID and
-// returns the created domain value. Email is disambiguated via uniqueName
-// since it is unique per tenant (see FindByTenantAndEmail).
-func createPlatformUser(t *testing.T, tenantID string) platform.User {
+// createPlatformUser inserts a platform user fixture under tenantID.
+func createPlatformUser(t *testing.T, tenantID string) {
 	t.Helper()
-
-	entity := platform.User{
-		PlatformTenantID: tenantID,
-		UserID:           createAuthUser(t),
-		Name:             uniqueName(t, "Test Platform User"),
-		Email:            uniqueName(t, "platform-user") + "@example.com",
-		HashedPassword:   "hashed-password",
-		Role:             platform.TenantRoleAdmin,
-	}
-	entity.GenerateID()
-
-	created, err := repoCtx.PlatformTenantUserRepository.Create(context.Background(), entity)
-	require.NoError(t, err)
-
-	return created
+	createPlatformUserFor(t, tenantID, createAuthUser(t), time.Now())
 }
 
 // createPlatformUserFor inserts a platform user for an existing auth user

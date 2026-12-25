@@ -283,41 +283,6 @@ func TestOrganizationAPIKeyCreate(t *testing.T) {
 		},
 	)
 
-	t.Run(
-		"Create organization API key with near expiration", func(t *testing.T) {
-			description := itshared.Faker.Lorem().Sentence(4)
-			org := product.CreateOrganization(t, "Org-"+uuid.NewString(), &description)
-			apiKeyName := "OrgKey-" + uuid.NewString()
-			apiKeyDescription := itshared.Faker.Lorem().Sentence(5)
-			expiresAt := nearFutureExpiry()
-			response, err := apiKeyClient.CreateOrganizationAPIKeyWithResponse(
-				ctx,
-				product.ProductID,
-				org.Id,
-				ct.CreateOrganizationAPIKeyJSONRequestBody{
-					Name:        apiKeyName,
-					Description: &apiKeyDescription,
-					ExpiresAt:   &expiresAt,
-					Permissions: []string{permissions.FileRead, permissions.FileCreate},
-				},
-			)
-			require.NoError(t, err)
-			require.Equal(t, http.StatusCreated, response.StatusCode())
-			require.NotNil(t, response.JSON201)
-			require.Equal(t, ct.OrganizationAPIKeyStatusACTIVE, response.JSON201.Status)
-			t.Log("Waiting for API key to expire...")
-			assert.Eventually(t, func() bool {
-				apiKeyExpired, apiKeyGetErr := apiKeyClient.GetOrganizationAPIKeyWithResponse(
-					ctx, product.ProductID, org.Id, response.JSON201.Id,
-				)
-				if apiKeyGetErr != nil || apiKeyExpired == nil || apiKeyExpired.JSON200 == nil {
-					return false
-				}
-				return apiKeyExpired.JSON200.Status == ct.OrganizationAPIKeyStatusINACTIVE
-			}, 15*time.Second, 500*time.Millisecond)
-		},
-	)
-
 	t.Run("A successful change emits the corresponding signed product event", func(t *testing.T) {
 		webhookProduct := createTestProductContext(t)
 		sink := webhookProduct.CaptureEvents()

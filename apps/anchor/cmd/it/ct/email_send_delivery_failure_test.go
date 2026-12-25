@@ -11,9 +11,6 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	domainintegration "anchor/internal/domain/integration"
-	smtpprov "anchor/internal/integration/provider/smtp"
 )
 
 // TestEmailSendDeliveryFailure verifies that when the configured SMTP
@@ -28,24 +25,10 @@ func TestEmailSendDeliveryFailure(t *testing.T) {
 		t.Parallel()
 
 		tc := newEmailTestCtx(t)
-		seedUnreachableSMTPInstance(t, tc)
+		unreachableSMTPInstance(t, tc)
 		client := tc.product.OwnerAuthenticatedClient()
 
-		created, err := client.CreateEmailTemplateWithResponse(
-			context.Background(),
-			tc.product.ProductID,
-			ct.CreateEmailTemplateJSONRequestBody{
-				Slug:     uniqueSlug(),
-				Name:     "Transactional",
-				Subject:  "Hello {{ .name }}",
-				BodyHtml: "<p>Hi {{ .name }}</p>",
-			},
-		)
-		require.NoError(t, err)
-		tplID := created.JSON201.Id
-
-		_, err = client.PublishEmailTemplateWithResponse(context.Background(), tc.product.ProductID, tplID)
-		require.NoError(t, err)
+		tplID := publishTemplate(t, client, tc, "Hello {{ .name }}", "<p>Hi {{ .name }}</p>")
 
 		vars := map[string]any{"name": "Bob"}
 		resp, sendErr := client.SendEmailWithResponse(
@@ -109,20 +92,7 @@ func TestEmailSendDeliveryFailure(t *testing.T) {
 		seedSMTPInstanceAt(t, tc, addr.IP.String(), addr.Port)
 		client := tc.product.OwnerAuthenticatedClient()
 
-		created, err := client.CreateEmailTemplateWithResponse(
-			context.Background(),
-			tc.product.ProductID,
-			ct.CreateEmailTemplateJSONRequestBody{
-				Slug:     uniqueSlug(),
-				Name:     "Banner Leak Check",
-				Subject:  "Hello",
-				BodyHtml: "<p>Hello</p>",
-			},
-		)
-		require.NoError(t, err)
-		tplID := created.JSON201.Id
-		_, err = client.PublishEmailTemplateWithResponse(context.Background(), tc.product.ProductID, tplID)
-		require.NoError(t, err)
+		tplID := publishTemplate(t, client, tc, "Hello", "<p>Hello</p>")
 
 		vars := map[string]any{}
 		resp, sendErr := client.SendEmailWithResponse(
@@ -151,50 +121,4 @@ func TestEmailSendDeliveryFailure(t *testing.T) {
 		assert.NotContains(t, *list.JSON200.Items[0].LastError, "internal-redis-host")
 		assert.NotContains(t, *list.JSON200.Items[0].LastError, "127.0.0.1")
 	})
-}
-
-// seedUnreachableSMTPInstance configures the product's SMTP integration to point
-// at a closed local port so that delivery fails fast with a refused connection.
-func seedUnreachableSMTPInstance(t *testing.T, tc emailTestCtx) {
-	t.Helper()
-
-	// Reserve then release a port to guarantee nothing is listening on it.
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	require.NoError(t, err)
-	addr := l.Addr().(*net.TCPAddr)
-	host := addr.IP.String()
-	port := addr.Port
-	require.NoError(t, l.Close())
-
-	seedSMTPInstanceAt(t, tc, host, port)
-}
-
-func seedSMTPInstanceAt(t *testing.T, tc emailTestCtx, host string, port int) {
-	t.Helper()
-
-	cfg := smtpprov.Config{
-		Host:        host,
-		Port:        port,
-		Encryption:  smtpprov.EncryptionNone,
-		AuthMethod:  smtpprov.AuthMethodPlain,
-		Username:    "test",
-		Password:    "test",
-		FromAddress: "noreply@tryanchor.dev",
-		FromName:    "Anchor",
-	}
-	cfgJSON, err := json.Marshal(cfg)
-	require.NoError(t, err)
-
-	inst := domainintegration.Instance{
-		PlatformTenantID: tc.tenantID,
-		ProductID:        tc.product.ProductID,
-		ProviderType:     domainintegration.ProviderTypeSMTP,
-		ConfigJSON:       cfgJSON,
-		ConfigVersion:    1,
-		IsEnabled:        true,
-		Status:           domainintegration.StatusActive,
-	}
-	inst.GenerateID()
-	_, err = IntegrationRepo.Create(context.Background(), inst)
-	require.NoError(t, err)
 }

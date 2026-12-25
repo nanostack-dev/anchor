@@ -119,7 +119,7 @@ func normalizeScopes(scopes []string) []string {
 	return clone
 }
 
-func readOpenAPISpec(t *testing.T) (openAPIRawSpec, map[string]any) {
+func readOpenAPISpec(t *testing.T) openAPIRawSpec {
 	t.Helper()
 
 	data, err := os.ReadFile("../../http/openapi.yaml")
@@ -128,21 +128,14 @@ func readOpenAPISpec(t *testing.T) (openAPIRawSpec, map[string]any) {
 	var spec openAPIRawSpec
 	require.NoError(t, yaml.Unmarshal(data, &spec))
 
-	var raw map[string]any
-	require.NoError(t, yaml.Unmarshal(data, &raw))
-
-	components := map[string]any{}
-	if c, ok := raw["components"].(map[string]any); ok {
-		components = c
-	}
-
-	return spec, components
+	return spec
 }
 
 func loadSecurityRouteCases(t *testing.T) ([]routeSecurityCase, map[string]any) {
 	t.Helper()
 
-	spec, components := readOpenAPISpec(t)
+	spec := readOpenAPISpec(t)
+	components := spec.Components
 	paramDefs := map[string]any{}
 	if p, ok := components["parameters"].(map[string]any); ok {
 		paramDefs = p

@@ -21,15 +21,7 @@ func TestResourceOperationsUseExpectedRoutes(t *testing.T) {
 	workspace := func(c *anchorsdk.Client) *anchorsdk.Resource {
 		return c.Organization(testOrgID).Resource("workspace", "ws_1")
 	}
-	tests := []struct {
-		name       string
-		reply      stubResponse
-		call       func(context.Context, *anchorsdk.Client) error
-		wantMethod string
-		wantPath   string
-		wantQuery  string
-		wantBody   string
-	}{
+	runRequestCases(t, []requestCase{
 		{
 			name:  "a resource put without a parent sits under its organization",
 			reply: stubResponse{status: http.StatusOK, body: resourceBody},
@@ -172,31 +164,7 @@ func TestResourceOperationsUseExpectedRoutes(t *testing.T) {
 				`"resource":{"id":"ws_1","properties":{"organization_id":"org_1"},"type":"workspace"},` +
 				`"subject":{"id":"user_1","type":"user"}}`,
 		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			stub, baseURL := newStubServer(t, tt.reply)
-			c := newTestClient(t, baseURL, 1)
-
-			if err := tt.call(t.Context(), c); err != nil {
-				t.Fatalf("call: %v", err)
-			}
-
-			calls := stub.calls()
-			if len(calls) != 1 {
-				t.Fatalf("server saw %d requests, want exactly one", len(calls))
-			}
-			got := calls[0]
-			if got.method != tt.wantMethod || got.path != tt.wantPath || got.query != tt.wantQuery {
-				t.Errorf("request = %s %s?%s, want %s %s?%s",
-					got.method, got.path, got.query, tt.wantMethod, tt.wantPath, tt.wantQuery)
-			}
-			if tt.wantBody != "" {
-				assertJSONEqual(t, got.body, tt.wantBody)
-			}
-		})
-	}
+	})
 }
 
 func TestCanAnswersTheDecision(t *testing.T) {

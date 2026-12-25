@@ -111,10 +111,6 @@ func TestProductPermissions_Search(t *testing.T) {
 					t, searchResp.JSON200.Items,
 					"search results should be empty for non-existent permission",
 				)
-				assert.Empty(
-					t, searchResp.JSON200.Items,
-					"search results should contain no items for non-existent permission",
-				)
 			}
 		},
 	)

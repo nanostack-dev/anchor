@@ -10,42 +10,17 @@ import {
 	type AccessBackend,
 	DAN,
 	DESIGN,
+	DOCUMENT_TREE,
 	PERMISSIONS,
+	PRODUCT_ID,
 	RESOURCES,
 	accessRoute,
 	allowed,
 	denied,
+	resourceType,
 } from "./check-access.fixtures";
 
-const PRODUCT_ID = "prd_2Nq8xKf3pLmR";
-
-function resourceType(
-	slug: string,
-	name: string,
-	parentTypes: string[] = ["organization"],
-	nests = false,
-): ProductResourceTypeResponse {
-	return {
-		id: `rtype_${slug}`,
-		product_id: PRODUCT_ID,
-		slug,
-		name,
-		parent_types: parentTypes,
-		nests_in_itself: nests,
-		allows_custom_roles: false,
-		built_in: slug === "organization",
-		created_at: "2026-10-24T09:12:31Z",
-		updated_at: "2026-10-24T09:12:31Z",
-	};
-}
-
-const ORGANIZATION = resourceType("organization", "Organization", []);
-const DOCUMENT_TREE = [
-	ORGANIZATION,
-	resourceType("project", "Project"),
-	resourceType("folder", "Folder", ["project"], true),
-	resourceType("document", "Document", ["folder", "project"]),
-];
+const ORGANIZATION = DOCUMENT_TREE[0];
 const LONG_NAME =
 	"RegulatoryComplianceEvidenceBundleWithAttachmentsAndSignaturesForAuditors";
 

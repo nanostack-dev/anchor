@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -27,7 +28,7 @@ func TestProductRole_ConcurrentAssignsKeepEveryPermission(t *testing.T) {
 
 		productContext := createTestProductContext(t)
 		permissionNames := createRacePermissions(t, productContext)
-		roleID := createEmptyRole(t, productContext)
+		roleID := createScopedRole(t, productContext, "organization").Id
 
 		statuses, err := runConcurrently(permissionNames, func(permissionName string) (int, error) {
 			resp, err := productContext.OwnerAuthenticatedClient().AssignPermissionToProductRoleWithResponse(
@@ -41,7 +42,7 @@ func TestProductRole_ConcurrentAssignsKeepEveryPermission(t *testing.T) {
 		})
 
 		require.NoError(t, err)
-		assert.Equal(t, repeatStatus(http.StatusNoContent), statuses)
+		assert.Equal(t, slices.Repeat([]int{http.StatusNoContent}, concurrentPermissionWrites), statuses)
 		assert.ElementsMatch(t, permissionNames, rolePermissionNames(t, productContext, roleID))
 		assert.Equal(t, concurrentPermissionWrites, countQueuedRoleUpdatedEvents(t, productContext.ProductID, roleID))
 	})
@@ -55,7 +56,7 @@ func TestProductRole_ConcurrentUnassignsRemoveEveryPermission(t *testing.T) {
 
 		productContext := createTestProductContext(t)
 		permissionNames := createRacePermissions(t, productContext)
-		roleID := createEmptyRole(t, productContext)
+		roleID := createScopedRole(t, productContext, "organization").Id
 		for _, permissionName := range permissionNames {
 			resp, assignErr := productContext.OwnerAuthenticatedClient().AssignPermissionToProductRoleWithResponse(
 				t.Context(), productContext.ProductID, roleID,
@@ -76,7 +77,7 @@ func TestProductRole_ConcurrentUnassignsRemoveEveryPermission(t *testing.T) {
 		})
 
 		require.NoError(t, err)
-		assert.Equal(t, repeatStatus(http.StatusNoContent), statuses)
+		assert.Equal(t, slices.Repeat([]int{http.StatusNoContent}, concurrentPermissionWrites), statuses)
 		assert.Empty(t, rolePermissionNames(t, productContext, roleID))
 		assert.Equal(t, 2*concurrentPermissionWrites, countQueuedRoleUpdatedEvents(t, productContext.ProductID, roleID))
 	})
@@ -90,11 +91,8 @@ func TestProductRole_ConcurrentDuplicateAssignsEmitOnce(t *testing.T) {
 
 		productContext := createTestProductContext(t)
 		permissionName := createRacePermissions(t, productContext)[0]
-		roleID := createEmptyRole(t, productContext)
-		sameName := make([]string, concurrentPermissionWrites)
-		for i := range sameName {
-			sameName[i] = permissionName
-		}
+		roleID := createScopedRole(t, productContext, "organization").Id
+		sameName := slices.Repeat([]string{permissionName}, concurrentPermissionWrites)
 
 		statuses, err := runConcurrently(sameName, func(name string) (int, error) {
 			resp, err := productContext.OwnerAuthenticatedClient().AssignPermissionToProductRoleWithResponse(
@@ -108,7 +106,7 @@ func TestProductRole_ConcurrentDuplicateAssignsEmitOnce(t *testing.T) {
 		})
 
 		require.NoError(t, err)
-		assert.Equal(t, repeatStatus(http.StatusNoContent), statuses)
+		assert.Equal(t, slices.Repeat([]int{http.StatusNoContent}, concurrentPermissionWrites), statuses)
 		assert.Equal(t, []string{permissionName}, rolePermissionNames(t, productContext, roleID))
 		assert.Equal(t, 1, countQueuedRoleUpdatedEvents(t, productContext.ProductID, roleID))
 	})
@@ -122,7 +120,7 @@ func TestProductRole_ConcurrentRenamesKeepAssignedPermissions(t *testing.T) {
 
 		productContext := createTestProductContext(t)
 		permissionNames := createRacePermissions(t, productContext)
-		roleID := createEmptyRole(t, productContext)
+		roleID := createScopedRole(t, productContext, "organization").Id
 		client := productContext.OwnerAuthenticatedClient()
 
 		writes := make([]string, 0, 2*concurrentPermissionWrites)
@@ -167,7 +165,7 @@ func TestProductRole_UpdateWithPermissionsReplacesTheSet(t *testing.T) {
 
 		productContext := createTestProductContext(t)
 		permissionNames := createRacePermissions(t, productContext)
-		roleID := createEmptyRole(t, productContext)
+		roleID := createScopedRole(t, productContext, "organization").Id
 		client := productContext.OwnerAuthenticatedClient()
 		for _, permissionName := range permissionNames[:2] {
 			resp, err := client.AssignPermissionToProductRoleWithResponse(
@@ -207,17 +205,6 @@ func createRacePermissions(t *testing.T, productContext *itdsl.ProductContext) [
 	})
 }
 
-func createEmptyRole(t *testing.T, productContext *itdsl.ProductContext) string {
-	t.Helper()
-	resp, err := productContext.OwnerAuthenticatedClient().CreateProductRoleWithResponse(
-		t.Context(), productContext.ProductID,
-		ct.CreateProductRoleJSONRequestBody{ResourceType: "organization", Name: "RaceRole_" + ids.MustNew("test")},
-	)
-	require.NoError(t, err)
-	require.Equal(t, http.StatusCreated, resp.StatusCode())
-	return resp.JSON201.Id
-}
-
 func runConcurrently(inputs []string, call func(string) (int, error)) ([]int, error) {
 	statuses := make([]int, len(inputs))
 	errs := make([]error, len(inputs))
@@ -232,14 +219,6 @@ func runConcurrently(inputs []string, call func(string) (int, error)) ([]int, er
 	close(start)
 	wg.Wait()
 	return statuses, errors.Join(errs...)
-}
-
-func repeatStatus(status int) []int {
-	statuses := make([]int, concurrentPermissionWrites)
-	for i := range statuses {
-		statuses[i] = status
-	}
-	return statuses
 }
 
 func rolePermissionNames(t *testing.T, productContext *itdsl.ProductContext, roleID string) []string {

@@ -74,145 +74,51 @@ func TestProductUpdate(t *testing.T) {
 		},
 	)
 
-	t.Run(
-		"Updating a product with an empty name is refused", func(t *testing.T) {
-			productName := "Test Product Empty Name"
-			createResp, err := testOwnerClient(t).CreateProductWithResponse(
-				ctx,
-				ct.CreateProductJSONRequestBody{
-					Name:        productName,
-					Description: new("This is a test product"),
+	t.Run("Invalid product updates are refused", func(t *testing.T) {
+		createResp, err := testOwnerClient(t).CreateProductWithResponse(
+			ctx, ct.CreateProductJSONRequestBody{Name: "Test Product Refused Update"},
+		)
+		require.NoError(t, err)
+		require.NotNil(t, createResp.JSON201)
+
+		for _, tc := range []struct {
+			name    string
+			body    ct.UpdateProductJSONRequestBody
+			message string
+		}{
+			{
+				name:    "an empty name",
+				body:    ct.UpdateProductJSONRequestBody{Name: "", Description: new("Updated description")},
+				message: "name cannot be blank",
+			},
+			{
+				name:    "a one-character name",
+				body:    ct.UpdateProductJSONRequestBody{Name: "a"},
+				message: "name must be at least 2 characters in length",
+			},
+			{
+				name:    "a name over 100 characters",
+				body:    ct.UpdateProductJSONRequestBody{Name: strings.Repeat("a", 101)},
+				message: "name must be a maximum of 100 characters in length",
+			},
+			{
+				name: "a description over 1,000 characters",
+				body: ct.UpdateProductJSONRequestBody{
+					Name: "Updated Name", Description: new(strings.Repeat("a", 1001)),
 				},
-			)
-			require.NoError(t, err, "create product request should not error")
-			assert.Equal(
-				t, http.StatusCreated,
-				createResp.StatusCode(), "create product should return 201 Created",
-			)
-			assert.NotNil(t, createResp.JSON201)
-
-			productID := createResp.JSON201.Id
-
-			updateResp, err := testOwnerClient(t).UpdateProductWithResponse(
-				ctx,
-				productID,
-				ct.UpdateProductJSONRequestBody{
-					Name:        "",
-					Description: new("Updated description"),
-				},
-			)
-			require.NoError(t, err, "update product with empty name should not error")
-			assert.NotNil(t, updateResp)
-			assert.Equal(
-				t, 400, updateResp.StatusCode(),
-				"update product with empty name should return 400 Bad Request",
-			)
-			assert.Contains(t, updateResp.JSON400.Errors[0].Code, "VALIDATION_ERROR")
-			assert.Contains(t, updateResp.JSON400.Errors[0].Message, "name cannot be blank")
-		},
-	)
-
-	t.Run(
-		"Updating a product with one character name returns a bad request", func(t *testing.T) {
-			createResp, err := testOwnerClient(t).CreateProductWithResponse(
-				ctx,
-				ct.CreateProductJSONRequestBody{
-					Name:        "Test Product One Character Update",
-					Description: new("This is a test product"),
-				},
-			)
-			require.NoError(t, err, "create product request should not error")
-			require.NotNil(t, createResp.JSON201)
-
-			updateResp, err := testOwnerClient(t).UpdateProductWithResponse(
-				ctx,
-				createResp.JSON201.Id,
-				ct.UpdateProductJSONRequestBody{Name: "a"},
-			)
-			require.NoError(t, err, "update product with one-character name should not error")
-			require.NotNil(t, updateResp.JSON400)
-			assert.Equal(
-				t, 400, updateResp.StatusCode(),
-				"update product with one-character name should return 400 Bad Request",
-			)
-			assert.Contains(t, updateResp.JSON400.Errors[0].Code, "VALIDATION_ERROR")
-			assert.Contains(
-				t, updateResp.JSON400.Errors[0].Message,
-				"name must be at least 2 characters in length",
-			)
-		},
-	)
-
-	t.Run(
-		"Updating a product with name over 100 characters returns a bad request", func(t *testing.T) {
-			createResp, err := testOwnerClient(t).CreateProductWithResponse(
-				ctx,
-				ct.CreateProductJSONRequestBody{
-					Name:        "Test Product Over Long Update",
-					Description: new("This is a test product"),
-				},
-			)
-			require.NoError(t, err, "create product request should not error")
-			require.NotNil(t, createResp.JSON201)
-
-			updateResp, err := testOwnerClient(t).UpdateProductWithResponse(
-				ctx,
-				createResp.JSON201.Id,
-				ct.UpdateProductJSONRequestBody{Name: strings.Repeat("a", 101)},
-			)
-			require.NoError(t, err, "update product with over-long name should not error")
-			require.NotNil(t, updateResp.JSON400)
-			assert.Equal(
-				t, 400, updateResp.StatusCode(),
-				"update product with over-long name should return 400 Bad Request",
-			)
-			assert.Contains(t, updateResp.JSON400.Errors[0].Code, "VALIDATION_ERROR")
-			assert.Contains(
-				t, updateResp.JSON400.Errors[0].Message,
-				"name must be a maximum of 100 characters in length",
-			)
-		},
-	)
-
-	t.Run(
-		"Updating a product with an overlong description is refused", func(t *testing.T) {
-			productName := "Test Product Invalid Description"
-			createResp, err := testOwnerClient(t).CreateProductWithResponse(
-				ctx,
-				ct.CreateProductJSONRequestBody{
-					Name:        productName,
-					Description: new("This is a test product"),
-				},
-			)
-			require.NoError(t, err, "create product request should not error")
-			assert.Equal(
-				t, http.StatusCreated,
-				createResp.StatusCode(), "create product should return 201 Created",
-			)
-			assert.NotNil(t, createResp.JSON201)
-
-			productID := createResp.JSON201.Id
-
-			updateResp, err := testOwnerClient(t).UpdateProductWithResponse(
-				ctx,
-				productID,
-				ct.UpdateProductJSONRequestBody{
-					Name:        "Updated Name",
-					Description: new(strings.Repeat("a", 1001)),
-				},
-			)
-			require.NoError(t, err, "update product with invalid description should not error")
-			assert.Equal(
-				t, 400, updateResp.StatusCode(),
-				"update product with invalid description should return 400 Bad Request",
-			)
-			assert.Contains(t, updateResp.JSON400.Errors[0].Code, "VALIDATION_ERROR")
-			assert.Contains(
-				t, updateResp.JSON400.Errors[0].Message,
-				"description must be a maximum of 1,000 characters in length",
-			)
-		},
-	)
+				message: "description must be a maximum of 1,000 characters in length",
+			},
+		} {
+			t.Run("Updating a product refuses "+tc.name, func(t *testing.T) {
+				resp, updateErr := testOwnerClient(t).UpdateProductWithResponse(ctx, createResp.JSON201.Id, tc.body)
+				require.NoError(t, updateErr)
+				assert.Equal(t, http.StatusBadRequest, resp.StatusCode())
+				require.NotNil(t, resp.JSON400)
+				assert.Contains(t, resp.JSON400.Errors[0].Code, "VALIDATION_ERROR")
+				assert.Contains(t, resp.JSON400.Errors[0].Message, tc.message)
+			})
+		}
+	})
 
 	t.Run(
 		"Updating nonexistent product returns not found", func(t *testing.T) {

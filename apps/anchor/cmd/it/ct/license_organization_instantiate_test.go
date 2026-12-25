@@ -27,20 +27,6 @@ func TestInstantiateOrganizationLicense(t *testing.T) {
 		assert.WithinRange(t, organizationLicense.InstantiatedAt, before, time.Now().Add(time.Second))
 	})
 
-	t.Run("The API carries a value for every declared field", func(t *testing.T) {
-		w := newLicenseWorld(t)
-
-		organizationLicense := w.License().Instantiate(w.TemplateID())
-
-		// A consuming product reads this and takes it at face value. Every
-		// declared license field is set, so nothing downstream has to decide what
-		// an absent one would have granted.
-		assert.Len(t, organizationLicense.Values, len(templateSchemaFields()))
-		for _, declared := range templateSchemaFields() {
-			assert.Contains(t, organizationLicense.Values, declared.Name)
-		}
-	})
-
 	t.Run("The API refuses a second license for the same organization", func(t *testing.T) {
 		w := newLicensedWorld(t)
 

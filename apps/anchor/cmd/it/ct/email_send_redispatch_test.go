@@ -2,7 +2,6 @@ package ct_test
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"testing"
 	"time"
@@ -14,8 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"anchor/cmd/it/shared/mailpit"
-	domainintegration "anchor/internal/domain/integration"
-	smtpprov "anchor/internal/integration/provider/smtp"
 )
 
 // TestEmailSendRedispatchesFailedDedupe verifies that a send whose prior attempt
@@ -35,31 +32,9 @@ func TestEmailSendRedispatchesFailedDedupe(t *testing.T) {
 
 			// Start with an unreachable SMTP so the first send FAILS and leaves a FAILED
 			// audit row carrying the dedupe key.
-			badCfg, err := json.Marshal(smtpprov.Config{
-				Host:        "127.0.0.1",
-				Port:        1,
-				Encryption:  smtpprov.EncryptionNone,
-				AuthMethod:  smtpprov.AuthMethodPlain,
-				Username:    "test",
-				Password:    "test",
-				FromAddress: "noreply@tryanchor.dev",
-				FromName:    "Anchor",
-			})
-			require.NoError(t, err)
-			inst := domainintegration.Instance{
-				PlatformTenantID: tc.tenantID,
-				ProductID:        tc.product.ProductID,
-				ProviderType:     domainintegration.ProviderTypeSMTP,
-				ConfigJSON:       badCfg,
-				ConfigVersion:    1,
-				IsEnabled:        true,
-				Status:           domainintegration.StatusActive,
-			}
-			inst.GenerateID()
-			_, err = IntegrationRepo.Create(context.Background(), inst)
-			require.NoError(t, err)
+			instance := unreachableSMTPInstance(t, tc)
 
-			tplID := createPublishedTemplate(t, client, tc)
+			tplID := publishTemplate(t, client, tc, "Hello {{ .name }}", "<p>Hi {{ .name }}</p>")
 
 			dedupeKey := ids.MustNew("dkey")
 			vars := map[string]any{"name": "Bob"}
@@ -78,21 +53,7 @@ func TestEmailSendRedispatchesFailedDedupe(t *testing.T) {
 			require.Empty(t, mp.Messages(t), "nothing delivered while SMTP was unreachable")
 
 			// Repair SMTP to point at mailpit.
-			goodCfg, err := json.Marshal(smtpprov.Config{
-				Host:        mp.SMTPHost,
-				Port:        mp.SMTPPort,
-				Encryption:  smtpprov.EncryptionNone,
-				AuthMethod:  smtpprov.AuthMethodPlain,
-				Username:    "test",
-				Password:    "test",
-				FromAddress: "noreply@tryanchor.dev",
-				FromName:    "Anchor",
-			})
-			require.NoError(t, err)
-			inst.ConfigJSON = goodCfg
-			inst.ConfigVersion = 2
-			_, err = IntegrationRepo.Update(context.Background(), tc.tenantID, inst)
-			require.NoError(t, err)
+			pointSMTPAt(t, tc, instance, mp)
 
 			// Same dedupe key: must RE-DISPATCH the previously failed send, not return the
 			// stale FAILED record.
@@ -139,7 +100,7 @@ func TestEmailSendRetriesOfOneFailedSend(t *testing.T) {
 		tc := newEmailTestCtx(t)
 		client := tc.product.OwnerAuthenticatedClient()
 		instance := unreachableSMTPInstance(t, tc)
-		tplID := createPublishedTemplate(t, client, tc)
+		tplID := publishTemplate(t, client, tc, "Hello {{ .name }}", "<p>Hi {{ .name }}</p>")
 		dedupeKey := "retries-" + uniqueSlug()
 		body := ct.SendEmailJSONRequestBody{
 			TemplateId: &tplID,
@@ -178,25 +139,4 @@ func TestEmailSendRetriesOfOneFailedSend(t *testing.T) {
 		assert.Equal(t, "QUEUED", string(second.JSON201.Status), "the second retry gets the send in flight")
 		assert.EqualValues(t, 1, stub.delivered.Load())
 	})
-}
-
-// createPublishedTemplate creates and publishes a minimal template, returning its id.
-func createPublishedTemplate(t *testing.T, client *ct.ClientWithResponses, tc emailTestCtx) string {
-	t.Helper()
-	created, err := client.CreateEmailTemplateWithResponse(
-		context.Background(),
-		tc.product.ProductID,
-		ct.CreateEmailTemplateJSONRequestBody{
-			Slug:     uniqueSlug(),
-			Name:     "Transactional",
-			Subject:  "Hello {{ .name }}",
-			BodyHtml: "<p>Hi {{ .name }}</p>",
-		},
-	)
-	require.NoError(t, err)
-	require.NotNil(t, created.JSON201)
-	tplID := created.JSON201.Id
-	_, err = client.PublishEmailTemplateWithResponse(context.Background(), tc.product.ProductID, tplID)
-	require.NoError(t, err)
-	return tplID
 }

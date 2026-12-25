@@ -21,20 +21,7 @@ func TestProductRole_Delete(t *testing.T) {
 
 	t.Run(
 		"Deleting existing product role succeeds", func(t *testing.T) {
-			roleName := "RoleToDelete_" + ids.MustNew("test")
-			createResp, err := testCtx.OwnerAuthenticatedClient().CreateProductRoleWithResponse(
-				ctx, productID, ct.CreateProductRoleJSONRequestBody{
-					ResourceType: "organization",
-					Name:         roleName,
-				},
-			)
-			require.NoError(t, err)
-			require.Equal(
-				t, http.StatusCreated,
-				createResp.StatusCode(),
-			)
-
-			roleID := createResp.JSON201.Id
+			roleID := createDSLProductRole(t, testCtx, "RoleToDelete_"+ids.MustNew("test"), nil).ID
 
 			deleteResp, err := testCtx.OwnerAuthenticatedClient().DeleteProductRoleWithResponse(
 				ctx, productID, roleID,
@@ -56,20 +43,9 @@ func TestProductRole_Delete(t *testing.T) {
 				testCtx.DefaultResourcePermissions[0].Name,
 				testCtx.DefaultResourcePermissions[1].Name,
 			}
-			createResp, err := testCtx.OwnerAuthenticatedClient().CreateProductRoleWithResponse(
-				ctx, productID, ct.CreateProductRoleJSONRequestBody{
-					ResourceType: "organization",
-					Name:         "RoleWithPermissions_" + ids.MustNew("test"),
-					Permissions:  permissions,
-				},
-			)
-			require.NoError(t, err)
-			require.Equal(
-				t, http.StatusCreated,
-				createResp.StatusCode(),
-			)
-
-			roleID := createResp.JSON201.Id
+			roleID := createDSLProductRoleWithPermissions(
+				t, testCtx, "RoleWithPermissions_"+ids.MustNew("test"), nil, permissions,
+			).ID
 
 			deleteResp, err := testCtx.OwnerAuthenticatedClient().DeleteProductRoleWithResponse(
 				ctx, productID, roleID,

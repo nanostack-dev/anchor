@@ -20,42 +20,6 @@ func TestProductAPIKeyDelete(t *testing.T) {
 	permission1 := "organization:read"
 
 	t.Run(
-		"Delete existing API key successfully", func(t *testing.T) {
-			apiKeyName := "DeleteKey_" + uuid.NewString()
-
-			createResp, err := product.OwnerAuthenticatedClient().CreateProductAPIKeyWithResponse(
-				ctx, product.ProductID,
-				ct.CreateProductAPIKeyJSONRequestBody{
-					Name:        apiKeyName,
-					Description: new("Key to be deleted"),
-					Permissions: []string{permission1},
-				},
-			)
-			require.NoError(t, err)
-			require.Equal(
-				t, http.StatusCreated,
-				createResp.StatusCode(),
-			)
-			require.NotNil(t, createResp.JSON201)
-
-			apiKeyID := createResp.JSON201.Id
-
-			deleteResp, err := product.OwnerAuthenticatedClient().DeleteProductAPIKeyWithResponse(
-				ctx, product.ProductID, apiKeyID,
-			)
-			require.NoError(t, err)
-			assert.Equal(t, 204, deleteResp.StatusCode())
-
-			getResp, err := product.OwnerAuthenticatedClient().GetProductAPIKeyWithResponse(
-				ctx, product.ProductID, apiKeyID,
-			)
-			require.NoError(t, err)
-			assert.Equal(t, 404, getResp.StatusCode())
-			assert.Nil(t, getResp.JSON200)
-		},
-	)
-
-	t.Run(
 		"Delete API key table driven scenarios", func(t *testing.T) {
 			validAPIKeyName := "ValidDeleteKey_" + uuid.NewString()
 
@@ -80,12 +44,6 @@ func TestProductAPIKeyDelete(t *testing.T) {
 				expectedStatus int
 			}{
 				{
-					name:           "Valid product and API key IDs",
-					productID:      product.ProductID,
-					apiKeyID:       createResp.JSON201.Id,
-					expectedStatus: 204,
-				},
-				{
 					name:           "Invalid product ID",
 					productID:      ids.MustNew("prd"),
 					apiKeyID:       createResp.JSON201.Id,
@@ -96,6 +54,13 @@ func TestProductAPIKeyDelete(t *testing.T) {
 					productID:      product.ProductID,
 					apiKeyID:       ids.MustNew("product_apikey"),
 					expectedStatus: 404,
+				},
+				// Last: it deletes the key the first case needs.
+				{
+					name:           "Valid product and API key IDs",
+					productID:      product.ProductID,
+					apiKeyID:       createResp.JSON201.Id,
+					expectedStatus: 204,
 				},
 			}
 

@@ -53,7 +53,7 @@ func TestARefusedEndpointAddressCompletesTheJobWithAWarning(t *testing.T) {
 	t.Parallel()
 
 	server, hits := countingServer(t, http.StatusOK)
-	target := goneTarget(strings.Replace(server.URL, "127.0.0.1", "localhost", 1))
+	target := goneTarget(strings.Replace(server.URL, "127.0.0.1", "localhost", 1) + "/hooks")
 	store := &fakeEndpointStore{url: target.URL}
 	var buf bytes.Buffer
 
@@ -73,5 +73,5 @@ func TestARefusedEndpointAddressCompletesTheJobWithAWarning(t *testing.T) {
 	require.Equal(t, "prd_test", line["product_id"])
 	require.Equal(t, "pevt_test", line["event_id"])
 	require.Equal(t, "localhost", line["host"])
-	require.NotContains(t, buf.String(), "/hook")
+	require.NotContains(t, buf.String(), "/hooks")
 }

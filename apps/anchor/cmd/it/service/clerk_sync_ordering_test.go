@@ -389,18 +389,7 @@ func TestClerkSyncOrderingAndConflicts(t *testing.T) {
 
 			// Configure an encrypted Clerk API key on the instance and point the
 			// Clerk provider at a stub server representing a different Clerk app.
-			storedCfg, err := ClerkProvider.PrepareConfigForStorage(
-				t.Context(),
-				[]byte(`{"api_key":"sk_test_wrong_app"}`),
-			)
-			require.NoError(t, err)
-			_, err = TestDB.ExecContext(
-				t.Context(),
-				`UPDATE integration_instances SET config_json = $1 WHERE id = $2`,
-				storedCfg,
-				inst.ID,
-			)
-			require.NoError(t, err)
+			givenClerkAPIKey(t, inst.ID, "sk_test_wrong_app")
 
 			wrongID1 := "user_wrong_1_" + uuid.NewString()
 			wrongID2 := "user_wrong_2_" + uuid.NewString()
@@ -540,18 +529,7 @@ func TestClerkSyncOrderingAndConflicts(t *testing.T) {
 			require.NoError(t, err)
 			givenStoredClerkEvent(t, inst.ID, "user.created", newID, integration.EventStatusFailed)
 
-			storedCfg, err := ClerkProvider.PrepareConfigForStorage(
-				t.Context(),
-				[]byte(`{"api_key":"sk_test_same_app"}`),
-			)
-			require.NoError(t, err)
-			_, err = TestDB.ExecContext(
-				t.Context(),
-				`UPDATE integration_instances SET config_json = $1 WHERE id = $2`,
-				storedCfg,
-				inst.ID,
-			)
-			require.NoError(t, err)
+			givenClerkAPIKey(t, inst.ID, "sk_test_same_app")
 
 			usersJSON, err := json.Marshal([]map[string]any{{
 				"id":                       newID,
@@ -680,4 +658,14 @@ func ingestClerkWebhook(
 	})
 	require.NoError(t, err)
 	return event
+}
+
+func givenClerkAPIKey(t *testing.T, instanceID, apiKey string) {
+	t.Helper()
+	storedCfg, err := ClerkProvider.PrepareConfigForStorage(t.Context(), []byte(`{"api_key":"`+apiKey+`"}`))
+	require.NoError(t, err)
+	_, err = TestDB.ExecContext(
+		t.Context(), `UPDATE integration_instances SET config_json = $1 WHERE id = $2`, storedCfg, instanceID,
+	)
+	require.NoError(t, err)
 }

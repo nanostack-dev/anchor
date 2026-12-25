@@ -33,17 +33,7 @@ func TestWebhookHandlerOrganizationCreated(t *testing.T) {
 	body := []byte(
 		`{"type":"organization.created","timestamp":"2026-09-01T00:00:00.000000000Z","data":{"organization_id":"org_1"}}`,
 	)
-	now := time.Now()
-	req := httptest.NewRequest(http.MethodPost, "/webhooks/anchor", bytes.NewReader(body))
-	req.Header.Set("Webhook-Id", "pevt_test")
-	req.Header.Set("Webhook-Timestamp", strconv.FormatInt(now.Unix(), 10))
-	req.Header.Set("Webhook-Signature", signForTest(t, secret, "pevt_test", now, body))
-
-	recorder := httptest.NewRecorder()
-	handler.ServeHTTP(recorder, req)
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("status %d", recorder.Code)
-	}
+	deliver(t, handler, secret, body)
 	if got.OrganizationID != "org_1" {
 		t.Fatalf("organization id: %q", got.OrganizationID)
 	}
@@ -90,17 +80,7 @@ func TestWebhookHandlerProductRoleCreated(t *testing.T) {
 	body := []byte(
 		`{"type":"product.role.created","timestamp":"2026-09-01T00:00:00.000000000Z","data":{"role_id":"product_role_1"}}`,
 	)
-	now := time.Now()
-	req := httptest.NewRequest(http.MethodPost, "/webhooks/anchor", bytes.NewReader(body))
-	req.Header.Set("Webhook-Id", "pevt_test")
-	req.Header.Set("Webhook-Timestamp", strconv.FormatInt(now.Unix(), 10))
-	req.Header.Set("Webhook-Signature", signForTest(t, secret, "pevt_test", now, body))
-
-	recorder := httptest.NewRecorder()
-	handler.ServeHTTP(recorder, req)
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("status %d", recorder.Code)
-	}
+	deliver(t, handler, secret, body)
 	if got.RoleID != "product_role_1" {
 		t.Fatalf("role id: %q", got.RoleID)
 	}
@@ -126,17 +106,7 @@ func TestWebhookHandlerOrganizationInvitationAccepted(t *testing.T) {
 		`{"type":"organization.invitation.accepted","timestamp":"2026-09-01T00:00:00Z",` +
 			`"data":{"organization_id":"org_1","invitation_id":"oinv_1","product_user_id":"pusr_1"}}`,
 	)
-	now := time.Now()
-	req := httptest.NewRequest(http.MethodPost, "/webhooks/anchor", bytes.NewReader(body))
-	req.Header.Set("Webhook-Id", "pevt_test")
-	req.Header.Set("Webhook-Timestamp", strconv.FormatInt(now.Unix(), 10))
-	req.Header.Set("Webhook-Signature", signForTest(t, secret, "pevt_test", now, body))
-
-	recorder := httptest.NewRecorder()
-	handler.ServeHTTP(recorder, req)
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("status %d", recorder.Code)
-	}
+	deliver(t, handler, secret, body)
 	if got.InvitationID != "oinv_1" || got.OrganizationID != "org_1" || got.ProductUserID != "pusr_1" {
 		t.Fatalf("payload: %+v", got)
 	}

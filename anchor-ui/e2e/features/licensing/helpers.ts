@@ -100,12 +100,10 @@ export async function adjustLicense(
 	organization: ProductOrganizationResponse,
 	changedValues: LicenseTemplateValues,
 ) {
-	const response = await world.api.context.patch(
+	return world.api.patch<OrganizationLicenseResponse>(
 		licensePath(world, organization),
-		{ data: { values: changedValues } },
+		{ values: changedValues },
 	);
-	expect(response.status(), await response.text()).toBe(200);
-	return response.json() as Promise<OrganizationLicenseResponse>;
 }
 
 export async function openLicensing(page: Page, world: World, path: string) {

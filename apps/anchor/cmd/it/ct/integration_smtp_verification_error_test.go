@@ -35,10 +35,7 @@ func TestSMTPVerificationKeepsThePeerReplyPrivate(t *testing.T) {
 		}()
 		port := listener.Addr().(*net.TCPAddr).Port
 
-		status, body := createSMTPIntegrationAndWaitForVerification(t, port)
-		if status == http.StatusBadRequest {
-			return
-		}
+		body := createSMTPIntegrationAndWaitForVerification(t, port)
 		t.Logf("integration response after verification: %s", body)
 		assert.NotContains(t, body, marker, "peer-supplied banner text leaked to caller")
 	})
@@ -49,16 +46,13 @@ func TestSMTPVerificationKeepsThePeerReplyPrivate(t *testing.T) {
 		port := listener.Addr().(*net.TCPAddr).Port
 		require.NoError(t, listener.Close())
 
-		status, body := createSMTPIntegrationAndWaitForVerification(t, port)
-		if status == http.StatusBadRequest {
-			return
-		}
+		body := createSMTPIntegrationAndWaitForVerification(t, port)
 		t.Logf("integration response after verification: %s", body)
 		assert.NotContains(t, body, "connection refused", "raw dial outcome leaked to caller")
 	})
 }
 
-func createSMTPIntegrationAndWaitForVerification(t *testing.T, port int) (int, string) {
+func createSMTPIntegrationAndWaitForVerification(t *testing.T, port int) string {
 	t.Helper()
 	product := createTestProductContext(t)
 	client := product.OwnerAuthenticatedClient()
@@ -79,9 +73,6 @@ func createSMTPIntegrationAndWaitForVerification(t *testing.T, port int) (int, s
 
 	created, err := client.CreateIntegrationInstanceWithResponse(context.Background(), product.ProductID, body)
 	require.NoError(t, err)
-	if created.StatusCode() == http.StatusBadRequest {
-		return http.StatusBadRequest, string(created.Body)
-	}
 	require.Equal(t, http.StatusCreated, created.StatusCode(), "body: %s", string(created.Body))
 	require.NotNil(t, created.JSON201)
 	instanceID := created.JSON201.Id
@@ -100,7 +91,7 @@ func createSMTPIntegrationAndWaitForVerification(t *testing.T, port int) (int, s
 
 	require.Equal(t, ct.IntegrationInstanceStatusERROR, latestStatus,
 		"expected verification to fail against a non-SMTP peer; body: %s", latest)
-	return http.StatusCreated, latest
+	return latest
 }
 
 func TestSMTPUpdateMustNotBypassConnectionVerification(t *testing.T) {
