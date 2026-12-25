@@ -9,15 +9,14 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { flushSync } from "react-dom";
 
-import type { RefreshTokenError } from "@/client";
-import {
-	logoutMutation,
-	refreshTokenMutation,
-} from "@/client/@tanstack/react-query.gen";
+import { refreshToken } from "@/client";
+import { logoutMutation } from "@/client/@tanstack/react-query.gen";
 import { client } from "@/client/client.gen";
 import { navigationController } from "@/lib/NavigationController";
-import { loginRoute } from "@/routes/platform/login";
+import { isHttpQueryError, unwrapQuery } from "@/lib/http-query-error";
+import { ROUTE_PATHS } from "@/routes/routePaths";
 import { authFlowManager } from "./AuthFlowManager";
 
 export interface AuthClaims {
@@ -101,9 +100,7 @@ const AuthContext = createContext<AuthContextType>({
 	handleSuccessfulAuth: () => {},
 });
 
-// Constants for state synchronization
 const AUTH_STATE_KEY = "anchor_auth_state";
-const AUTH_SYNC_EVENT = "anchor_auth_sync";
 
 interface AuthState {
 	user: AuthClaims | null;
@@ -119,8 +116,9 @@ interface HealthQueryError extends Error {
 	status?: number;
 }
 
-interface RefreshQueryError extends Error {
-	status?: number;
+/** The server refused the session itself, as opposed to failing to answer. */
+function isSessionEnded(error: unknown): boolean {
+	return isHttpQueryError(error) && error.status === 401;
 }
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
@@ -134,8 +132,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
 	// Refs for tracking state changes and preventing infinite loops
 	const isInitializing = useRef(true);
-	const lastSyncTimestamp = useRef(0);
-	const syncInProgress = useRef(false);
 
 	// Stable ref always holding the current token — used by the request interceptor
 	// so we never need to re-register the interceptor when the token changes.
@@ -144,8 +140,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 	// State persistence and synchronization functions
 	const saveAuthState = useCallback(
 		(authUser: AuthClaims | null, authToken: string | null) => {
-			if (syncInProgress.current) return;
-
 			try {
 				const authState: AuthState = {
 					user: authUser,
@@ -154,14 +148,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 				};
 
 				localStorage.setItem(AUTH_STATE_KEY, JSON.stringify(authState));
-				lastSyncTimestamp.current = authState.timestamp;
-
-				// Broadcast state change to other tabs
-				window.dispatchEvent(
-					new CustomEvent(AUTH_SYNC_EVENT, {
-						detail: authState,
-					}),
-				);
 			} catch (error) {
 				console.warn("Failed to save auth state to localStorage:", error);
 			}
@@ -182,11 +168,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 					const claims = jwtDecode<AuthClaims>(authState.token);
 					const isExpired = dayjs.unix(claims.exp || 0).isBefore(dayjs());
 
-					if (isExpired) {
-						// Token is expired, clear stored state
-						localStorage.removeItem(AUTH_STATE_KEY);
-						return null;
-					}
+					// The entry stays: removing it would sign out the other tabs, and
+					// the refresh cookie may still renew the session.
+					if (isExpired) return null;
 
 					// Update user claims from token if they don't match
 					if (JSON.stringify(authState.user) !== JSON.stringify(claims)) {
@@ -210,13 +194,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 	const clearAuthState = useCallback(() => {
 		try {
 			localStorage.removeItem(AUTH_STATE_KEY);
-
-			// Broadcast logout to other tabs
-			window.dispatchEvent(
-				new CustomEvent(AUTH_SYNC_EVENT, {
-					detail: { user: null, token: null, timestamp: Date.now() },
-				}),
-			);
 		} catch (error) {
 			console.warn("Failed to clear auth state from localStorage:", error);
 		}
@@ -250,7 +227,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 			tokenRef.current = storedState.token;
 			setToken(storedState.token);
 			setUser(storedState.user);
-			lastSyncTimestamp.current = storedState.timestamp;
 		}
 
 		// If there is no restored bearer token, keep auth loading active until
@@ -261,46 +237,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 		isInitializing.current = false;
 	}, [loadAuthState]);
 
-	// Cross-tab synchronization listener
+	// The browser reports a write to localStorage only to the other tabs.
 	useEffect(() => {
-		const handleAuthSync = (event: CustomEvent<AuthState>) => {
-			if (syncInProgress.current) return;
+		const followOtherTab = (event: StorageEvent) => {
+			// A null key means the whole storage was cleared.
+			if (event.key !== AUTH_STATE_KEY && event.key !== null) return;
 
-			const { user: syncUser, token: syncToken, timestamp } = event.detail;
+			const signedOut = event.newValue === null;
+			const stored = signedOut ? null : loadAuthState();
+			if (!signedOut && !stored) return;
 
-			// Only sync if the timestamp is newer than our last sync
-			if (timestamp <= lastSyncTimestamp.current) return;
-
-			console.log("AuthContext: Syncing auth state from another tab");
-			syncInProgress.current = true;
-
-			try {
-				tokenRef.current = syncToken;
-				setToken(syncToken);
-				setUser(syncUser);
+			const wasSignedIn = !!tokenRef.current;
+			tokenRef.current = stored?.token ?? null;
+			// The route guard on /login reads this state, so it must be rendered first.
+			flushSync(() => {
+				setToken(stored?.token ?? null);
+				setUser(stored?.user ?? null);
 				setAuthLoading(false);
 				setShouldBootstrapRefresh(false);
-				lastSyncTimestamp.current = timestamp;
-
-				// Clear any auth errors since we have new state
 				setAuthError(null);
-			} finally {
-				syncInProgress.current = false;
+			});
+			if (signedOut && wasSignedIn) {
+				navigationController.redirectToRoute(ROUTE_PATHS.LOGIN);
 			}
 		};
 
-		window.addEventListener(AUTH_SYNC_EVENT, handleAuthSync as EventListener);
-
-		return () => {
-			window.removeEventListener(
-				AUTH_SYNC_EVENT,
-				handleAuthSync as EventListener,
-			);
-		};
-	}, []);
+		window.addEventListener("storage", followOtherTab);
+		return () => window.removeEventListener("storage", followOtherTab);
+	}, [loadAuthState]);
 
 	const refresh = useMutation({
-		...refreshTokenMutation({ credentials: "include" }),
+		mutationFn: () => unwrapQuery(refreshToken({ credentials: "include" })),
 		mutationKey: ["refreshToken"],
 		onSuccess: (data) => {
 			const claims = jwtDecode<AuthClaims>(data.accessToken);
@@ -314,7 +281,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
 			return data;
 		},
-		onError: (error: RefreshTokenError) => {
+		onError: (error) => {
 			console.error("Failed to refresh token", error);
 			const hasActiveToken = !!tokenRef.current;
 
@@ -322,7 +289,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 				tokenRef.current = null;
 				setToken(null);
 				setUser(null);
-				clearAuthState();
+				if (isSessionEnded(error)) clearAuthState();
 
 				const authError: AuthError = {
 					type: "auth",
@@ -375,7 +342,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 	});
 
 	const triggerBootstrapRefresh = useCallback(() => {
-		refresh.mutate({ credentials: "include" });
+		refresh.mutate();
 	}, [refresh]);
 
 	useEffect(() => {
@@ -411,13 +378,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 				const isExpired = dayjs.unix(claims.exp || 0).isBefore(dayjs());
 
 				if (isExpired) {
-					await refresh.mutateAsync({ credentials: "include" });
+					await refresh.mutateAsync();
 				}
 			} catch (err) {
 				console.error("Error during refresh:", err);
 
-				const refreshError = err as RefreshQueryError;
-				if (refreshError.status !== 401) {
+				if (!isSessionEnded(err)) {
 					setAuthError({
 						type: "token",
 						message:
@@ -429,16 +395,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 				}
 
 				tokenRef.current = null;
-				setToken(null);
-				setUser(null);
-				setShouldBootstrapRefresh(false);
 				clearAuthState();
-				setAuthError({
-					type: "auth",
-					message: "Session expired. Please sign in again.",
-					retryable: false,
-					timestamp: Date.now(),
+				// The route guard on /login reads this state, so it must be rendered first.
+				flushSync(() => {
+					setToken(null);
+					setUser(null);
+					setShouldBootstrapRefresh(false);
+					setAuthError({
+						type: "auth",
+						message: "Session expired. Please sign in again.",
+						retryable: false,
+						timestamp: Date.now(),
+					});
 				});
+				navigationController.redirectToRoute(ROUTE_PATHS.LOGIN, true);
 			}
 		};
 
@@ -481,16 +451,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 		} finally {
 			// Clear auth state regardless of API call success/failure
 			tokenRef.current = null;
-			setToken(null);
-			setUser(null);
-			setAuthLoading(false);
-			setShouldBootstrapRefresh(false);
-			setAuthError(null);
+			// The route guard on /login reads this state, so it must be rendered first.
+			flushSync(() => {
+				setToken(null);
+				setUser(null);
+				setAuthLoading(false);
+				setShouldBootstrapRefresh(false);
+				setAuthError(null);
+			});
 
 			// Clear auth state from localStorage and sync across tabs
 			clearAuthState();
 
-			navigationController.redirectToRoute(loginRoute.path);
+			navigationController.redirectToRoute(ROUTE_PATHS.LOGIN);
 		}
 	};
 

@@ -224,10 +224,12 @@ export function AnchorDataTable<
 	useEffect(() => {
 		if (previousBulkSelectionScope.current === bulkSelectionScope) return;
 		previousBulkSelectionScope.current = bulkSelectionScope;
-		if (!bulkActionsEnabled) return;
+		// "All matching" names the query, so it holds on every page. Picked rows
+		// do not: a tick never carries over to a row the user has not seen.
+		if (selectAllMode === "all-matching") return;
 		setRowSelection({});
 		setSelectAllMode("none");
-	}, [bulkActionsEnabled, bulkSelectionScope]);
+	}, [bulkSelectionScope, selectAllMode]);
 
 	const buildFilterValues = () =>
 		Object.fromEntries(
@@ -590,7 +592,9 @@ export function AnchorDataTable<
 													column.toggleVisibility(!!value)
 												}
 											>
-												{column.id}
+												{typeof column.columnDef.header === "string"
+													? column.columnDef.header
+													: column.id}
 											</MenuCheckboxItem>
 										))}
 								</MenuGroup>

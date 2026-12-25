@@ -122,11 +122,7 @@ export function LoginForm() {
 
 						<form.Field name="password">
 							{(field) => (
-								<Field
-									label="Password"
-									description={<Link href="/login">Forgot your password?</Link>}
-									error={fieldErrorMessage(field)}
-								>
+								<Field label="Password" error={fieldErrorMessage(field)}>
 									<Input
 										type="password"
 										placeholder="••••••••"

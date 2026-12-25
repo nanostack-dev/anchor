@@ -74,14 +74,14 @@ export function EmailSendsDatatable() {
 	const columns = useMemo(
 		() => [
 			columnHelper.accessor("to_address", {
-				header: () => <span>To</span>,
+				header: "To",
 				cell: (info) => (
 					<span className="whitespace-nowrap">{info.getValue()}</span>
 				),
 				enableSorting: false,
 			}),
 			columnHelper.accessor("subject", {
-				header: () => <span>Subject</span>,
+				header: "Subject",
 				cell: (info) => (
 					<Text as="span" tone="muted" title={info.getValue()}>
 						{info.getValue()}
@@ -91,7 +91,7 @@ export function EmailSendsDatatable() {
 				enableSorting: false,
 			}),
 			columnHelper.accessor("status", {
-				header: () => <span>Status</span>,
+				header: "Status",
 				cell: (info) => (
 					<StatusBadge tone={statusTones[info.getValue()] ?? "neutral"}>
 						{info.getValue()}
@@ -100,7 +100,7 @@ export function EmailSendsDatatable() {
 				enableSorting: false,
 			}),
 			columnHelper.accessor("from_address", {
-				header: () => <span>From</span>,
+				header: "From",
 				cell: (info) => (
 					<span className="whitespace-nowrap text-fg-muted">
 						{info.getValue()}
@@ -109,7 +109,7 @@ export function EmailSendsDatatable() {
 				enableSorting: false,
 			}),
 			columnHelper.accessor("sent_at", {
-				header: () => <span>Sent at</span>,
+				header: "Sent at",
 				cell: (info) => {
 					const sentAt = info.getValue();
 					return (
@@ -121,7 +121,7 @@ export function EmailSendsDatatable() {
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created</span>,
+				header: "Created",
 				cell: (info) => (
 					<Text as="span" tone="muted">
 						<DateTime value={info.getValue()} />

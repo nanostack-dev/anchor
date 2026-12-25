@@ -48,3 +48,31 @@ describe("usage shapes in schema text mode", () => {
 		]);
 	});
 });
+
+describe("descriptions in schema text mode", () => {
+	it("keeps the description after enum values that hold slashes", () => {
+		const row = newFieldRow({
+			name: "region",
+			type: LicenseFieldType.ENUM,
+			description: "Where it runs",
+			rules: { values: ["eu/west", "us"] },
+		});
+		const parsed = parseSchemaDsl(serializeSchemaDsl([row]));
+		expect(parsed.errors).toEqual([]);
+		expect(fieldRowsToDeclarations(parsed.rows)).toEqual(
+			fieldRowsToDeclarations([row]),
+		);
+	});
+
+	it("keeps a # inside a string pattern", () => {
+		const row = newFieldRow({
+			name: "channel",
+			type: LicenseFieldType.STRING,
+			description: "Where it posts",
+			rules: { pattern: "^#[a-z]+/x$" },
+		});
+		expect(
+			fieldRowsToDeclarations(parseSchemaDsl(serializeSchemaDsl([row])).rows),
+		).toEqual(fieldRowsToDeclarations([row]));
+	});
+});

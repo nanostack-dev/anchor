@@ -307,6 +307,7 @@ export default function ClerkIntegrationPage() {
 
 		const nextConfig: ClerkIntegrationConfig = {};
 		const trimmedApiKey = form.apiKey.trim();
+		const webhookSecret = form.webhookSecret.trim();
 
 		if (trimmedApiKey.length > 0) {
 			nextConfig.api_key = trimmedApiKey;
@@ -328,9 +329,7 @@ export default function ClerkIntegrationPage() {
 		const updateBody: UpdateIntegrationInstanceData["body"] = {
 			is_enabled: form.enabled,
 			...(Object.keys(nextConfig).length > 0 ? { config: nextConfig } : {}),
-			...(form.webhookSecret.length > 0
-				? { webhook_secret: form.webhookSecret }
-				: {}),
+			...(webhookSecret.length > 0 ? { webhook_secret: webhookSecret } : {}),
 		};
 
 		const parsedUpdate =

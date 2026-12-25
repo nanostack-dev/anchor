@@ -3,17 +3,19 @@ import {
 	type OrganizationLicenseSummaryResponse,
 	OrganizationStatus,
 	SortDirection,
+	client,
 } from "@/client";
 import {
 	getLicenseSchemaQueryKey,
 	searchOrganizationLicensesQueryKey,
 } from "@/client/@tanstack/react-query.gen";
 import { allLicenseTemplatesQueryKey } from "@/hooks/useAllLicenseTemplates";
+import { StoryQuery } from "@/lib/storybook/story-query";
 import { StoryRouter } from "@/lib/storybook/story-router";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { expect, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { OrganizationLicenseDatatable } from "./OrganizationLicenseDatatable";
 
 const path = { product_id: "prd_test" };
@@ -136,5 +138,130 @@ export const CustomValues: Story = {
 		customLink.focus();
 		await expect(customLink).toHaveFocus();
 		customLink.blur();
+	},
+};
+
+const customers: OrganizationLicenseSummaryResponse[] = Array.from(
+	{ length: 40 },
+	(_, index) => ({
+		organization_id: `org_${index + 1}`,
+		organization_name: `Customer ${index + 1}`,
+	}),
+);
+const migrationRequest = fn();
+
+/**
+ * A tick names an organization, not a place in the page: paging or sorting
+ * drops it, so a run never reaches an organization the operator did not see
+ * ticked, and the dialog names each one before the run.
+ */
+export const SelectionNamesOrganizationsAcrossPages: Story = {
+	beforeEach: () => {
+		migrationRequest.mockClear();
+		const previous = client.getConfig();
+		client.setConfig({
+			baseUrl: window.location.origin,
+			fetch: async (request) => {
+				if (!(request instanceof Request)) throw new Error("Expected Request");
+				const path = new URL(request.url).pathname;
+				if (path.endsWith("/licensing/schema"))
+					return Response.json({ fields: [] });
+				if (path.endsWith("/licensing/templates/search"))
+					return Response.json({
+						items: [
+							{
+								...timestamps,
+								id: "ltpl_enterprise",
+								product_id: path.split("/")[3],
+								name: "Enterprise",
+								status: "ACTIVE",
+								values: {},
+							},
+						],
+					});
+				const body = await request.json();
+				if (path.endsWith("/organization-licenses/migrate")) {
+					migrationRequest(body);
+					return Response.json({
+						template_id: body.template_id,
+						migrated_at: timestamps.created_at,
+						count: 1,
+						changed: 0,
+						unchanged: 1,
+						failed: 0,
+						results: [],
+					});
+				}
+				const sorted =
+					body.sort_direction === SortDirection.DESC
+						? [...customers].reverse()
+						: customers;
+				const { offset, limit } = body.pagination;
+				return Response.json({
+					items: sorted.slice(offset, offset + limit),
+					total: customers.length,
+				});
+			},
+		});
+		return () => client.setConfig(previous);
+	},
+	render: () => (
+		<StoryRouter>
+			<StoryQuery>
+				<OrganizationLicenseDatatable productId={path.product_id} />
+			</StoryQuery>
+		</StoryRouter>
+	),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const tick = async (name: string) =>
+			userEvent.click(
+				within(
+					await canvas.findByRole("row", { name: new RegExp(name) }),
+				).getByRole("checkbox"),
+			);
+		const ticked = () =>
+			canvas.queryAllByRole("checkbox", { name: "Select row", checked: true });
+
+		await tick("Customer 1 ");
+		await expect(ticked()).toHaveLength(1);
+		await userEvent.click(canvas.getByRole("button", { name: "Next page" }));
+		await canvas.findByText("Customer 21");
+		await expect(ticked()).toHaveLength(0);
+
+		await tick("Customer 22 ");
+		await userEvent.dblClick(
+			canvas.getByRole("button", { name: "Organization" }),
+		);
+		await waitFor(() =>
+			expect(canvas.queryByText("Customer 22")).not.toBeInTheDocument(),
+		);
+		await expect(ticked()).toHaveLength(0);
+
+		await canvas.findByText("Customer 20");
+		await tick("Customer 20 ");
+		await userEvent.click(
+			canvas.getByRole("button", { name: /^Move 1 to another tier/ }),
+		);
+		const dialog = within(
+			await screen.findByRole("dialog", { name: "Move 1 organization" }),
+		);
+		await expect(dialog.getByText("Customer 20")).toBeVisible();
+		await userEvent.click(
+			dialog.getByRole("combobox", { name: "Move to tier" }),
+		);
+		await userEvent.click(
+			await screen.findByRole("option", { name: "Enterprise" }),
+		);
+		await userEvent.click(
+			dialog.getByRole("button", { name: "Move 1 organization" }),
+		);
+		await waitFor(() =>
+			expect(migrationRequest).toHaveBeenCalledWith(
+				expect.objectContaining({ organization_ids: ["org_20"] }),
+			),
+		);
+		await userEvent.click(await screen.findByRole("button", { name: "Done" }));
+		await expect(ticked()).toHaveLength(0);
 	},
 };

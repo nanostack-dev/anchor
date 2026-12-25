@@ -15,6 +15,7 @@ import { ProductCreateDialog } from "@/components/product/ProductCreateDialog";
 import { useAuth } from "@/context/auth/AuthContext";
 import { ProductProvider } from "@/context/product/ProductContext";
 import { useProduct } from "@/hooks/useProduct";
+import { getErrorDetail } from "@/lib/api-error";
 import {
 	navigationScopeOf,
 	pageTitleOf,
@@ -25,6 +26,7 @@ import {
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
 	Alert,
+	Button,
 	Sidebar,
 	SidebarSection,
 	Skeleton,
@@ -125,6 +127,7 @@ function ProductShell({
 		currentProduct,
 		products,
 		isLoading,
+		error: productsError,
 		selectProduct,
 		refreshProducts,
 	} = useProduct();
@@ -147,6 +150,21 @@ function ProductShell({
 
 	const page = waitingForProduct ? (
 		<PageLoadingState />
+	) : needsProduct && productsError ? (
+		<div className="mx-auto w-full max-w-[83rem] p-4 lg:p-6">
+			<Alert
+				tone="critical"
+				title="Couldn’t load your products"
+				action={
+					<Button size="sm" onClick={() => void refreshProducts()}>
+						Try again
+					</Button>
+				}
+			>
+				{getErrorDetail(productsError) ??
+					"Check your connection and try again."}
+			</Alert>
+		</div>
 	) : needsProduct ? (
 		<ProductRequired
 			hasProducts={products.length > 0}

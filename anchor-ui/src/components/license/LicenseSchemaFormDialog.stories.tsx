@@ -134,8 +134,8 @@ export const InvalidSubmitNeverReachesTheApi: Story = {
 
 /**
  * Text mode can hold source the parser cannot read. Submitting then would send
- * whatever last parsed rather than what the operator is looking at, so the
- * submit is refused until the source reads.
+ * whatever last parsed rather than what the operator is looking at, and Visual
+ * would drop the unreadable lines, so both wait until the source reads.
  */
 export const UnreadableSourceBlocksSubmit: Story = {
 	play: async ({ canvasElement }) => {
@@ -166,6 +166,18 @@ export const UnreadableSourceBlocksSubmit: Story = {
 		await expect(
 			screen.getByRole("button", { name: "Create schema" }),
 		).toBeDisabled();
+		await expect(screen.getByRole("button", { name: "Visual" })).toBeDisabled();
+
+		await userEvent.clear(editor);
+		await userEvent.click(editor);
+		await userEvent.paste("seats: number 0..100");
+		await userEvent.click(screen.getByRole("button", { name: "Visual" }));
+		await expect(
+			await screen.findByRole("button", { name: /^seats/ }),
+		).toBeVisible();
+		await expect(
+			screen.getByRole("button", { name: "Create schema" }),
+		).toBeEnabled();
 	},
 };
 

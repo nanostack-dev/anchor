@@ -95,6 +95,7 @@ export function OrganizationLicenseDatatable({
 	>([]);
 	const [allMatching, setAllMatching] = useState(false);
 	const [migrateOpen, setMigrateOpen] = useState(false);
+	const [migrationCount, setMigrationCount] = useState(0);
 	const [resolvingSelection, setResolvingSelection] = useState(false);
 
 	const schemaQuery = useQuery({
@@ -226,7 +227,7 @@ export function OrganizationLicenseDatatable({
 	const columns = useMemo(
 		() => [
 			columnHelper.accessor("organization_name", {
-				header: () => <span>Organization</span>,
+				header: "Organization",
 				cell: (info) => (
 					<Text as="span" weight="medium">
 						{info.getValue()}
@@ -236,7 +237,7 @@ export function OrganizationLicenseDatatable({
 			}),
 			columnHelper.display({
 				id: "tier",
-				header: () => <span>Tier</span>,
+				header: "Tier",
 				cell: ({ row }) => {
 					const template = row.original.license
 						? templatesById.get(row.original.license.template_id)
@@ -258,7 +259,7 @@ export function OrganizationLicenseDatatable({
 			}),
 			columnHelper.display({
 				id: "differs",
-				header: () => <span>Template values</span>,
+				header: "Template values",
 				cell: ({ row }) => {
 					if (!row.original.license)
 						return (
@@ -306,7 +307,7 @@ export function OrganizationLicenseDatatable({
 			}),
 			columnHelper.display({
 				id: "instantiated_at",
-				header: () => <span>On tier since</span>,
+				header: "On tier since",
 				cell: ({ row }) =>
 					row.original.license ? (
 						<DateTime value={row.original.license.instantiated_at} />
@@ -318,7 +319,7 @@ export function OrganizationLicenseDatatable({
 			}),
 			columnHelper.display({
 				id: "actions",
-				header: () => <span>Actions</span>,
+				header: "Actions",
 				cell: ({ row }) => (
 					<Menu
 						align="end"
@@ -396,6 +397,8 @@ export function OrganizationLicenseDatatable({
 						Array.isArray(filters.template) ? filters.template : [],
 					);
 				}}
+				getRowId={(row) => row.organization_id}
+				selectionScope={String(migrationCount)}
 				onSelectionChange={handleSelectionChange}
 			>
 				<Button
@@ -431,7 +434,10 @@ export function OrganizationLicenseDatatable({
 					selection={selection}
 					templates={templates as LicenseTemplateResponse[]}
 					fields={schema.fields}
-					onMigrated={() => setSelection([])}
+					onMigrated={() => {
+						setSelection([]);
+						setMigrationCount((count) => count + 1);
+					}}
 				/>
 			)}
 		</>

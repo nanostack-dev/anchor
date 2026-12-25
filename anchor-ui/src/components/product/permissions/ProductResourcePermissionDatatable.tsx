@@ -192,7 +192,7 @@ export function ProductResourcePermissionDatatable({
 	const columns = useMemo(
 		() => [
 			columnHelper.accessor("name", {
-				header: () => <span>Name</span>,
+				header: "Name",
 				cell: (info) => (
 					<Box
 						as="span"
@@ -204,7 +204,7 @@ export function ProductResourcePermissionDatatable({
 				enableSorting: true,
 			}),
 			columnHelper.accessor("resource_type", {
-				header: () => <span>Resource type</span>,
+				header: "Resource type",
 				cell: (info) => (
 					<Box
 						as="span"
@@ -217,7 +217,7 @@ export function ProductResourcePermissionDatatable({
 			}),
 			columnHelper.display({
 				id: "roles",
-				header: () => <span>Roles</span>,
+				header: "Roles",
 				cell: ({ row }) => (
 					<HoldingRoles
 						holding={holdingRef.current}
@@ -226,7 +226,7 @@ export function ProductResourcePermissionDatatable({
 				),
 			}),
 			columnHelper.accessor("description", {
-				header: () => <span>Description</span>,
+				header: "Description",
 				cell: (info) => (
 					<Box
 						as="span"
@@ -238,13 +238,13 @@ export function ProductResourcePermissionDatatable({
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created at</span>,
+				header: "Created at",
 				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.display({
 				id: "actions",
-				header: () => <span>Actions</span>,
+				header: "Actions",
 				cell: ({ row }) => {
 					const detail = ROUTE_PATHS.PRODUCT_RESOURCE_PERMISSION_DETAIL.replace(
 						"$permissionName",

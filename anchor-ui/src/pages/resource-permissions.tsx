@@ -51,6 +51,7 @@ export default function ProductResourcePermissionsPage({
 				description:
 					"Custom permissions you define for your product, such as file:read or user:write. An Anchor admin sets them, and each one names an action in your product's domain.",
 				linkTo: ROUTE_PATHS.PRODUCT_PERMISSIONS,
+				linkText: "See the permissions Anchor defines",
 			}}
 		>
 			<ProductResourcePermissionDatatable

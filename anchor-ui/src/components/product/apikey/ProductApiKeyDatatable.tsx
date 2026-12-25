@@ -141,7 +141,7 @@ export function ProductApiKeyDatatable({
 	const columns = useMemo(
 		() => [
 			columnHelper.accessor("name", {
-				header: () => <span>Name</span>,
+				header: "Name",
 				cell: (info) => (
 					<span className="block min-w-0 max-w-[16rem] whitespace-normal break-words">
 						{info.getValue()}
@@ -150,7 +150,7 @@ export function ProductApiKeyDatatable({
 				enableSorting: true,
 			}),
 			columnHelper.accessor("description", {
-				header: () => <span>Description</span>,
+				header: "Description",
 				cell: (info) => {
 					const description = info.getValue();
 					return (
@@ -162,12 +162,12 @@ export function ProductApiKeyDatatable({
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created at</span>,
+				header: "Created at",
 				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.accessor("last_used_at", {
-				header: () => <span>Last used</span>,
+				header: "Last used",
 				cell: (info) => {
 					const lastUsed = info.getValue();
 					return lastUsed ? <DateTime value={lastUsed} /> : "Never";
@@ -175,7 +175,7 @@ export function ProductApiKeyDatatable({
 				enableSorting: true,
 			}),
 			columnHelper.accessor("status", {
-				header: () => <span>Status</span>,
+				header: "Status",
 				cell: (info) => {
 					const status = info.getValue();
 					const tone =
@@ -189,13 +189,13 @@ export function ProductApiKeyDatatable({
 				enableSorting: true,
 			}),
 			columnHelper.accessor("mutable", {
-				header: () => <span>Mutable</span>,
+				header: "Mutable",
 				cell: (info) => (info.getValue() ? "Yes" : "No"),
 				enableSorting: false,
 			}),
 			columnHelper.display({
 				id: "actions",
-				header: () => <span>Actions</span>,
+				header: "Actions",
 				cell: ({ row }) => {
 					const apiKey = row.original;
 					return (

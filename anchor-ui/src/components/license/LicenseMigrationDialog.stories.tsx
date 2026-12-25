@@ -120,6 +120,7 @@ export const TierLabelKeepsItsIdentifierInTheRequest: Story = {
 		const dialog = within(
 			await page.findByRole("dialog", { name: "Move 1 organization" }),
 		);
+		await expect(dialog.getByText("Acme Studio")).toBeVisible();
 		const target = dialog.getByRole("combobox", { name: "Move to tier" });
 		await expect(target).toHaveTextContent("Select a tier...");
 		await expect(

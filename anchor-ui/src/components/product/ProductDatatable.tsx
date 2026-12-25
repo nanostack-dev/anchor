@@ -134,7 +134,7 @@ export function ProductDatatable({
 	const columns = useMemo(
 		() => [
 			columnHelper.accessor("name", {
-				header: () => <span>Name</span>,
+				header: "Name",
 				cell: (info) => (
 					<span className="block min-w-0 max-w-[16rem] whitespace-normal break-words">
 						{info.getValue()}
@@ -143,7 +143,7 @@ export function ProductDatatable({
 				enableSorting: true,
 			}),
 			columnHelper.accessor("description", {
-				header: () => <span>Description</span>,
+				header: "Description",
 				cell: (info) => {
 					const description = info.getValue();
 					return (
@@ -155,18 +155,18 @@ export function ProductDatatable({
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created at</span>,
+				header: "Created at",
 				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.accessor("updated_at", {
-				header: () => <span>Updated at</span>,
+				header: "Updated at",
 				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.display({
 				id: "actions",
-				header: () => <span>Actions</span>,
+				header: "Actions",
 				cell: ({ row }) => {
 					const product = row.original;
 					return (

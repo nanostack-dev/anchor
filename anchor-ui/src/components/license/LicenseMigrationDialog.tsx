@@ -15,6 +15,7 @@ import {
 	Dialog,
 	DialogClose,
 	Field,
+	ScrollArea,
 	Select,
 	Stack,
 	Switch,
@@ -253,6 +254,14 @@ export function LicenseMigrationDialog({
 				/>
 			) : (
 				<Stack gap={5}>
+					<ScrollArea label="Organizations to move" maxHeight="sm">
+						<ul className="text-sm">
+							{selection.map((item) => (
+								<li key={item.organization_id}>{item.organization_name}</li>
+							))}
+						</ul>
+					</ScrollArea>
+
 					<Field
 						label="Move to tier"
 						description="Only active tiers can be moved onto. An archived tier is withdrawn, so nobody new can be put on it."

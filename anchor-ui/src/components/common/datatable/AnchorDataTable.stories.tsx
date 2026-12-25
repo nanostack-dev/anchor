@@ -497,6 +497,17 @@ export const WithSearch: Story = {
 	},
 };
 
+export const ColumnsMenuShowsHeaders: Story = {
+	play: async ({ canvasElement }) => {
+		await userEvent.click(
+			within(canvasElement).getByRole("button", { name: "Columns" }),
+		);
+		await expect(
+			await screen.findByRole("menuitemcheckbox", { name: "Last used" }),
+		).toBeVisible();
+	},
+};
+
 const bulkRun = fn().mockResolvedValue(undefined);
 const bulkArgs = {
 	getRowId: (row: ApiKey) => row.id,

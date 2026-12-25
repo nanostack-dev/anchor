@@ -787,6 +787,11 @@ export const CustomRolesSwitch: Story = {
 			{ patch: "rtype_organization", allows_custom_roles: true },
 			{ patch: "rtype_folder", allows_custom_roles: true },
 		]);
+		await expect(
+			within(
+				await screen.findByRole("region", { name: "Notifications" }),
+			).getByText("Custom roles saved"),
+		).toBeVisible();
 		await waitFor(() =>
 			expect(
 				inspector(canvasElement).getByText("Custom roles on"),
