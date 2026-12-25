@@ -465,6 +465,10 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # setup-buildx starts this image and waited 7 s for the download; it now
+      # arrives while Go compiles.
+      - name: Pull BuildKit in the background
+        run: nohup docker pull -q moby/buildkit:buildx-stable-1 > /dev/null 2>&1 &
       - name: Name the image
         id: publish
         env:
@@ -481,13 +485,17 @@ jobs:
           short="sha-${GITHUB_SHA:0:7}"
           if [ "$EVENT_NAME" = pull_request ]; then
             tags="pr-${PR_NUMBER},${short}"; version="pr-${PR_NUMBER}"
+            arches="amd64"
           else
             ref_tag="$(printf '%s' "$REF_NAME" | tr -c 'A-Za-z0-9_.-' '-')"
             tags="${ref_tag},${short}"; version="$ref_tag"
+            arches="amd64 arm64"
             [ "$REF_NAME" = "$DEFAULT_BRANCH" ] && tags="${tags},latest"
           fi
           {
             echo "version=${version}"
+            echo "arches=${arches}"
+            echo "platforms=linux/${arches// /,linux/}"
             echo "refs<<EOF"
             tr ',' '\n' <<< "$tags" | sed "s#^#${REPOSITORY}:#"
             echo "EOF"
@@ -517,8 +525,15 @@ jobs:
           restore-keys: |
             anchor-publish-${{ runner.os }}-${{ hashFiles('apps/anchor/go.sum') }}-
             anchor-publish-${{ runner.os }}-
+      # Only a job that saves its cache needs to know what the run used. e2e-app.yml
+      # restores this cache too: keep its paths and CGO_ENABLED equal.
+      - if: github.ref == 'refs/heads/main' || steps.cache.outputs.cache-matched-key == ''
+        name: Mark the build cache as unused
+        run: scripts/ci/go-cache.sh mark-unused
       # amd64 for the Swarm nodes, arm64 for echopoint's tests on the arm64
-      # devbox runner (no matching manifest for linux/arm64 on 2026-11-12).
+      # devbox runner (no matching manifest for linux/arm64 on 2026-11-12). A
+      # pull request's image only feeds its preview, on amd64 nodes, so it is
+      # built for amd64 alone; dispatch this workflow on a branch for both.
       # The binary is pure Go (CGO_ENABLED=0) and the final stage runs no
       # command, so arm64 is a cross-compile and needs no emulation.
       - name: Build the binaries
@@ -528,10 +543,14 @@ jobs:
           VERSION: ${{ steps.publish.outputs.version }}
           COMMIT_SHA: ${{ github.sha }}
           BUILD_DATE: ${{ github.event.head_commit.timestamp }}
+          ARCHES: ${{ steps.publish.outputs.arches }}
         run: |
-          for arch in amd64 arm64; do
+          for arch in $ARCHES; do
             GOARCH=$arch ../../scripts/build-anchor.sh "$RUNNER_TEMP/binary/$arch/anchor"
           done
+      - if: github.ref == 'refs/heads/main' || steps.cache.outputs.cache-matched-key == ''
+        name: Trim the cache
+        run: scripts/ci/go-cache.sh trim
       - if: github.ref == 'refs/heads/main' || steps.cache.outputs.cache-matched-key == ''
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -542,7 +561,7 @@ jobs:
       - uses: ./.github/actions/build-image
         with:
           binary-dir: ${{ runner.temp }}/binary
-          platforms: linux/amd64,linux/arm64
+          platforms: ${{ steps.publish.outputs.platforms }}
           push: 'true'
           tags: ${{ steps.publish.outputs.refs }}
           version: ${{ steps.publish.outputs.version }}
