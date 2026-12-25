@@ -35,6 +35,7 @@ import (
 var TestLogger = slog.New(slog.DiscardHandler) //nolint:gochecknoglobals // Required for test setup
 
 var (
+	SQLDB                        *sql.DB                                     //nolint:gochecknoglobals // Required for DSL/repo-backed tests
 	ServerURL                    string                                      //nolint:gochecknoglobals // Required for test setup
 	APIKeyService                service.ProductAPIKeyService                //nolint:gochecknoglobals // Required for DSL/repo-backed tests
 	OrganizationAPIKeyService    service.OrganizationAPIKeyService           //nolint:gochecknoglobals // Required for org API key validation tests
@@ -198,6 +199,9 @@ func setupPostgres(ctx context.Context, testLogger *slog.Logger) testcontainers.
 			// Postgres exits with code 2. The tests need no tuning.
 			"NO_TS_TUNE": "true",
 		},
+		// The database dies with the container, so it needs no crash safety. Without
+		// these a suite writes 1.4 GB to disk instead of 0.4 GB, and waits for it.
+		Cmd: []string{"-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"},
 	}
 	container, err := testcontainers.GenericContainer(
 		ctx, testcontainers.GenericContainerRequest{
@@ -414,6 +418,7 @@ func startApp(testLogger *slog.Logger, config TestConfig) (func(), <-chan struct
 	if err != nil {
 		panic(fmt.Sprintf("Failed to build the application: %v", err))
 	}
+	SQLDB = components.SQLDB
 	populate(config, components)
 
 	runCtx, cancel := context.WithCancel(ctx)
