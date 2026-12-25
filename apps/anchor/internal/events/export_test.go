@@ -116,3 +116,8 @@ var ErrEndpointCoolingDownForTest = errEndpointCoolingDown
 func LogPermanentFailureForTest(ctx context.Context, logger *slog.Logger, job queue.Job) {
 	logPermanentFailure(ctx, logger, job)
 }
+
+// WorkerPickupForTest is when the worker looks for events to deliver.
+func WorkerPickupForTest(core *serviceconfig.CoreConfig) queue.Pickup {
+	return workerPickup(core)
+}

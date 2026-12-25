@@ -22,17 +22,17 @@ import (
 )
 
 const (
-	workerID              = "anchor-product-events-worker"
-	workerPollInterval    = 2 * time.Second
-	workerPollIntervalDev = 100 * time.Millisecond
-	workerReapInterval    = 30 * time.Second
-	workerVisibility      = 1 * time.Minute
-	workerBatchSize       = 50
-	deliveryTimeout       = 15 * time.Second
-	maxDeliveryBodyBytes  = 1 << 20
-	successStatusMin      = 200
-	successStatusMax      = 300
-	goneStatus            = 410
+	workerID             = "anchor-product-events-worker"
+	workerRescanInterval = 5 * time.Second
+	workerRescanTest     = 100 * time.Millisecond
+	workerReapInterval   = 30 * time.Second
+	workerVisibility     = 1 * time.Minute
+	workerBatchSize      = 50
+	deliveryTimeout      = 15 * time.Second
+	maxDeliveryBodyBytes = 1 << 20
+	successStatusMin     = 200
+	successStatusMax     = 300
+	goneStatus           = 410
 	// goneMinFailedCalls is how many failed calls in a row, the last one a
 	// 410, remove an endpoint, once the streak is also older than the
 	// policy's goneMinFailingFor. One 410 can come from a proxy or a deploy in
@@ -68,14 +68,9 @@ func NewWorker(
 		return nil, fmt.Errorf("register product events queue handler: %w", err)
 	}
 
-	pollInterval := workerPollInterval
-	if core != nil && !core.IsProduction() {
-		pollInterval = workerPollIntervalDev
-	}
-
 	worker, err := queue.NewWorker(queueClient, registry, queue.WorkerConfig{
 		WorkerID:          workerID,
-		PollInterval:      pollInterval,
+		Pickup:            workerPickup(core),
 		ReapInterval:      workerReapInterval,
 		VisibilityTimeout: workerVisibility,
 		BatchSizePerQueue: workerBatchSize,
@@ -95,6 +90,17 @@ func NewWorker(
 		StartedAttrs: []slog.Attr{slog.String("queue_name", queueName)},
 		Failed:       "product events worker stopped",
 	})}, nil
+}
+
+// workerPickup delivers an event as soon as its transaction commits. The rescan
+// only serves retries falling due, 10 s apart or more in a deployment, and
+// events enqueued while the listener reconnects. The test suites retry within
+// a second, so they rescan faster.
+func workerPickup(core *serviceconfig.CoreConfig) queue.Pickup {
+	if core != nil && core.IsTest() {
+		return queue.OnEnqueue().RescanEvery(workerRescanTest)
+	}
+	return queue.OnEnqueue().RescanEvery(workerRescanInterval)
 }
 
 type deliverer struct {

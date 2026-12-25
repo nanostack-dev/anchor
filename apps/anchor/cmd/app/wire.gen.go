@@ -810,7 +810,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.QueueClient != nil {
 			queueClient = ov.QueueClient
 		} else {
-			queueClient, err = service8.NewIntegrationQueue(sqldb, logger)
+			queueClient, err = service8.NewIntegrationQueue(cfg.Postgres, sqldb, logger)
 			if err != nil {
 				return nil, nil, fmt.Errorf("nano: provide *queue.Client: service.NewIntegrationQueue: %w", err)
 			}

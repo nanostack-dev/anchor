@@ -5,7 +5,7 @@ How the worker in [`internal/events`](../../apps/anchor/internal/events/) delive
 ## Path
 
 1. A product write calls `events.Emit` inside its transaction. The emitter enqueues one pgkit job on the `product-events` queue in that transaction ([emit.go](../../apps/anchor/internal/events/emit.go)).
-2. The worker ([worker.go](../../apps/anchor/internal/events/worker.go)) reads the Product's endpoint for each attempt, so an attempt always goes to the URL saved at that moment. No endpoint, or an event type the endpoint does not subscribe to, completes the job with no request.
+2. The commit wakes the worker ([worker.go](../../apps/anchor/internal/events/worker.go)) of every replica through `LISTEN`/`NOTIFY`; a rescan every 5 s picks up retries falling due. The worker reads the Product's endpoint for each attempt, so an attempt always goes to the URL saved at that moment. No endpoint, or an event type the endpoint does not subscribe to, completes the job with no request.
 3. While the endpoint's breaker is open (see [Failing endpoints](#failing-endpoints)), the attempt ends here with no request and the job retries.
 4. The worker signs the body with Standard Webhooks headers and POSTs it. It does not follow redirects. A 2xx completes the job, sets the endpoint's `delivery_status` to `succeeded`, `consecutive_failed_calls` to 0 and clears `failing_since` and `last_failed_at`.
 5. Any other answer, or a network error, sets `delivery_status` to `failed`, adds one to `consecutive_failed_calls`, sets `last_failed_at` to now and `failing_since` to now if it was empty, then retries the job. A refused address (see [Endpoint addresses](#endpoint-addresses)) completes the job at once instead, with a warning.
