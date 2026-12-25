@@ -213,23 +213,25 @@ export function AnchorDataTable<
 	const [selectAllMode, setSelectAllMode] = useState<SelectAllMode>("none");
 	const [bulkRunning, setBulkRunning] = useState(false);
 	const bulkActionsEnabled = !!bulkActions?.length;
-	const bulkSelectionScope = JSON.stringify([
+	const queryScope = JSON.stringify([
 		selectionScope,
-		pagination,
-		sorting,
 		fullTextSearch,
 		filters?.map((filter) => [filter.key, filter.value]),
 	]);
-	const previousBulkSelectionScope = useRef(bulkSelectionScope);
+	const bulkSelectionScope = JSON.stringify([queryScope, pagination, sorting]);
+	const previousScopes = useRef({ queryScope, bulkSelectionScope });
 	useEffect(() => {
-		if (previousBulkSelectionScope.current === bulkSelectionScope) return;
-		previousBulkSelectionScope.current = bulkSelectionScope;
-		// "All matching" names the query, so it holds on every page. Picked rows
-		// do not: a tick never carries over to a row the user has not seen.
-		if (selectAllMode === "all-matching") return;
+		const previous = previousScopes.current;
+		if (previous.bulkSelectionScope === bulkSelectionScope) return;
+		previousScopes.current = { queryScope, bulkSelectionScope };
+		// "All matching" names the query, so it holds on every page and in every
+		// order, but not for another query. Picked rows never carry over: a tick
+		// must not reach a row the user has not seen.
+		if (selectAllMode === "all-matching" && previous.queryScope === queryScope)
+			return;
 		setRowSelection({});
 		setSelectAllMode("none");
-	}, [bulkSelectionScope, selectAllMode]);
+	}, [queryScope, bulkSelectionScope, selectAllMode]);
 
 	const buildFilterValues = () =>
 		Object.fromEntries(

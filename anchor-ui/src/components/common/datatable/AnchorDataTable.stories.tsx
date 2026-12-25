@@ -319,6 +319,47 @@ export const SelectAllMenuOpens: Story = {
 	},
 };
 
+/**
+ * "All matching" names one query. A new search is another query, so keeping the
+ * selection would apply an action to rows the user never chose.
+ */
+export const NewSearchClearsAllMatching: Story = {
+	args: {
+		total: 150,
+		onSelectionChange: fn(),
+	},
+	render: (args) => {
+		const [search, setSearch] = useState("");
+		return (
+			<AnchorDataTable
+				{...args}
+				fullTextSearch={search}
+				onFullTextSearchChange={setSearch}
+			/>
+		);
+	},
+	play: async ({ args, canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Selection options" }),
+		);
+		await userEvent.click(
+			await screen.findByRole("menuitem", { name: "All matching query" }),
+		);
+		await waitFor(() =>
+			expect(args.onSelectionChange).toHaveBeenLastCalledWith("all-matching"),
+		);
+
+		await userEvent.type(canvas.getByPlaceholderText("Search..."), "prod");
+		await waitFor(() =>
+			expect(args.onSelectionChange).toHaveBeenLastCalledWith([]),
+		);
+		await expect(
+			canvas.getByRole("checkbox", { name: "Select all" }),
+		).toHaveAttribute("aria-checked", "false");
+	},
+};
+
 export const SelectAllMatchingServerQuery: Story = {
 	args: {
 		total: 150,
