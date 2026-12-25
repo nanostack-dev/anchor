@@ -88,6 +88,7 @@ Each item lists the change, the reason, and the measured effect. PR numbers are 
 - **Change:** before saving, the job deletes the module zips and the build cache entries the run did not use.
 - **Why:** Go builds from the extracted modules, so the zips were 175 of a cache's 490 MB. `main`'s caches also carried every entry built in five days. Caches went from 490 MB to about 330 MB, so restores are faster and the 20 groups fit in the 10 GB budget.
 - **How:** "unused" works because Go moves an entry's time to now when it uses one that is older than an hour. The job dates every entry 2000-01-01 before the run, then deletes the ones still dated 2000 after it. A `!` exclude in the cache paths was silently ignored, so the zips are deleted with `find`.
+- **`publish` too (#460):** its cache was left out and had grown to 971 MB, a median 25 s to restore (p95 57 s). Trimmed, with both platforms, it is 504 MB. With that, amd64 alone on pull requests, and BuildKit's image pulled in the background, `publish` went from a median 118 s to 54 s with no Go change and 75 s after a change to `internal/repository`.
 
 ### 11. Test containers start while Go compiles (#376, `scripts/ci/start-test-containers.sh`)
 
