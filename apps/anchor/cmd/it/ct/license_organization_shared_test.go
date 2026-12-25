@@ -529,15 +529,23 @@ func (h searchHandle) Run(
 }
 
 // NewTemplate adds another tier to the same product, for the tests whose
-// subject is an organization moving between two of them.
+// subject is an organization moving between two of them. A background sync can
+// hold the product's license write lock for a moment; the API then answers 409
+// and asks the caller to try again, so this does.
 func (w *licenseWorld) NewTemplate(values ct.LicenseTemplateValues) ct.LicenseTemplateResponse {
 	w.t.Helper()
-	resp, err := w.client().CreateLicenseTemplateWithResponse(
-		context.Background(),
-		w.productID(),
-		ct.CreateLicenseTemplateJSONRequestBody{Name: uniqueTemplateName(), Values: values},
-	)
-	require.NoError(w.t, err)
+	var resp *ct.CreateLicenseTemplateResponse
+	require.Eventually(w.t, func() bool {
+		var err error
+		resp, err = w.client().CreateLicenseTemplateWithResponse(
+			context.Background(),
+			w.productID(),
+			ct.CreateLicenseTemplateJSONRequestBody{Name: uniqueTemplateName(), Values: values},
+		)
+		return err != nil || resp.StatusCode() != http.StatusConflict ||
+			!strings.Contains(string(resp.Body), "LICENSING_WRITE_IN_PROGRESS")
+	}, templateSyncWaitTimeout, templateSyncWaitTick, "the product's license write lock was never released")
+	require.NotNil(w.t, resp)
 	require.Equal(w.t, http.StatusCreated, resp.StatusCode(), string(resp.Body))
 	require.NotNil(w.t, resp.JSON201)
 	return *resp.JSON201

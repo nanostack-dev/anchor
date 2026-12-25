@@ -5,7 +5,6 @@ import (
 	"go/parser"
 	"go/token"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"testing"
@@ -264,9 +263,7 @@ func TestOwnership(t *testing.T) {
 // declaredEventTypes lists the events.Type constants in internal/events.
 func declaredEventTypes(t *testing.T) []events.Type {
 	t.Helper()
-	_, thisFile, _, ok := runtime.Caller(0)
-	require.True(t, ok)
-	path := filepath.Join(filepath.Dir(thisFile), "..", "..", "events", "types.go")
+	path := filepath.Join("..", "..", "events", "types.go")
 	file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
 	require.NoError(t, err)
 	var declared []events.Type
