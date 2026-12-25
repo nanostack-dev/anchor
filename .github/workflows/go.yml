@@ -485,7 +485,7 @@ jobs:
           short="sha-${GITHUB_SHA:0:7}"
           if [ "$EVENT_NAME" = pull_request ]; then
             tags="pr-${PR_NUMBER},${short}"; version="pr-${PR_NUMBER}"
-            arches="amd64"
+            arches="amd64 arm64"
           else
             ref_tag="$(printf '%s' "$REF_NAME" | tr -c 'A-Za-z0-9_.-' '-')"
             tags="${ref_tag},${short}"; version="$ref_tag"
@@ -521,10 +521,10 @@ jobs:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: anchor-publish-${{ runner.os }}-${{ hashFiles('apps/anchor/go.sum') }}-${{ github.sha }}
+          key: tmp448x-publish-${{ runner.os }}-${{ hashFiles('apps/anchor/go.sum') }}-${{ github.sha }}
           restore-keys: |
-            anchor-publish-${{ runner.os }}-${{ hashFiles('apps/anchor/go.sum') }}-
-            anchor-publish-${{ runner.os }}-
+            tmp448x-publish-${{ runner.os }}-${{ hashFiles('apps/anchor/go.sum') }}-
+            tmp448x-publish-${{ runner.os }}-
       # Only a job that saves its cache needs to know what the run used. e2e-app.yml
       # restores this cache too: keep its paths and CGO_ENABLED equal.
       - if: github.ref == 'refs/heads/main' || steps.cache.outputs.cache-matched-key == ''
