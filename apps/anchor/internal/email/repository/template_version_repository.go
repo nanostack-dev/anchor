@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"database/sql"
-	"log/slog"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/pkg/db/transactor"
@@ -40,16 +39,14 @@ type templateVersionRepositoryImpl struct {
 	emailTemplateVersionsBase
 
 	mapper *mapper.EmailTemplateVersionMapper
-	logger *slog.Logger
 }
 
 func NewTemplateVersionRepository(
-	db *sql.DB, m *mapper.EmailTemplateVersionMapper, logger *slog.Logger,
+	db *sql.DB, m *mapper.EmailTemplateVersionMapper,
 ) TemplateVersionRepository {
 	return &templateVersionRepositoryImpl{
 		emailTemplateVersionsBase: newEmailTemplateVersionsBase(db),
 		mapper:                    m,
-		logger:                    logger.With(slog.String("component", "email_template_version_repository")),
 	}
 }
 
@@ -82,12 +79,6 @@ func (r *templateVersionRepositoryImpl) findByStatus(
 func (r *templateVersionRepositoryImpl) Create(
 	ctx context.Context, v email.TemplateVersion,
 ) (email.TemplateVersion, error) {
-	if v.CreatedAt.IsZero() {
-		v.CreatedAt = time.Now()
-	}
-	if v.UpdatedAt.IsZero() {
-		v.UpdatedAt = v.CreatedAt
-	}
 	entity := r.mapper.ToEntity(v)
 	stmt := table.EmailTemplateVersions.INSERT(emailTemplateVersionsUpdatableColumns()).
 		MODEL(entity).
@@ -100,7 +91,6 @@ func (r *templateVersionRepositoryImpl) Create(
 func (r *templateVersionRepositoryImpl) Update(
 	ctx context.Context, v email.TemplateVersion,
 ) (email.TemplateVersion, error) {
-	v.UpdatedAt = time.Now()
 	entity := r.mapper.ToEntity(v)
 	stmt := table.EmailTemplateVersions.UPDATE(
 		emailTemplateVersionsUpdatableColumns().Except(

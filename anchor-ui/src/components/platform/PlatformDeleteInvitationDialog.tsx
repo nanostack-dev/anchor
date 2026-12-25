@@ -26,9 +26,6 @@ export function PlatformDeleteInvitationDialog({
 	open,
 	onOpenChange,
 }: PlatformDeleteInvitationDialogProps) {
-	if (!invitationId) {
-		throw new Error("invitationId is required");
-	}
 	const toast = useToast();
 	const { mutateAsync } = useMutation(deletePlatformInvitationMutation());
 

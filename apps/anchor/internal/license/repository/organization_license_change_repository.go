@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"database/sql"
-	"log/slog"
 
 	"github.com/nanostack-dev/nanostack-framework/pkg/db/transactor"
 	"github.com/nanostack-dev/nanostack-framework/pkg/functional"
@@ -45,17 +44,15 @@ type organizationLicenseChangeRepositoryImpl struct {
 
 	db     *sql.DB
 	mapper *mapper.OrganizationLicenseChangeMapper
-	logger *slog.Logger
 }
 
 func NewOrganizationLicenseChangeRepository(
-	db *sql.DB, m *mapper.OrganizationLicenseChangeMapper, logger *slog.Logger,
+	db *sql.DB, m *mapper.OrganizationLicenseChangeMapper,
 ) OrganizationLicenseChangeRepository {
 	return &organizationLicenseChangeRepositoryImpl{
 		organizationLicenseChangesBase: newOrganizationLicenseChangesBase(db),
 		db:                             db,
 		mapper:                         m,
-		logger:                         logger.With(slog.String("component", "organization_license_change_repository")),
 	}
 }
 

@@ -25,11 +25,3 @@ func (s *State) ProductOrganization(alias string) *ProductOrganization {
 	require.True(s.t, ok, "unknown organization alias '%s'", alias)
 	return organization
 }
-
-// Membership returns the organization membership link for an alias.
-func (s *State) Membership(alias string) *OrganizationMembership {
-	s.t.Helper()
-	membership, ok := s.memberships[alias]
-	require.True(s.t, ok, "unknown membership alias '%s'", alias)
-	return membership
-}

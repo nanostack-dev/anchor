@@ -82,8 +82,7 @@ func checkAuthzSync(ctx context.Context) error {
 
 // checkResourceAssignments checks that every role assignment on a resource is
 // in OpenFGA: the resource links its role's assignment, and the member is one
-// of its assignees. Decisions on resources come later, so no permission is
-// compared yet.
+// of its assignees. It compares the assignment tuples, not permissions.
 func checkResourceAssignments(ctx context.Context) error {
 	rows, err := testDB.QueryContext(ctx, `SELECT r.product_id, t.slug, a.resource_id, a.role_id, a.product_user_id
 		FROM resource_role_assignments a

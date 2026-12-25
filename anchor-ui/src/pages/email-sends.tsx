@@ -6,7 +6,6 @@ export default function EmailSendsPage() {
 		<Page
 			title="Send history"
 			description="Every email this product sent, with its delivery status."
-			variant="full"
 		>
 			<EmailSendsDatatable />
 		</Page>

@@ -415,9 +415,6 @@ func (s *productService) persistEventsConfig(
 }
 
 func (s *productService) attachEventsConfig(ctx context.Context, tenantID string, prod *product.Product) {
-	if prod == nil {
-		return
-	}
 	endpoint, ok, err := s.eventEndpoints.Get(ctx, tenantID, prod.ID)
 	if err != nil || !ok {
 		return

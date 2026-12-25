@@ -1,11 +1,9 @@
 // Route path constants to avoid circular dependencies
 export const ROUTE_PATHS = {
-	// Authentication routes
 	INIT: "/init",
 	LOGIN: "/login",
 	REGISTER: "/register",
 
-	// Platform routes
 	INDEX: "/",
 	PLATFORM_USERS: "/platform/users",
 	PLATFORM_INVITATIONS: "/platform/users/invitations",
@@ -16,7 +14,6 @@ export const ROUTE_PATHS = {
 	PRODUCT_INTEGRATION_SMTP: "/platform/$productId/integration-smtp",
 	PRODUCTS: "/products",
 
-	// Product routes
 	PRODUCT_API_KEYS: "/products/product-api-keys",
 	PRODUCT_API_KEY_NEW: "/products/product-api-keys/new",
 	PRODUCT_API_KEY_EDIT: "/products/product-api-keys/$apiKeyId/edit",
@@ -34,7 +31,6 @@ export const ROUTE_PATHS = {
 	PRODUCT_EDIT: "/products/$productId/edit",
 	PRODUCT_EVENTS: "/products/events",
 
-	// Licensing routes
 	PRODUCT_LICENSE_SCHEMA: "/products/licensing/schema",
 	PRODUCT_LICENSE_TEMPLATES: "/products/licensing/templates",
 	PRODUCT_LICENSE_TEMPLATE_NEW: "/products/licensing/templates/new",
@@ -43,17 +39,14 @@ export const ROUTE_PATHS = {
 	ORGANIZATION_LICENSE_DETAIL: "/organizations/license/$organizationId",
 	ORGANIZATION_ROLES: "/organizations/license/$organizationId/roles",
 
-	// Organization routes
 	ORGANIZATIONS: "/organizations",
 	ORGANIZATIONS_APIS_KEYS: "/organizations/api-keys",
 	ORGANIZATION_MEMBERSHIPS: "/organization-memberships",
 
-	// Email routes
 	EMAIL_TEMPLATES: "/products/email/templates",
 	EMAIL_TEMPLATE_BUILDER: "/products/email/templates/$templateId",
 	EMAIL_SENDS: "/products/email/sends",
 
-	// Settings routes
 	SETTINGS_USER: "/settings/user",
 	SETTINGS_APP: "/settings/app",
 } as const;

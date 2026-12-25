@@ -273,7 +273,7 @@ type ClientInterface interface {
 
 	// CreateProductWithBody Create Product
 	//
-	// Creates a new product within the PlatformTenant (single tenantservice in OS V1). Requires Platform Bearer token.
+	// Creates a new product within the PlatformTenant (single tenant in OS V1). Requires Platform Bearer token.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -282,7 +282,7 @@ type ClientInterface interface {
 
 	// CreateProduct Create Product
 	//
-	// Creates a new product within the PlatformTenant (single tenantservice in OS V1). Requires Platform Bearer token.
+	// Creates a new product within the PlatformTenant (single tenant in OS V1). Requires Platform Bearer token.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1001,7 +1001,7 @@ type ClientInterface interface {
 	// written, so a template this product does not have is a 400
 	// (`ORGANIZATION_LICENSE_TEMPLATE_NOT_FOUND`) naming the body field at fault, never
 	// a 404 for the organization collection the call addressed.
-	// Requires an API Key with `product_organization:create` permission or Platform Bearer token.
+	// Requires an API Key with `organization:create` permission.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1018,7 +1018,7 @@ type ClientInterface interface {
 	// written, so a template this product does not have is a 400
 	// (`ORGANIZATION_LICENSE_TEMPLATE_NOT_FOUND`) naming the body field at fault, never
 	// a 404 for the organization collection the call addressed.
-	// Requires an API Key with `product_organization:create` permission or Platform Bearer token.
+	// Requires an API Key with `organization:create` permission.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1030,7 +1030,7 @@ type ClientInterface interface {
 	// Retrieves a list of organizations associated with the specified Product,
 	// allowing filtering and pagination. Pass `include` to read a related
 	// resource alongside every organization in the page.
-	// Requires API Key with `product_organization:read` permission or Platform Bearer token.
+	// Requires API Key with `organization:read` permission or Platform Bearer token.
 	// Default order is `created_at` ascending, then `id`. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 	//
 	// Takes any type of body and a specified content type.
@@ -1043,7 +1043,7 @@ type ClientInterface interface {
 	// Retrieves a list of organizations associated with the specified Product,
 	// allowing filtering and pagination. Pass `include` to read a related
 	// resource alongside every organization in the page.
-	// Requires API Key with `product_organization:read` permission or Platform Bearer token.
+	// Requires API Key with `organization:read` permission or Platform Bearer token.
 	// Default order is `created_at` ascending, then `id`. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 	//
 	// Takes a body of the `application/json` content type.
@@ -1930,7 +1930,7 @@ type ClientInterface interface {
 
 	// SearchProductResourcePermissionsWithBody Search Product Resource Permissions
 	//
-	// Searches for resource permissions within a product. Requires  Platform Bearer token or Product API Key with permissions:read.
+	// Searches for resource permissions within a product. Requires  Platform Bearer token or Product API Key with resources_permissions:read.
 	// Default order is `created_at` ascending, then `name`, which identifies a permission within its product. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 	//
 	// Takes any type of body and a specified content type.
@@ -1940,7 +1940,7 @@ type ClientInterface interface {
 
 	// SearchProductResourcePermissions Search Product Resource Permissions
 	//
-	// Searches for resource permissions within a product. Requires  Platform Bearer token or Product API Key with permissions:read.
+	// Searches for resource permissions within a product. Requires  Platform Bearer token or Product API Key with resources_permissions:read.
 	// Default order is `created_at` ascending, then `name`, which identifies a permission within its product. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 	//
 	// Takes a body of the `application/json` content type.
@@ -1957,14 +1957,14 @@ type ClientInterface interface {
 
 	// GetProductResourcePermission Get Product Resource Permission
 	//
-	// Retrieves details of a specific resource permission. Requires Platform Bearer token or Product API Key with permissions:read.
+	// Retrieves details of a specific resource permission. Requires Platform Bearer token or Product API Key with resources_permissions:read.
 	//
 	// Corresponds with GET /v1/products/{product_id}/resource-permissions/{permission_name} (the `GetProductResourcePermission` operationId).
 	GetProductResourcePermission(ctx context.Context, productId ProductIdParameter, permissionName ResourcePermissionNameParameter, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateProductResourcePermissionWithBody Update Product Resource Permission
 	//
-	// Updates a resource permission's details. Requires Platform Bearer token or Product API Key with permissions:update.
+	// Updates a resource permission's details. Requires Platform Bearer token or Product API Key with resources_permissions:update.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1973,7 +1973,7 @@ type ClientInterface interface {
 
 	// UpdateProductResourcePermission Update Product Resource Permission
 	//
-	// Updates a resource permission's details. Requires Platform Bearer token or Product API Key with permissions:update.
+	// Updates a resource permission's details. Requires Platform Bearer token or Product API Key with resources_permissions:update.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2158,7 +2158,7 @@ type ClientInterface interface {
 
 	// UnassignPermissionFromProductRole Unassign Resource Permission from ProductRole
 	//
-	// Removes a product resource permission assignment from a product role. The permission_name path parameter must match a ProductResourcePermission name (e.g. "document:read"), not a built-in Anchor ProductPermission. Requires Platform Bearer token or Product API Key with product_role:update scope.
+	// Removes a product resource permission assignment from a product role. The permission_id path parameter takes the name of a ProductResourcePermission (e.g. "document:read"), not a built-in Anchor ProductPermission. Requires Platform Bearer token or Product API Key with product_role:update scope.
 	//
 	// Corresponds with DELETE /v1/products/{product_id}/roles/{role_id}/permissions/{permission_id} (the `UnassignPermissionFromProductRole` operationId).
 	UnassignPermissionFromProductRole(ctx context.Context, productId ProductIdParameter, roleId ProductRoleIdParameter, permissionId ProductPermissionIdParameter, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2517,7 +2517,7 @@ func (c *Client) GetPlatformUser(ctx context.Context, platformUserId PlatformUse
 
 // CreateProductWithBody Create Product
 //
-// Creates a new product within the PlatformTenant (single tenantservice in OS V1). Requires Platform Bearer token.
+// Creates a new product within the PlatformTenant (single tenant in OS V1). Requires Platform Bearer token.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2536,7 +2536,7 @@ func (c *Client) CreateProductWithBody(ctx context.Context, contentType string, 
 
 // CreateProduct Create Product
 //
-// Creates a new product within the PlatformTenant (single tenantservice in OS V1). Requires Platform Bearer token.
+// Creates a new product within the PlatformTenant (single tenant in OS V1). Requires Platform Bearer token.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -4041,7 +4041,7 @@ func (c *Client) ArchiveLicenseTemplate(ctx context.Context, productId ProductId
 // written, so a template this product does not have is a 400
 // (`ORGANIZATION_LICENSE_TEMPLATE_NOT_FOUND`) naming the body field at fault, never
 // a 404 for the organization collection the call addressed.
-// Requires an API Key with `product_organization:create` permission or Platform Bearer token.
+// Requires an API Key with `organization:create` permission.
 //
 // Takes any type of body and a specified content type.
 //
@@ -4068,7 +4068,7 @@ func (c *Client) CreateProductOrganizationWithBody(ctx context.Context, productI
 // written, so a template this product does not have is a 400
 // (`ORGANIZATION_LICENSE_TEMPLATE_NOT_FOUND`) naming the body field at fault, never
 // a 404 for the organization collection the call addressed.
-// Requires an API Key with `product_organization:create` permission or Platform Bearer token.
+// Requires an API Key with `organization:create` permission.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -4090,7 +4090,7 @@ func (c *Client) CreateProductOrganization(ctx context.Context, productId Produc
 // Retrieves a list of organizations associated with the specified Product,
 // allowing filtering and pagination. Pass `include` to read a related
 // resource alongside every organization in the page.
-// Requires API Key with `product_organization:read` permission or Platform Bearer token.
+// Requires API Key with `organization:read` permission or Platform Bearer token.
 // Default order is `created_at` ascending, then `id`. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 //
 // Takes any type of body and a specified content type.
@@ -4113,7 +4113,7 @@ func (c *Client) SearchProductOrganizationsWithBody(ctx context.Context, product
 // Retrieves a list of organizations associated with the specified Product,
 // allowing filtering and pagination. Pass `include` to read a related
 // resource alongside every organization in the page.
-// Requires API Key with `product_organization:read` permission or Platform Bearer token.
+// Requires API Key with `organization:read` permission or Platform Bearer token.
 // Default order is `created_at` ascending, then `id`. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 //
 // Takes a body of the `application/json` content type.
@@ -5878,7 +5878,7 @@ func (c *Client) CreateProductResourcePermission(ctx context.Context, productId 
 
 // SearchProductResourcePermissionsWithBody Search Product Resource Permissions
 //
-// Searches for resource permissions within a product. Requires  Platform Bearer token or Product API Key with permissions:read.
+// Searches for resource permissions within a product. Requires  Platform Bearer token or Product API Key with resources_permissions:read.
 // Default order is `created_at` ascending, then `name`, which identifies a permission within its product. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 //
 // Takes any type of body and a specified content type.
@@ -5898,7 +5898,7 @@ func (c *Client) SearchProductResourcePermissionsWithBody(ctx context.Context, p
 
 // SearchProductResourcePermissions Search Product Resource Permissions
 //
-// Searches for resource permissions within a product. Requires  Platform Bearer token or Product API Key with permissions:read.
+// Searches for resource permissions within a product. Requires  Platform Bearer token or Product API Key with resources_permissions:read.
 // Default order is `created_at` ascending, then `name`, which identifies a permission within its product. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 //
 // Takes a body of the `application/json` content type.
@@ -5935,7 +5935,7 @@ func (c *Client) DeleteProductResourcePermission(ctx context.Context, productId 
 
 // GetProductResourcePermission Get Product Resource Permission
 //
-// Retrieves details of a specific resource permission. Requires Platform Bearer token or Product API Key with permissions:read.
+// Retrieves details of a specific resource permission. Requires Platform Bearer token or Product API Key with resources_permissions:read.
 //
 // Corresponds with GET /v1/products/{product_id}/resource-permissions/{permission_name} (the `GetProductResourcePermission` operationId).
 func (c *Client) GetProductResourcePermission(ctx context.Context, productId ProductIdParameter, permissionName ResourcePermissionNameParameter, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -5952,7 +5952,7 @@ func (c *Client) GetProductResourcePermission(ctx context.Context, productId Pro
 
 // UpdateProductResourcePermissionWithBody Update Product Resource Permission
 //
-// Updates a resource permission's details. Requires Platform Bearer token or Product API Key with permissions:update.
+// Updates a resource permission's details. Requires Platform Bearer token or Product API Key with resources_permissions:update.
 //
 // Takes any type of body and a specified content type.
 //
@@ -5971,7 +5971,7 @@ func (c *Client) UpdateProductResourcePermissionWithBody(ctx context.Context, pr
 
 // UpdateProductResourcePermission Update Product Resource Permission
 //
-// Updates a resource permission's details. Requires Platform Bearer token or Product API Key with permissions:update.
+// Updates a resource permission's details. Requires Platform Bearer token or Product API Key with resources_permissions:update.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -6366,7 +6366,7 @@ func (c *Client) AssignPermissionToProductRole(ctx context.Context, productId Pr
 
 // UnassignPermissionFromProductRole Unassign Resource Permission from ProductRole
 //
-// Removes a product resource permission assignment from a product role. The permission_name path parameter must match a ProductResourcePermission name (e.g. "document:read"), not a built-in Anchor ProductPermission. Requires Platform Bearer token or Product API Key with product_role:update scope.
+// Removes a product resource permission assignment from a product role. The permission_id path parameter takes the name of a ProductResourcePermission (e.g. "document:read"), not a built-in Anchor ProductPermission. Requires Platform Bearer token or Product API Key with product_role:update scope.
 //
 // Corresponds with DELETE /v1/products/{product_id}/roles/{role_id}/permissions/{permission_id} (the `UnassignPermissionFromProductRole` operationId).
 func (c *Client) UnassignPermissionFromProductRole(ctx context.Context, productId ProductIdParameter, roleId ProductRoleIdParameter, permissionId ProductPermissionIdParameter, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -13485,7 +13485,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateProductWithBodyWithResponse Create Product
 	//
-	// Creates a new product within the PlatformTenant (single tenantservice in OS V1). Requires Platform Bearer token.
+	// Creates a new product within the PlatformTenant (single tenant in OS V1). Requires Platform Bearer token.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -13494,7 +13494,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateProductWithResponse Create Product
 	//
-	// Creates a new product within the PlatformTenant (single tenantservice in OS V1). Requires Platform Bearer token.
+	// Creates a new product within the PlatformTenant (single tenant in OS V1). Requires Platform Bearer token.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -14257,7 +14257,7 @@ type ClientWithResponsesInterface interface {
 	// written, so a template this product does not have is a 400
 	// (`ORGANIZATION_LICENSE_TEMPLATE_NOT_FOUND`) naming the body field at fault, never
 	// a 404 for the organization collection the call addressed.
-	// Requires an API Key with `product_organization:create` permission or Platform Bearer token.
+	// Requires an API Key with `organization:create` permission.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -14274,7 +14274,7 @@ type ClientWithResponsesInterface interface {
 	// written, so a template this product does not have is a 400
 	// (`ORGANIZATION_LICENSE_TEMPLATE_NOT_FOUND`) naming the body field at fault, never
 	// a 404 for the organization collection the call addressed.
-	// Requires an API Key with `product_organization:create` permission or Platform Bearer token.
+	// Requires an API Key with `organization:create` permission.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -14286,7 +14286,7 @@ type ClientWithResponsesInterface interface {
 	// Retrieves a list of organizations associated with the specified Product,
 	// allowing filtering and pagination. Pass `include` to read a related
 	// resource alongside every organization in the page.
-	// Requires API Key with `product_organization:read` permission or Platform Bearer token.
+	// Requires API Key with `organization:read` permission or Platform Bearer token.
 	// Default order is `created_at` ascending, then `id`. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -14299,7 +14299,7 @@ type ClientWithResponsesInterface interface {
 	// Retrieves a list of organizations associated with the specified Product,
 	// allowing filtering and pagination. Pass `include` to read a related
 	// resource alongside every organization in the page.
-	// Requires API Key with `product_organization:read` permission or Platform Bearer token.
+	// Requires API Key with `organization:read` permission or Platform Bearer token.
 	// Default order is `created_at` ascending, then `id`. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -15232,7 +15232,7 @@ type ClientWithResponsesInterface interface {
 
 	// SearchProductResourcePermissionsWithBodyWithResponse Search Product Resource Permissions
 	//
-	// Searches for resource permissions within a product. Requires  Platform Bearer token or Product API Key with permissions:read.
+	// Searches for resource permissions within a product. Requires  Platform Bearer token or Product API Key with resources_permissions:read.
 	// Default order is `created_at` ascending, then `name`, which identifies a permission within its product. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -15242,7 +15242,7 @@ type ClientWithResponsesInterface interface {
 
 	// SearchProductResourcePermissionsWithResponse Search Product Resource Permissions
 	//
-	// Searches for resource permissions within a product. Requires  Platform Bearer token or Product API Key with permissions:read.
+	// Searches for resource permissions within a product. Requires  Platform Bearer token or Product API Key with resources_permissions:read.
 	// Default order is `created_at` ascending, then `name`, which identifies a permission within its product. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -15261,7 +15261,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetProductResourcePermissionWithResponse Get Product Resource Permission
 	//
-	// Retrieves details of a specific resource permission. Requires Platform Bearer token or Product API Key with permissions:read.
+	// Retrieves details of a specific resource permission. Requires Platform Bearer token or Product API Key with resources_permissions:read.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -15270,7 +15270,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateProductResourcePermissionWithBodyWithResponse Update Product Resource Permission
 	//
-	// Updates a resource permission's details. Requires Platform Bearer token or Product API Key with permissions:update.
+	// Updates a resource permission's details. Requires Platform Bearer token or Product API Key with resources_permissions:update.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -15279,7 +15279,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateProductResourcePermissionWithResponse Update Product Resource Permission
 	//
-	// Updates a resource permission's details. Requires Platform Bearer token or Product API Key with permissions:update.
+	// Updates a resource permission's details. Requires Platform Bearer token or Product API Key with resources_permissions:update.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -15472,7 +15472,7 @@ type ClientWithResponsesInterface interface {
 
 	// UnassignPermissionFromProductRoleWithResponse Unassign Resource Permission from ProductRole
 	//
-	// Removes a product resource permission assignment from a product role. The permission_name path parameter must match a ProductResourcePermission name (e.g. "document:read"), not a built-in Anchor ProductPermission. Requires Platform Bearer token or Product API Key with product_role:update scope.
+	// Removes a product resource permission assignment from a product role. The permission_id path parameter takes the name of a ProductResourcePermission (e.g. "document:read"), not a built-in Anchor ProductPermission. Requires Platform Bearer token or Product API Key with product_role:update scope.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -24690,7 +24690,7 @@ type DeleteProductRoleResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *ApiErrorResponse
+	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -24702,7 +24702,7 @@ type DeleteProductRoleResponse struct {
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r DeleteProductRoleResponse) GetJSON400() *ApiErrorResponse {
+func (r DeleteProductRoleResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
@@ -25330,7 +25330,7 @@ func (c *ClientWithResponses) GetPlatformUserWithResponse(ctx context.Context, p
 
 // CreateProductWithBodyWithResponse Create Product
 //
-// Creates a new product within the PlatformTenant (single tenantservice in OS V1). Requires Platform Bearer token.
+// Creates a new product within the PlatformTenant (single tenant in OS V1). Requires Platform Bearer token.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -25345,7 +25345,7 @@ func (c *ClientWithResponses) CreateProductWithBodyWithResponse(ctx context.Cont
 
 // CreateProductWithResponse Create Product
 //
-// Creates a new product within the PlatformTenant (single tenantservice in OS V1). Requires Platform Bearer token.
+// Creates a new product within the PlatformTenant (single tenant in OS V1). Requires Platform Bearer token.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -26582,7 +26582,7 @@ func (c *ClientWithResponses) ArchiveLicenseTemplateWithResponse(ctx context.Con
 // written, so a template this product does not have is a 400
 // (`ORGANIZATION_LICENSE_TEMPLATE_NOT_FOUND`) naming the body field at fault, never
 // a 404 for the organization collection the call addressed.
-// Requires an API Key with `product_organization:create` permission or Platform Bearer token.
+// Requires an API Key with `organization:create` permission.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -26605,7 +26605,7 @@ func (c *ClientWithResponses) CreateProductOrganizationWithBodyWithResponse(ctx 
 // written, so a template this product does not have is a 400
 // (`ORGANIZATION_LICENSE_TEMPLATE_NOT_FOUND`) naming the body field at fault, never
 // a 404 for the organization collection the call addressed.
-// Requires an API Key with `product_organization:create` permission or Platform Bearer token.
+// Requires an API Key with `organization:create` permission.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -26623,7 +26623,7 @@ func (c *ClientWithResponses) CreateProductOrganizationWithResponse(ctx context.
 // Retrieves a list of organizations associated with the specified Product,
 // allowing filtering and pagination. Pass `include` to read a related
 // resource alongside every organization in the page.
-// Requires API Key with `product_organization:read` permission or Platform Bearer token.
+// Requires API Key with `organization:read` permission or Platform Bearer token.
 // Default order is `created_at` ascending, then `id`. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -26642,7 +26642,7 @@ func (c *ClientWithResponses) SearchProductOrganizationsWithBodyWithResponse(ctx
 // Retrieves a list of organizations associated with the specified Product,
 // allowing filtering and pagination. Pass `include` to read a related
 // resource alongside every organization in the page.
-// Requires API Key with `product_organization:read` permission or Platform Bearer token.
+// Requires API Key with `organization:read` permission or Platform Bearer token.
 // Default order is `created_at` ascending, then `id`. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -28103,7 +28103,7 @@ func (c *ClientWithResponses) CreateProductResourcePermissionWithResponse(ctx co
 
 // SearchProductResourcePermissionsWithBodyWithResponse Search Product Resource Permissions
 //
-// Searches for resource permissions within a product. Requires  Platform Bearer token or Product API Key with permissions:read.
+// Searches for resource permissions within a product. Requires  Platform Bearer token or Product API Key with resources_permissions:read.
 // Default order is `created_at` ascending, then `name`, which identifies a permission within its product. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -28119,7 +28119,7 @@ func (c *ClientWithResponses) SearchProductResourcePermissionsWithBodyWithRespon
 
 // SearchProductResourcePermissionsWithResponse Search Product Resource Permissions
 //
-// Searches for resource permissions within a product. Requires  Platform Bearer token or Product API Key with permissions:read.
+// Searches for resource permissions within a product. Requires  Platform Bearer token or Product API Key with resources_permissions:read.
 // Default order is `created_at` ascending, then `name`, which identifies a permission within its product. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -28150,7 +28150,7 @@ func (c *ClientWithResponses) DeleteProductResourcePermissionWithResponse(ctx co
 
 // GetProductResourcePermissionWithResponse Get Product Resource Permission
 //
-// Retrieves details of a specific resource permission. Requires Platform Bearer token or Product API Key with permissions:read.
+// Retrieves details of a specific resource permission. Requires Platform Bearer token or Product API Key with resources_permissions:read.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -28165,7 +28165,7 @@ func (c *ClientWithResponses) GetProductResourcePermissionWithResponse(ctx conte
 
 // UpdateProductResourcePermissionWithBodyWithResponse Update Product Resource Permission
 //
-// Updates a resource permission's details. Requires Platform Bearer token or Product API Key with permissions:update.
+// Updates a resource permission's details. Requires Platform Bearer token or Product API Key with resources_permissions:update.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -28180,7 +28180,7 @@ func (c *ClientWithResponses) UpdateProductResourcePermissionWithBodyWithRespons
 
 // UpdateProductResourcePermissionWithResponse Update Product Resource Permission
 //
-// Updates a resource permission's details. Requires Platform Bearer token or Product API Key with permissions:update.
+// Updates a resource permission's details. Requires Platform Bearer token or Product API Key with resources_permissions:update.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -28499,7 +28499,7 @@ func (c *ClientWithResponses) AssignPermissionToProductRoleWithResponse(ctx cont
 
 // UnassignPermissionFromProductRoleWithResponse Unassign Resource Permission from ProductRole
 //
-// Removes a product resource permission assignment from a product role. The permission_name path parameter must match a ProductResourcePermission name (e.g. "document:read"), not a built-in Anchor ProductPermission. Requires Platform Bearer token or Product API Key with product_role:update scope.
+// Removes a product resource permission assignment from a product role. The permission_id path parameter takes the name of a ProductResourcePermission (e.g. "document:read"), not a built-in Anchor ProductPermission. Requires Platform Bearer token or Product API Key with product_role:update scope.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -35843,7 +35843,7 @@ func ParseDeleteProductRoleResponse(rsp *http.Response) (*DeleteProductRoleRespo
 		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest ApiErrorResponse
+		var dest BadRequest
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

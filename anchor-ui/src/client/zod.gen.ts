@@ -520,10 +520,6 @@ export const zProductRoleListResponse = zPagedListResponse.and(z.object({
     items: z.array(zProductRoleResponse)
 }));
 
-export const zProductPermissionsResponse = z.object({
-    permissions: z.array(zProductPermissionResponse)
-});
-
 /**
  * Request body for assigning a product resource permission to a role. The permission must already exist under the product's resource permissions (see /resource-permissions endpoints).
  */
@@ -749,21 +745,6 @@ export const zUserOrganizationResponse = z.object({
     }),
     role: zUserOrganizationRoleResponse.nullable(),
     joined_at: z.iso.datetime()
-});
-
-/**
- * Request body for adding a product user to an organization with a specific role.
- */
-export const zOrganizationMembershipRequest = z.object({
-    organization_id: zKsuid,
-    role_id: zKsuid
-});
-
-/**
- * Request body for updating a product user's role within an organization.
- */
-export const zOrganizationMembershipUpdateRequest = z.object({
-    role_id: zKsuid
 });
 
 export const zUserOrganizationListResponse = z.object({
@@ -1939,7 +1920,7 @@ export const zUsageSeriesResponse = zPagedListResponse.and(z.object({
 export const zPlatformInvitationIdParameter = zKsuid;
 
 /**
- * The KSUID of the platform invitation.
+ * The KSUID of the platform user.
  */
 export const zPlatformUserIdParameter = zKsuid;
 

@@ -136,9 +136,6 @@ func (s *AnchorAPI) SearchProductOrganizations(
 	ctx context.Context, request SearchProductOrganizationsRequestObject,
 ) (SearchProductOrganizationsResponseObject, error) {
 	searchReqBody := request.Body
-	if searchReqBody == nil {
-		searchReqBody = &SearchProductOrganizationsJSONRequestBody{}
-	}
 
 	tenantID, includes, err := resolveIncludes(ctx, request.Params.Include)
 	if err != nil {

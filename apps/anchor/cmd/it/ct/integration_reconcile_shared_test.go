@@ -51,12 +51,10 @@ func countPendingSchedulerJobs(t *testing.T) int {
 }
 
 // createInstanceWithAPIKey creates a Clerk integration instance and immediately
-// updates it with the provided API key so that maybeStartReconcileScheduler is triggered.
-// apiKey is kept as a parameter so that future tests can supply different keys.
+// updates it with fakeAPIKey so that maybeStartReconcileScheduler is triggered.
 func createInstanceWithAPIKey(
 	t *testing.T,
 	productContext *itdsl.ProductContext,
-	apiKey string, //nolint:unparam // parameterised for future flexibility; tests always use fakeAPIKey today
 ) *ct.IntegrationInstanceResponse {
 	t.Helper()
 
@@ -80,7 +78,7 @@ func createInstanceWithAPIKey(
 	// Attach the API key via update so that maybeStartReconcileScheduler runs post-tx.
 	cfg := ct.IntegrationProviderConfig{}
 	require.NoError(t, cfg.FromClerkIntegrationConfig(ct.ClerkIntegrationConfig{
-		ApiKey: new(apiKey),
+		ApiKey: new(fakeAPIKey),
 	}))
 
 	updateResp, err := productContext.OwnerAuthenticatedClient().UpdateIntegrationInstanceWithResponse(

@@ -30,9 +30,6 @@ const (
 // Suspends reports whether the action suspends its subject.
 func (a Action) Suspends() bool { return a == ActionSuspend }
 
-// MaxReasonLength bounds a reason, in characters, as the contract does.
-const MaxReasonLength = 500
-
 // Actor is the platform user who suspends or reactivates, as the session names
 // it, with the email address it had at the time.
 type Actor struct {

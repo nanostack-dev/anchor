@@ -6,7 +6,6 @@ import (
 
 	"github.com/nanostack-dev/nanostack-framework/core/log"
 	"github.com/nanostack-dev/nanostack-framework/db/search"
-	"github.com/nanostack-dev/nanostack-framework/pkg/fault"
 	"github.com/nanostack-dev/nanostack-framework/pkg/functional"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
@@ -19,10 +18,6 @@ import (
 func (s *AnchorAPI) CreateOrganizationInvitation(
 	ctx context.Context, request CreateOrganizationInvitationRequestObject,
 ) (CreateOrganizationInvitationResponseObject, error) {
-	if request.Body == nil {
-		return nil, fault.BadRequest("INVALID_REQUEST", "request body is required")
-	}
-
 	created, err := s.OrganizationInvitationService.Create(ctx, organizationinvitation.CreateInput{
 		ProductID:      request.ProductId,
 		OrganizationID: request.OrganizationId,
@@ -44,10 +39,6 @@ func (s *AnchorAPI) CreateOrganizationInvitation(
 func (s *AnchorAPI) SearchOrganizationInvitations(
 	ctx context.Context, request SearchOrganizationInvitationsRequestObject,
 ) (SearchOrganizationInvitationsResponseObject, error) {
-	if request.Body == nil {
-		return nil, fault.BadRequest("INVALID_REQUEST", "request body is required")
-	}
-
 	if err := validateOrganizationInvitationsSearch(
 		request.ProductId,
 		request.OrganizationId,
@@ -96,10 +87,6 @@ func (s *AnchorAPI) GetOrganizationInvitation(
 func (s *AnchorAPI) UpdateOrganizationInvitation(
 	ctx context.Context, request UpdateOrganizationInvitationRequestObject,
 ) (UpdateOrganizationInvitationResponseObject, error) {
-	if request.Body == nil {
-		return nil, fault.BadRequest("INVALID_REQUEST", "request body is required")
-	}
-
 	roleID, err := requiredRoleID(request.Body.RoleId)
 	if err != nil {
 		return nil, err
@@ -147,10 +134,6 @@ func (s *AnchorAPI) DeleteOrganizationInvitation(
 func (s *AnchorAPI) SearchProductOrganizationInvitations(
 	ctx context.Context, request SearchProductOrganizationInvitationsRequestObject,
 ) (SearchProductOrganizationInvitationsResponseObject, error) {
-	if request.Body == nil {
-		return nil, fault.BadRequest("INVALID_REQUEST", "request body is required")
-	}
-
 	if err := validateProductInvitationsSearch(request.ProductId, *request.Body); err != nil {
 		return nil, err
 	}
@@ -174,10 +157,6 @@ func (s *AnchorAPI) SearchProductOrganizationInvitations(
 func (s *AnchorAPI) AcceptOrganizationInvitation(
 	ctx context.Context, request AcceptOrganizationInvitationRequestObject,
 ) (AcceptOrganizationInvitationResponseObject, error) {
-	if request.Body == nil {
-		return nil, fault.BadRequest("INVALID_REQUEST", "request body is required")
-	}
-
 	invitation, err := s.OrganizationInvitationService.Accept(ctx, organizationinvitation.AcceptInput{
 		ProductID:      request.ProductId,
 		OrganizationID: request.OrganizationId,

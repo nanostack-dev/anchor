@@ -556,10 +556,7 @@ func decodeEvent(msgID string, body []byte) (Event, error) {
 	}
 	timestamp, err := time.Parse(time.RFC3339Nano, envelope.Timestamp)
 	if err != nil {
-		timestamp, err = time.Parse(time.RFC3339, envelope.Timestamp)
-		if err != nil {
-			return Event{}, fmt.Errorf("%w: timestamp", ErrWebhookPayload)
-		}
+		return Event{}, fmt.Errorf("%w: timestamp", ErrWebhookPayload)
 	}
 	return Event{
 		ID:        msgID,

@@ -30,10 +30,6 @@ func listLimitOffset(ctx context.Context, limit *int64, offset *int64) (string, 
 	return tenantID, limitValue, offsetValue, nil
 }
 
-// ---------------------------------------------------------------------------
-// Template handlers
-// ---------------------------------------------------------------------------
-
 func (s *AnchorAPI) CreateEmailTemplate(
 	ctx context.Context, request CreateEmailTemplateRequestObject,
 ) (CreateEmailTemplateResponseObject, error) {
@@ -391,10 +387,6 @@ func (s *AnchorAPI) SaveEmailTemplateExamples(
 	}
 	return SaveEmailTemplateExamples200JSONResponse(mapExamplesToResponse(saved)), nil
 }
-
-// ---------------------------------------------------------------------------
-// Send handlers
-// ---------------------------------------------------------------------------
 
 func (s *AnchorAPI) SendEmail(
 	ctx context.Context, request SendEmailRequestObject,

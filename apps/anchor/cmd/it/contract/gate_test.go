@@ -17,8 +17,7 @@ import (
 const gateFlowDir = "testdata/gateflows"
 
 // gateSkips lists the gate-flow nodes the in-process suite cannot reproduce,
-// keyed "<flow-slug>/<node-id>" (or "<flow-slug>/*" for a whole flow), with
-// the reason. Their assertion failures are logged, not failed, and README.md
+// keyed "<flow-slug>/<node-id>", with the reason. Their assertion failures are logged, not failed, and README.md
 // lists them as not covered.
 var gateSkips = map[string]string{
 	"email-templates/preview-optional-missing": "needs the Echopoint workspace variable emailOptionalVarBody, " +
@@ -179,9 +178,6 @@ func echopointInputs(t *testing.T) (map[string]string, error) {
 }
 
 func skipReason(slug, failure string) (string, bool) {
-	if reason, ok := gateSkips[slug+"/*"]; ok {
-		return reason, true
-	}
 	for key, reason := range gateSkips {
 		flow, node, _ := strings.Cut(key, "/")
 		if flow == slug && strings.Contains(failure, "["+node+"]") {

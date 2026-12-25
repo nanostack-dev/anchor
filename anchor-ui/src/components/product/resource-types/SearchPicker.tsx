@@ -24,7 +24,6 @@ function useDebounced(value: string) {
 export interface SearchPickerProps<T> {
 	id: string;
 	placeholder: string;
-	listLabel: string;
 	value: T | null;
 	onChange: (value: T | null) => void;
 	queryKey: readonly unknown[];

@@ -13,9 +13,7 @@ type State struct {
 	productUsers   map[string]*ProductUser
 	productRoles   map[string]*ProductRole
 	organizations  map[string]*ProductOrganization
-	memberships    map[string]*OrganizationMembership
 	licenseSchemas map[string]*LicenseSchema
 
-	licenseTemplates     map[string]*LicenseTemplate
-	organizationLicenses map[string]*OrganizationLicense
+	licenseTemplates map[string]*LicenseTemplate
 }

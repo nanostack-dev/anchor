@@ -18,7 +18,7 @@ import {
 import { Page } from "@/components/common/Page";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { IntegrationDetailPage } from "@/components/integration/IntegrationDetailPage";
-import { useProduct } from "@/hooks/useProduct";
+import { useProduct } from "@/context/product/ProductContext";
 import { productIntegrationSmtpRoute } from "@/routes/platform/$productId.integration-smtp";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
@@ -234,15 +234,11 @@ export default function SmtpIntegrationPage() {
 		updateMutation.isPending ||
 		deleteMutation.isPending;
 
-	function markConfigDirty() {
-		configDirty.current = true;
-	}
-
 	function setFormField<K extends keyof SmtpFormState>(
 		key: K,
 		value: SmtpFormState[K],
 	) {
-		if (key !== "enabled") markConfigDirty();
+		if (key !== "enabled") configDirty.current = true;
 		setForm((prev) => ({ ...prev, [key]: value }));
 	}
 

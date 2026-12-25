@@ -188,16 +188,12 @@ func registerQueueHandlers(
 	banSync *ClerkBanSync,
 	logger *slog.Logger,
 ) error {
-	if err := registry.Register(integrationQueueName, func(ctx context.Context, job queue.Job) error {
-		return svc.ProcessQueueJob(ctx, job)
-	}); err != nil {
+	if err := registry.Register(integrationQueueName, svc.ProcessQueueJob); err != nil {
 		logger.Error("failed to register integration queue handler", log.Err(err))
 		return err
 	}
 
-	if err := registry.Register(integrationReconcileQueueName, func(ctx context.Context, job queue.Job) error {
-		return svc.ProcessReconcileQueueJob(ctx, job)
-	}); err != nil {
+	if err := registry.Register(integrationReconcileQueueName, svc.ProcessReconcileQueueJob); err != nil {
 		logger.Error("failed to register integration reconcile queue handler", log.Err(err))
 		return err
 	}

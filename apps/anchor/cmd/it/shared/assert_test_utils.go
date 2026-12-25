@@ -43,31 +43,6 @@ func AssertProductAPIKeyInsufficientPermissions(
 	}
 }
 
-func AssertAnchorBadRequestError(
-	t *testing.T,
-	response any,
-	code string,
-	message string,
-	details map[string]any,
-) {
-	statusCode := getStatusCode(response)
-	json400 := getJSONBody(response, "JSON400")
-	assert.Equal(
-		t, http.StatusBadRequest, statusCode, "should return 400 Bad Request for validation errors",
-	)
-	if assert.NotNil(t, json400, "400 response should not be nil") {
-		expectedResponse := &anchorClient.ApiErrorResponse{
-			Errors: []anchorClient.ApiError{{
-				Code:     code,
-				Message:  message,
-				Metadata: &details,
-				Field:    nil,
-			}},
-		}
-		assert.Equal(t, expectedResponse, json400)
-	}
-}
-
 func AssertAnchorConflictError(
 	t *testing.T,
 	response any,

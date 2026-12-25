@@ -56,10 +56,6 @@ const toAppPath = (address: string): string | null => {
 	}
 };
 
-/**
- * NavigationController handles redirect management and post-authentication navigation
- * This class provides centralized navigation logic for the authentication flow
- */
 export class NavigationController {
 	private router: AnyRouter | null = null;
 	private readonly REDIRECT_PARAM = "redirect";
@@ -71,18 +67,10 @@ export class NavigationController {
 		ROUTE_PATHS.INDEX,
 	];
 
-	/**
-	 * Initialize the NavigationController with a router instance
-	 */
 	setRouter(router: AnyRouter): void {
 		this.router = router;
 	}
 
-	/**
-	 * Redirects to a specific route with optional URL preservation
-	 * @param targetRoute - The route to redirect to
-	 * @param preserveCurrentUrl - Whether to preserve the current URL as a redirect parameter
-	 */
 	redirectToRoute(targetRoute: string, preserveCurrentUrl = false): void {
 		if (!this.router) {
 			console.error("NavigationController: Router not initialized");
@@ -119,10 +107,6 @@ export class NavigationController {
 		}
 	}
 
-	/**
-	 * Handles navigation after successful authentication
-	 * @param redirectUrl - Optional redirect URL from search parameters
-	 */
 	handleSuccessfulAuth(redirectUrl?: string): void {
 		const fallbackTarget = this.determinePostAuthRoute(redirectUrl);
 
@@ -153,39 +137,6 @@ export class NavigationController {
 		}
 	}
 
-	/**
-	 * Extracts the redirect URL from the current location's search parameters
-	 */
-	getRedirectUrl(): string | null {
-		if (!this.router) {
-			return null;
-		}
-
-		const search = this.router.state.location.search;
-		const redirectValue = search?.[this.REDIRECT_PARAM];
-		return typeof redirectValue === "string" ? redirectValue : null;
-	}
-
-	/**
-	 * Validates that a redirect URL is safe to use
-	 * @param url - The URL to validate
-	 */
-	isValidRedirectUrl(url: string): boolean {
-		return this.toSafePath(url) !== null;
-	}
-
-	/**
-	 * Gets a safe redirect URL, falling back to home if invalid
-	 * @param redirectUrl - The redirect URL to validate
-	 * @param fallback - Fallback URL if redirect is invalid
-	 */
-	getSafeRedirectUrl(
-		redirectUrl?: string,
-		fallback: string = this.DEFAULT_HOME_ROUTE,
-	): string {
-		return this.toSafePath(redirectUrl) ?? fallback;
-	}
-
 	private toSafePath(url: unknown): string | null {
 		if (typeof url !== "string") {
 			return null;
@@ -195,11 +146,6 @@ export class NavigationController {
 		return path !== null && this.isInternalRoute(path) ? path : null;
 	}
 
-	/**
-	 * Determines if the current URL should be preserved when redirecting
-	 * @param currentPath - Current path
-	 * @param targetRoute - Target route for redirect
-	 */
 	private shouldPreserveUrl(currentPath: string, targetRoute: string): boolean {
 		if (this.isAuthPage(currentPath)) {
 			return false;
@@ -216,10 +162,6 @@ export class NavigationController {
 		return true;
 	}
 
-	/**
-	 * Determines the appropriate route after successful authentication
-	 * @param redirectUrl - Optional redirect URL
-	 */
 	private determinePostAuthRoute(redirectUrl?: string): string {
 		if (!redirectUrl) {
 			return this.DEFAULT_HOME_ROUTE;
@@ -238,18 +180,10 @@ export class NavigationController {
 		return this.isAuthPage(pathname) ? this.DEFAULT_HOME_ROUTE : redirectPath;
 	}
 
-	/**
-	 * Checks if a path is an authentication-related page
-	 * @param path - The path to check
-	 */
 	private isAuthPage(path: string): boolean {
 		return path === "/login" || path === "/register" || path === "/init";
 	}
 
-	/**
-	 * Checks if a route is considered internal/safe
-	 * @param path - The path to check
-	 */
 	private isInternalRoute(path: string): boolean {
 		const suspiciousPatterns = [
 			"javascript:",

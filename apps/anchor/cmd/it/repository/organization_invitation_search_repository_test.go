@@ -2,7 +2,6 @@ package repository_test
 
 import (
 	"context"
-	"log/slog"
 	"testing"
 	"time"
 
@@ -30,7 +29,7 @@ func createOrganizationInvitation(
 }
 
 func TestInvitationSearchFiltersByStatusOnOneClock(t *testing.T) {
-	repo := invitationrepo.NewRepository(repoCtx.DB, slog.New(slog.DiscardHandler))
+	repo := invitationrepo.NewRepository(repoCtx.DB)
 	productID, organizationID := tenantProductOrgChain(t)
 	now := time.Now()
 	pending := createOrganizationInvitation(t, repo, productID, organizationID, now.Add(time.Hour))
@@ -62,7 +61,7 @@ func TestInvitationSearchFiltersByStatusOnOneClock(t *testing.T) {
 // on a later one, never both and never neither, and the status it returns is the
 // status the filter selected it by.
 func TestInvitationSearchFilterAndReturnedStatusAgreeAcrossTheExpiryBoundary(t *testing.T) {
-	repo := invitationrepo.NewRepository(repoCtx.DB, slog.New(slog.DiscardHandler))
+	repo := invitationrepo.NewRepository(repoCtx.DB)
 	productID, organizationID := tenantProductOrgChain(t)
 	boundary := createOrganizationInvitation(t, repo, productID, organizationID, time.Now().Add(150*time.Millisecond))
 	scope := invitationrepo.OrganizationInvitationScope{ProductID: productID, OrganizationID: organizationID}

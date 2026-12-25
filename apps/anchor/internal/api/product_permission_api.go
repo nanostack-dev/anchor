@@ -27,9 +27,6 @@ func (s *AnchorAPI) SearchProductPermissions(
 	ctx context.Context, request SearchProductPermissionsRequestObject,
 ) (SearchProductPermissionsResponseObject, error) {
 	body := request.Body
-	if body == nil {
-		body = &SearchProductPermissionsJSONRequestBody{}
-	}
 	if err := validateProductPermissionsSearch(request.ProductId, body); err != nil {
 		return nil, err
 	}

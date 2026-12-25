@@ -6,14 +6,6 @@ import (
 	"github.com/nanostack-dev/nanostack-framework/pkg/fault"
 )
 
-const (
-	errorDetailName      = fieldNameKey
-	errorDetailProductID = fieldProductIDKey
-	errorDetailAPIKeyID  = fieldAPIKeyIDKey
-)
-
-// From auth/errors.go
-
 var (
 	ErrInvalidCredentials = fault.Unauthorized(
 		"EMAIL_OR_PASSWORD_INCORRECT",
@@ -60,22 +52,18 @@ var (
 	)
 )
 
-// From resource_permission/errors.go
-
 func NewResourcePermissionAlreadyExistsError(name string) error {
 	return fault.Conflict("RESOURCE_PERMISSION_ALREADY_EXISTS", fmt.Sprintf("A resource permission with the name '%s' already exists.", name)).
 		Metadata(map[string]any{
-			errorDetailName: name,
+			fieldNameKey: name,
 		})
 }
-
-// From role/errors.go
 
 func NewRoleWithAlreadyExistingNameError(roleName, productID string) *fault.Error {
 	return fault.Conflict("ROLE_NAME_DUPLICATE", "A product role with this name already exists in the product.").
 		Metadata(map[string]any{
-			"role_name":          roleName,
-			errorDetailProductID: productID,
+			"role_name":       roleName,
+			fieldProductIDKey: productID,
 		})
 }
 
@@ -89,14 +77,6 @@ func NewCustomRoleNameDuplicateError(roleName, organizationID string) *fault.Err
 	})
 }
 
-func NewPermissionAlreadyAssignedError(roleID, permissionName string) *fault.Error {
-	return fault.Conflict("PERMISSION_ALREADY_ASSIGNED", "The permission is already assigned to the role.").
-		Metadata(map[string]any{
-			fieldRoleIDKey:    roleID,
-			"permission_name": permissionName,
-		})
-}
-
 func NewRoleInUseError(roleID string) *fault.Error {
 	return fault.Conflict(
 		"ROLE_IN_USE",
@@ -106,8 +86,6 @@ func NewRoleInUseError(roleID string) *fault.Error {
 	)
 }
 
-// From product/apikey/errors.go
-
 var ErrInvalidAPIKey = fault.Unauthorized(
 	"INVALID_PRODUCT_API_KEY",
 	"The product API key is invalid.",
@@ -116,8 +94,8 @@ var ErrInvalidAPIKey = fault.Unauthorized(
 func NewProductAPIKeyNameExistsError(name, productID string) *fault.Error {
 	return fault.Conflict("PRODUCT_API_KEY_NAME_DUPLICATE", "A product API key with this name already exists in the product.").
 		Metadata(map[string]any{
-			errorDetailName:      name,
-			errorDetailProductID: productID,
+			fieldNameKey:      name,
+			fieldProductIDKey: productID,
 		})
 }
 
@@ -126,7 +104,7 @@ func NewOrganizationAPIKeyNameExistsError(
 ) *fault.Error {
 	return fault.Conflict("ORGANIZATION_API_KEY_NAME_DUPLICATE", "An organization API key with this name already exists in the organization.").
 		Metadata(map[string]any{
-			errorDetailName:   name,
+			fieldNameKey:      name,
 			"organization_id": organizationID,
 		})
 }
@@ -135,7 +113,7 @@ func NewOrganizationAPIKeyInactiveOrExpiredError(apiKeyID string) *fault.Error {
 	return fault.Conflict("ORGANIZATION_API_KEY_INACTIVE_OR_EXPIRED",
 		"You cannot activate an expired organization API key. Create a new key instead.").
 		Metadata(map[string]any{
-			errorDetailAPIKeyID: apiKeyID,
+			fieldAPIKeyIDKey: apiKeyID,
 		})
 }
 
@@ -148,7 +126,7 @@ func NewOrganizationAPIKeyExpiresAtInPastError() *fault.Error {
 
 func NewProductAPIKeyInactiveError(apiKeyID string) *fault.Error {
 	return fault.Unauthorized("PRODUCT_API_KEY_INACTIVE", "The product API key is inactive.").Metadata(map[string]any{
-		errorDetailAPIKeyID: apiKeyID,
+		fieldAPIKeyIDKey: apiKeyID,
 	})
 }
 
@@ -157,16 +135,16 @@ func NewProductAPIKeyInsufficientPermissionsError(
 ) *fault.Error {
 	return fault.Forbidden("PRODUCT_API_KEY_INSUFFICIENT_PERMISSIONS", "The product API key does not have sufficient permissions.").
 		Metadata(map[string]any{
-			errorDetailAPIKeyID: apiKeyID,
-			"required_scopes":   requiredScopes,
-			"current_scopes":    currentScopes,
+			fieldAPIKeyIDKey:  apiKeyID,
+			"required_scopes": requiredScopes,
+			"current_scopes":  currentScopes,
 		})
 }
 
 func NewProductAPIKeyPermissionsImmutableError(apiKeyID string) *fault.Error {
 	return fault.BadRequest("PRODUCT_API_KEY_PERMISSIONS_IMMUTABLE", "You cannot change product API key permissions after creation.").
 		Metadata(map[string]any{
-			errorDetailAPIKeyID: apiKeyID,
+			fieldAPIKeyIDKey: apiKeyID,
 		})
 }
 
@@ -174,8 +152,8 @@ func NewPermissionsNotFoundError(
 	productID string, permissionNames []string,
 ) *fault.Error {
 	return fault.BadRequest("PERMISSIONS_NOT_FOUND", "The product permission does not exist.").Metadata(map[string]any{
-		errorDetailProductID: productID,
-		"permission_names":   permissionNames,
+		fieldProductIDKey:  productID,
+		"permission_names": permissionNames,
 	})
 }
 

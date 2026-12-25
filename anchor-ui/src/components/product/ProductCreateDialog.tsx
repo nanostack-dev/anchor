@@ -14,7 +14,6 @@ import {
 } from "@nanostackorg/design-system";
 import { useForm } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
-import type { ReactElement } from "react";
 import { z } from "zod";
 
 const productFormSchema = z.object({
@@ -36,15 +35,12 @@ type ProductFormData = z.infer<typeof productFormSchema>;
 interface ProductCreateDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	/** The element that opens the dialog; omit it to open it from elsewhere. */
-	trigger?: ReactElement;
 	onCreated?: (product: { id: string; name: string }) => void;
 }
 
 export function ProductCreateDialog({
 	open,
 	onOpenChange,
-	trigger,
 	onCreated,
 }: ProductCreateDialogProps) {
 	const toast = useToast();
@@ -55,10 +51,6 @@ export function ProductCreateDialog({
 			description: "",
 		} as ProductFormData,
 		onSubmit: async ({ value }) => {
-			const result = productFormSchema.safeParse(value);
-			if (!result.success) {
-				return;
-			}
 			const requestData: ProductRequest = {
 				name: value.name,
 				description: value.description || "",
@@ -98,7 +90,6 @@ export function ProductCreateDialog({
 		<Dialog
 			open={open}
 			onOpenChange={handleOpenChange}
-			trigger={trigger}
 			title="Create product"
 			description="A product owns its permission catalog, roles, email templates and license schema."
 			dismissible={false}

@@ -79,9 +79,6 @@ func AssertStandardWebhook(t *testing.T, secret string, delivery StandardWebhook
 	require.NoError(t, json.Unmarshal(delivery.Body, &envelope))
 	require.NotEmpty(t, envelope.Type)
 	_, timestampErr := time.Parse(time.RFC3339Nano, envelope.Timestamp)
-	if timestampErr != nil {
-		_, timestampErr = time.Parse(time.RFC3339, envelope.Timestamp)
-	}
 	require.NoError(t, timestampErr)
 	require.NotNil(t, envelope.Data)
 }

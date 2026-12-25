@@ -117,7 +117,7 @@ export const AlignedInNarrowPage: Story = {
 	decorators: [
 		(Story) => (
 			<StoryRouter>
-				<Page title="General" variant="narrow">
+				<Page title="General" narrow>
 					<Story />
 				</Page>
 			</StoryRouter>

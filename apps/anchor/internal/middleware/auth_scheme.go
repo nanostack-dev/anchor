@@ -82,12 +82,9 @@ func (auth *AuthMiddleware) authenticateProductAPIKey(
 	}
 
 	authorized := security.SetTenantID(ctx, prod.PlatformTenantID)
-	authorized = security.SetProductAPIKeyCaller(authorized, security.ProductAPIKeyCaller{
+	return security.SetProductAPIKeyCaller(authorized, security.ProductAPIKeyCaller{
 		ID: key.ID, Name: key.Name, Permissions: key.ToStringsPermissions(),
-	})
-	return security.SetProductScope(
-		authorized, security.ProductScope{ProductID: productIDPath},
-	), nil
+	}), nil
 }
 
 // authenticatePlatformBearer validates the platform access token and returns the
@@ -104,13 +101,7 @@ func (auth *AuthMiddleware) authenticatePlatformBearer(
 	}
 
 	authorized := security.SetCurrentUserID(ctx, token.UserID)
-	authorized = security.SetTenantID(authorized, token.TenantID)
-	if productIDPath := chi.URLParam(r, "product_id"); productIDPath != "" {
-		authorized = security.SetProductScope(
-			authorized, security.ProductScope{ProductID: productIDPath},
-		)
-	}
-	return authorized, nil
+	return security.SetTenantID(authorized, token.TenantID), nil
 }
 
 // renderAuthFailure writes the response for a failed evaluation.
@@ -120,10 +111,10 @@ func (auth *AuthMiddleware) authenticatePlatformBearer(
 func (auth *AuthMiddleware) renderAuthFailure(w http.ResponseWriter, err error) {
 	var failure *schemeError
 	if !errors.As(err, &failure) {
-		writeAPIError(w, fault.ErrUnauthorized)
+		fault.WriteJSON(w, fault.ErrUnauthorized)
 		return
 	}
-	writeAPIError(w, failure.fault)
+	fault.WriteJSON(w, failure.fault)
 }
 
 // schemeError describes how a scheme rejected the request, so the middleware can

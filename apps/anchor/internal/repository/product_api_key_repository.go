@@ -25,7 +25,6 @@ import (
 )
 
 type ProductAPIKeyRepository interface {
-	// Create creates a new product API key
 	Create(ctx context.Context, apiKey apikey.ProductAPIKey) (
 		apikey.
 			ProductAPIKey, error,
@@ -35,25 +34,20 @@ type ProductAPIKeyRepository interface {
 		apikey.ProductAPIKey, error,
 	)
 
-	// ReplacePermissions replaces all permissions assigned to an API key.
 	ReplacePermissions(
 		ctx context.Context,
 		productID, apiKeyID string,
 		permissions []apikey.ProductAPIKeyPermission,
 	) error
 
-	// GetByProductAndID retrieves a product API key by product and ID.
 	GetByProductAndID(ctx context.Context, productID, id string) (functional.Option[apikey.ProductAPIKey], error)
 
-	// GetByProductAndName retrieves a product API key by product and name.
 	GetByProductAndName(
 		ctx context.Context, productID, name string,
 	) (functional.Option[apikey.ProductAPIKey], error)
 
-	// DeleteByProductAndID deletes a product API key of a product.
 	DeleteByProductAndID(ctx context.Context, productID, id string) error
 
-	// SearchByProductId searches for product API keys with filtering, sorting, and pagination
 	SearchByProductID(ctx context.Context, q ProductAPIKeySearch) (search.Result[apikey.ProductAPIKey], error)
 
 	// UpdateLastUsedAt sets the last used timestamp of a product API key to now,
@@ -61,7 +55,6 @@ type ProductAPIKeyRepository interface {
 	// which case the statement matches no row and writes nothing.
 	UpdateLastUsedAt(ctx context.Context, productID, id string) error
 
-	// GetByHashedValue retrieves a product API key by its hashed value
 	GetByProductIDAndHashedValue(
 		ctx context.Context, productID, hashedValue string,
 	) (functional.Option[apikey.ProductAPIKey], error)

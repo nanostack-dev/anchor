@@ -48,11 +48,9 @@ type SignupFormData = z.infer<typeof signupFormSchema>;
 interface SignupFormProps {
 	variant?: "register" | "init";
 	email?: string;
-	tenantId?: string;
 	invitationCode?: string;
 	title?: string;
 	description?: string;
-	submitText?: string;
 	showLoginLink?: boolean;
 }
 
@@ -60,7 +58,6 @@ export function SignupForm({
 	variant = "register",
 	title,
 	description,
-	submitText,
 	showLoginLink = true,
 	...props
 }: SignupFormProps) {
@@ -85,10 +82,6 @@ export function SignupForm({
 			...(isInit && { organizationName: "" }),
 		} as SignupFormData,
 		onSubmit: async ({ value }) => {
-			const result = signupFormSchema.safeParse(value);
-			if (!result.success) {
-				return;
-			}
 			await onSubmit(value);
 		},
 		validators: {
@@ -176,7 +169,7 @@ export function SignupForm({
 	const defaultDescription = isInit
 		? "Create your organization and administrator account"
 		: undefined;
-	const defaultSubmitText = isInit ? "Launch Anchor" : "Create account";
+	const submitText = isInit ? "Launch Anchor" : "Create account";
 
 	const textField = (
 		name: "organizationName" | "email" | "password" | "confirmPassword",
@@ -284,7 +277,7 @@ export function SignupForm({
 										? isInit
 											? "Setting up Anchor..."
 											: "Creating Account..."
-										: submitText || defaultSubmitText}
+										: submitText}
 								</Button>
 							)}
 						</form.Subscribe>

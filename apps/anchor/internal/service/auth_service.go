@@ -19,7 +19,6 @@ import (
 	"anchor/internal/domain/platform"
 	"anchor/internal/domain/session"
 	"anchor/internal/domain/tenant"
-	"anchor/internal/mapper"
 	"anchor/internal/repository"
 	"anchor/internal/service/config"
 	sessionservice "anchor/internal/session/service"
@@ -37,9 +36,6 @@ type AuthService interface {
 	Login(ctx context.Context, input auth.LoginInput) (auth.LoginOutput, error)
 	RefreshToken(ctx context.Context, input auth.RefreshTokenInput) (auth.LoginOutput, error)
 	Logout(ctx context.Context, input auth.LogoutInput) error
-	GetUserByTenantIDAndID(ctx context.Context, tenantID, userID string) (
-		*platform.User, error,
-	)
 }
 
 type authService struct {
@@ -49,7 +45,6 @@ type authService struct {
 	invitationRepo         repository.InvitationRepository
 	platformTenantUserRepo repository.PlatformTenantUserRepository
 	sessions               sessionservice.Service
-	platformUserMapper     *mapper.PlatformUserMapper
 	authCfg                config.AuthConfig
 	jwt                    JWTHelper
 	logger                 *slog.Logger
@@ -74,7 +69,6 @@ func NewAuthService(
 		invitationRepo:         invitationRepository,
 		platformTenantUserRepo: platformTenantUserRepo,
 		sessions:               sessions,
-		platformUserMapper:     mapper.NewPlatformUserMapper(),
 		authCfg:                authCfg,
 		jwt:                    jwtHelper,
 		logger:                 logger.With(slog.String("component", "auth_service")),
@@ -83,23 +77,6 @@ func NewAuthService(
 			return hash
 		}),
 	}
-}
-
-func (s *authService) GetUserByTenantIDAndID(
-	ctx context.Context, tenantID, userID string,
-) (*platform.User, error) {
-	logger := s.logger.With(slog.String("operation", "GetUserByTenantIDAndID"))
-
-	found, err := s.platformTenantUserRepo.FindByTenantAndUserID(ctx, tenantID, userID)
-	if err != nil {
-		logger.ErrorContext(ctx, "failed to find user by tenant and user ID",
-			slog.String("tenant_id", tenantID),
-			slog.String("user_id", userID),
-			log.Err(err),
-		)
-		return nil, err
-	}
-	return found.ToPtr(), nil
 }
 
 func (s *authService) Register(
@@ -167,7 +144,6 @@ func (s *authService) Register(
 			return fmt.Errorf("failed to create user: %w", err)
 		}
 
-		// Create the unified platform user record using the repository
 		platformUser := platform.User{
 			UserID:           newUser.ID,
 			ExternalID:       newUser.ExternalID,
@@ -181,7 +157,6 @@ func (s *authService) Register(
 		}
 		platformUser.GenerateID()
 
-		// Use the repository Create method to persist the platform user
 		resUser, err := s.platformTenantUserRepo.Create(txCtx, platformUser)
 		if err != nil {
 			logger.ErrorContext(txCtx, "failed to create platform user",
@@ -366,18 +341,6 @@ func (s *authService) issueTokens(
 	}, refreshToken, nil
 }
 
-// authTimeOf reads when the session's user signed in. Refresh tokens issued
-// before auth_time existed fall back to their own issue time.
-func authTimeOf(claims *AuthClaims) (time.Time, bool) {
-	if claims.AuthTime != nil {
-		return claims.AuthTime.Time, true
-	}
-	if claims.IssuedAt != nil {
-		return claims.IssuedAt.Time, true
-	}
-	return time.Time{}, false
-}
-
 func (s *authService) RefreshToken(
 	ctx context.Context, input auth.RefreshTokenInput,
 ) (auth.LoginOutput, error) {
@@ -392,13 +355,12 @@ func (s *authService) RefreshToken(
 		logger.DebugContext(ctx, "refresh token validation failed", log.Err(err))
 		return auth.LoginOutput{}, ErrTokenRefreshFailed
 	}
-	authTime, hasAuthTime := authTimeOf(claims)
-	if claims.SessionID == "" || claims.ID == "" || !hasAuthTime {
+	if claims.SessionID == "" || claims.ID == "" || claims.AuthTime == nil {
 		logger.DebugContext(ctx, "refresh token predates sessions", slog.String("user_id", claims.UserID))
 		return auth.LoginOutput{}, ErrTokenRefreshFailed
 	}
 
-	output, next, err := s.issueTokens(claims.UserID, claims.TenantID, claims.SessionID, authTime)
+	output, next, err := s.issueTokens(claims.UserID, claims.TenantID, claims.SessionID, claims.AuthTime.Time)
 	if err != nil {
 		logger.ErrorContext(ctx, "failed to generate tokens during refresh",
 			slog.String("user_id", claims.UserID),
@@ -474,7 +436,6 @@ func (s *authService) setupTenantForRegistration(
 	if count == 0 {
 		logger.WarnContext(ctx, "no tenants found, creating one")
 
-		// Use provided tenant name or default to "Default"
 		tenantNameToUse := "Default"
 		if tenantName != nil && *tenantName != "" {
 			tenantNameToUse = *tenantName

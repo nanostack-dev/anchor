@@ -27,7 +27,6 @@ import (
 
 var (
 	TestLogger              = itshared.TestLogger
-	ServerURL               = itshared.ServerURL
 	Faker                   = itshared.Faker
 	APIKeyService           service.ProductAPIKeyService
 	OrgAPIKeyService        service.OrganizationAPIKeyService

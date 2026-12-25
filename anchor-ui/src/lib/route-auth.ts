@@ -2,7 +2,6 @@ import type { AuthClaims, AuthFlowState } from "@/context/auth/AuthContext";
 import { authFlowManager } from "@/context/auth/AuthFlowManager";
 import type { QueryClient } from "@tanstack/react-query";
 import { redirect } from "@tanstack/react-router";
-import { navigationController } from "./NavigationController";
 
 type RouteSearch = Record<string, unknown> | undefined;
 
@@ -112,35 +111,4 @@ export const routeGuard = ({
 	}
 
 	console.log("✅ Route access allowed for", currentPath);
-};
-
-/**
- * Navigation helper functions for handling post-authentication redirects
- * These functions delegate to NavigationController for consistency
- */
-
-/**
- * Extracts the redirect URL from search parameters
- */
-export const getRedirectUrl = (search: RouteSearch): string | undefined => {
-	const redirectValue = search?.redirect;
-	return typeof redirectValue === "string" ? redirectValue : undefined;
-};
-
-/**
- * Validates that a redirect URL is safe to use
- */
-export const isValidRedirectUrl = (url: string): boolean => {
-	return navigationController.isValidRedirectUrl(url);
-};
-
-/**
- * Gets a safe redirect URL, falling back to home if invalid
- */
-export const getSafeRedirectUrl = (
-	search: RouteSearch,
-	fallback = "/",
-): string => {
-	const redirectUrl = getRedirectUrl(search);
-	return navigationController.getSafeRedirectUrl(redirectUrl, fallback);
 };

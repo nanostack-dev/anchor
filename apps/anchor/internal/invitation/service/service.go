@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/db/search"
@@ -46,7 +45,6 @@ type organizationInvitationService struct {
 	membershipService anchorservice.OrganizationMembershipService
 	transactor        transactor.Transactor
 	events            events.Emitter
-	logger            *slog.Logger
 }
 
 func NewOrganizationInvitationService(
@@ -57,7 +55,6 @@ func NewOrganizationInvitationService(
 	membershipService anchorservice.OrganizationMembershipService,
 	tx transactor.Transactor,
 	eventEmitter events.Emitter,
-	logger *slog.Logger,
 ) OrganizationInvitationService {
 	return &organizationInvitationService{
 		invitationRepo:    invitationRepo,
@@ -67,7 +64,6 @@ func NewOrganizationInvitationService(
 		membershipService: membershipService,
 		transactor:        tx,
 		events:            eventEmitter,
-		logger:            logger.With(slog.String("component", "organization_invitation_service")),
 	}
 }
 

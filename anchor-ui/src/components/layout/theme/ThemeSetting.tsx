@@ -70,8 +70,6 @@ export interface ThemeSettingProviderProps {
 	 * person's stored choice.
 	 */
 	persist?: boolean;
-	/** Starting contrast when `persist` is false. */
-	defaultContrast?: ContrastSetting;
 }
 
 /**
@@ -84,13 +82,12 @@ export function ThemeSettingProvider({
 	children,
 	defaultTheme = "system",
 	persist = true,
-	defaultContrast = "standard",
 }: ThemeSettingProviderProps) {
 	const [theme, setThemeState] = useState<ThemeSetting>(() =>
 		persist ? readTheme(defaultTheme) : defaultTheme,
 	);
 	const [contrast, setContrastState] = useState<ContrastSetting>(() =>
-		persist ? readContrast() : defaultContrast,
+		persist ? readContrast() : "standard",
 	);
 	const systemDark = useSystemDark();
 	const resolvedTheme: ResolvedTheme =

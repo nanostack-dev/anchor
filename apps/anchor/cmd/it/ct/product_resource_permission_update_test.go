@@ -210,16 +210,14 @@ func TestProductResourcePermissionUpdateValidationErrors(t *testing.T) {
 	permissionName := createResp.JSON201.Name
 
 	testCases := []struct {
-		name        string
-		input       ct.UpdateProductResourcePermissionRequest
-		expectedErr string
+		name  string
+		input ct.UpdateProductResourcePermissionRequest
 	}{
 		{
 			name: "description too long",
 			input: ct.UpdateProductResourcePermissionRequest{
 				Description: new(string(make([]byte, 501))),
 			},
-			expectedErr: "description must be at most 500 characters",
 		},
 	}
 

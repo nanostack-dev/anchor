@@ -254,8 +254,8 @@ func (s *organizationMembershipService) checkMembershipPresence(
 }
 
 // applyMembership calls repoFn to persist a membership change, then returns the
-// resulting domain object. It handles error logging and nil-result guarding so
-// AddMember and UpdateMemberRole can share the common tail.
+// resulting domain object. It handles error logging so AddMember and
+// UpdateMemberRole can share the common tail.
 func (s *organizationMembershipService) applyMembership(
 	ctx context.Context,
 	productID, organizationID, productUserID string, roleID *string,

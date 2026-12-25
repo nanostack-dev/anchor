@@ -241,18 +241,6 @@ func TestProductRole_Search(t *testing.T) {
 			assert.Equal(t, int64(0), searchResp.JSON200.Total)
 		},
 	)
-
-	//TODO: Good use case check for this later
-	// t.Run(
-	//	"SearchProductRolesForNonexistentProduct", func(t *testing.T) {
-	//		// nonExistentProductID := ids.MustNew("prd")
-	//		// searchResp, err := testCtx.OwnerAuthenticatedClient().SearchProductRolesWithResponse(
-	//		//	ctx, nonExistentProductID, client.SearchProductRolesJSONRequestBody{},
-	//		//)
-	//		////require.NoError(t, err)
-	//		////assert.NotNil(t, searchResp.JSON401)
-	//	},
-	//)
 }
 
 // Pagination must page over roles, not over the role⋈permissions join. A page

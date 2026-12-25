@@ -18,16 +18,6 @@ func (s *State) PlatformUser(alias string) *PlatformUser {
 	return user
 }
 
-// PlatformUserClient returns an authenticated platform user client for an alias.
-func (s *State) PlatformUserClient(alias string) *nanostackClient.ClientWithResponses {
-	s.t.Helper()
-
-	user := s.PlatformUser(alias)
-	require.NotNil(s.t, user.AuthenticatedClient, "platform user '%s' has no client", alias)
-
-	return user.AuthenticatedClient
-}
-
 // NewSession signs the platform user in again over the API, as another device
 // would.
 func (s *State) NewSession(userAlias string) nanostackClient.AuthTokenResponse {

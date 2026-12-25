@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"net/http"
 
 	"github.com/nanostack-dev/nanostack-framework/db/search"
@@ -110,7 +109,6 @@ type licenseTemplateService struct {
 	schemas        LicenseSchemaService
 	sync           LicenseTemplateSyncEnqueuer
 	transactor     transactor.Transactor
-	logger         *slog.Logger
 }
 
 func NewLicenseTemplateService(
@@ -119,7 +117,6 @@ func NewLicenseTemplateService(
 	schemas LicenseSchemaService,
 	sync LicenseTemplateSyncEnqueuer,
 	tx transactor.Transactor,
-	logger *slog.Logger,
 ) LicenseTemplateService {
 	return &licenseTemplateService{
 		templateRepo:   templateRepo,
@@ -127,7 +124,6 @@ func NewLicenseTemplateService(
 		schemas:        schemas,
 		sync:           sync,
 		transactor:     tx,
-		logger:         logger.With(slog.String("component", "license_template_service")),
 	}
 }
 

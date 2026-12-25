@@ -9,7 +9,6 @@ import (
 // ProductContext is a DSL-level product runtime context.
 type ProductContext struct {
 	ProductID                  string
-	AllScopeAPIKey             string
 	DefaultResourcePermissions []nanostackClient.ProductResourcePermissionResponse
 	ServerURL                  string
 	testingContext             *testing.T

@@ -122,20 +122,20 @@ func setupRepositoryIntegration(ctx context.Context) (*repositoryTestContext, er
 	}
 
 	testCtx.DB = db
-	testCtx.TenantRepository = repository.NewTenantRepository(db, mapper.NewTenantMapper(), logger)
-	testCtx.ProductRepository = repository.NewProductRepository(db, mapper.NewProductMapper(), logger)
-	testCtx.OrganizationRepository = repository.NewOrganizationRepository(db, mapper.NewOrganizationMapper(), logger)
-	testCtx.OrganizationMembershipRepository = repository.NewOrganizationMembershipRepository(db, logger)
+	testCtx.TenantRepository = repository.NewTenantRepository(db, mapper.NewTenantMapper())
+	testCtx.ProductRepository = repository.NewProductRepository(db, mapper.NewProductMapper())
+	testCtx.OrganizationRepository = repository.NewOrganizationRepository(db, mapper.NewOrganizationMapper())
+	testCtx.OrganizationMembershipRepository = repository.NewOrganizationMembershipRepository(db)
 	testCtx.ProductRoleRepository = repository.NewProductRoleRepository(db, mapper.NewProductRoleMapper(), logger)
 	testCtx.ProductPermissionRepository = repository.NewProductPermissionRepository(
-		db, mapper.NewProductPermissionMapper(), logger)
+		db, mapper.NewProductPermissionMapper())
 	testCtx.ProductResourcePermissionRepository = repository.NewProductResourcePermissionRepository(
-		db, mapper.NewProductResourcePermissionMapper(), logger)
-	testCtx.ProductUserRepository = repository.NewProductUserRepository(db, mapper.NewProductUserMapper(), logger)
+		db, mapper.NewProductResourcePermissionMapper())
+	testCtx.ProductUserRepository = repository.NewProductUserRepository(db, mapper.NewProductUserMapper())
 	testCtx.OrganizationAPIKeyRepository = repository.NewOrganizationAPIKeyRepository(
 		db, mapper.NewOrganizationAPIKeyMapper(), logger)
 	testCtx.ProductAPIKeyRepository = repository.NewProductAPIKeyRepository(db, mapper.NewProductAPIKeyMapper(), logger)
-	testCtx.InvitationRepository = repository.NewPlatformInvitationRepository(db, mapper.NewInvitationMapper(), logger)
+	testCtx.InvitationRepository = repository.NewPlatformInvitationRepository(db, mapper.NewInvitationMapper())
 	testCtx.PlatformTenantUserRepository = repository.NewPlatformTenantUserRepository(
 		db, mapper.NewPlatformUserMapper(), logger)
 

@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	svix "github.com/svix/svix-webhooks/go"
+
 	"anchor/internal/events"
 )
 
@@ -24,10 +26,14 @@ func TestSignAndVerify(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if verifyErr := events.Verify(secret, headers, body); verifyErr != nil {
+	webhook, err := svix.NewWebhook(secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if verifyErr := webhook.Verify(body, headers); verifyErr != nil {
 		t.Fatalf("verify: %v", verifyErr)
 	}
-	if verifyErr := events.Verify(secret, headers, []byte(`{"tampered":true}`)); verifyErr == nil {
+	if verifyErr := webhook.Verify([]byte(`{"tampered":true}`), headers); verifyErr == nil {
 		t.Fatal("tampered body must fail verification")
 	}
 }

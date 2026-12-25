@@ -16,21 +16,9 @@ func createResourcePermission(
 	t *testing.T, productID, name string,
 ) resourcepermission.ProductResourcePermission {
 	t.Helper()
-	return createResourcePermissionFull(t, productID, name, nil, nil)
-}
-
-// createResourcePermissionFull inserts a resource permission fixture with an
-// optional description and scope modifier.
-func createResourcePermissionFull(
-	t *testing.T, productID, name string, description, scopeModifier *string,
-) resourcepermission.ProductResourcePermission {
-	t.Helper()
-
 	perm := resourcepermission.ProductResourcePermission{
 		ProductID:      productID,
 		Name:           name,
-		Description:    description,
-		ScopeModifier:  scopeModifier,
 		ResourceTypeID: organizationTypeID(t, productID),
 	}
 

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/pkg/db/transactor"
@@ -95,17 +94,15 @@ type integrationEventRepositoryImpl struct {
 
 	db     *sql.DB
 	mapper *mapper.IntegrationEventMapper
-	logger *slog.Logger
 }
 
 func NewIntegrationEventRepository(
-	db *sql.DB, m *mapper.IntegrationEventMapper, logger *slog.Logger,
+	db *sql.DB, m *mapper.IntegrationEventMapper,
 ) IntegrationEventRepository {
 	return &integrationEventRepositoryImpl{
 		integrationEventsBase: newIntegrationEventsBase(db),
 		db:                    db,
 		mapper:                m,
-		logger:                logger.With(slog.String("component", "integration_event_repository")),
 	}
 }
 

@@ -42,8 +42,8 @@ const (
 	migrationAuthzModels          = 77
 )
 
-// roleSchemaFact is one thing the migrations from 000059 to 000069 (roles,
-// then the authorization store) must leave true. holds is a query that returns one boolean. Without a recovery,
+// roleSchemaFact is one thing the role and authorization store migrations must
+// leave true. holds is a query that returns one boolean. Without a recovery,
 // the recovery is to force the version before and redeploy.
 type roleSchemaFact struct {
 	holds    string

@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"log/slog"
 
 	"github.com/nanostack-dev/nanostack-framework/pkg/db/transactor"
 	"github.com/nanostack-dev/nanostack-framework/pkg/functional"
@@ -48,11 +47,8 @@ type UserRepository interface {
 type userRepositoryImpl struct {
 	usersBase
 
-	db               *sql.DB
-	userMapper       *mapper.UserMapper
-	tenantMapper     *mapper.TenantMapper
-	invitationMapper *mapper.InvitationMapper
-	logger           *slog.Logger
+	db         *sql.DB
+	userMapper *mapper.UserMapper
 }
 
 const userEmailUniqueConstraint = "users_email_key"
@@ -77,16 +73,10 @@ func (u *userRepositoryImpl) Create(
 func NewUserRepository(
 	db *sql.DB,
 	userMapper *mapper.UserMapper,
-	tenantMapper *mapper.TenantMapper,
-	invitationMapper *mapper.InvitationMapper,
-	logger *slog.Logger,
 ) UserRepository {
 	return &userRepositoryImpl{
-		usersBase:        newUsersBase(db),
-		db:               db,
-		userMapper:       userMapper,
-		tenantMapper:     tenantMapper,
-		invitationMapper: invitationMapper,
-		logger:           logger.With(slog.String("component", "user_repository")),
+		usersBase:  newUsersBase(db),
+		db:         db,
+		userMapper: userMapper,
 	}
 }

@@ -29,16 +29,7 @@ import (
 	"github.com/nanostack-dev/nanostack-framework/pkg/ids"
 )
 
-const (
-	entityTypeUnknown      = "unknown"
-	auditFieldEventID      = "event_id"
-	auditFieldEventType    = "event_type"
-	auditFieldProductID    = "product_id"
-	auditFieldProviderType = "provider_type"
-	auditFieldQueueAttempt = "queue_attempt"
-	auditFieldQueueMax     = "queue_max_attempts"
-	auditFieldStatus       = "status"
-)
+const entityTypeUnknown = "unknown"
 
 type integrationQueuePayload struct {
 	EventID string `json:"event_id"`
@@ -157,7 +148,6 @@ type integrationService struct {
 	registry                  *provider.Registry
 	queue                     *queue.Client
 	lock                      *pglock.Client
-	db                        *sql.DB
 	transactor                transactor.Transactor
 	logger                    *slog.Logger
 	reconcileScheduleInterval time.Duration
@@ -172,7 +162,6 @@ func NewIntegrationService(
 	registry *provider.Registry,
 	queueClient *queue.Client,
 	lock *pglock.Client,
-	db *sql.DB,
 	transactor transactor.Transactor,
 	logger *slog.Logger,
 	coreCfg *serviceconfig.CoreConfig,
@@ -184,17 +173,12 @@ func NewIntegrationService(
 		registry:                  registry,
 		queue:                     queueClient,
 		lock:                      lock,
-		db:                        db,
 		transactor:                transactor,
 		reconcileScheduleInterval: parseScheduleInterval(logger, coreCfg),
 		verificationRuns:          map[string]*verificationRun{},
 		logger:                    logger.With(slog.String("component", "integration_service")),
 	}
 }
-
-// ---------------------------------------------------------------------------
-// Instance CRUD
-// ---------------------------------------------------------------------------
 
 func (s *integrationService) CreateInstance(
 	ctx context.Context,
@@ -746,10 +730,6 @@ func (s *integrationService) SearchAuditLogs(
 	return logs, nil
 }
 
-// ---------------------------------------------------------------------------
-// Webhook Ingestion (fast path — validate + persist PENDING)
-// ---------------------------------------------------------------------------
-
 func (s *integrationService) IngestWebhook(
 	ctx context.Context,
 	input integration.IngestWebhookInput,
@@ -874,10 +854,6 @@ func (s *integrationService) concurrentDuplicateEvent(
 	}
 	return *existing, nil
 }
-
-// ---------------------------------------------------------------------------
-// Async Event Processing (called by worker)
-// ---------------------------------------------------------------------------
 
 // ProcessQueueJob processes a claimed pgkit queue job.
 func (s *integrationService) ProcessQueueJob(ctx context.Context, job queue.Job) error {
@@ -1164,7 +1140,6 @@ func (s *integrationService) reconcileInstance(
 		webhookProv,
 		instance,
 		commands,
-		integrationReconcileCommandBatchSize,
 	)
 	if execErr != nil {
 		return execErr
@@ -1188,10 +1163,6 @@ func (s *integrationService) reconcileInstance(
 		return nil
 	})
 }
-
-// ---------------------------------------------------------------------------
-// Scheduler lifecycle helpers
-// ---------------------------------------------------------------------------
 
 // countClerkInstancesWithKey returns the number of Clerk instances that have an
 // API key configured. The count is performed without tenant scoping because it
@@ -1736,10 +1707,6 @@ func (s *integrationService) SweepStrandedEvents(ctx context.Context) (int, erro
 	return len(failed), nil
 }
 
-// ---------------------------------------------------------------------------
-// Webhook Target Resolution
-// ---------------------------------------------------------------------------
-
 // resolveWebhookTarget looks up the provider and instance, validates status
 // and webhook signature. Returns the provider as a WebhookIngestor; providers
 // that do not implement that capability are rejected.
@@ -1939,16 +1906,13 @@ func (s *integrationService) buildWebhookEvent(
 	return event, parsedEvent, nil
 }
 
-// ---------------------------------------------------------------------------
-// Connection verification
-// ---------------------------------------------------------------------------
-
 func (s *integrationService) startVerifyAndActivate(
 	logger *slog.Logger,
 	inst integration.Instance,
 	prov provider.Provider,
 ) {
-	if _, ok := prov.(provider.ConnectionVerifier); !ok {
+	verifier, ok := prov.(provider.ConnectionVerifier)
+	if !ok {
 		return
 	}
 
@@ -1962,7 +1926,7 @@ func (s *integrationService) startVerifyAndActivate(
 	s.verificationRuns[inst.ID] = run
 	s.verificationMu.Unlock()
 
-	go s.verifyAndActivate(ctx, logger, inst, prov, run)
+	go s.verifyAndActivate(ctx, logger, inst, verifier, run)
 }
 
 func (s *integrationService) cancelVerificationRun(instanceID string) {
@@ -1990,26 +1954,20 @@ func (s *integrationService) finishVerificationRun(instanceID string, run *verif
 	}
 }
 
-// verifyAndActivate calls VerifyConnection on providers that implement
-// ConnectionVerifier, then updates the instance status to ACTIVE or ERROR.
+// verifyAndActivate calls VerifyConnection, then updates the instance status to ACTIVE or ERROR.
 // Run in a goroutine — never blocks the HTTP response. Verification is latest-
 // wins per instance so repeated saves do not pile up stale verification writes.
 func (s *integrationService) verifyAndActivate(
 	ctx context.Context,
 	logger *slog.Logger,
 	inst integration.Instance,
-	prov provider.Provider,
+	verifier provider.ConnectionVerifier,
 	run *verificationRun,
 ) {
 	defer func() {
 		run.cancel()
 		s.finishVerificationRun(inst.ID, run)
 	}()
-
-	verifier, ok := prov.(provider.ConnectionVerifier)
-	if !ok {
-		return
-	}
 
 	verifyErr := verifier.VerifyConnection(ctx, &inst)
 	if !s.isCurrentVerificationRun(inst.ID, run) {
@@ -2055,10 +2013,6 @@ func (s *integrationService) verifyAndActivate(
 		)
 	}
 }
-
-// ---------------------------------------------------------------------------
-// Shared helpers
-// ---------------------------------------------------------------------------
 
 func (s *integrationService) prepareConfigForStorage(
 	ctx context.Context,
@@ -2261,18 +2215,10 @@ func (s *integrationService) executeCommandsInBatches(
 	prov provider.WebhookIngestor,
 	instance *integration.Instance,
 	commands []provider.Command,
-	batchSize int,
 ) (int, error) {
-	if len(commands) == 0 {
-		return 0, nil
-	}
-	if batchSize <= 0 {
-		batchSize = len(commands)
-	}
-
 	batchesProcessed := 0
-	for start := 0; start < len(commands); start += batchSize {
-		end := min(start+batchSize, len(commands))
+	for start := 0; start < len(commands); start += integrationReconcileCommandBatchSize {
+		end := min(start+integrationReconcileCommandBatchSize, len(commands))
 
 		batchIndex := batchesProcessed + 1
 		batchCommands := commands[start:end]
@@ -2320,10 +2266,6 @@ func (s *integrationService) executeCommandsInBatches(
 
 	return batchesProcessed, nil
 }
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 func extractExternalEventID(
 	providerType integration.ProviderType,

@@ -8,7 +8,7 @@ import (
 	itshared "anchor/cmd/it/shared"
 )
 
-func TestOpenAPIProtected403(t *testing.T) {
+func TestOpenAPIForgedTokenRefused(t *testing.T) {
 	t.Parallel()
 	noAuth := map[string]struct{}{
 		"post /v1/auth/login":    {},
@@ -19,7 +19,6 @@ func TestOpenAPIProtected403(t *testing.T) {
 
 	spec, components, paramDefs := parseOpenAPISpec(t)
 	ops := extractOperations(spec, components, paramDefs, noAuth, itshared.ServerURL)
-	// expiredToken, err =
 	for _, op := range ops {
 		t.Run(
 			"A forged bearer token cannot access "+op.OpKey, func(t *testing.T) {
@@ -34,7 +33,7 @@ func TestOpenAPIProtected403(t *testing.T) {
 				if resp.StatusCode != http.StatusUnauthorized {
 					bodyBytes, _ := io.ReadAll(resp.Body)
 					t.Errorf(
-						"expected 401 Forbidden for %s, got %d. Response body: %s", op.URL,
+						"expected 401 Unauthorized for %s, got %d. Response body: %s", op.URL,
 						resp.StatusCode, string(bodyBytes),
 					)
 				}
@@ -54,13 +53,11 @@ func TestOpenAPIProtected403(t *testing.T) {
 				if resp.StatusCode != http.StatusUnauthorized {
 					bodyBytes, _ := io.ReadAll(resp.Body)
 					t.Errorf(
-						"expected 401 Forbidden for %s, got %d. Response body: %s", op.URL,
+						"expected 401 Unauthorized for %s, got %d. Response body: %s", op.URL,
 						resp.StatusCode, string(bodyBytes),
 					)
 				}
 			},
 		)
-		//TODO: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoidXNlcl8yeFRwQW5SQnprVmowbjlndEFCNjdzWUpCRzYiLCJpc3MiOiJuYW5vc3RhY2siLCJzdWIiOiJ1c2VyXzJ4VHBBblJCemtWajBuOWd0QUI2N3NZSkJHNiIsImF1ZCI6WyJuYW5vc3RhY2tfYWNjZXNzIl0sImV4cCI6MTA5NzEzNDM4MTMsImlhdCI6MTc0Nzk3MTc3NiwidGVuYW50X2lkIjoidGVuYW50XzJ4VHBBbENPY3BzR3A0ZmhoVVo5R1hWUzFQQyJ9.1cJpT7qqLWOOUnYQ59ekMn8pGkvV8t_3JBO2FJosTP0
-		// Test that use valid jwt but target resources that do not belong to the productuserservice
 	}
 }

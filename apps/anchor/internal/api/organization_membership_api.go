@@ -7,7 +7,6 @@ import (
 
 	"github.com/nanostack-dev/nanostack-framework/core/log"
 	"github.com/nanostack-dev/nanostack-framework/db/search"
-	"github.com/nanostack-dev/nanostack-framework/pkg/fault"
 	"github.com/nanostack-dev/nanostack-framework/pkg/functional"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
@@ -21,10 +20,6 @@ func (s *AnchorAPI) AddOrganizationMember(
 	ctx context.Context,
 	request AddOrganizationMemberRequestObject,
 ) (AddOrganizationMemberResponseObject, error) {
-	if request.Body == nil {
-		return nil, fault.BadRequest("INVALID_REQUEST", "request body is required")
-	}
-
 	input := organization.AddMemberInput{
 		ProductID:      request.ProductId,
 		OrganizationID: request.OrganizationId,
@@ -80,10 +75,6 @@ func (s *AnchorAPI) UpdateOrganizationMemberRole(
 	ctx context.Context,
 	request UpdateOrganizationMemberRoleRequestObject,
 ) (UpdateOrganizationMemberRoleResponseObject, error) {
-	if request.Body == nil {
-		return nil, fault.BadRequest("INVALID_REQUEST", "request body is required")
-	}
-
 	roleID, err := requiredRoleID(request.Body.RoleId)
 	if err != nil {
 		return nil, err
@@ -161,10 +152,6 @@ func (s *AnchorAPI) SearchOrganizationMembers(
 	ctx context.Context,
 	request SearchOrganizationMembersRequestObject,
 ) (SearchOrganizationMembersResponseObject, error) {
-	if request.Body == nil {
-		return nil, fault.BadRequest("INVALID_REQUEST", "request body is required")
-	}
-
 	if err := validateOrganizationMembersSearch(request); err != nil {
 		return nil, err
 	}

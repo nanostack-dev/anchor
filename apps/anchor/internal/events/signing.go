@@ -43,14 +43,3 @@ func Sign(secret, msgID string, timestamp time.Time, body []byte) (http.Header, 
 	headers.Set(headerWebhookSignature, signature)
 	return headers, nil
 }
-
-func Verify(secret string, headers http.Header, body []byte) error {
-	wh, err := svix.NewWebhook(secret)
-	if err != nil {
-		return fmt.Errorf("events: signing secret: %w", err)
-	}
-	if verifyErr := wh.Verify(body, headers); verifyErr != nil {
-		return fmt.Errorf("events: verify: %w", verifyErr)
-	}
-	return nil
-}

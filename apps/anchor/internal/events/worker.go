@@ -16,6 +16,7 @@ import (
 
 	serviceconfig "anchor/internal/service/config"
 
+	"anchor/internal/netguard"
 	"anchor/internal/queueworker"
 
 	"github.com/nanostack-dev/pgkit/queue"
@@ -125,14 +126,7 @@ func (d *deliverer) handleJob(ctx context.Context, job queue.Job) error {
 		return nil
 	}
 
-	eventType := payload.Type
-	if eventType == "" {
-		var env Envelope
-		if unmarshalErr := json.Unmarshal(payload.Body, &env); unmarshalErr == nil {
-			eventType = env.Type
-		}
-	}
-	if !target.Allows(eventType) {
+	if !target.Allows(payload.Type) {
 		return nil
 	}
 	// The attempt is spent without a call and without counting as a failed
@@ -165,7 +159,7 @@ func (d *deliverer) handleJob(ctx context.Context, job queue.Job) error {
 		// A refused address does not become public by waiting, and it is the
 		// Product's endpoint configuration and the address guard doing its job,
 		// not a failed job: the job completes with a warning.
-		if errors.Is(err, errNonPublicAddress) {
+		if errors.Is(err, netguard.ErrNonPublicAddress) {
 			d.logger.WarnContext(ctx, "product event delivery refused: the endpoint address is not public",
 				slog.String("product_id", payload.ProductID),
 				slog.String("event_id", payload.EventID),

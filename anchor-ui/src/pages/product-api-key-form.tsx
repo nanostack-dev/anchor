@@ -1,6 +1,6 @@
 import { Page } from "@/components/common/Page";
 import { ProductApiKeyForm } from "@/components/product/apikey/ProductApiKeyForm";
-import { useProduct } from "@/hooks/useProduct";
+import { useProduct } from "@/context/product/ProductContext";
 import { EmptyState } from "@nanostackorg/design-system";
 import { KeyIcon } from "@phosphor-icons/react";
 

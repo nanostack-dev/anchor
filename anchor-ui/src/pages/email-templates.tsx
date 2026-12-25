@@ -68,7 +68,6 @@ export default function EmailTemplatesPage() {
 		<Page
 			title="Email templates"
 			description="Transactional emails this product sends, with their variables and test data."
-			variant="full"
 			actions={createButton}
 		>
 			{createTemplate.isError ? (

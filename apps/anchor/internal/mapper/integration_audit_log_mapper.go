@@ -16,9 +16,6 @@ func NewIntegrationAuditLogMapper() *IntegrationAuditLogMapper {
 }
 
 func (m *IntegrationAuditLogMapper) ToDomain(entity model.IntegrationAuditLogs) integration.AuditLog {
-	externalID := functional.FromPtr(entity.ExternalID).ToPtr()
-	internalID := functional.FromPtr(entity.InternalID).ToPtr()
-
 	diffJSON := functional.FromPtr(entity.DiffJSON).Map(func(s string) json.RawMessage {
 		return json.RawMessage(s)
 	}).OrElse(nil)
@@ -35,17 +32,14 @@ func (m *IntegrationAuditLogMapper) ToDomain(entity model.IntegrationAuditLogs) 
 		Message:               entity.Message,
 		MetadataJSON:          metadataJSON,
 		EntityType:            entity.EntityType,
-		ExternalID:            externalID,
-		InternalID:            internalID,
+		ExternalID:            entity.ExternalID,
+		InternalID:            entity.InternalID,
 		DiffJSON:              diffJSON,
 		CreatedAt:             entity.CreatedAt,
 	}
 }
 
 func (m *IntegrationAuditLogMapper) ToEntity(domain integration.AuditLog) model.IntegrationAuditLogs {
-	externalID := functional.FromPtr(domain.ExternalID).ToPtr()
-	internalID := functional.FromPtr(domain.InternalID).ToPtr()
-
 	diffStr := functional.OptionOf(domain.DiffJSON, domain.DiffJSON != nil).
 		Map(func(b json.RawMessage) string { return string(b) }).
 		ToPtr()
@@ -62,8 +56,8 @@ func (m *IntegrationAuditLogMapper) ToEntity(domain integration.AuditLog) model.
 		Message:               domain.Message,
 		MetadataJSON:          metadataStr,
 		EntityType:            domain.EntityType,
-		ExternalID:            externalID,
-		InternalID:            internalID,
+		ExternalID:            domain.ExternalID,
+		InternalID:            domain.InternalID,
 		DiffJSON:              diffStr,
 		CreatedAt:             domain.CreatedAt,
 	}

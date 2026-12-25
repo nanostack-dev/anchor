@@ -304,7 +304,7 @@ func TestProductOrganizationUpdate(t *testing.T) {
 			assert.NotNil(t, updateResponse, "response should not be nil")
 			assert.Equal(
 				t, http.StatusNotFound, updateResponse.StatusCode(),
-				"update non-existent organization should return 400 Bad Request",
+				"update non-existent organization should return 404 Not Found",
 			)
 		},
 	)

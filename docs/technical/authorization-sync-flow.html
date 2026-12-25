@@ -277,7 +277,7 @@ const common = [
     title: "The request arrives", actor: "mw", dot: "--req",
     note: `<ul><li>The replay middleware wraps the handler.</li>
 <li>It puts an empty list on the context. The Marker adds every Organization it marks to this list.</li></ul>`,
-    code: `// internal/api/authz_replay.go\nPOST /products/prod_tasks/organizations/org_acme/members\n{ "product_user_id": "pu_bob", "role_id": "role_admin" }\n\ncollectCtx, marked := authzservice.CollectMarks(ctx)\nresponse, err := f(collectCtx, w, r, request)   // the handler runs now`,
+    code: `// internal/api/authz_replay.go\nPOST /products/prod_tasks/organizations/org_acme/members\n{ "product_user_id": "pu_bob", "role_id": "role_admin" }\n\ncollectCtx, marked := fgasync.CollectMarks(ctx)\nresponse, err := f(collectCtx, w, r, request)   // the handler runs now`,
     apply: s => { s.mem.bob = { collected: [], response: "building" }; },
   },
   {

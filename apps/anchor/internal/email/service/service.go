@@ -100,7 +100,7 @@ var (
 
 // classifyDispatchError maps a mailer dispatch failure to the API error the
 // caller should see. A permanent rejection by the relay is the caller's problem
-// and surfaces as a 422 EMAIL_DELIVERY_REJECTED; every other transport failure
+// and surfaces as a 400 EMAIL_DELIVERY_REJECTED; every other transport failure
 // is a modelled 500 EMAIL_DELIVERY_FAILED. A cancelled context means the caller
 // (or shutdown) went away mid-send, not a delivery fault, so it is returned
 // unchanged to keep the context-cancellation logging policy (core/log.LevelFor)
@@ -956,7 +956,6 @@ func (s *emailService) TestSend(
 		ToAddress:  in.ToAddress,
 		Variables:  in.Variables,
 		UseDraft:   true,
-		IsTestSend: true,
 	})
 }
 

@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net/http"
 	"time"
 
@@ -87,18 +86,15 @@ type UsageService interface {
 type usageService struct {
 	observations licenserepo.UsageObservationRepository
 	schemas      LicenseSchemaService
-	logger       *slog.Logger
 }
 
 func NewUsageService(
 	observations licenserepo.UsageObservationRepository,
 	schemas LicenseSchemaService,
-	logger *slog.Logger,
 ) UsageService {
 	return &usageService{
 		observations: observations,
 		schemas:      schemas,
-		logger:       logger.With(slog.String("component", "usage_service")),
 	}
 }
 

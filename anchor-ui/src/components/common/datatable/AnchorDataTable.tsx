@@ -16,9 +16,6 @@ import {
 	type VisibilityState,
 	flexRender,
 	getCoreRowModel,
-	getFilteredRowModel,
-	getPaginationRowModel,
-	getSortedRowModel,
 	useReactTable,
 } from "@tanstack/react-table";
 
@@ -41,7 +38,6 @@ import {
 	Table,
 	TableBody,
 	TableCell,
-	type TableColumnWidth,
 	TableHead,
 	TableHeader,
 	TableRow,
@@ -49,13 +45,11 @@ import {
 
 declare module "@tanstack/react-table" {
 	interface ColumnMeta<TData extends RowData, TValue> {
-		/** The column's width when the table uses `layout="fixed"`. */
-		width?: TableColumnWidth;
 		/**
-		 * Show the cell on one line, ending with an ellipsis, in the `auto`
-		 * layout. The text keeps its wrapping sizes, so the column still gets its
-		 * share of the table width (never less than 10rem) and cannot spill into
-		 * the next column. Give the cell a `title` with the full value.
+		 * Show the cell on one line, ending with an ellipsis. The text keeps its
+		 * wrapping sizes, so the column still gets its share of the table width
+		 * (never less than 10rem) and cannot spill into the next column. Give the
+		 * cell a `title` with the full value.
 		 */
 		truncate?: boolean;
 	}
@@ -82,24 +76,15 @@ import { FacetedFilter } from "./FacetedFilter";
  */
 type SelectAllMode = "none" | "page" | "all-matching" | "custom";
 
-type FilterDef =
-	| {
-			key: string;
-			label: string;
-			type: "text";
-			value: string;
-			placeholder?: string;
-			options?: undefined;
-	  }
-	| {
-			key: string;
-			label: string;
-			type: "select";
-			value: string[];
-			options: { label: string; value: string }[];
-			placeholder?: string;
-			multi?: boolean;
-	  };
+type FilterDef = {
+	key: string;
+	label: string;
+	type: "select";
+	value: string[];
+	options: { label: string; value: string }[];
+	placeholder?: string;
+	multi?: boolean;
+};
 
 // biome-ignore lint/suspicious/noExplicitAny: TanStack ColumnDef is invariant in TValue; the shared table must accept mixed accessor value types.
 type DataTableColumnDef<TData> = ColumnDef<TData, any>;
@@ -126,7 +111,6 @@ interface AnchorDataTableProps<
 	filters?: FilterDef[];
 	onFiltersChange?: (filters: TFilters) => void;
 	children?: ReactNode;
-	pageSizeOptions?: number[];
 	bulkActions?: DataTableBulkAction<TData>[];
 	getRowId?: (row: TData) => string;
 	getRowLabel?: (row: TData) => string;
@@ -150,13 +134,6 @@ interface AnchorDataTableProps<
 	error?: unknown;
 	/** Wire to the query's `refetch` so the error state can offer a retry. */
 	onRetry?: () => void;
-	/** Names the table for screen readers. Defaults to the resource name. */
-	caption?: string;
-	/**
-	 * `fixed` sizes columns from each column's `meta.width` (the one column
-	 * without a width takes the rest), so the table never outgrows its frame.
-	 */
-	layout?: "auto" | "fixed";
 }
 
 /**
@@ -171,6 +148,7 @@ function errorMessage(error: unknown): string | undefined {
 	return /[.!?]$/.test(raw) ? raw : `${raw}.`;
 }
 
+const PAGE_SIZES = [10, 20, 50, 100];
 const UTILITY_COLUMNS = new Set(["select", "actions"]);
 
 export function AnchorDataTable<
@@ -191,7 +169,6 @@ export function AnchorDataTable<
 	filters,
 	onFiltersChange,
 	children,
-	pageSizeOptions = [10, 20, 50, 100],
 	bulkActions,
 	getRowId,
 	getRowLabel,
@@ -205,8 +182,6 @@ export function AnchorDataTable<
 	empty,
 	error,
 	onRetry,
-	caption,
-	layout = "auto",
 }: AnchorDataTableProps<TData, TFilters>) {
 	const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
 	const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
@@ -310,9 +285,7 @@ export function AnchorDataTable<
 	const clearAllFilters = () => {
 		if (!filters || !onFiltersChange) return;
 		onFiltersChange(
-			Object.fromEntries(
-				filters.map((f) => [f.key, f.type === "text" ? "" : []]),
-			) as TFilters,
+			Object.fromEntries(filters.map((f) => [f.key, []])) as TFilters,
 		);
 	};
 
@@ -329,40 +302,23 @@ export function AnchorDataTable<
 
 		return (
 			<>
-				{filters.map((filter) =>
-					filter.type === "text" ? (
-						<div key={filter.key} className="min-w-0 max-w-xs flex-[1_1_10rem]">
-							<Input
-								aria-label={filter.placeholder || filter.label}
-								placeholder={filter.placeholder || filter.label}
-								value={filter.value}
-								onValueChange={(value) => {
-									onPaginationChange({ ...pagination, pageIndex: 0 });
-									onFiltersChange({
-										...buildFilterValues(),
-										[filter.key]: value,
-									} as TFilters);
-								}}
-							/>
-						</div>
-					) : filter.type === "select" ? (
-						<FacetedFilter
-							key={filter.key}
-							label={filter.label}
-							options={filter.options}
-							selected={filter.value}
-							multi={filter.multi !== false}
-							placeholder={filter.placeholder}
-							onChange={(selected) => {
-								onPaginationChange({ ...pagination, pageIndex: 0 });
-								onFiltersChange({
-									...buildFilterValues(),
-									[filter.key]: selected,
-								} as TFilters);
-							}}
-						/>
-					) : null,
-				)}
+				{filters.map((filter) => (
+					<FacetedFilter
+						key={filter.key}
+						label={filter.label}
+						options={filter.options}
+						selected={filter.value}
+						multi={filter.multi !== false}
+						placeholder={filter.placeholder}
+						onChange={(selected) => {
+							onPaginationChange({ ...pagination, pageIndex: 0 });
+							onFiltersChange({
+								...buildFilterValues(),
+								[filter.key]: selected,
+							} as TFilters);
+						}}
+					/>
+				))}
 				{hasActiveFilters && (
 					<Button variant="ghost" size="sm" onClick={clearAllFilters}>
 						Clear all
@@ -490,7 +446,6 @@ export function AnchorDataTable<
 		state: {
 			pagination,
 			sorting,
-			globalFilter: fullTextSearch,
 			columnVisibility,
 			rowSelection,
 		},
@@ -499,14 +454,9 @@ export function AnchorDataTable<
 		manualFiltering: true,
 		onPaginationChange,
 		onSortingChange,
-		onGlobalFilterChange: onFullTextSearchChange,
 		onColumnVisibilityChange: setColumnVisibility,
 		onRowSelectionChange: setRowSelection,
 		getCoreRowModel: getCoreRowModel(),
-		getPaginationRowModel: getPaginationRowModel(),
-		getSortedRowModel: getSortedRowModel(),
-		getFilteredRowModel: getFilteredRowModel(),
-		debugTable: false,
 	});
 
 	const rows = table.getRowModel().rows;
@@ -648,17 +598,13 @@ export function AnchorDataTable<
 						</Alert>
 					)}
 				</div>
-				<Table
-					caption={caption ?? resourceName ?? "Data table"}
-					layout={layout}
-				>
+				<Table caption={resourceName ?? "Data table"}>
 					<TableHeader>
 						{table.getHeaderGroups().map((headerGroup) => (
 							<TableRow key={headerGroup.id}>
 								{headerGroup.headers.map((header) => (
 									<TableHead
 										key={header.id}
-										width={header.column.columnDef.meta?.width}
 										sort={
 											header.column.getIsSorted() === "asc"
 												? "ascending"
@@ -726,8 +672,7 @@ export function AnchorDataTable<
 									>
 										{row.getVisibleCells().map((cell) => (
 											<TableCell key={cell.id}>
-												{layout === "auto" &&
-												!UTILITY_COLUMNS.has(cell.column.id) ? (
+												{!UTILITY_COLUMNS.has(cell.column.id) ? (
 													<div
 														className={
 															cell.column.columnDef.meta?.truncate
@@ -812,7 +757,7 @@ export function AnchorDataTable<
 								aria-label="Rows per page"
 								size="sm"
 								width="auto"
-								items={pageSizeOptions.map((size) => ({
+								items={PAGE_SIZES.map((size) => ({
 									value: String(size),
 									label: `Show ${size}`,
 								}))}

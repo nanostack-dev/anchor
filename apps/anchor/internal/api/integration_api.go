@@ -20,10 +20,6 @@ import (
 	"github.com/nanostack-dev/nanostack-framework/db/searchexec"
 )
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 func mapInstanceToResponse(inst integration.Instance) IntegrationInstanceResponse {
 	webhookSecretObfuscated := obfuscateSecret(inst.WebhookSecret)
 
@@ -113,10 +109,6 @@ func mapAuditLogToResponse(log integration.AuditLog) IntegrationAuditLogEntryRes
 		CreatedAt:             log.CreatedAt,
 	}
 }
-
-// ---------------------------------------------------------------------------
-// Instance CRUD
-// ---------------------------------------------------------------------------
 
 func (s *AnchorAPI) CreateIntegrationInstance(
 	ctx context.Context, request CreateIntegrationInstanceRequestObject,
@@ -401,10 +393,6 @@ func integrationAuditLogSearch(
 		repository.IntegrationAuditLogSortCreatedAt, search.SortAscending)
 	return searchexec.APIPage(q.Query, b.Pagination)
 }
-
-// ---------------------------------------------------------------------------
-// Webhook Ingestion
-// ---------------------------------------------------------------------------
 
 func (s *AnchorAPI) IngestWebhook(
 	ctx context.Context, request IngestWebhookRequestObject,

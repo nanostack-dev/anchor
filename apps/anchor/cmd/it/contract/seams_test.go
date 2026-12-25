@@ -31,7 +31,6 @@ type seamCase struct {
 type seamRun struct {
 	t     *testing.T
 	norm  *normalizer
-	dyn   *dynamicVars
 	scope map[string]string
 }
 
@@ -40,7 +39,7 @@ func newSeamRun(t *testing.T) *seamRun {
 	dyn := newDynamicVars()
 	norm := &normalizer{}
 	norm.register(dyn.runID, "{{$runId}}")
-	return &seamRun{t: t, norm: norm, dyn: dyn, scope: map[string]string{"runId": dyn.runID}}
+	return &seamRun{t: t, norm: norm, scope: map[string]string{"runId": dyn.runID}}
 }
 
 // expand replaces {{name}} with captured values.

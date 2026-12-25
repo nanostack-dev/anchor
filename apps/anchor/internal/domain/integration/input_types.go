@@ -50,15 +50,6 @@ type IngestWebhookInput struct {
 	Headers      map[string]string
 }
 
-type CreateAuditLogInput struct {
-	IntegrationInstanceID string
-	Action                string
-	EntityType            string
-	ExternalID            *string
-	InternalID            *string
-	DiffJSON              json.RawMessage
-}
-
 // SortFieldAuditLog names a column an audit log search may order by.
 type SortFieldAuditLog string
 

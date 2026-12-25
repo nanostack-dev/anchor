@@ -241,10 +241,6 @@ func legacyMapSearchOrganizationMembersRequestToInput(
 	var filter *organization.SearchMembersFilter
 	var req search.Request[organization.SearchMembersFilter, organization.SortFieldMember]
 
-	if request.Body == nil {
-		return req
-	}
-
 	if request.Body.Filter != nil {
 		filter = &organization.SearchMembersFilter{}
 
@@ -338,10 +334,6 @@ func legacyMapToSearchProductUserInput(
 ) search.Request[user.SearchProductUserFilter,
 	user.SortFieldProductUser] {
 	var req search.Request[user.SearchProductUserFilter, user.SortFieldProductUser]
-
-	if request.Body == nil {
-		return req
-	}
 
 	// Map filter fields based on the consistent OpenAPI spec structure
 	filter := functional.FromPtr(request.Body.Filter).Map(func(f ProductUserFilter) user.SearchProductUserFilter {
@@ -552,9 +544,6 @@ func validateOrganizationMembersSearch(request SearchOrganizationMembersRequestO
 }
 
 func validatePlatformInvitationsSearch(tenantID string, body *SearchPlatformInvitationsJSONRequestBody) error {
-	if body == nil {
-		body = &SearchPlatformInvitationsJSONRequestBody{}
-	}
 	return invitation.SearchInvitationInput{
 		TenantID: tenantID, Request: legacyMapToSearchPlatformInvitationRequest(body),
 	}.Validate()
@@ -600,18 +589,12 @@ func validateProductPermissionsSearch(productID string, body *SearchProductPermi
 }
 
 func validateProductResourcePermissionsSearch(productID string, body *ProductResourcePermissionSearchRequest) error {
-	if body == nil {
-		body = &ProductResourcePermissionSearchRequest{}
-	}
 	return resourcepermission.SearchProductResourcePermissionInput{
 		ProductID: productID, Request: legacyMapToSearchProductResourcePermissionInput(body),
 	}.Validate()
 }
 
 func validateResourceTypesSearch(productID string, body *SearchProductResourceTypesJSONRequestBody) error {
-	if body == nil {
-		body = &SearchProductResourceTypesJSONRequestBody{}
-	}
 	return resourcetype.SearchInput{
 		ProductID: productID, Request: legacyResourceTypeRequest(body),
 	}.Validate()

@@ -23,10 +23,6 @@ import (
 // default — so it is applied here, the same way usage_api.go applies its own.
 const defaultLicenseHistoryLimit int32 = 50
 
-// ---------------------------------------------------------------------------
-// Organization license handlers
-// ---------------------------------------------------------------------------
-//
 // A license is a singleton on its Organization, so it has no identifier in any
 // path — the Organization is the only address it has.
 
@@ -191,9 +187,6 @@ func (s *AnchorAPI) SearchOrganizationLicenseHistory(
 	}
 
 	body := request.Body
-	if body == nil {
-		body = &SearchOrganizationLicenseHistoryJSONRequestBody{}
-	}
 
 	if err = validateLicenseChangesSearch(tenantID, request.ProductId, request.OrganizationId, body); err != nil {
 		return nil, err

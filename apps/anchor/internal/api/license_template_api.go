@@ -15,10 +15,6 @@ import (
 	"github.com/nanostack-dev/nanostack-framework/pkg/functional"
 )
 
-// ---------------------------------------------------------------------------
-// License template handlers
-// ---------------------------------------------------------------------------
-//
 // A license template is a named set of values satisfying the Product's license
 // schema. Unlike the schema, a Product holds any number of them, so these
 // handlers address a template by its own identifier.
@@ -105,7 +101,6 @@ func (s *AnchorAPI) ListLicenseTemplates(
 	}), nil
 }
 
-//nolint:dupl // each search endpoint maps its own body to its own builder
 func (s *AnchorAPI) SearchLicenseTemplates(
 	ctx context.Context, request SearchLicenseTemplatesRequestObject,
 ) (SearchLicenseTemplatesResponseObject, error) {
@@ -115,9 +110,6 @@ func (s *AnchorAPI) SearchLicenseTemplates(
 	}
 
 	body := request.Body
-	if body == nil {
-		body = &SearchLicenseTemplatesJSONRequestBody{}
-	}
 
 	if err = validateLicenseTemplatesSearch(tenantID, request.ProductId, body); err != nil {
 		return nil, err

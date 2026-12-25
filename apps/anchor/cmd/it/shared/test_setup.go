@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -35,25 +34,20 @@ import (
 var TestLogger = slog.New(slog.DiscardHandler) //nolint:gochecknoglobals // Required for test setup
 
 var (
-	SQLDB                        *sql.DB                                     //nolint:gochecknoglobals // Required for DSL/repo-backed tests
-	ServerURL                    string                                      //nolint:gochecknoglobals // Required for test setup
-	APIKeyService                service.ProductAPIKeyService                //nolint:gochecknoglobals // Required for DSL/repo-backed tests
-	OrganizationAPIKeyService    service.OrganizationAPIKeyService           //nolint:gochecknoglobals // Required for org API key validation tests
-	PermissionRepository         repository.ProductPermissionRepository      //nolint:gochecknoglobals // Required for DSL/repo-backed tests
-	OrganizationAPIKeyRepository repository.OrganizationAPIKeyRepository     //nolint:gochecknoglobals // Required for org API key validation tests
-	OrganizationRepository       repository.OrganizationRepository           //nolint:gochecknoglobals // Required for org-scoped service tests
-	ProductRepository            repository.ProductRepository                //nolint:gochecknoglobals // Required for DSL/repo-backed tests
-	ProductUserRepository        repository.ProductUserRepository            //nolint:gochecknoglobals // Required for DSL/repo-backed tests
-	OrgMembershipRepository      repository.OrganizationMembershipRepository //nolint:gochecknoglobals // Required for DSL/repo-backed tests
-	TenantRepository             repository.TenantRepository                 //nolint:gochecknoglobals // Required for DSL/repo-backed tests
-	UserRepository               repository.UserRepository                   //nolint:gochecknoglobals // Required for DSL/repo-backed tests
-	PlatformTenantUserRepo       repository.PlatformTenantUserRepository     //nolint:gochecknoglobals // Required for DSL/repo-backed tests
-	JWTHelper                    service.JWTHelper                           //nolint:gochecknoglobals // Required for DSL/repo-backed tests
-	SessionService               sessionservice.Service                      //nolint:gochecknoglobals // Required for DSL/repo-backed tests
-	setupOnce                    sync.Once                                   //nolint:gochecknoglobals,unused // Required for test setup
-	postgresContainer            testcontainers.Container                    //nolint:gochecknoglobals // Required for test setup
-	redisContainer               testcontainers.Container                    //nolint:gochecknoglobals // Required for test setup
-	Faker                        = faker.New()                               //nolint:gochecknoglobals // Required for test setup
+	SQLDB                  *sql.DB                                 //nolint:gochecknoglobals // Required for DSL/repo-backed tests
+	ServerURL              string                                  //nolint:gochecknoglobals // Required for test setup
+	APIKeyService          service.ProductAPIKeyService            //nolint:gochecknoglobals // Required for DSL/repo-backed tests
+	PermissionRepository   repository.ProductPermissionRepository  //nolint:gochecknoglobals // Required for DSL/repo-backed tests
+	ProductRepository      repository.ProductRepository            //nolint:gochecknoglobals // Required for DSL/repo-backed tests
+	ProductUserRepository  repository.ProductUserRepository        //nolint:gochecknoglobals // Required for DSL/repo-backed tests
+	TenantRepository       repository.TenantRepository             //nolint:gochecknoglobals // Required for DSL/repo-backed tests
+	UserRepository         repository.UserRepository               //nolint:gochecknoglobals // Required for DSL/repo-backed tests
+	PlatformTenantUserRepo repository.PlatformTenantUserRepository //nolint:gochecknoglobals // Required for DSL/repo-backed tests
+	JWTHelper              service.JWTHelper                       //nolint:gochecknoglobals // Required for DSL/repo-backed tests
+	SessionService         sessionservice.Service                  //nolint:gochecknoglobals // Required for DSL/repo-backed tests
+	postgresContainer      testcontainers.Container                //nolint:gochecknoglobals // Required for test setup
+	redisContainer         testcontainers.Container                //nolint:gochecknoglobals // Required for test setup
+	Faker                  = faker.New()                           //nolint:gochecknoglobals // Required for test setup
 )
 
 const postgresReadyLogOccurrences = 2
@@ -130,7 +124,7 @@ func SetupTest(config TestConfig) func() {
 			}
 		}
 	}
-	testLogger.Info("Set NANOSTACK_CONFIG_PATH for application", slog.String("path", configPath))
+	testLogger.Info("Set CONFIG_PATH for application", slog.String("path", configPath))
 
 	ctx := context.Background()
 	var teardownFuncs []func()
@@ -515,15 +509,6 @@ func RunTestMain(m *testing.M, config TestConfig) {
 	if config.APIKeyService != nil {
 		APIKeyService = *config.APIKeyService
 	}
-	if config.OrganizationAPIKeyService != nil {
-		OrganizationAPIKeyService = *config.OrganizationAPIKeyService
-	}
-	if config.OrganizationAPIKeyRepository != nil {
-		OrganizationAPIKeyRepository = *config.OrganizationAPIKeyRepository
-	}
-	if config.OrganizationRepository != nil {
-		OrganizationRepository = *config.OrganizationRepository
-	}
 	if config.PermissionRepository != nil {
 		PermissionRepository = *config.PermissionRepository
 	}
@@ -532,9 +517,6 @@ func RunTestMain(m *testing.M, config TestConfig) {
 	}
 	if config.ProductUserRepository != nil {
 		ProductUserRepository = *config.ProductUserRepository
-	}
-	if config.OrgMembershipRepository != nil {
-		OrgMembershipRepository = *config.OrgMembershipRepository
 	}
 	if config.TenantRepository != nil {
 		TenantRepository = *config.TenantRepository

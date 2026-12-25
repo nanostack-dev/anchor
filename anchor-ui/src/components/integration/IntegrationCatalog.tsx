@@ -14,7 +14,7 @@ import {
 } from "@/client/@tanstack/react-query.gen";
 import { Page } from "@/components/common/Page";
 import { StatusBadge, type StatusTone } from "@/components/common/StatusBadge";
-import { useProduct } from "@/hooks/useProduct";
+import { useProduct } from "@/context/product/ProductContext";
 import { productIntegrationsRoute } from "@/routes/platform/$productId.integrations";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {

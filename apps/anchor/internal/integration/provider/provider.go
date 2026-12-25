@@ -31,9 +31,6 @@ type Provider interface {
 
 	// ValidateConfig validates that the given config JSON is valid for this provider.
 	ValidateConfig(ctx context.Context, configJSON []byte) error
-
-	// MigrateConfig migrates config JSON from an older version to the latest version.
-	MigrateConfig(ctx context.Context, fromVersion int32, configJSON []byte) ([]byte, error)
 }
 
 // ConfigStorageProvider is implemented by providers that need to normalize or

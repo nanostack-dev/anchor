@@ -28,12 +28,6 @@ func TestAnchorSDK(t *testing.T) {
 	require.Equal(t, product.ProductID, sdk.ProductID(), "the product id is bound at construction")
 
 	t.Run("The SDK creates, reads, updates, searches, and deletes organizations", func(t *testing.T) {
-		// Metadata is set here on purpose even though nothing asserts it back:
-		// the schema carries it on both the request and the response, but the
-		// server drops it — CreateOrganizationInput has no metadata field and
-		// mapOrganizationToResponse never populates one. Sending it keeps this
-		// test honest about what the SDK puts on the wire, and this assertion
-		// gets its round-trip check once the server implements it.
 		created, err := sdk.Organizations().
 			Create("SDK Org "+itshared.Faker.UUID().V4()).
 			Description("created through anchorsdk").
@@ -44,6 +38,8 @@ func TestAnchorSDK(t *testing.T) {
 		require.NotEmpty(t, created.Id)
 		require.NotNil(t, created.Description)
 		assert.Equal(t, "created through anchorsdk", *created.Description)
+		require.NotNil(t, created.Metadata)
+		assert.Equal(t, nanoclient.Metadata{"billing_ref": "cust_sdk", "region": "us-east-1"}, *created.Metadata)
 
 		fetched, err := sdk.Organizations().Get(ctx, created.Id)
 		require.NoError(t, err)

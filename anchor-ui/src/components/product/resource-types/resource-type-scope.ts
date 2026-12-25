@@ -1,6 +1,5 @@
 import type { ProductResourceTypeResponse } from "@/client";
 
-export const ORGANIZATION_SLUG = "organization";
 export const RESOURCE_TYPE_FILTER_LIMIT = 50;
 
 export interface ScopeType {
@@ -90,10 +89,6 @@ export function scopeFilter(types: ScopeType[], slug: string) {
 
 export function typeName(types: ScopeType[], slug: string) {
 	return types.find((type) => type.slug === slug)?.name ?? slug;
-}
-
-export function parentNames(types: ScopeType[], type: ScopeType) {
-	return type.parents.map((parent) => typeName(types, parent));
 }
 
 export function parseResourceTypeSearch(value: unknown): string[] {

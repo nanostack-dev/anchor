@@ -95,12 +95,6 @@ type TemplateVersionRepository interface {
 
 // SendRecordRepository persists every send attempt for audit + idempotency.
 type SendRecordRepository interface {
-	// CreateInternal inserts the record without tenant scoping; used by the
-	// dispatcher which already validated tenancy upstream. The "Internal"
-	// suffix matches the project convention for internal-only repo methods.
-	CreateInternal(
-		ctx context.Context, record email.SendRecord,
-	) (email.SendRecord, error)
 	// Create inserts the record under the given tenant and product.
 	Create(
 		ctx context.Context, tenantID string, productID string, record email.SendRecord,

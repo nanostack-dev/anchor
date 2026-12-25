@@ -35,7 +35,7 @@ export function ProductRoleDetailView({
 	);
 	return (
 		<Page
-			variant={editing ? "narrow" : "default"}
+			narrow={editing}
 			breadcrumb={[
 				{ label: "Roles", href: ROUTE_PATHS.PRODUCT_ROLES },
 				{ label: role.name },

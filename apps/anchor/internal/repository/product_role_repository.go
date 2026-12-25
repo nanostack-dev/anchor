@@ -252,13 +252,9 @@ func (r *productRoleRepositoryImpl) GetByProductIDAndName(
 }
 
 // A managed role's name trips idx_product_roles_managed_lower_name (000062).
-// During a rolling deploy the product-wide guards it replaced (000001, 000019)
-// may still exist.
 const (
-	productRoleNameUniqueConstraint = "product_roles_product_id_name_key"
-	productRoleNameLowerUniqueIndex = "idx_product_roles_product_lower_name_unique"
-	productRoleManagedNameIndex     = "idx_product_roles_managed_lower_name"
-	productRoleCustomNameIndex      = "idx_product_roles_custom_lower_name"
+	productRoleManagedNameIndex = "idx_product_roles_managed_lower_name"
+	productRoleCustomNameIndex  = "idx_product_roles_custom_lower_name"
 )
 
 // ErrProductRoleNameExists is returned by Create and Update when the product
@@ -276,8 +272,7 @@ func (r *productRoleRepositoryImpl) Create(
 	created, err := transactor.Query[model.ProductRoles](ctx, r.db, stmt).
 		OnUnique(
 			ErrProductRoleNameExists,
-			productRoleNameUniqueConstraint, productRoleNameLowerUniqueIndex, productRoleManagedNameIndex,
-			productRoleCustomNameIndex,
+			productRoleManagedNameIndex, productRoleCustomNameIndex,
 		).
 		Value()
 	if err != nil {
@@ -318,8 +313,7 @@ func (r *productRoleRepositoryImpl) Update(
 	if err := transactor.Exec(ctx, r.db, updateStmt).
 		OnUnique(
 			ErrProductRoleNameExists,
-			productRoleNameUniqueConstraint, productRoleNameLowerUniqueIndex, productRoleManagedNameIndex,
-			productRoleCustomNameIndex,
+			productRoleManagedNameIndex, productRoleCustomNameIndex,
 		).
 		Err(); err != nil {
 		return role.ProductRole{}, err

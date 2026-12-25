@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/pkg/db/transactor"
@@ -260,18 +259,15 @@ type OrganizationMembershipRepository interface {
 type organizationMembershipRepositoryImpl struct {
 	organizationMembershipsBase
 
-	db     *sql.DB
-	logger *slog.Logger
+	db *sql.DB
 }
 
 func NewOrganizationMembershipRepository(
 	db *sql.DB,
-	logger *slog.Logger,
 ) OrganizationMembershipRepository {
 	return &organizationMembershipRepositoryImpl{
 		organizationMembershipsBase: newOrganizationMembershipsBase(db),
 		db:                          db,
-		logger:                      logger.With(slog.String("component", "organization_membership_repository")),
 	}
 }
 
@@ -492,7 +488,6 @@ func userOrgMembershipToDomain(row userOrgMembershipRow) user.OrganizationMember
 	}
 }
 
-// toDomainMembership maps an orgMembershipRow (org-perspective join) to organization.Membership.
 func orgMembershipToDomain(row orgMembershipRow) organization.Membership {
 	permissions := functional.Slice(row.Permissions).Map(
 		func(p model.ProductRoleResourcePermissions) string { return p.PermissionName },

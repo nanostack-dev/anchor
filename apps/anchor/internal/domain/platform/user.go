@@ -16,10 +16,6 @@ const (
 	TenantRoleAdmin TenantRole = "ADMIN"
 )
 
-func (r TenantRole) ToString() string {
-	return string(r)
-}
-
 type User struct {
 	// User fields
 	ID             string

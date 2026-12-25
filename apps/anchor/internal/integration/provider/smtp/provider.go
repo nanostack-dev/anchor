@@ -57,10 +57,6 @@ type Provider struct {
 	logger            *slog.Logger
 }
 
-func NewProvider(encryptionService *encryption.Service, logger *slog.Logger) *Provider {
-	return NewProviderWithOptions(encryptionService, false, logger)
-}
-
 // NewProviderWithOptions constructs an SMTP provider with an explicit policy
 // for private/loopback hosts. Production always leaves allowPrivateHosts false.
 func NewProviderWithOptions(
@@ -136,13 +132,6 @@ func (p *Provider) ValidateConfig(_ context.Context, configJSON []byte) error {
 	}
 
 	return nil
-}
-
-func (p *Provider) MigrateConfig(_ context.Context, fromVersion int32, configJSON []byte) ([]byte, error) {
-	if fromVersion >= smtpLatestConfigVer {
-		return configJSON, nil
-	}
-	return configJSON, nil
 }
 
 // PrepareConfigForStorage encrypts the SMTP password before persistence.

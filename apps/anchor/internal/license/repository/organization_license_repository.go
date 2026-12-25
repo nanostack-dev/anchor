@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"database/sql"
-	"log/slog"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/db/postgres"
@@ -134,17 +133,15 @@ type organizationLicenseRepositoryImpl struct {
 
 	db     *sql.DB
 	mapper *mapper.OrganizationLicenseMapper
-	logger *slog.Logger
 }
 
 func NewOrganizationLicenseRepository(
-	db *sql.DB, m *mapper.OrganizationLicenseMapper, logger *slog.Logger,
+	db *sql.DB, m *mapper.OrganizationLicenseMapper,
 ) OrganizationLicenseRepository {
 	return &organizationLicenseRepositoryImpl{
 		organizationLicensesBase: newOrganizationLicensesBase(db),
 		db:                       db,
 		mapper:                   m,
-		logger:                   logger.With(slog.String("component", "organization_license_repository")),
 	}
 }
 

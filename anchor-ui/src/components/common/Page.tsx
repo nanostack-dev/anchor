@@ -5,8 +5,6 @@ import { useLocation } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { PageInfo, type PageInfoProps } from "./PageInfo";
 
-type PageVariant = "full" | "wide" | "narrow" | "default";
-
 export interface PageCrumb {
 	label: string;
 	href?: string;
@@ -27,20 +25,9 @@ type PageProps = {
 	 * sidebar's and their tabs', show none.
 	 */
 	breadcrumb?: PageCrumb[] | false;
-	/**
-	 * `default` (the reading width of a form or a detail), `wide` and `full`
-	 * cap at Echopoint's standard page width; `narrow` caps a short form.
-	 */
-	variant?: PageVariant;
+	/** Caps the content at the width of a short form. */
+	narrow?: boolean;
 	pageInfo?: PageInfoProps;
-};
-
-// Caps include the lg:p-6 gutter, so content stops at 1280px, as in Echopoint.
-const variantWidth: Record<PageVariant, string> = {
-	full: "max-w-[83rem]",
-	wide: "max-w-[83rem]",
-	default: "max-w-[83rem]",
-	narrow: "max-w-[83rem] *:max-w-[40rem]",
 };
 
 /** The list a detail page belongs to: its tab, or its sidebar entry. */
@@ -78,7 +65,7 @@ export function Page({
 	meta,
 	tabs,
 	breadcrumb,
-	variant = "default",
+	narrow = false,
 	pageInfo,
 }: PageProps) {
 	const location = useLocation();
@@ -100,8 +87,9 @@ export function Page({
 			data-slot="page"
 			data-testid="page-root"
 			className={cn(
-				"mx-auto flex min-h-full w-full flex-col gap-6 p-4 lg:p-6",
-				variantWidth[variant],
+				// The cap includes the lg:p-6 gutter, so content stops at 1280px, as in Echopoint.
+				"mx-auto flex min-h-full w-full max-w-[83rem] flex-col gap-6 p-4 lg:p-6",
+				narrow && "*:max-w-[40rem]",
 			)}
 		>
 			{title !== undefined ? (
@@ -111,16 +99,7 @@ export function Page({
 					actions={actions}
 					meta={meta}
 					tabs={tabs}
-					breadcrumb={
-						crumbs ? (
-							<Breadcrumb
-								items={crumbs.map((crumb) => ({
-									label: crumb.label,
-									href: crumb.href,
-								}))}
-							/>
-						) : undefined
-					}
+					breadcrumb={crumbs ? <Breadcrumb items={crumbs} /> : undefined}
 				/>
 			) : null}
 			{pageInfo ? <PageInfo {...pageInfo} /> : null}

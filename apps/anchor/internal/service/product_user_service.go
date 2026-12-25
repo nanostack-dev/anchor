@@ -24,7 +24,6 @@ import (
 
 type ProductUserService interface {
 	Find(ctx context.Context, input user.FindProductUserInput) (user.ProductUser, error)
-	FindByExternalID(ctx context.Context, input user.FindProductUserByExternalIDInput) (*user.ProductUser, error)
 	Create(ctx context.Context, input user.CreateProductUserInput) (user.ProductUser, error)
 	Delete(ctx context.Context, input user.DeleteProductUserInput) error
 	Search(
@@ -273,30 +272,6 @@ func (s *productUserService) Search(
 	)
 
 	return result, nil
-}
-
-func (s *productUserService) FindByExternalID(
-	ctx context.Context, input user.FindProductUserByExternalIDInput,
-) (*user.ProductUser, error) {
-	logger := s.logger.With(slog.String("operation", "FindByExternalID"))
-
-	if err := validate.ValidateStruct(input); err != nil {
-		return nil, err
-	}
-
-	found, err := s.productUserRepo.FindByExternalID(
-		ctx, input.ProductID, input.ExternalID,
-	)
-	if err != nil {
-		logger.ErrorContext(ctx, "failed to find product user by external ID",
-			slog.String("product_id", input.ProductID),
-			slog.String("external_id", input.ExternalID),
-			log.Err(err),
-		)
-		return nil, err
-	}
-
-	return found.ToPtr(), nil
 }
 
 func (s *productUserService) ListUserOrganizations(

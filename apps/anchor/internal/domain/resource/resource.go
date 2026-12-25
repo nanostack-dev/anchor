@@ -16,10 +16,8 @@ const (
 	// MaxDepth counts the levels of a resource chain, the Organization
 	// included (ADR-0022 A4).
 	MaxDepth = 15
-	// MaxNameLength and MaxIDLength bound a resource's name and the product's
-	// identifier.
-	MaxNameLength = 200
-	MaxIDLength   = 200
+	// MaxIDLength bounds the product's identifier of a resource.
+	MaxIDLength = 200
 )
 
 // idPattern keeps a product identifier a valid URL path segment without

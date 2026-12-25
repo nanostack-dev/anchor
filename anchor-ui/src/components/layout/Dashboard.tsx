@@ -11,8 +11,7 @@ import {
 import { Page } from "@/components/common/Page";
 import { Mark, tileInitials } from "@/components/layout/ScopeSwitcher";
 import { platformRoleLabel } from "@/components/platform/PlatformUserDatatable";
-import { useProduct } from "@/hooks/useProduct";
-import { DashboardHero } from "@/pages/DashboardHero";
+import { useProduct } from "@/context/product/ProductContext";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
 	Avatar,
@@ -21,6 +20,7 @@ import {
 	Link as FieldLink,
 	Grid,
 	Heading,
+	PageHeader,
 	Skeleton,
 	Stack,
 	Stat,
@@ -224,8 +224,9 @@ export default function DashboardPage() {
 	return (
 		<Page breadcrumb={false}>
 			<div className="flex flex-col gap-8">
-				<DashboardHero
-					subtitle={
+				<PageHeader
+					title="Dashboard"
+					description={
 						user
 							? `Welcome back, ${user.email}`
 							: "An overview of your workspace."

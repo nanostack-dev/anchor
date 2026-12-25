@@ -122,7 +122,7 @@ func TestReconcileSchedulerStartLog(t *testing.T) {
 		var logs bytes.Buffer
 		logged := service.NewIntegrationService(
 			IntegrationInstanceRepo, IntegrationEventRepo, IntegrationAuditLogRepo, Components.Registry, Queue,
-			Components.PglockClient, TestDB, Transactor, slog.New(slog.NewJSONHandler(&logs, nil)),
+			Components.PglockClient, Transactor, slog.New(slog.NewJSONHandler(&logs, nil)),
 			Components.CoreConfig,
 		)
 

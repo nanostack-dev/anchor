@@ -166,7 +166,7 @@ export const getCurrentUserOptions = (options?: Options<GetCurrentUserData>) => 
 /**
  * Create Product
  *
- * Creates a new product within the PlatformTenant (single tenantservice in OS V1). Requires Platform Bearer token.
+ * Creates a new product within the PlatformTenant (single tenant in OS V1). Requires Platform Bearer token.
  */
 export const createProductMutation = (options?: Partial<Options<CreateProductData>>): UseMutationOptions<CreateProductResponse, CreateProductError, Options<CreateProductData>> => {
     const mutationOptions: UseMutationOptions<CreateProductResponse, CreateProductError, Options<CreateProductData>> = {
@@ -595,7 +595,7 @@ export const searchProductResourcePermissionsQueryKey = (options: Options<Search
 /**
  * Search Product Resource Permissions
  *
- * Searches for resource permissions within a product. Requires  Platform Bearer token or Product API Key with permissions:read.
+ * Searches for resource permissions within a product. Requires  Platform Bearer token or Product API Key with resources_permissions:read.
  * Default order is `created_at` ascending, then `name`, which identifies a permission within its product. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
  */
 export const searchProductResourcePermissionsOptions = (options: Options<SearchProductResourcePermissionsData>) => queryOptions<SearchProductResourcePermissionsResponse, SearchProductResourcePermissionsError, SearchProductResourcePermissionsResponse, ReturnType<typeof searchProductResourcePermissionsQueryKey>>({
@@ -635,7 +635,7 @@ export const getProductResourcePermissionQueryKey = (options: Options<GetProduct
 /**
  * Get Product Resource Permission
  *
- * Retrieves details of a specific resource permission. Requires Platform Bearer token or Product API Key with permissions:read.
+ * Retrieves details of a specific resource permission. Requires Platform Bearer token or Product API Key with resources_permissions:read.
  */
 export const getProductResourcePermissionOptions = (options: Options<GetProductResourcePermissionData>) => queryOptions<GetProductResourcePermissionResponse, GetProductResourcePermissionError, GetProductResourcePermissionResponse, ReturnType<typeof getProductResourcePermissionQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -653,7 +653,7 @@ export const getProductResourcePermissionOptions = (options: Options<GetProductR
 /**
  * Update Product Resource Permission
  *
- * Updates a resource permission's details. Requires Platform Bearer token or Product API Key with permissions:update.
+ * Updates a resource permission's details. Requires Platform Bearer token or Product API Key with resources_permissions:update.
  */
 export const updateProductResourcePermissionMutation = (options?: Partial<Options<UpdateProductResourcePermissionData>>): UseMutationOptions<UpdateProductResourcePermissionResponse, UpdateProductResourcePermissionError, Options<UpdateProductResourcePermissionData>> => {
     const mutationOptions: UseMutationOptions<UpdateProductResourcePermissionResponse, UpdateProductResourcePermissionError, Options<UpdateProductResourcePermissionData>> = {
@@ -978,7 +978,7 @@ export const assignPermissionToProductRoleMutation = (options?: Partial<Options<
 /**
  * Unassign Resource Permission from ProductRole
  *
- * Removes a product resource permission assignment from a product role. The permission_name path parameter must match a ProductResourcePermission name (e.g. "document:read"), not a built-in Anchor ProductPermission. Requires Platform Bearer token or Product API Key with product_role:update scope.
+ * Removes a product resource permission assignment from a product role. The permission_id path parameter takes the name of a ProductResourcePermission (e.g. "document:read"), not a built-in Anchor ProductPermission. Requires Platform Bearer token or Product API Key with product_role:update scope.
  */
 export const unassignPermissionFromProductRoleMutation = (options?: Partial<Options<UnassignPermissionFromProductRoleData>>): UseMutationOptions<UnassignPermissionFromProductRoleResponse, UnassignPermissionFromProductRoleError, Options<UnassignPermissionFromProductRoleData>> => {
     const mutationOptions: UseMutationOptions<UnassignPermissionFromProductRoleResponse, UnassignPermissionFromProductRoleError, Options<UnassignPermissionFromProductRoleData>> = {
@@ -1487,7 +1487,7 @@ export const evaluateAccessBatchMutation = (options?: Partial<Options<EvaluateAc
  * written, so a template this product does not have is a 400
  * (`ORGANIZATION_LICENSE_TEMPLATE_NOT_FOUND`) naming the body field at fault, never
  * a 404 for the organization collection the call addressed.
- * Requires an API Key with `product_organization:create` permission or Platform Bearer token.
+ * Requires an API Key with `organization:create` permission.
  */
 export const createProductOrganizationMutation = (options?: Partial<Options<CreateProductOrganizationData>>): UseMutationOptions<CreateProductOrganizationResponse, CreateProductOrganizationError, Options<CreateProductOrganizationData>> => {
     const mutationOptions: UseMutationOptions<CreateProductOrganizationResponse, CreateProductOrganizationError, Options<CreateProductOrganizationData>> = {
@@ -1511,7 +1511,7 @@ export const searchProductOrganizationsQueryKey = (options: Options<SearchProduc
  * Retrieves a list of organizations associated with the specified Product,
  * allowing filtering and pagination. Pass `include` to read a related
  * resource alongside every organization in the page.
- * Requires API Key with `product_organization:read` permission or Platform Bearer token.
+ * Requires API Key with `organization:read` permission or Platform Bearer token.
  * Default order is `created_at` ascending, then `id`. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
  */
 export const searchProductOrganizationsOptions = (options: Options<SearchProductOrganizationsData>) => queryOptions<SearchProductOrganizationsResponse, SearchProductOrganizationsError, SearchProductOrganizationsResponse, ReturnType<typeof searchProductOrganizationsQueryKey>>({

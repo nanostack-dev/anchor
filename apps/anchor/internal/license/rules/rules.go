@@ -93,7 +93,7 @@ func violate(rule, format string, args ...any) *ViolationError {
 	return &ViolationError{Rule: rule, Message: fmt.Sprintf(format, args...)}
 }
 
-// numericTypes reports whether a field type holds a number.
+// numeric reports whether a field type holds a number.
 func numeric(t FieldType) bool { return t == Limit || t == Number }
 
 // ValidateDeclaration reports whether set is a well-formed rule declaration for

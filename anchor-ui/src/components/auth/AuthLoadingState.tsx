@@ -5,13 +5,11 @@ import { AuthAnchorMark, AuthBackdrop } from "./AuthBrandPanel";
 interface AuthLoadingStateProps {
 	authLoading: boolean;
 	tenantLoading: boolean;
-	message?: string;
 }
 
 export const AuthLoadingState: React.FC<AuthLoadingStateProps> = ({
 	authLoading,
 	tenantLoading,
-	message,
 }) => {
 	return (
 		<div className="relative min-h-screen overflow-hidden">
@@ -19,7 +17,7 @@ export const AuthLoadingState: React.FC<AuthLoadingStateProps> = ({
 				<div className="absolute inset-0 flex flex-col items-center justify-center gap-10 px-4 py-12 sm:px-6 lg:px-8">
 					<AuthAnchorMark size="md" />
 					<div className="w-full max-w-sm">
-						<Card title={message ?? "Opening Anchor…"}>
+						<Card title="Opening Anchor…">
 							<Stack gap={4}>
 								<Box className="flex justify-center">
 									<Spinner size="lg" />

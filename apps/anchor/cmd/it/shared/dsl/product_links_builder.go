@@ -1,7 +1,6 @@
 package itdsl
 
 import (
-	"cmp"
 	"context"
 	"net/http"
 
@@ -27,16 +26,12 @@ type ProductRoleOpts struct {
 	Name         string
 	Description  *string
 	Permissions  []string
-	// ResourceType is the role's scope; empty means organization.
-	ResourceType string
 }
 
 // ProductOrganizationOpts configures organization creation linked to a product alias.
 type ProductOrganizationOpts struct {
 	Alias        string
 	ProductAlias string
-	Name         string
-	Description  *string
 }
 
 // MembershipOpts configures organization membership creation by alias links.
@@ -59,9 +54,6 @@ type ExistingProductUserOpts struct {
 	Alias        string
 	ProductAlias string
 	ID           string
-	Email        string
-	Name         string
-	Status       string
 }
 
 // ExistingProductRoleOpts registers an existing product role under an alias.
@@ -69,7 +61,6 @@ type ExistingProductRoleOpts struct {
 	Alias        string
 	ProductAlias string
 	ID           string
-	Name         string
 }
 
 // ExistingProductOrganizationOpts registers an existing organization under an alias.
@@ -77,7 +68,6 @@ type ExistingProductOrganizationOpts struct {
 	Alias        string
 	ProductAlias string
 	ID           string
-	Name         string
 }
 
 // ProductUserExternalIDOpts updates external id for a product user alias.
@@ -107,13 +97,7 @@ func (b *Builder) ExistingProductUser(opts ExistingProductUserOpts) *Builder {
 	require.False(b.t, exists, "product user alias '%s' already exists", opts.Alias)
 	_, productExists := b.products[opts.ProductAlias]
 	require.True(b.t, productExists, "unknown product alias '%s'", opts.ProductAlias)
-	b.productUsers[opts.Alias] = &ProductUser{
-		ID:           opts.ID,
-		ProductAlias: opts.ProductAlias,
-		Email:        opts.Email,
-		Name:         opts.Name,
-		Status:       opts.Status,
-	}
+	b.productUsers[opts.Alias] = &ProductUser{ID: opts.ID, ProductAlias: opts.ProductAlias}
 	return b
 }
 
@@ -127,7 +111,7 @@ func (b *Builder) ExistingProductRole(opts ExistingProductRoleOpts) *Builder {
 	require.False(b.t, exists, "product role alias '%s' already exists", opts.Alias)
 	_, productExists := b.products[opts.ProductAlias]
 	require.True(b.t, productExists, "unknown product alias '%s'", opts.ProductAlias)
-	b.productRoles[opts.Alias] = &ProductRole{ID: opts.ID, ProductAlias: opts.ProductAlias, Name: opts.Name}
+	b.productRoles[opts.Alias] = &ProductRole{ID: opts.ID, ProductAlias: opts.ProductAlias}
 	return b
 }
 
@@ -141,7 +125,7 @@ func (b *Builder) ExistingProductOrganization(opts ExistingProductOrganizationOp
 	require.False(b.t, exists, "organization alias '%s' already exists", opts.Alias)
 	_, productExists := b.products[opts.ProductAlias]
 	require.True(b.t, productExists, "unknown product alias '%s'", opts.ProductAlias)
-	b.organizations[opts.Alias] = &ProductOrganization{ID: opts.ID, ProductAlias: opts.ProductAlias, Name: opts.Name}
+	b.organizations[opts.Alias] = &ProductOrganization{ID: opts.ID, ProductAlias: opts.ProductAlias}
 	return b
 }
 
@@ -245,7 +229,7 @@ func (b *Builder) ProductRole(opts ProductRoleOpts) *Builder {
 		context.Background(),
 		productCtx.ProductID,
 		nanostackClient.CreateProductRoleJSONRequestBody{
-			ResourceType: cmp.Or(opts.ResourceType, "organization"),
+			ResourceType: "organization",
 			Name:         roleName,
 			Description:  opts.Description,
 			Permissions:  opts.Permissions,
@@ -273,14 +257,10 @@ func (b *Builder) ProductOrganization(opts ProductOrganizationOpts) *Builder {
 	require.True(b.t, ok, "unknown product alias '%s'", opts.ProductAlias)
 
 	apiKeyClient, _ := productCtx.CreateAPIKeyClientWithScopes([]string{"organization:create"})
-	orgName := opts.Name
-	if orgName == "" {
-		orgName = "org-" + itshared.Faker.UUID().V4()
-	}
 	resp, err := apiKeyClient.CreateProductOrganizationWithResponse(
 		context.Background(),
 		productCtx.ProductID,
-		nanostackClient.CreateProductOrganizationJSONRequestBody{Name: orgName, Description: opts.Description},
+		nanostackClient.CreateProductOrganizationJSONRequestBody{Name: "org-" + itshared.Faker.UUID().V4()},
 	)
 	require.NoError(b.t, err)
 	require.NotNil(b.t, resp.JSON201)

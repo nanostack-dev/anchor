@@ -61,6 +61,5 @@ export const OPTIMIZE_DEPS_INCLUDE = [
 	"@nanostackorg/design-system",
 	"@phosphor-icons/react",
 	"tailwind-merge",
-	"web-vitals",
 	"zod",
 ];

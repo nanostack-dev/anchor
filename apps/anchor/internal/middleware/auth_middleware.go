@@ -70,7 +70,7 @@ func (auth *AuthMiddleware) Create(next http.Handler) http.Handler {
 					slog.String("method", r.Method),
 					slog.String("path", r.URL.Path),
 				)
-				writeAPIError(w, fault.ErrUnauthorized)
+				fault.WriteJSON(w, fault.ErrUnauthorized)
 				return
 			}
 			r = r.WithContext(apisec.WithRequirements(r.Context(), requirements))
@@ -160,8 +160,4 @@ func (auth *AuthMiddleware) authorizeProductAccess(
 	}
 
 	return nil
-}
-
-func writeAPIError(w http.ResponseWriter, err *fault.Error) {
-	fault.WriteJSON(w, err)
 }

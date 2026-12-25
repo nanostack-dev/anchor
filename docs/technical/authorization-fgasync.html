@@ -93,7 +93,7 @@ pre .hl { background: var(--a-bg); border-radius: 4px; display: inline-block; wi
 .tuples { display: grid; gap: 5px; }
 .tuple { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; font-family: ui-monospace, Menlo, monospace; font-size: 12px; padding: 7px 10px; border-radius: 8px; border-left: 4px solid; background: var(--soft); transition: opacity .2s; }
 .tuple small { font-family: ui-sans-serif, sans-serif; color: var(--muted); font-size: 11px; }
-.tuple.a { border-color: var(--a); } .tuple.r { border-color: var(--r); } .tuple.k { border-color: var(--k); }
+.tuple.a { border-color: var(--a); } .tuple.r { border-color: var(--r); } .tuple.k { border-color: var(--k); } .tuple.p { border-color: var(--m); } .tuple.s { border-color: var(--ok); }
 .tuples.focus .tuple { opacity: .25; } .tuples.focus .tuple.hit { opacity: 1; }
 
 /* scopes */
@@ -219,6 +219,8 @@ fgasync.AsSource(source.NewRoleGrants)</pre>
         <button data-o="a"><b><i style="background:var(--a)"></i>organization_assignments</b><small>Stored: org links, role link, assignees</small></button>
         <button data-o="r"><b><i style="background:var(--r)"></i>role_grants</b><small>Stored: everything on <code>role:R</code></small></button>
         <button data-o="k"><b><i style="background:var(--k)"></i>organization_api_keys</b><small>Stored: org tuples whose user is an API key</small></button>
+        <button data-o="p"><b><i style="background:var(--m)"></i>resource_parents</b><small>Stored: a resource's <code>parent</code> tuple</small></button>
+        <button data-o="s"><b><i style="background:var(--ok)"></i>resource_assignments</b><small>Stored: resource links, role link, assignees</small></button>
       </div>
       <div class="tuples" id="tuples"></div>
     </div>
@@ -320,6 +322,10 @@ const owned = [
   ["r", "role:role_admin # grants_billing_write @ user:*", "RoleGrants · role_admin"],
   ["r", "role:role_auditor # grants_audit_read @ user:*", "RoleGrants · role_auditor"],
   ["k", "organization:org_acme # can_billing_read @ api_key:key_ci", "APIKeyGrants · org_acme"],
+  ["p", "rt_document:res_spec # parent @ organization:org_acme", "ResourceParents · rt_document:res_spec"],
+  ["s", "rt_document:res_spec # assignment @ role_assignment:res_spec.role_editor", "ResourceAssignments · rt_document:res_spec"],
+  ["s", "role_assignment:res_spec.role_editor # role @ role:role_editor", "ResourceAssignments · rt_document:res_spec"],
+  ["s", "role_assignment:res_spec.role_editor # assignee @ user:pu_bob", "ResourceAssignments · rt_document:res_spec"],
 ];
 $("tuples").innerHTML = owned.map(([o, t, by]) => `<div class="tuple ${o}" data-o="${o}"><span>${esc(t)}</span><small>${by}</small></div>`).join("");
 let focus = null;
@@ -331,7 +337,7 @@ $("legend").addEventListener("click", e => {
 });
 
 // 5. scopes — the same classification as source.Stale and ChangesModel
-const P = { a: "organization_assignments", r: "role_grants", k: "organization_api_keys" };
+const P = { a: "organization_assignments", r: "role_grants", k: "organization_api_keys", p: "resource_parents", s: "resource_assignments" };
 const EVENTS = {
   "organization.membership.created": [[P.a, "org_acme", "Bob joins Acme"]],
   "organization.membership.updated": [[P.a, "org_acme", "a member changes role"]],
@@ -344,6 +350,12 @@ const EVENTS = {
   "product.role.updated": [[P.r, "role_admin", "only that role resyncs, not the Product"]],
   "product.role.deleted": [[P.r, "role_admin", "its grants go"], [P.a, "*", "its memberships cascaded away in every Organization"]],
   "product_user.deleted": [[P.a, "*", "memberships cascaded away, without events"]],
+  "resource.created": [[P.p, "rt_document:res_spec", "the resource gets its parent"]],
+  "resource.updated": [[P.p, "rt_document:res_spec", "a move changes its parent"]],
+  "resource.deleted": [[P.p, "rt_document:res_spec", "its parent tuple goes"], [P.s, "rt_document:res_spec", "its assignments go"]],
+  "resource.role_assignment.created": [[P.s, "rt_document:res_spec", "Bob gets a role on the resource"]],
+  "resource.role_assignment.updated": [[P.s, "rt_document:res_spec", "a member's role on it changes"]],
+  "resource.role_assignment.deleted": [[P.s, "rt_document:res_spec", "a member loses the role on it"]],
   "product.resource_permission.deleted": [["", "", "the model changes: whole Product"]],
   "product.resource_type.created": [["", "", "the model changes: whole Product"]],
   "organization.invitation.accepted": [],

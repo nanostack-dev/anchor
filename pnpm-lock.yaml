@@ -168,9 +168,6 @@ importers:
       vitest:
         specifier: 4.1.11
         version: 4.1.11(@types/node@22.20.1)(@vitest/browser-playwright@4.1.11)(jsdom@26.1.0)(vite@7.3.5(@types/node@22.20.1)(jiti@2.7.0)(lightningcss@1.32.0))
-      web-vitals:
-        specifier: ^4.2.4
-        version: 4.2.4
       wrangler:
         specifier: ^4.135.0
         version: 4.135.0(@types/node@22.20.1)
@@ -3434,9 +3431,6 @@ packages:
     resolution: {integrity: sha512-o8qghlI8NZHU1lLPrpi2+Uq7abh4GGPpYANlalzWxyWteJOCsr/P+oPBA49TOLu5FTZO4d3F9MnWJfiMo4BkmA==}
     engines: {node: '>=18'}
 
-  web-vitals@4.2.4:
-    resolution: {integrity: sha512-r4DIlprAGwJ7YM11VZp4R884m0Vmgr6EAKe3P+kO0PPj3Unqyvv59rczf6UiGcb9Z8QxZVcqKNwv/g0WNdWwsw==}
-
   webidl-conversions@7.0.0:
     resolution: {integrity: sha512-VwddBukDzu71offAQR975unBIGqfKZpM+8ZX6ySk8nYhVoo5CYaZyzt3YBvYtRtO+aoGlqxPg/B87NGVZ/fu6g==}
     engines: {node: '>=12'}
@@ -6533,8 +6527,6 @@ snapshots:
     dependencies:
       xml-name-validator: 5.0.0
 
-  web-vitals@4.2.4: {}
-
   webidl-conversions@7.0.0: {}
 
   webpack-virtual-modules@0.6.2: {}
@@ -6679,6 +6671,5 @@ time:
   typescript@5.9.3: '2025-09-30T21:19:38.784Z'
   vite@7.3.5: '2026-06-01T10:19:28.642Z'
   vitest@4.1.11: '2026-08-18T14:27:07.240Z'
-  web-vitals@4.2.4: '2024-10-22T22:05:08.374Z'
   wrangler@4.135.0: '2026-09-18T13:16:21.943Z'
   zod@4.4.3: '2026-05-04T07:06:40.819Z'

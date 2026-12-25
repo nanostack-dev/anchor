@@ -8,7 +8,6 @@ const meta = {
 	title: "License/LicenseFieldRulesEditor",
 	component: LicenseFieldRulesEditor,
 	args: {
-		idPrefix: "tier",
 		type: LicenseFieldType.ENUM,
 		rules: {},
 		onChange: fn(),

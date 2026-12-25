@@ -14,7 +14,6 @@ import {
 } from "@nanostackorg/design-system";
 import { useForm } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
-import type { ReactElement } from "react";
 import { z } from "zod";
 
 const invitationFormSchema = z.object({
@@ -30,15 +29,12 @@ type InvitationFormData = z.infer<typeof invitationFormSchema>;
 interface PlatformAddInvitationDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	/** The element that opens the dialog; omit it to open it from elsewhere. */
-	trigger?: ReactElement;
 	onSuccess?: (invitation: { code: string; email: string }) => void;
 }
 
 export function PlatformAddInvitationDialog({
 	open,
 	onOpenChange,
-	trigger,
 	onSuccess,
 }: PlatformAddInvitationDialogProps) {
 	const toast = useToast();
@@ -48,10 +44,6 @@ export function PlatformAddInvitationDialog({
 			email: "",
 		} as InvitationFormData,
 		onSubmit: async ({ value }) => {
-			const result = invitationFormSchema.safeParse(value);
-			if (!result.success) {
-				return;
-			}
 			createInvitation({ body: { email: value.email } });
 		},
 		validators: {
@@ -103,7 +95,6 @@ export function PlatformAddInvitationDialog({
 		<Dialog
 			open={open}
 			onOpenChange={handleOpenChange}
-			trigger={trigger}
 			title={invitationUrl ? "Invitation link" : "Create invitation"}
 			description={
 				invitationUrl

@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"database/sql"
-	"log/slog"
 
 	"anchor/internal/db/gen/anchor/public/model"
 	"anchor/internal/db/gen/anchor/public/table"
@@ -46,17 +45,15 @@ type tenantRepositoryImpl struct {
 
 	db           *sql.DB
 	tenantMapper *mapper.TenantMapper
-	logger       *slog.Logger
 }
 
 func NewTenantRepository(
-	db *sql.DB, tenantMapper *mapper.TenantMapper, logger *slog.Logger,
+	db *sql.DB, tenantMapper *mapper.TenantMapper,
 ) TenantRepository {
 	return &tenantRepositoryImpl{
 		platformTenantsBase: newPlatformTenantsBase(db),
 		db:                  db,
 		tenantMapper:        tenantMapper,
-		logger:              logger.With(slog.String("component", "tenant_repository")),
 	}
 }
 

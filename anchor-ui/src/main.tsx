@@ -9,7 +9,6 @@ import type { router } from "@/routeTree";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import App from "./App";
 import { client } from "./client/client.gen";
-import reportWebVitals from "./reportWebVitals";
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || "";
 if (!baseURL && import.meta.env.DEV) {
@@ -46,5 +45,3 @@ if (rootElement && !rootElement.innerHTML) {
 		</StrictMode>,
 	);
 }
-
-reportWebVitals();

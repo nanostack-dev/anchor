@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/pkg/db/transactor"
@@ -56,16 +55,14 @@ type templateRepositoryImpl struct {
 	emailTemplatesBase
 
 	mapper *mapper.EmailTemplateMapper
-	logger *slog.Logger
 }
 
 func NewTemplateRepository(
-	db *sql.DB, m *mapper.EmailTemplateMapper, logger *slog.Logger,
+	db *sql.DB, m *mapper.EmailTemplateMapper,
 ) TemplateRepository {
 	return &templateRepositoryImpl{
 		emailTemplatesBase: newEmailTemplatesBase(db),
 		mapper:             m,
-		logger:             logger.With(slog.String("component", "email_template_repository")),
 	}
 }
 
@@ -79,12 +76,6 @@ var ErrTemplateSlugExists = errors.New("email template slug already exists in pr
 func (r *templateRepositoryImpl) Create(
 	ctx context.Context, t email.Template,
 ) (email.Template, error) {
-	if t.CreatedAt.IsZero() {
-		t.CreatedAt = time.Now()
-	}
-	if t.UpdatedAt.IsZero() {
-		t.UpdatedAt = t.CreatedAt
-	}
 	entity := r.mapper.ToEntity(t)
 	stmt := table.EmailTemplates.INSERT(emailTemplatesUpdatableColumns()).
 		MODEL(entity).

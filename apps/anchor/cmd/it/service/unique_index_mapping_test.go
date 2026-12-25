@@ -58,13 +58,6 @@ var uniqueGuardsWithoutMapping = map[string]string{
 	"product_user_tombstones_pkey": "upserted with ON CONFLICT (product_id, external_id)",
 }
 
-// retiredUniqueGuards are dropped by a migration but still mapped, because the
-// release before the drop runs against the schema that has them.
-var retiredUniqueGuards = []string{
-	"product_roles_product_id_name_key",           // 000064
-	"idx_product_roles_product_lower_name_unique", // 000065
-}
-
 // uniqueGuardsQuery lists the unique guards in the migrated schema. A guard over
 // an id column is left out: the server generates every id. So are
 // schema_migrations and pgkit's pgqueue and pgcron tables, which this code does not write.
@@ -109,12 +102,7 @@ func TestEveryUniqueGuardMapsToADomainError(t *testing.T) {
 
 	// A misspelt name never matches, so the mapping or the exemption is dead.
 	for _, name := range slices.Concat(mapped, slices.Collect(maps.Keys(uniqueGuardsWithoutMapping))) {
-		if !slices.Contains(retiredUniqueGuards, name) {
-			assert.Contains(t, guards, name, "no unique guard in the schema has this name")
-		}
-	}
-	for _, name := range retiredUniqueGuards {
-		assert.NotContains(t, guards, name, "still in the schema, so not retired")
+		assert.Contains(t, guards, name, "no unique guard in the schema has this name")
 	}
 }
 

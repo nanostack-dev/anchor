@@ -70,7 +70,6 @@ class LintCommandTest(unittest.TestCase):
         self.sdk.mkdir(parents=True)
         shutil.copyfile(ROOT / "scripts/lint.sh", self.root / "scripts/lint.sh")
         (self.root / "scripts/lint.sh").chmod(0o755)
-        shutil.copyfile(ROOT / "lint-fix.sh", self.root / "lint-fix.sh")
         self.tool_module = self.backend / TOOL_MODFILE
         self.tool_module.parent.mkdir(parents=True)
         shutil.copyfile(TOOL_MODULE, self.tool_module)
@@ -162,17 +161,6 @@ class LintCommandTest(unittest.TestCase):
     def test_fix_is_explicit(self):
         result = self.run_lint("backend", "--fix")
         self.assertEqual(result.returncode, 0)
-        self.assertTrue((self.backend / "fixed").exists())
-
-    def test_legacy_fix_command_delegates_from_an_unrelated_directory(self):
-        result = subprocess.run(
-            ["/bin/bash", str(self.root / "lint-fix.sh")],
-            cwd=self.temp.name, env=self.env, capture_output=True, text=True, timeout=10,
-        )
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(Path(self.calls()[-1]["cwd"]), self.backend)
-        self.assertIn("--fix", self.calls()[-1]["args"])
-        self.assertEqual(self.calls()[-1]["args"][-1], "./...")
         self.assertTrue((self.backend / "fixed").exists())
 
     def test_sdk_dependency_manifest_requires_full_backend_lint(self):

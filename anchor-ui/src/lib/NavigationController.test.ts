@@ -78,8 +78,6 @@ const signInWith = async (redirect: string | undefined) => {
 };
 
 describe("the address to open after sign-in", () => {
-	const controller = new NavigationController();
-
 	beforeEach(() => {
 		vi.spyOn(console, "log").mockImplementation(() => {});
 		vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -89,22 +87,12 @@ describe("the address to open after sign-in", () => {
 		vi.restoreAllMocks();
 	});
 
-	it.each(appPaths)("keeps %s", (path) => {
-		expect(controller.isValidRedirectUrl(path)).toBe(true);
-		expect(controller.getSafeRedirectUrl(path)).toBe(path);
-	});
-
 	it.each(rewrittenPaths)(
-		"returns %s as the browser would open it",
-		(_name, value, path) => {
-			expect(controller.getSafeRedirectUrl(value)).toBe(path);
+		"opens %s as the browser would open it",
+		async (_name, value, path) => {
+			expect(await signInWith(value)).toBe(`${window.origin}${path}`);
 		},
 	);
-
-	it.each(otherAddresses)("replaces %s with the fallback", (_name, value) => {
-		expect(controller.isValidRedirectUrl(value)).toBe(false);
-		expect(controller.getSafeRedirectUrl(value)).toBe("/");
-	});
 
 	it.each(appPaths)("opens %s", async (path) => {
 		expect(await signInWith(path)).toBe(new URL(path, window.origin).href);

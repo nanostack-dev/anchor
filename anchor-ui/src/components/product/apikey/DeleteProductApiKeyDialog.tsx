@@ -1,19 +1,13 @@
 import type { ProductApiKeyResponse } from "@/client";
 import { deleteProductApiKeyMutation } from "@/client/@tanstack/react-query.gen";
-import {
-	ConfirmDialog,
-	IconButton,
-	useToast,
-} from "@nanostackorg/design-system";
-import { TrashIcon } from "@phosphor-icons/react";
+import { ConfirmDialog, useToast } from "@nanostackorg/design-system";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 interface DeleteProductAPIKeyDialogProps {
 	productId: string;
 	apiKey: ProductApiKeyResponse;
-	/** Controlled open state; with it the dialog renders no trigger. */
-	open?: boolean;
-	onOpenChange?: (open: boolean) => void;
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
 	onDeleted?: () => void;
 }
 
@@ -35,16 +29,6 @@ export function DeleteProductAPIKeyDialog({
 		<ConfirmDialog
 			open={open}
 			onOpenChange={onOpenChange}
-			trigger={
-				open === undefined ? (
-					<IconButton
-						icon={<TrashIcon />}
-						label="Delete API key"
-						tone="critical"
-						disabled={deleteMutation.isPending}
-					/>
-				) : undefined
-			}
 			title={`Delete ${apiKey.name}?`}
 			description="This permanently deletes the API key and revokes all access. It cannot be undone."
 			confirmLabel="Delete API key"

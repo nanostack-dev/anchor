@@ -27,9 +27,6 @@ func (t Tuple) ObjectType() string { return TypeOf(t.Object) }
 // Ref formats a reference to one object.
 func Ref(objectType, id string) string { return objectType + ":" + id }
 
-// Wildcard formats a reference to every object of a type, as a user.
-func Wildcard(objectType string) string { return objectType + ":*" }
-
 // TypeOf returns the type part of a reference.
 func TypeOf(ref string) string {
 	objectType, _, _ := strings.Cut(ref, ":")

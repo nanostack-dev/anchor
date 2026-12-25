@@ -23,9 +23,6 @@ func (s *AnchorAPI) SearchOrganizationLicenses(
 	}
 
 	body := request.Body
-	if body == nil {
-		body = &SearchOrganizationLicensesJSONRequestBody{}
-	}
 
 	if err = validateOrganizationLicensesSearch(tenantID, request.ProductId, body); err != nil {
 		return nil, err

@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"database/sql"
-	"log/slog"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/pkg/db/transactor"
@@ -73,19 +72,16 @@ type organizationRepositoryImpl struct {
 
 	db                 *sql.DB
 	organizationMapper *mapper.OrganizationMapper
-	logger             *slog.Logger
 }
 
 func NewOrganizationRepository(
 	db *sql.DB,
 	organizationMapper *mapper.OrganizationMapper,
-	logger *slog.Logger,
 ) OrganizationRepository {
 	return &organizationRepositoryImpl{
 		organizationsBase:  newOrganizationsBase(db),
 		db:                 db,
 		organizationMapper: organizationMapper,
-		logger:             logger.With(slog.String("component", "organization_repository")),
 	}
 }
 
@@ -106,7 +102,6 @@ func (r *organizationRepositoryImpl) Create(
 func (r *organizationRepositoryImpl) Update(
 	ctx context.Context, productID string, currentOrg organization.Organization,
 ) (organization.Organization, error) {
-	currentOrg.UpdatedAt = time.Now()
 	entityToUpdate := r.organizationMapper.ToEntity(currentOrg)
 
 	// The status is left alone: only SetStatus changes it, under the row

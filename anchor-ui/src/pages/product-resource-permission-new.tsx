@@ -1,6 +1,6 @@
 import { Page } from "@/components/common/Page";
 import { CreateProductResourcePermissionForm } from "@/components/product/permissions/CreateProductResourcePermissionForm";
-import { useProduct } from "@/hooks/useProduct";
+import { useProduct } from "@/context/product/ProductContext";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { EmptyState } from "@nanostackorg/design-system";
 import { useNavigate } from "@tanstack/react-router";
@@ -16,7 +16,7 @@ export default function ProductResourcePermissionNewPage({
 	const navigate = useNavigate();
 	return (
 		<Page
-			variant="narrow"
+			narrow
 			breadcrumb={[
 				{
 					label: "Resource permissions",

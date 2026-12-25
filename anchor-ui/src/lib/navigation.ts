@@ -216,10 +216,6 @@ function isItemOwnPage(pathname: string, item: NavItem) {
 	);
 }
 
-export function isItemActive(pathname: string, item: NavItem) {
-	return activeItem(pathname)?.item === item;
-}
-
 /** The page an entry opens: its own path, or its first tab's. */
 export function entryPath(item: NavItem) {
 	return item.to ?? item.tabs?.[0]?.to ?? "/";

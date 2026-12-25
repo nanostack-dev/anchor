@@ -1,6 +1,6 @@
 import { Page } from "@/components/common/Page";
 import { ResourceTypesEditor } from "@/components/product/resource-types/ResourceTypesEditor";
-import { useProduct } from "@/hooks/useProduct";
+import { useProduct } from "@/context/product/ProductContext";
 import { EmptyState } from "@nanostackorg/design-system";
 
 export default function ProductResourceTypesPage() {

@@ -182,9 +182,7 @@ export const UnreadableSourceBlocksSubmit: Story = {
 };
 
 /**
- * Each editor mode renders its own copy of the mode switch, so the pressed
- * button unmounts. Focus moves to its replacement; otherwise the dialog takes
- * focus back a frame later, away from whatever the operator focused next.
+ * Focus stays on the mode switch when the editor below it is replaced.
  */
 export const ModeSwitchKeepsFocus: Story = {
 	play: async ({ canvasElement }) => {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"log/slog"
 	"strings"
 
 	"github.com/nanostack-dev/nanostack-framework/pkg/db/transactor"
@@ -47,34 +46,25 @@ func _() {
 }
 
 type ProductResourcePermissionRepository interface {
-	// Create creates a new resource permission
 	Create(
 		ctx context.Context, perm resourcepermission.ProductResourcePermission,
 	) (resourcepermission.ProductResourcePermission, error)
 
-	// FindByName finds resource permission by Name
 	FindByName(
 		ctx context.Context, productID, id string,
 	) (functional.Option[resourcepermission.ProductResourcePermission], error)
 
-	// Update updates an existing resource permission
 	Update(
 		ctx context.Context, perm resourcepermission.ProductResourcePermission,
 	) (resourcepermission.ProductResourcePermission, error)
 
-	// DeleteByProductAndName deletes a resource permission by name.
 	DeleteByProductAndName(
 		ctx context.Context, productID, name string,
 	) error
 
-	// SearchByProduct searches resource permissions within a product
 	SearchByProduct(
 		ctx context.Context, q ProductResourcePermissionSearch,
 	) (search.Result[resourcepermission.ProductResourcePermission], error)
-	// GetByRole gets resource permissions assigned to a role
-	GetByRole(
-		ctx context.Context, productRoleID string,
-	) ([]resourcepermission.ProductResourcePermission, error)
 
 	LockByName(ctx context.Context, productID, name string) error
 	// FindAssignedRoles lists the roles that bundle the permission, managed
@@ -97,19 +87,16 @@ type productResourcePermissionRepository struct {
 	productResourcePermissionsBase
 
 	db     *sql.DB
-	logger *slog.Logger
 	mapper *mapper.ProductResourcePermissionMapper
 }
 
 func NewProductResourcePermissionRepository(
 	db *sql.DB,
 	mapper *mapper.ProductResourcePermissionMapper,
-	logger *slog.Logger,
 ) ProductResourcePermissionRepository {
 	return &productResourcePermissionRepository{
 		productResourcePermissionsBase: newProductResourcePermissionsBase(db),
 		db:                             db,
-		logger:                         logger,
 		mapper:                         mapper,
 	}
 }
@@ -174,29 +161,6 @@ func (r *productResourcePermissionRepository) Update(
 	).RETURNING(table.ProductResourcePermissions.AllColumns)
 
 	return transactor.QueryMap(
-		ctx, r.db, stmt, r.mapper.ToDomain,
-	).Value()
-}
-
-func (r *productResourcePermissionRepository) GetByRole(
-	ctx context.Context, productRoleID string,
-) ([]resourcepermission.ProductResourcePermission, error) {
-	stmt := table.ProductResourcePermissions.SELECT(
-		table.ProductResourcePermissions.AllColumns,
-	).FROM(
-		table.ProductResourcePermissions.
-			INNER_JOIN(
-				table.ProductRoleResourcePermissions,
-				table.ProductResourcePermissions.Name.EQ(
-					table.ProductRoleResourcePermissions.
-						PermissionName,
-				),
-			),
-	).WHERE(
-		table.ProductRoleResourcePermissions.ProductRoleID.EQ(postgres.String(productRoleID)),
-	).ORDER_BY(table.ProductResourcePermissions.Name.ASC())
-
-	return transactor.QueryMapSlice(
 		ctx, r.db, stmt, r.mapper.ToDomain,
 	).Value()
 }

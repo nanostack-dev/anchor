@@ -1,4 +1,3 @@
-// filepath: ~/Documents/NanostackProject/anchor/test/ct/product_update_test.go
 package ct_test
 
 import (

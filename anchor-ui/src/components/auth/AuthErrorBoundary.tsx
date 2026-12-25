@@ -9,7 +9,6 @@ import {
 } from "@nanostackorg/design-system";
 import {
 	ArrowClockwiseIcon,
-	SignInIcon,
 	SignOutIcon,
 	WarningIcon,
 	WifiSlashIcon,
@@ -20,14 +19,12 @@ interface AuthErrorBoundaryProps {
 	error: AuthError;
 	onRetry: () => void;
 	onLogout: () => void;
-	children?: React.ReactNode;
 }
 
 export const AuthErrorBoundary: React.FC<AuthErrorBoundaryProps> = ({
 	error,
 	onRetry,
 	onLogout,
-	children,
 }) => {
 	const getErrorIcon = () =>
 		error.type === "network" ? (
@@ -40,8 +37,6 @@ export const AuthErrorBoundary: React.FC<AuthErrorBoundaryProps> = ({
 		switch (error.type) {
 			case "network":
 				return "Connection error";
-			case "auth":
-				return "Authentication failed";
 			case "tenantservice":
 				return "Service unavailable";
 			case "token":
@@ -55,8 +50,6 @@ export const AuthErrorBoundary: React.FC<AuthErrorBoundaryProps> = ({
 		switch (error.type) {
 			case "network":
 				return "Unable to connect to the server. Please check your internet connection and try again.";
-			case "auth":
-				return "Your session has expired or authentication failed. Please log in again.";
 			case "tenantservice":
 				return "The service is temporarily unavailable. Please try again in a few moments.";
 			case "token":
@@ -69,9 +62,6 @@ export const AuthErrorBoundary: React.FC<AuthErrorBoundaryProps> = ({
 	};
 
 	const shouldShowRetry = error.retryable;
-	const goToLogin = () => {
-		window.location.href = "/login";
-	};
 
 	return (
 		<div className="flex min-h-screen items-center justify-center bg-subtle px-4 py-12 sm:px-6 lg:px-8">
@@ -116,23 +106,10 @@ export const AuthErrorBoundary: React.FC<AuthErrorBoundaryProps> = ({
 							>
 								Logout
 							</Button>
-
-							{error.type === "auth" && (
-								<Button
-									onClick={goToLogin}
-									variant="soft"
-									width="fill"
-									leading={<SignInIcon />}
-								>
-									Go to Login
-								</Button>
-							)}
 						</Stack>
 					</Stack>
 				</Card>
 			</div>
-
-			{children}
 		</div>
 	);
 };

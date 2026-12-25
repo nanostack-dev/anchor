@@ -109,10 +109,7 @@ type documentedRoute struct {
 func documentedRoutes(doc *openapi3.T) []documentedRoute {
 	var out []documentedRoute
 	for template, item := range doc.Paths.Map() {
-		for method, op := range item.Operations() {
-			if op == nil {
-				continue
-			}
+		for method := range item.Operations() {
 			out = append(out, documentedRoute{
 				method:   method,
 				template: template,

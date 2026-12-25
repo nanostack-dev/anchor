@@ -23,14 +23,6 @@ func (m *InvitationMapper) ToDomain(entity model.PlatformInvitations) invitation
 	}
 }
 
-func (m *InvitationMapper) ToDomainList(entities []model.PlatformInvitations) []invitation.PlatformInvitation {
-	domains := make([]invitation.PlatformInvitation, len(entities))
-	for i, entity := range entities {
-		domains[i] = m.ToDomain(entity)
-	}
-	return domains
-}
-
 func (m *InvitationMapper) ToEntity(domain invitation.PlatformInvitation) model.PlatformInvitations {
 	return model.PlatformInvitations{
 		ID:               domain.ID,

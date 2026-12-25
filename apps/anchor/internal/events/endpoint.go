@@ -4,6 +4,8 @@ import (
 	"net/netip"
 	"net/url"
 	"time"
+
+	"anchor/internal/netguard"
 )
 
 type Endpoint struct {
@@ -55,10 +57,10 @@ func validateEndpointURL(raw string, rules EndpointURLRules) error {
 		return nil
 	}
 	host := parsed.Hostname()
-	if isLocalHostname(host) {
+	if netguard.IsLocalHostname(host) {
 		return nonPublicEndpointURLError()
 	}
-	if addr, parseErr := netip.ParseAddr(host); parseErr == nil && !isPublicAddress(addr) {
+	if addr, parseErr := netip.ParseAddr(host); parseErr == nil && !netguard.IsPublicAddress(addr) {
 		return nonPublicEndpointURLError()
 	}
 	return nil

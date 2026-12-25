@@ -155,17 +155,6 @@ func clerkOfficialUserDeletedPayload() map[string]any {
 	}
 }
 
-func clonePayload(t *testing.T, src map[string]any) map[string]any {
-	t.Helper()
-
-	raw, err := json.Marshal(src)
-	require.NoError(t, err)
-
-	var cloned map[string]any
-	require.NoError(t, json.Unmarshal(raw, &cloned))
-	return cloned
-}
-
 func payloadDataMap(t *testing.T, payload map[string]any) map[string]any {
 	t.Helper()
 
@@ -177,7 +166,7 @@ func payloadDataMap(t *testing.T, payload map[string]any) map[string]any {
 func clerkUserCreatedPayload(t *testing.T, externalID, email, firstName, lastName string) map[string]any {
 	t.Helper()
 
-	payload := clonePayload(t, clerkOfficialUserCreatedPayload())
+	payload := clerkOfficialUserCreatedPayload()
 	data := payloadDataMap(t, payload)
 	primaryEmailID := "idn_" + externalID
 
@@ -207,7 +196,7 @@ func clerkUserCreatedPayload(t *testing.T, externalID, email, firstName, lastNam
 func clerkUserUpdatedPayload(t *testing.T, externalID, email, firstName, lastName string) map[string]any {
 	t.Helper()
 
-	payload := clonePayload(t, clerkOfficialUserUpdatedPayload())
+	payload := clerkOfficialUserUpdatedPayload()
 	data := payloadDataMap(t, payload)
 	primaryEmailID := "idn_" + externalID
 
@@ -237,7 +226,7 @@ func clerkUserUpdatedPayload(t *testing.T, externalID, email, firstName, lastNam
 func clerkUserDeletedPayload(t *testing.T, externalID string) map[string]any {
 	t.Helper()
 
-	payload := clonePayload(t, clerkOfficialUserDeletedPayload())
+	payload := clerkOfficialUserDeletedPayload()
 	data := payloadDataMap(t, payload)
 	data["id"] = externalID
 	return payload

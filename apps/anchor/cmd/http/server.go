@@ -38,14 +38,11 @@ const (
 	dashboardShutdownTimeout = 5 * time.Second
 )
 
-// handlerDeps is what the router and the strict handler take.
+// handlerDeps is what the router takes.
 type handlerDeps struct {
-	logger        *slog.Logger
 	scopedLogger  applog.Scoped
 	api           *api.AnchorAPI
-	auth          *middleware.AuthMiddleware
 	allowedOrigin string
-	replayer      *fgasync.Syncer
 }
 
 // NewHandler builds anchor's HTTP handler: the chi router with CORS, the
@@ -61,10 +58,7 @@ func NewHandler(
 	auth *middleware.AuthMiddleware,
 	replayer *fgasync.Syncer,
 ) (http.Handler, error) {
-	deps := handlerDeps{
-		logger: logger, scopedLogger: scopedLogger, api: anchorAPI, auth: auth,
-		allowedOrigin: cfg.AllowedOrigin, replayer: replayer,
-	}
+	deps := handlerDeps{scopedLogger: scopedLogger, api: anchorAPI, allowedOrigin: cfg.AllowedOrigin}
 	logger.InfoContext(ctx, "Starting HTTP server",
 		slog.Int("port", cfg.Port),
 		slog.String("allowed_origin", cfg.AllowedOrigin),
@@ -250,9 +244,6 @@ func setupRouter(params handlerDeps) (*chi.Mux, error) {
 // parseAllowedOrigins splits a comma-separated origin list, trimming blanks.
 // Entries may include go-chi/cors wildcards (e.g. https://*.tryanchor.dev).
 func parseAllowedOrigins(value string) []string {
-	if strings.TrimSpace(value) == "" {
-		return []string{}
-	}
 	parts := strings.Split(value, ",")
 	return functional.Slice(parts).FilterMap(
 		func(p string) bool { return strings.TrimSpace(p) != "" },

@@ -3,7 +3,6 @@
 package resourcetype
 
 import (
-	"slices"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/pkg/ids"
@@ -18,8 +17,6 @@ const (
 	MaxDepth = 5
 	// MaxOwnTypes caps the types a product declares besides organization.
 	MaxOwnTypes = 50
-	// MaxParentTypes caps the parent types one type may list.
-	MaxParentTypes = 10
 )
 
 type ResourceType struct {
@@ -50,10 +47,4 @@ func NewID() string {
 // BuiltIn reports whether the type is the product's organization root.
 func (t ResourceType) BuiltIn() bool {
 	return t.Slug == OrganizationSlug
-}
-
-// SitsUnderOrganization reports whether a resource of the type may have the
-// Organization as its parent.
-func (t ResourceType) SitsUnderOrganization() bool {
-	return slices.Contains(t.ParentTypes, OrganizationSlug)
 }

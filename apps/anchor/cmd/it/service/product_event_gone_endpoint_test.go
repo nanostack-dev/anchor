@@ -1,7 +1,6 @@
 package service_test
 
 import (
-	"log/slog"
 	"testing"
 	"time"
 
@@ -33,7 +32,7 @@ func givenAFailingEndpoint(t *testing.T, repo events.EndpointRepository, url str
 // the age of the failure streak are checked in the delete itself, so the guard
 // holds in SQL.
 func TestDeleteGoneEventEndpoint(t *testing.T) {
-	repo := events.NewEndpointRepository(TestDB, slog.New(slog.DiscardHandler))
+	repo := events.NewEndpointRepository(TestDB)
 
 	t.Run("An endpoint with fewer failed calls than the threshold is kept", func(t *testing.T) {
 		productID := givenAFailingEndpoint(t, repo, "https://example.com/hooks", 2)
@@ -121,7 +120,7 @@ func TestDeleteGoneEventEndpoint(t *testing.T) {
 
 // A failed call dates the streak; a success or a save of the endpoint clears it.
 func TestEventEndpointFailureStreak(t *testing.T) {
-	repo := events.NewEndpointRepository(TestDB, slog.New(slog.DiscardHandler))
+	repo := events.NewEndpointRepository(TestDB)
 	stored := func(t *testing.T, productID string) events.Endpoint {
 		t.Helper()
 		found, err := repo.FindByProductIDInternal(t.Context(), productID)

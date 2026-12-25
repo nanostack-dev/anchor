@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/db/postgres"
@@ -61,19 +60,14 @@ func _() {
 	)
 }
 
-// The values of the statuses filter: an invitation is accepted once it has an
-// acceptance, expired once its expiry has passed without one, and pending
-// otherwise. It is organizationinvitation.DeriveStatus, evaluated at now.
-const (
-	statusPending  = string(organizationinvitation.StatusPending)
-	statusAccepted = string(organizationinvitation.StatusAccepted)
-	statusExpired  = string(organizationinvitation.StatusExpired)
-)
-
 // statusCondition keeps the invitations whose status at now is one of statuses.
 // A search reads the clock once and passes the same now here and to toDomain, so
 // the filter and the status of a returned row cannot disagree at the expiry
 // boundary. No statuses keep every row.
+//
+// An invitation is accepted once it has an acceptance, expired once its expiry
+// has passed without one, and pending otherwise. It is
+// organizationinvitation.DeriveStatus, evaluated at now.
 func statusCondition(now time.Time, statuses []organizationinvitation.Status) postgres.BoolExpression {
 	if len(statuses) == 0 {
 		return postgres.Bool(true)
@@ -82,13 +76,13 @@ func statusCondition(now time.Time, statuses []organizationinvitation.Status) po
 	var condition postgres.BoolExpression
 	for _, status := range statuses {
 		var one postgres.BoolExpression
-		switch string(status) {
-		case statusAccepted:
+		switch status {
+		case organizationinvitation.StatusAccepted:
 			one = table.OrganizationInvitations.AcceptedAt.IS_NOT_NULL()
-		case statusExpired:
+		case organizationinvitation.StatusExpired:
 			one = table.OrganizationInvitations.AcceptedAt.IS_NULL().
 				AND(table.OrganizationInvitations.ExpiresAt.LT_EQ(at))
-		case statusPending:
+		case organizationinvitation.StatusPending:
 			one = table.OrganizationInvitations.AcceptedAt.IS_NULL().
 				AND(table.OrganizationInvitations.ExpiresAt.GT(at))
 		default:
@@ -203,15 +197,13 @@ type Repository interface {
 type repositoryImpl struct {
 	organizationInvitationsBase
 
-	db     *sql.DB
-	logger *slog.Logger
+	db *sql.DB
 }
 
-func NewRepository(db *sql.DB, logger *slog.Logger) Repository {
+func NewRepository(db *sql.DB) Repository {
 	return &repositoryImpl{
 		organizationInvitationsBase: newOrganizationInvitationsBase(db),
 		db:                          db,
-		logger:                      logger.With(slog.String("component", "organization_invitation_repository")),
 	}
 }
 

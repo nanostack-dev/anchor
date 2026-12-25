@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"database/sql"
-	"log/slog"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/db/nanorepo"
@@ -39,17 +38,15 @@ type schemaRepositoryImpl struct {
 
 	db     *sql.DB
 	mapper *mapper.LicenseSchemaMapper
-	logger *slog.Logger
 }
 
 func NewSchemaRepository(
-	db *sql.DB, m *mapper.LicenseSchemaMapper, logger *slog.Logger,
+	db *sql.DB, m *mapper.LicenseSchemaMapper,
 ) SchemaRepository {
 	return &schemaRepositoryImpl{
 		licenseSchemasBase: newLicenseSchemasBase(db),
 		db:                 db,
 		mapper:             m,
-		logger:             logger.With(slog.String("component", "license_schema_repository")),
 	}
 }
 

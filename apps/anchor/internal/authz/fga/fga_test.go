@@ -48,7 +48,6 @@ func TestReferences(t *testing.T) {
 		assert.Equal(t, "doc", fga.TypeOf("doc:readme"))
 		assert.Equal(t, "readme", fga.IDOf("doc:readme"))
 		assert.Equal(t, "core", fga.IDOf("team:core#member"))
-		assert.Equal(t, "user:*", fga.Wildcard("user"))
 	})
 }
 
@@ -190,7 +189,7 @@ func TestSnapshot(t *testing.T) {
 	t.Run("A snapshot answers every filter as the store it was read from", func(t *testing.T) {
 		store := fgatest.StoreWithModel(t, fgatest.NewEngine(t), docsModel)
 		member := fga.Tuple{Object: fga.Ref("team", "core"), Relation: "member", User: fga.Ref("user", "ana")}
-		viewer := fga.Tuple{Object: fga.Ref("doc", "a"), Relation: "viewer", User: fga.Wildcard("user")}
+		viewer := fga.Tuple{Object: fga.Ref("doc", "a"), Relation: "viewer", User: "user:*"}
 		require.NoError(t, store.Apply(t.Context(), fga.Changes{Writes: []fga.Tuple{
 			ownerOf("a", "ana"), ownerOf("a", "bob"), ownerOf("ab", "ana"), viewer, member,
 		}}))

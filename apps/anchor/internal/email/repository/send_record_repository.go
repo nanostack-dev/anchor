@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"database/sql"
-	"log/slog"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/pkg/db/transactor"
@@ -50,34 +49,20 @@ type sendRecordRepositoryImpl struct {
 	emailSendRecordsBase
 
 	mapper *mapper.EmailSendRecordMapper
-	logger *slog.Logger
 }
 
 func NewSendRecordRepository(
-	db *sql.DB, m *mapper.EmailSendRecordMapper, logger *slog.Logger,
+	db *sql.DB, m *mapper.EmailSendRecordMapper,
 ) SendRecordRepository {
 	return &sendRecordRepositoryImpl{
 		emailSendRecordsBase: newEmailSendRecordsBase(db),
 		mapper:               m,
-		logger:               logger.With(slog.String("component", "email_send_record_repository")),
 	}
 }
 
 func (r *sendRecordRepositoryImpl) Create(
 	ctx context.Context, _ string, _ string, record email.SendRecord,
 ) (email.SendRecord, error) {
-	return r.CreateInternal(ctx, record)
-}
-
-func (r *sendRecordRepositoryImpl) CreateInternal(
-	ctx context.Context, record email.SendRecord,
-) (email.SendRecord, error) {
-	if record.CreatedAt.IsZero() {
-		record.CreatedAt = time.Now()
-	}
-	if record.UpdatedAt.IsZero() {
-		record.UpdatedAt = record.CreatedAt
-	}
 	entity := r.mapper.ToEntity(record)
 	stmt := table.EmailSendRecords.INSERT(emailSendRecordsUpdatableColumns()).
 		MODEL(entity).

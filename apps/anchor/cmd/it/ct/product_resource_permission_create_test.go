@@ -79,9 +79,8 @@ func TestProductResourcePermissionCreateValidationErrors(t *testing.T) {
 	testProduct := createTestProductContext(t)
 
 	testCases := []struct {
-		name        string
-		input       ct.CreateProductResourcePermissionRequest
-		expectedErr string
+		name  string
+		input ct.CreateProductResourcePermissionRequest
 	}{
 		{
 			name: "empty name",
@@ -90,7 +89,6 @@ func TestProductResourcePermissionCreateValidationErrors(t *testing.T) {
 				Name:         "",
 				Description:  new("Test description"),
 			},
-			expectedErr: "name is required",
 		},
 		{
 			name: "name too short",
@@ -99,7 +97,6 @@ func TestProductResourcePermissionCreateValidationErrors(t *testing.T) {
 				Name:         "a",
 				Description:  new("Test description"),
 			},
-			expectedErr: "name must be at least 2 characters",
 		},
 		{
 			name: "name too long",
@@ -108,7 +105,6 @@ func TestProductResourcePermissionCreateValidationErrors(t *testing.T) {
 				Name:         string(make([]byte, 201)),
 				Description:  new("Test description"),
 			},
-			expectedErr: "name must be at most 200 characters",
 		},
 		{
 			name: "description too long",
@@ -117,7 +113,6 @@ func TestProductResourcePermissionCreateValidationErrors(t *testing.T) {
 				Name:         "valid:name",
 				Description:  new(string(make([]byte, 501))),
 			},
-			expectedErr: "description must be at most 500 characters",
 		},
 		{
 			name: "scope modifier too long",
@@ -127,7 +122,6 @@ func TestProductResourcePermissionCreateValidationErrors(t *testing.T) {
 				Description:   new("Test description"),
 				ScopeModifier: new(string(make([]byte, 101))),
 			},
-			expectedErr: "scope_modifier must be at most 100 characters",
 		},
 	}
 

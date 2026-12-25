@@ -73,7 +73,7 @@ export function LicenseTemplateEditView({
 					? "A named set of values for this product’s organization licenses."
 					: template?.description || "No description."
 			}
-			variant={showForm ? "narrow" : "default"}
+			narrow={showForm}
 			meta={
 				template && !showForm ? (
 					<Inline gap={3}>

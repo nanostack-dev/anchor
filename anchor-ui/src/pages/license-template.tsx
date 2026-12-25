@@ -65,7 +65,7 @@ export default function LicenseTemplatePage({
 					{ label: templateId ? "Loading" : "Create template" },
 				]}
 				title={templateId ? "Loading template" : "Create template"}
-				variant={templateId && !editing ? "default" : "narrow"}
+				narrow={!templateId || editing}
 			>
 				<Skeleton shape="rect" height="xl" />
 			</Page>

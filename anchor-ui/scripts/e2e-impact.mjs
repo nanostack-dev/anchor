@@ -139,7 +139,6 @@ export function collectGitChanges({
 
 function matches(file, pattern) {
 	if (pattern.endsWith("/**")) return file.startsWith(pattern.slice(0, -2));
-	if (pattern.startsWith("**/*.")) return file.endsWith(pattern.slice(4));
 	return file === pattern;
 }
 
@@ -200,7 +199,6 @@ function validateManifest(manifest) {
 		fail("always refers to an unknown spec");
 	const validPattern = (pattern) => {
 		if (typeof pattern !== "string") return false;
-		if (/^\*\*\/\*\.(md|txt|rst|adoc)$/.test(pattern)) return true;
 		const plain = pattern.endsWith("/**") ? pattern.slice(0, -3) : pattern;
 		return repositoryPath(plain) && !/[?*\[\]{}]/.test(plain);
 	};

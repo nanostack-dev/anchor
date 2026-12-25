@@ -1,7 +1,7 @@
 import { getProductOptions } from "@/client/@tanstack/react-query.gen";
 import { Page } from "@/components/common/Page";
 import { ProductEventsForm } from "@/components/product/ProductEventsForm";
-import { useProduct } from "@/hooks/useProduct";
+import { useProduct } from "@/context/product/ProductContext";
 import { EmptyState } from "@nanostackorg/design-system";
 import { WebhooksLogoIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
@@ -20,7 +20,7 @@ export default function ProductEventsPage() {
 		<Page
 			title="Events"
 			description="Anchor sends this product's events, signed, to the endpoint you save."
-			variant="narrow"
+			narrow
 		>
 			{currentProduct ? (
 				<ProductEventsForm
