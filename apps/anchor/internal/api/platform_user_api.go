@@ -26,9 +26,6 @@ func (s *AnchorAPI) SearchPlatformUsers(
 	}
 
 	body := request.Body
-	if body == nil {
-		body = &SearchPlatformUsersJSONRequestBody{}
-	}
 	if err = validatePlatformUsersSearch(tenantID, body); err != nil {
 		return nil, err
 	}

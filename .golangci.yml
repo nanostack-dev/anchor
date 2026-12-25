@@ -251,35 +251,6 @@ linters:
         - switch
         - mapliteral
 
-    exhaustruct:
-      # List of regular expressions to exclude struct packages and their names from checks.
-      # Regular expressions must match complete canonical struct package/name/structname.
-      # Default: []
-      exclude:
-        # std libs
-        - ^net/http.Client$
-        - ^net/http.Cookie$
-        - ^net/http.Request$
-        - ^net/http.Response$
-        - ^net/http.Server$
-        - ^net/http.Transport$
-        - ^net/url.URL$
-        - ^os/exec.Cmd$
-        - ^reflect.StructField$
-        # public libs
-        - ^github.com/Shopify/sarama.Config$
-        - ^github.com/Shopify/sarama.ProducerMessage$
-        - ^github.com/mitchellh/mapstructure.DecoderConfig$
-        - ^github.com/prometheus/client_golang/.+Opts$
-        - ^github.com/spf13/cobra.Command$
-        - ^github.com/spf13/cobra.CompletionOptions$
-        - ^github.com/stretchr/testify/mock.Mock$
-        - ^github.com/testcontainers/testcontainers-go.+Request$
-        - ^github.com/testcontainers/testcontainers-go.FromDockerfile$
-        - ^golang.org/x/tools/go/analysis.Analyzer$
-        - ^google.golang.org/protobuf/.+Options$
-        - ^gopkg.in/yaml.v3.Node$
-
     forbidigo:
       # Needed to match methods (t.Setenv) and package-qualified names by type.
       analyze-types: true
@@ -356,11 +327,6 @@ linters:
           # Default: false
           strict: true
 
-    inamedparam:
-      # Skips check for interface methods with only a single parameter.
-      # Default: false
-      skip-single-param: true
-
     mnd:
       # List of function patterns to exclude from analysis.
       # Values always ignored: `time.Date`,
@@ -408,12 +374,6 @@ linters:
       # Default: ["EOF", "Err.*"]
       patterns:
         - ".*"
-
-    rowserrcheck:
-      # database/sql is always checked.
-      # Default: []
-      packages:
-        - github.com/jmoiron/sqlx
 
     sloglint:
       # Enforce not using global loggers.
@@ -513,12 +473,6 @@ linters:
           - gosec
           - noctx
           - wrapcheck
-      # The built-in workspace routes are deprecated (ADR-0022 A6). The test SDK
-      # and the component tests keep covering them until the cleanup removes
-      # them (G6).
-      - path: 'cmd/it/'
-        text: "SA1019: .* is deprecated: Workspaces are resources of the product's workspace resource type"
-        linters: [ staticcheck ]
       # A component test runs in parallel with the others, but its subtests are
       # ordered steps over one shared fixture, so they stay sequential.
       - path: 'cmd/it/'

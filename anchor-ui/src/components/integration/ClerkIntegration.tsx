@@ -32,7 +32,7 @@ import {
 	type IntegrationAuditEntry,
 	IntegrationDetailPage,
 } from "@/components/integration/IntegrationDetailPage";
-import { useProduct } from "@/hooks/useProduct";
+import { useProduct } from "@/context/product/ProductContext";
 import { productIntegrationClerkRoute } from "@/routes/platform/$productId.integration-clerk";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {

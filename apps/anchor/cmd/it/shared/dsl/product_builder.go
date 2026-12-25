@@ -32,7 +32,7 @@ func (b *Builder) Product(opts ProductOpts) *Builder {
 		testingContext:           b.t,
 		ownerAuthenticatedClient: tenantCtx.OwnerClient,
 	}
-	productCtx.allScopeAPIKeyClient, productCtx.AllScopeAPIKey = productCtx.CreateAPIKeyClientWithAllScopes()
+	productCtx.allScopeAPIKeyClient, _ = productCtx.CreateAPIKeyClientWithAllScopes()
 	b.products[opts.Alias] = productCtx
 
 	return b

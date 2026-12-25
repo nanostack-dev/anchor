@@ -11,7 +11,6 @@ import (
 	"github.com/nanostack-dev/nanostack-framework/db/search"
 	"github.com/nanostack-dev/nanostack-framework/pkg/db/transactor"
 	"github.com/nanostack-dev/nanostack-framework/pkg/fault"
-	"github.com/nanostack-dev/nanostack-framework/pkg/functional"
 	"github.com/nanostack-dev/nanostack-framework/pkg/validate"
 
 	resourcepermission "anchor/internal/domain/product/resource_permission"
@@ -44,9 +43,6 @@ type ResourcePermissionService interface {
 	SearchByProduct(
 		ctx context.Context, q repository.ProductResourcePermissionSearch, resourceTypes []string,
 	) (search.Result[resourcepermission.ProductResourcePermission], error)
-	GetByRole(
-		ctx context.Context, input resourcepermission.GetProductRoleResourcePermissionsInput,
-	) ([]resourcepermission.ProductResourcePermission, error)
 }
 
 type resourcePermissionService struct {
@@ -358,33 +354,4 @@ func (s *resourcePermissionService) SearchByProduct(
 			return q.ResourceTypeID().In(ids...)
 		},
 		s.resourcePermissionRepo.SearchByProduct, withPermissionScope)
-}
-
-func (s *resourcePermissionService) GetByRole(
-	ctx context.Context, input resourcepermission.GetProductRoleResourcePermissionsInput,
-) ([]resourcepermission.ProductResourcePermission, error) {
-	logger := s.logger.With(slog.String("operation", "GetByRole"))
-
-	if err := validate.ValidateStruct(input); err != nil {
-		return nil, err
-	}
-
-	permissions, err := s.resourcePermissionRepo.GetByRole(ctx, input.ProductRoleID)
-	if err != nil {
-		logger.ErrorContext(ctx, "failed to get resource permissions by role",
-			slog.String("product_role_id", input.ProductRoleID),
-			log.Err(err),
-		)
-		return nil, fault.ErrUnexpected
-	}
-	tree, err := s.resourceTypes.Tree(ctx, input.ProductID)
-	if err != nil {
-		logger.ErrorContext(ctx, "failed to read resource types",
-			slog.String("product_id", input.ProductID),
-			log.Err(err),
-		)
-		return nil, fault.ErrUnexpected
-	}
-
-	return functional.Slice(permissions).Map(withPermissionScope(tree)), nil
 }

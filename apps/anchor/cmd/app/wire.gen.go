@@ -179,8 +179,8 @@ type Overrides struct {
 	TenantRepository                    repository4.TenantRepository
 	TenantService                       service8.TenantService
 	UserMapper                          *mapper.UserMapper
-	InvitationMapper                    *mapper.InvitationMapper
 	UserRepository                      repository4.UserRepository
+	InvitationMapper                    *mapper.InvitationMapper
 	InvitationRepository                repository4.InvitationRepository
 	PlatformUserMapper                  *mapper.PlatformUserMapper
 	PlatformTenantUserRepository        repository4.PlatformTenantUserRepository
@@ -351,8 +351,8 @@ type Components struct {
 	TenantRepository                    repository4.TenantRepository
 	TenantService                       service8.TenantService
 	UserMapper                          *mapper.UserMapper
-	InvitationMapper                    *mapper.InvitationMapper
 	UserRepository                      repository4.UserRepository
+	InvitationMapper                    *mapper.InvitationMapper
 	InvitationRepository                repository4.InvitationRepository
 	PlatformUserMapper                  *mapper.PlatformUserMapper
 	PlatformTenantUserRepository        repository4.PlatformTenantUserRepository
@@ -490,12 +490,12 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 	needPlatformTenantUserRepository := (needAuthService && ov.AuthService == nil) || (needInvitationService && ov.InvitationService == nil) || (needPlatformUserService && ov.PlatformUserService == nil) || (needAuthMiddleware && ov.AuthMiddleware == nil)
 	needPlatformUserMapper := needPlatformTenantUserRepository && ov.PlatformTenantUserRepository == nil
 	needInvitationRepository := (needAuthService && ov.AuthService == nil) || (needInvitationService && ov.InvitationService == nil)
+	needInvitationMapper := needInvitationRepository && ov.InvitationRepository == nil
 	needUserRepository := needAuthService && ov.AuthService == nil
-	needInvitationMapper := (needUserRepository && ov.UserRepository == nil) || (needInvitationRepository && ov.InvitationRepository == nil)
 	needUserMapper := needUserRepository && ov.UserRepository == nil
 	needTenantService := needAnchorAPI && ov.AnchorAPI == nil
 	needTenantRepository := (needTenantService && ov.TenantService == nil) || (needAuthService && ov.AuthService == nil)
-	needTenantMapper := (needTenantRepository && ov.TenantRepository == nil) || (needUserRepository && ov.UserRepository == nil)
+	needTenantMapper := needTenantRepository && ov.TenantRepository == nil
 	needConfig := needServer && ov.Server == nil
 	needLicenseTemplateSyncWorker := true
 	needLicenseTemplateSyncService := needLicenseTemplateSyncWorker && ov.LicenseTemplateSyncWorker == nil
@@ -591,12 +591,12 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 	needEngineProvider := (needEngines && ov.Engines == nil) || (needStoreStores && ov.StoreStores == nil)
 	needSchemaCheck := true
 	needMigrator := true
-	needSQLDB := (needMigrator && ov.Migrator == nil) || (needSchemaCheck && ov.SchemaCheck == nil) || (needEngineProvider && ov.EngineProvider == nil) || (needStoreStores && ov.StoreStores == nil) || (needFgasyncRepository && ov.FgasyncRepository == nil) || (needTransactor && ov.Transactor == nil) || (needPglockClient && ov.PglockClient == nil) || (needTables && ov.Tables == nil) || (needResourcetypeRepositoryRepository && ov.ResourcetypeRepositoryRepository == nil) || (needQueueClient && ov.QueueClient == nil) || (needProductRepository && ov.ProductRepository == nil) || (needProductPermissionRepository && ov.ProductPermissionRepository == nil) || (needOrganizationAPIKeyRepository && ov.OrganizationAPIKeyRepository == nil) || (needIntegrationInstanceRepository && ov.IntegrationInstanceRepository == nil) || (needIntegrationEventRepository && ov.IntegrationEventRepository == nil) || (needIntegrationAuditLogRepository && ov.IntegrationAuditLogRepository == nil) || (needProductUserRepository && ov.ProductUserRepository == nil) || (needRoleassignmentRepositoryRepository && ov.RoleassignmentRepositoryRepository == nil) || (needOrganizationRepository && ov.OrganizationRepository == nil) || (needResourceRepositoryRepository && ov.ResourceRepositoryRepository == nil) || (needProductRoleRepository && ov.ProductRoleRepository == nil) || (needIntegrationService && ov.IntegrationService == nil) || (needSMTPVerification && ov.SMTPVerification == nil) || (needEndpointRepository && ov.EndpointRepository == nil) || (needLicenseRepositoryTemplateRepository && ov.LicenseRepositoryTemplateRepository == nil) || (needOrganizationLicenseRepository && ov.OrganizationLicenseRepository == nil) || (needOrganizationLicenseChangeRepository && ov.OrganizationLicenseChangeRepository == nil) || (needSchemaRepository && ov.SchemaRepository == nil) || (needSchemaFieldRepository && ov.SchemaFieldRepository == nil) || (needTenantRepository && ov.TenantRepository == nil) || (needUserRepository && ov.UserRepository == nil) || (needInvitationRepository && ov.InvitationRepository == nil) || (needPlatformTenantUserRepository && ov.PlatformTenantUserRepository == nil) || (needSessionRepositoryRepository && ov.SessionRepositoryRepository == nil) || (needProductAPIKeyRepository && ov.ProductAPIKeyRepository == nil) || (needProductResourcePermissionRepository && ov.ProductResourcePermissionRepository == nil) || (needInvitationRepositoryRepository && ov.InvitationRepositoryRepository == nil) || (needOrganizationMembershipRepository && ov.OrganizationMembershipRepository == nil) || (needSuspensionRecordRepository && ov.SuspensionRecordRepository == nil) || (needUsageObservationRepository && ov.UsageObservationRepository == nil) || (needEmailRepositoryTemplateRepository && ov.EmailRepositoryTemplateRepository == nil) || (needTemplateVersionRepository && ov.TemplateVersionRepository == nil) || (needSendRecordRepository && ov.SendRecordRepository == nil) || (needUsageSeriesRepository && ov.UsageSeriesRepository == nil)
+	needSQLDB := (needMigrator && ov.Migrator == nil) || (needSchemaCheck && ov.SchemaCheck == nil) || (needEngineProvider && ov.EngineProvider == nil) || (needStoreStores && ov.StoreStores == nil) || (needFgasyncRepository && ov.FgasyncRepository == nil) || (needTransactor && ov.Transactor == nil) || (needPglockClient && ov.PglockClient == nil) || (needTables && ov.Tables == nil) || (needResourcetypeRepositoryRepository && ov.ResourcetypeRepositoryRepository == nil) || (needQueueClient && ov.QueueClient == nil) || (needProductRepository && ov.ProductRepository == nil) || (needProductPermissionRepository && ov.ProductPermissionRepository == nil) || (needOrganizationAPIKeyRepository && ov.OrganizationAPIKeyRepository == nil) || (needIntegrationInstanceRepository && ov.IntegrationInstanceRepository == nil) || (needIntegrationEventRepository && ov.IntegrationEventRepository == nil) || (needIntegrationAuditLogRepository && ov.IntegrationAuditLogRepository == nil) || (needProductUserRepository && ov.ProductUserRepository == nil) || (needRoleassignmentRepositoryRepository && ov.RoleassignmentRepositoryRepository == nil) || (needOrganizationRepository && ov.OrganizationRepository == nil) || (needResourceRepositoryRepository && ov.ResourceRepositoryRepository == nil) || (needProductRoleRepository && ov.ProductRoleRepository == nil) || (needSMTPVerification && ov.SMTPVerification == nil) || (needEndpointRepository && ov.EndpointRepository == nil) || (needLicenseRepositoryTemplateRepository && ov.LicenseRepositoryTemplateRepository == nil) || (needOrganizationLicenseRepository && ov.OrganizationLicenseRepository == nil) || (needOrganizationLicenseChangeRepository && ov.OrganizationLicenseChangeRepository == nil) || (needSchemaRepository && ov.SchemaRepository == nil) || (needSchemaFieldRepository && ov.SchemaFieldRepository == nil) || (needTenantRepository && ov.TenantRepository == nil) || (needUserRepository && ov.UserRepository == nil) || (needInvitationRepository && ov.InvitationRepository == nil) || (needPlatformTenantUserRepository && ov.PlatformTenantUserRepository == nil) || (needSessionRepositoryRepository && ov.SessionRepositoryRepository == nil) || (needProductAPIKeyRepository && ov.ProductAPIKeyRepository == nil) || (needProductResourcePermissionRepository && ov.ProductResourcePermissionRepository == nil) || (needInvitationRepositoryRepository && ov.InvitationRepositoryRepository == nil) || (needOrganizationMembershipRepository && ov.OrganizationMembershipRepository == nil) || (needSuspensionRecordRepository && ov.SuspensionRecordRepository == nil) || (needUsageObservationRepository && ov.UsageObservationRepository == nil) || (needEmailRepositoryTemplateRepository && ov.EmailRepositoryTemplateRepository == nil) || (needTemplateVersionRepository && ov.TemplateVersionRepository == nil) || (needSendRecordRepository && ov.SendRecordRepository == nil) || (needUsageSeriesRepository && ov.UsageSeriesRepository == nil)
 	needNanopgDB := needSQLDB && ov.SQLDB == nil
 	needTracerProvider := needNanopgDB && ov.NanopgDB == nil
 	needInstaller := true
 	needNanotraceProvider := (needInstaller && ov.Installer == nil) || (needTracerProvider && ov.TracerProvider == nil)
-	needLogger := (needNanotraceProvider && ov.NanotraceProvider == nil) || (needNanopgDB && ov.NanopgDB == nil) || (needMigrator && ov.Migrator == nil) || (needEngineProvider && ov.EngineProvider == nil) || (needStoreStores && ov.StoreStores == nil) || (needQueueClient && ov.QueueClient == nil) || (needResourcetypeServiceService && ov.ResourcetypeServiceService == nil) || (needSyncer && ov.Syncer == nil) || (needProductRepository && ov.ProductRepository == nil) || (needProductPermissionRepository && ov.ProductPermissionRepository == nil) || (needProductPermissionStartupSync && ov.ProductPermissionStartupSync == nil) || (needOrganizationAPIKeyRepository && ov.OrganizationAPIKeyRepository == nil) || (needOrganizationAPIKeyEventService && ov.OrganizationAPIKeyEventService == nil) || (needAPIKeyEventWorker && ov.APIKeyEventWorker == nil) || (needIntegrationInstanceMapper && ov.IntegrationInstanceMapper == nil) || (needIntegrationInstanceRepository && ov.IntegrationInstanceRepository == nil) || (needIntegrationEventRepository && ov.IntegrationEventRepository == nil) || (needIntegrationAuditLogRepository && ov.IntegrationAuditLogRepository == nil) || (needProductUserRepository && ov.ProductUserRepository == nil) || (needOrganizationRepository && ov.OrganizationRepository == nil) || (needProductRoleRepository && ov.ProductRoleRepository == nil) || (needRoleassignmentServiceService && ov.RoleassignmentServiceService == nil) || (needProvider && ov.Provider == nil) || (needProvider2 && ov.Provider2 == nil) || (needIntegrationService && ov.IntegrationService == nil) || (needClerkBanSync && ov.ClerkBanSync == nil) || (needIntegrationEventWorker && ov.IntegrationEventWorker == nil) || (needQueueRetention && ov.QueueRetention == nil) || (needSMTPVerification && ov.SMTPVerification == nil) || (needEndpointRepository && ov.EndpointRepository == nil) || (needEndpointService && ov.EndpointService == nil) || (needWorker && ov.Worker == nil) || (needLicenseRepositoryTemplateRepository && ov.LicenseRepositoryTemplateRepository == nil) || (needOrganizationLicenseRepository && ov.OrganizationLicenseRepository == nil) || (needOrganizationLicenseChangeRepository && ov.OrganizationLicenseChangeRepository == nil) || (needSchemaRepository && ov.SchemaRepository == nil) || (needSchemaFieldRepository && ov.SchemaFieldRepository == nil) || (needLicenseSchemaService && ov.LicenseSchemaService == nil) || (needStore && ov.Store == nil) || (needCacheCache && ov.CacheCache == nil) || (needLicenseTemplateSyncService && ov.LicenseTemplateSyncService == nil) || (needLicenseTemplateSyncWorker && ov.LicenseTemplateSyncWorker == nil) || (needTenantRepository && ov.TenantRepository == nil) || (needTenantService && ov.TenantService == nil) || (needUserRepository && ov.UserRepository == nil) || (needInvitationRepository && ov.InvitationRepository == nil) || (needPlatformTenantUserRepository && ov.PlatformTenantUserRepository == nil) || (needSessionServiceService && ov.SessionServiceService == nil) || (needAuthService && ov.AuthService == nil) || (needInvitationService && ov.InvitationService == nil) || (needPlatformUserService && ov.PlatformUserService == nil) || (needPermissionService && ov.PermissionService == nil) || (needCacheCache2 && ov.CacheCache2 == nil) || (needProductService && ov.ProductService == nil) || (needProductAPIKeyRepository && ov.ProductAPIKeyRepository == nil) || (needCacheCache3 && ov.CacheCache3 == nil) || (needProductAPIKeyService && ov.ProductAPIKeyService == nil) || (needProductResourcePermissionRepository && ov.ProductResourcePermissionRepository == nil) || (needOrganizationAPIKeyService && ov.OrganizationAPIKeyService == nil) || (needInvitationRepositoryRepository && ov.InvitationRepositoryRepository == nil) || (needProductRoleService && ov.ProductRoleService == nil) || (needOrganizationRoleService && ov.OrganizationRoleService == nil) || (needOrganizationMembershipRepository && ov.OrganizationMembershipRepository == nil) || (needProductUserService && ov.ProductUserService == nil) || (needSuspensionService && ov.SuspensionService == nil) || (needResourcePermissionService && ov.ResourcePermissionService == nil) || (needResourceServiceService && ov.ResourceServiceService == nil) || (needLicenseTemplateService && ov.LicenseTemplateService == nil) || (needUsageObservationRepository && ov.UsageObservationRepository == nil) || (needOrganizationLicenseService && ov.OrganizationLicenseService == nil) || (needOrganizationService && ov.OrganizationService == nil) || (needOrganizationMembershipService && ov.OrganizationMembershipService == nil) || (needOrganizationInvitationService && ov.OrganizationInvitationService == nil) || (needEmailRepositoryTemplateRepository && ov.EmailRepositoryTemplateRepository == nil) || (needTemplateVersionRepository && ov.TemplateVersionRepository == nil) || (needSendRecordRepository && ov.SendRecordRepository == nil) || (needEmailService && ov.EmailService == nil) || (needLicenseHistoryService && ov.LicenseHistoryService == nil) || (needLicenseMigrationService && ov.LicenseMigrationService == nil) || (needUsageService && ov.UsageService == nil) || (needUsageSeriesRepository && ov.UsageSeriesRepository == nil) || (needUsageSeriesService && ov.UsageSeriesService == nil) || (needEvaluator && ov.Evaluator == nil) || (needAnchorAPI && ov.AnchorAPI == nil) || (needAuthMiddleware && ov.AuthMiddleware == nil) || (needHandler && ov.Handler == nil) || (needServer && ov.Server == nil) || (needQueueDashboard && ov.QueueDashboard == nil)
+	needLogger := (needNanotraceProvider && ov.NanotraceProvider == nil) || (needNanopgDB && ov.NanopgDB == nil) || (needMigrator && ov.Migrator == nil) || (needEngineProvider && ov.EngineProvider == nil) || (needStoreStores && ov.StoreStores == nil) || (needQueueClient && ov.QueueClient == nil) || (needResourcetypeServiceService && ov.ResourcetypeServiceService == nil) || (needSyncer && ov.Syncer == nil) || (needProductPermissionStartupSync && ov.ProductPermissionStartupSync == nil) || (needOrganizationAPIKeyRepository && ov.OrganizationAPIKeyRepository == nil) || (needOrganizationAPIKeyEventService && ov.OrganizationAPIKeyEventService == nil) || (needAPIKeyEventWorker && ov.APIKeyEventWorker == nil) || (needIntegrationInstanceMapper && ov.IntegrationInstanceMapper == nil) || (needProductRoleRepository && ov.ProductRoleRepository == nil) || (needRoleassignmentServiceService && ov.RoleassignmentServiceService == nil) || (needProvider && ov.Provider == nil) || (needProvider2 && ov.Provider2 == nil) || (needIntegrationService && ov.IntegrationService == nil) || (needClerkBanSync && ov.ClerkBanSync == nil) || (needIntegrationEventWorker && ov.IntegrationEventWorker == nil) || (needQueueRetention && ov.QueueRetention == nil) || (needSMTPVerification && ov.SMTPVerification == nil) || (needEndpointService && ov.EndpointService == nil) || (needWorker && ov.Worker == nil) || (needStore && ov.Store == nil) || (needCacheCache && ov.CacheCache == nil) || (needLicenseTemplateSyncService && ov.LicenseTemplateSyncService == nil) || (needLicenseTemplateSyncWorker && ov.LicenseTemplateSyncWorker == nil) || (needTenantService && ov.TenantService == nil) || (needPlatformTenantUserRepository && ov.PlatformTenantUserRepository == nil) || (needSessionServiceService && ov.SessionServiceService == nil) || (needAuthService && ov.AuthService == nil) || (needInvitationService && ov.InvitationService == nil) || (needPlatformUserService && ov.PlatformUserService == nil) || (needPermissionService && ov.PermissionService == nil) || (needCacheCache2 && ov.CacheCache2 == nil) || (needProductService && ov.ProductService == nil) || (needProductAPIKeyRepository && ov.ProductAPIKeyRepository == nil) || (needCacheCache3 && ov.CacheCache3 == nil) || (needProductAPIKeyService && ov.ProductAPIKeyService == nil) || (needOrganizationAPIKeyService && ov.OrganizationAPIKeyService == nil) || (needProductRoleService && ov.ProductRoleService == nil) || (needOrganizationRoleService && ov.OrganizationRoleService == nil) || (needProductUserService && ov.ProductUserService == nil) || (needSuspensionService && ov.SuspensionService == nil) || (needResourcePermissionService && ov.ResourcePermissionService == nil) || (needResourceServiceService && ov.ResourceServiceService == nil) || (needOrganizationLicenseService && ov.OrganizationLicenseService == nil) || (needOrganizationService && ov.OrganizationService == nil) || (needOrganizationMembershipService && ov.OrganizationMembershipService == nil) || (needEmailService && ov.EmailService == nil) || (needLicenseMigrationService && ov.LicenseMigrationService == nil) || (needEvaluator && ov.Evaluator == nil) || (needAnchorAPI && ov.AnchorAPI == nil) || (needAuthMiddleware && ov.AuthMiddleware == nil) || (needHandler && ov.Handler == nil) || (needServer && ov.Server == nil) || (needQueueDashboard && ov.QueueDashboard == nil)
 	needLoggers := (needLogger && ov.Logger == nil) || (needScoped && ov.Scoped == nil) || (needIdentity && ov.Identity == nil)
 
 	var loggers applog.Loggers
@@ -1091,7 +1091,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.ProductRepository != nil {
 			productRepository = ov.ProductRepository
 		} else {
-			productRepository = repository4.NewProductRepository(sqldb, productMapper, logger)
+			productRepository = repository4.NewProductRepository(sqldb, productMapper)
 		}
 		app.Manage("repository.ProductRepository", productRepository) // interface: lifecycle by dynamic type
 	}
@@ -1110,7 +1110,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.ProductPermissionRepository != nil {
 			productPermissionRepository = ov.ProductPermissionRepository
 		} else {
-			productPermissionRepository = repository4.NewProductPermissionRepository(sqldb, productPermissionMapper, logger)
+			productPermissionRepository = repository4.NewProductPermissionRepository(sqldb, productPermissionMapper)
 		}
 		app.Manage("repository.ProductPermissionRepository", productPermissionRepository) // interface: lifecycle by dynamic type
 	}
@@ -1196,7 +1196,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.IntegrationInstanceRepository != nil {
 			integrationInstanceRepository = ov.IntegrationInstanceRepository
 		} else {
-			integrationInstanceRepository = repository4.NewIntegrationInstanceRepository(sqldb, integrationInstanceMapper, logger)
+			integrationInstanceRepository = repository4.NewIntegrationInstanceRepository(sqldb, integrationInstanceMapper)
 		}
 		app.Manage("repository.IntegrationInstanceRepository", integrationInstanceRepository) // interface: lifecycle by dynamic type
 	}
@@ -1215,7 +1215,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.IntegrationEventRepository != nil {
 			integrationEventRepository = ov.IntegrationEventRepository
 		} else {
-			integrationEventRepository = repository4.NewIntegrationEventRepository(sqldb, integrationEventMapper, logger)
+			integrationEventRepository = repository4.NewIntegrationEventRepository(sqldb, integrationEventMapper)
 		}
 		app.Manage("repository.IntegrationEventRepository", integrationEventRepository) // interface: lifecycle by dynamic type
 	}
@@ -1234,7 +1234,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.IntegrationAuditLogRepository != nil {
 			integrationAuditLogRepository = ov.IntegrationAuditLogRepository
 		} else {
-			integrationAuditLogRepository = repository4.NewIntegrationAuditLogRepository(sqldb, integrationAuditLogMapper, logger)
+			integrationAuditLogRepository = repository4.NewIntegrationAuditLogRepository(sqldb, integrationAuditLogMapper)
 		}
 		app.Manage("repository.IntegrationAuditLogRepository", integrationAuditLogRepository) // interface: lifecycle by dynamic type
 	}
@@ -1253,7 +1253,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.ProductUserRepository != nil {
 			productUserRepository = ov.ProductUserRepository
 		} else {
-			productUserRepository = repository4.NewProductUserRepository(sqldb, productUserMapper, logger)
+			productUserRepository = repository4.NewProductUserRepository(sqldb, productUserMapper)
 		}
 		app.Manage("repository.ProductUserRepository", productUserRepository) // interface: lifecycle by dynamic type
 	}
@@ -1282,7 +1282,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.OrganizationRepository != nil {
 			organizationRepository = ov.OrganizationRepository
 		} else {
-			organizationRepository = repository4.NewOrganizationRepository(sqldb, organizationMapper, logger)
+			organizationRepository = repository4.NewOrganizationRepository(sqldb, organizationMapper)
 		}
 		app.Manage("repository.OrganizationRepository", organizationRepository) // interface: lifecycle by dynamic type
 	}
@@ -1370,7 +1370,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.IntegrationService != nil {
 			integrationService = ov.IntegrationService
 		} else {
-			integrationService = service8.NewIntegrationService(integrationInstanceRepository, integrationEventRepository, integrationAuditLogRepository, registry, queueClient, pglockClient, sqldb, transactor2, logger, coreConfig)
+			integrationService = service8.NewIntegrationService(integrationInstanceRepository, integrationEventRepository, integrationAuditLogRepository, registry, queueClient, pglockClient, transactor2, logger, coreConfig)
 		}
 		app.Manage("service.IntegrationService", integrationService) // interface: lifecycle by dynamic type
 	}
@@ -1425,7 +1425,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.EndpointRepository != nil {
 			endpointRepository = ov.EndpointRepository
 		} else {
-			endpointRepository = events.NewEndpointRepository(sqldb, logger)
+			endpointRepository = events.NewEndpointRepository(sqldb)
 		}
 		app.Manage("events.EndpointRepository", endpointRepository) // interface: lifecycle by dynamic type
 	}
@@ -1470,7 +1470,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.LicenseRepositoryTemplateRepository != nil {
 			licenseRepositoryTemplateRepository = ov.LicenseRepositoryTemplateRepository
 		} else {
-			licenseRepositoryTemplateRepository = repository3.NewTemplateRepository(sqldb, licenseTemplateMapper, logger)
+			licenseRepositoryTemplateRepository = repository3.NewTemplateRepository(sqldb, licenseTemplateMapper)
 		}
 		app.Manage("repository.TemplateRepository", licenseRepositoryTemplateRepository) // interface: lifecycle by dynamic type
 	}
@@ -1489,7 +1489,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.OrganizationLicenseRepository != nil {
 			organizationLicenseRepository = ov.OrganizationLicenseRepository
 		} else {
-			organizationLicenseRepository = repository3.NewOrganizationLicenseRepository(sqldb, organizationLicenseMapper, logger)
+			organizationLicenseRepository = repository3.NewOrganizationLicenseRepository(sqldb, organizationLicenseMapper)
 		}
 		app.Manage("repository.OrganizationLicenseRepository", organizationLicenseRepository) // interface: lifecycle by dynamic type
 	}
@@ -1508,7 +1508,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.OrganizationLicenseChangeRepository != nil {
 			organizationLicenseChangeRepository = ov.OrganizationLicenseChangeRepository
 		} else {
-			organizationLicenseChangeRepository = repository3.NewOrganizationLicenseChangeRepository(sqldb, organizationLicenseChangeMapper, logger)
+			organizationLicenseChangeRepository = repository3.NewOrganizationLicenseChangeRepository(sqldb, organizationLicenseChangeMapper)
 		}
 		app.Manage("repository.OrganizationLicenseChangeRepository", organizationLicenseChangeRepository) // interface: lifecycle by dynamic type
 	}
@@ -1527,7 +1527,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.SchemaRepository != nil {
 			schemaRepository = ov.SchemaRepository
 		} else {
-			schemaRepository = repository3.NewSchemaRepository(sqldb, licenseSchemaMapper, logger)
+			schemaRepository = repository3.NewSchemaRepository(sqldb, licenseSchemaMapper)
 		}
 		app.Manage("repository.SchemaRepository", schemaRepository) // interface: lifecycle by dynamic type
 	}
@@ -1546,7 +1546,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.SchemaFieldRepository != nil {
 			schemaFieldRepository = ov.SchemaFieldRepository
 		} else {
-			schemaFieldRepository = repository3.NewSchemaFieldRepository(sqldb, licenseSchemaFieldMapper, logger)
+			schemaFieldRepository = repository3.NewSchemaFieldRepository(sqldb, licenseSchemaFieldMapper)
 		}
 		app.Manage("repository.SchemaFieldRepository", schemaFieldRepository) // interface: lifecycle by dynamic type
 	}
@@ -1566,7 +1566,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.LicenseSchemaService != nil {
 			licenseSchemaService = ov.LicenseSchemaService
 		} else {
-			licenseSchemaService = service4.NewLicenseSchemaService(transactor2, schemaRepository, schemaFieldRepository, licenseRepositoryTemplateRepository, licenseTemplateSyncEnqueuer, logger)
+			licenseSchemaService = service4.NewLicenseSchemaService(transactor2, schemaRepository, schemaFieldRepository, licenseRepositoryTemplateRepository, licenseTemplateSyncEnqueuer)
 		}
 		app.Manage("service.LicenseSchemaService", licenseSchemaService) // interface: lifecycle by dynamic type
 	}
@@ -1639,7 +1639,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.TenantRepository != nil {
 			tenantRepository = ov.TenantRepository
 		} else {
-			tenantRepository = repository4.NewTenantRepository(sqldb, tenantMapper, logger)
+			tenantRepository = repository4.NewTenantRepository(sqldb, tenantMapper)
 		}
 		app.Manage("repository.TenantRepository", tenantRepository) // interface: lifecycle by dynamic type
 	}
@@ -1663,6 +1663,16 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		}
 	}
 
+	var userRepository repository4.UserRepository
+	if needUserRepository {
+		if ov.UserRepository != nil {
+			userRepository = ov.UserRepository
+		} else {
+			userRepository = repository4.NewUserRepository(sqldb, userMapper)
+		}
+		app.Manage("repository.UserRepository", userRepository) // interface: lifecycle by dynamic type
+	}
+
 	var invitationMapper *mapper.InvitationMapper
 	if needInvitationMapper {
 		if ov.InvitationMapper != nil {
@@ -1672,22 +1682,12 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		}
 	}
 
-	var userRepository repository4.UserRepository
-	if needUserRepository {
-		if ov.UserRepository != nil {
-			userRepository = ov.UserRepository
-		} else {
-			userRepository = repository4.NewUserRepository(sqldb, userMapper, tenantMapper, invitationMapper, logger)
-		}
-		app.Manage("repository.UserRepository", userRepository) // interface: lifecycle by dynamic type
-	}
-
 	var invitationRepository repository4.InvitationRepository
 	if needInvitationRepository {
 		if ov.InvitationRepository != nil {
 			invitationRepository = ov.InvitationRepository
 		} else {
-			invitationRepository = repository4.NewPlatformInvitationRepository(sqldb, invitationMapper, logger)
+			invitationRepository = repository4.NewPlatformInvitationRepository(sqldb, invitationMapper)
 		}
 		app.Manage("repository.InvitationRepository", invitationRepository) // interface: lifecycle by dynamic type
 	}
@@ -1870,7 +1870,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.ProductResourcePermissionRepository != nil {
 			productResourcePermissionRepository = ov.ProductResourcePermissionRepository
 		} else {
-			productResourcePermissionRepository = repository4.NewProductResourcePermissionRepository(sqldb, productResourcePermissionMapper, logger)
+			productResourcePermissionRepository = repository4.NewProductResourcePermissionRepository(sqldb, productResourcePermissionMapper)
 		}
 		app.Manage("repository.ProductResourcePermissionRepository", productResourcePermissionRepository) // interface: lifecycle by dynamic type
 	}
@@ -1890,7 +1890,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.InvitationRepositoryRepository != nil {
 			invitationRepositoryRepository = ov.InvitationRepositoryRepository
 		} else {
-			invitationRepositoryRepository = repository2.NewRepository(sqldb, logger)
+			invitationRepositoryRepository = repository2.NewRepository(sqldb)
 		}
 		app.Manage("repository.Repository", invitationRepositoryRepository) // interface: lifecycle by dynamic type
 	}
@@ -1920,7 +1920,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.OrganizationMembershipRepository != nil {
 			organizationMembershipRepository = ov.OrganizationMembershipRepository
 		} else {
-			organizationMembershipRepository = repository4.NewOrganizationMembershipRepository(sqldb, logger)
+			organizationMembershipRepository = repository4.NewOrganizationMembershipRepository(sqldb)
 		}
 		app.Manage("repository.OrganizationMembershipRepository", organizationMembershipRepository) // interface: lifecycle by dynamic type
 	}
@@ -1980,7 +1980,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.LicenseTemplateService != nil {
 			licenseTemplateService = ov.LicenseTemplateService
 		} else {
-			licenseTemplateService = service4.NewLicenseTemplateService(licenseRepositoryTemplateRepository, organizationLicenseRepository, licenseSchemaService, licenseTemplateSyncEnqueuer, transactor2, logger)
+			licenseTemplateService = service4.NewLicenseTemplateService(licenseRepositoryTemplateRepository, organizationLicenseRepository, licenseSchemaService, licenseTemplateSyncEnqueuer, transactor2)
 		}
 		app.Manage("service.LicenseTemplateService", licenseTemplateService) // interface: lifecycle by dynamic type
 	}
@@ -1999,7 +1999,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.UsageObservationRepository != nil {
 			usageObservationRepository = ov.UsageObservationRepository
 		} else {
-			usageObservationRepository = repository3.NewUsageObservationRepository(sqldb, usageObservationMapper, logger)
+			usageObservationRepository = repository3.NewUsageObservationRepository(sqldb, usageObservationMapper)
 		}
 		app.Manage("repository.UsageObservationRepository", usageObservationRepository) // interface: lifecycle by dynamic type
 	}
@@ -2039,7 +2039,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.OrganizationInvitationService != nil {
 			organizationInvitationService = ov.OrganizationInvitationService
 		} else {
-			organizationInvitationService = service3.NewOrganizationInvitationService(invitationRepositoryRepository, organizationRepository, productRoleRepository, resourcetypeServiceService, organizationMembershipService, transactor2, emitter, logger)
+			organizationInvitationService = service3.NewOrganizationInvitationService(invitationRepositoryRepository, organizationRepository, productRoleRepository, resourcetypeServiceService, organizationMembershipService, transactor2, emitter)
 		}
 		app.Manage("service.OrganizationInvitationService", organizationInvitationService) // interface: lifecycle by dynamic type
 	}
@@ -2058,7 +2058,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.EmailRepositoryTemplateRepository != nil {
 			emailRepositoryTemplateRepository = ov.EmailRepositoryTemplateRepository
 		} else {
-			emailRepositoryTemplateRepository = repository.NewTemplateRepository(sqldb, emailTemplateMapper, logger)
+			emailRepositoryTemplateRepository = repository.NewTemplateRepository(sqldb, emailTemplateMapper)
 		}
 		app.Manage("repository.TemplateRepository", emailRepositoryTemplateRepository) // interface: lifecycle by dynamic type
 	}
@@ -2077,7 +2077,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.TemplateVersionRepository != nil {
 			templateVersionRepository = ov.TemplateVersionRepository
 		} else {
-			templateVersionRepository = repository.NewTemplateVersionRepository(sqldb, emailTemplateVersionMapper, logger)
+			templateVersionRepository = repository.NewTemplateVersionRepository(sqldb, emailTemplateVersionMapper)
 		}
 		app.Manage("repository.TemplateVersionRepository", templateVersionRepository) // interface: lifecycle by dynamic type
 	}
@@ -2096,7 +2096,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.SendRecordRepository != nil {
 			sendRecordRepository = ov.SendRecordRepository
 		} else {
-			sendRecordRepository = repository.NewSendRecordRepository(sqldb, emailSendRecordMapper, logger)
+			sendRecordRepository = repository.NewSendRecordRepository(sqldb, emailSendRecordMapper)
 		}
 		app.Manage("repository.SendRecordRepository", sendRecordRepository) // interface: lifecycle by dynamic type
 	}
@@ -2125,7 +2125,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.LicenseHistoryService != nil {
 			licenseHistoryService = ov.LicenseHistoryService
 		} else {
-			licenseHistoryService = service4.NewLicenseHistoryService(organizationLicenseChangeRepository, organizationRepository, logger)
+			licenseHistoryService = service4.NewLicenseHistoryService(organizationLicenseChangeRepository, organizationRepository)
 		}
 		app.Manage("service.LicenseHistoryService", licenseHistoryService) // interface: lifecycle by dynamic type
 	}
@@ -2145,7 +2145,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.UsageService != nil {
 			usageService = ov.UsageService
 		} else {
-			usageService = service4.NewUsageService(usageObservationRepository, licenseSchemaService, logger)
+			usageService = service4.NewUsageService(usageObservationRepository, licenseSchemaService)
 		}
 		app.Manage("service.UsageService", usageService) // interface: lifecycle by dynamic type
 	}
@@ -2155,7 +2155,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.UsageSeriesRepository != nil {
 			usageSeriesRepository = ov.UsageSeriesRepository
 		} else {
-			usageSeriesRepository = repository3.NewUsageSeriesRepository(sqldb, logger)
+			usageSeriesRepository = repository3.NewUsageSeriesRepository(sqldb)
 		}
 		app.Manage("repository.UsageSeriesRepository", usageSeriesRepository) // interface: lifecycle by dynamic type
 	}
@@ -2165,7 +2165,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.UsageSeriesService != nil {
 			usageSeriesService = ov.UsageSeriesService
 		} else {
-			usageSeriesService = service4.NewUsageSeriesService(usageSeriesRepository, organizationRepository, logger)
+			usageSeriesService = service4.NewUsageSeriesService(usageSeriesRepository, organizationRepository)
 		}
 		app.Manage("service.UsageSeriesService", usageSeriesService) // interface: lifecycle by dynamic type
 	}
@@ -2268,5 +2268,5 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 	if err = nanomigrate.Run(ctx, migrator); err != nil {
 		return nil, nil, fmt.Errorf("nano: invoke nanomigrate.Run: %w", err)
 	}
-	return app, &Components{Loggers: loggers, Logger: logger, NanotraceProvider: nanotraceProvider, Installer: installer, TracerProvider: tracerProvider, NanopgDB: nanopgDB, SQLDB: sqldb, Migrator: migrator, SchemaCheck: schemaCheck, EngineProvider: engineProvider, Engines: engines, Scoped: scoped, StoreStores: storeStores, FgasyncStores: fgasyncStores, FgasyncRepository: fgasyncRepository, Transactor: transactor2, PglockClient: pglockClient, Locker: locker, Tables: tables, ResourcetypeRepositoryRepository: resourcetypeRepositoryRepository, QueueClient: queueClient, EventRegistration: eventRegistration, EventRegistration2: eventRegistration2, EventRegistration3: eventRegistration3, OrganizationEventRegistration: organizationEventRegistration, OrganizationAPIKeyEventRegistration: organizationAPIKeyEventRegistration, ProductUserEventRegistration: productUserEventRegistration, ProductRBACEventRegistration: productRBACEventRegistration, WebhookEventRegistration: webhookEventRegistration, EventRegistration4: eventRegistration4, EventRegistration5: eventRegistration5, Registrations: registrations, EventsCatalog: eventsCatalog, Assignments: assignments, RoleGrants: roleGrants, APIKeyGrants: apiKeyGrants, ResourceParents: resourceParents, ResourceAssignments: resourceAssignments, Sources: sources, Marker: marker, ModelSizeGuard: modelSizeGuard, TxObservers: txObservers, CoreConfig: coreConfig, Emitter: emitter, ResourcetypeServiceService: resourcetypeServiceService, SourceCatalog: sourceCatalog, ModelSource: modelSource, Syncer: syncer, ProductMapper: productMapper, ProductRepository: productRepository, ProductPermissionMapper: productPermissionMapper, ProductPermissionRepository: productPermissionRepository, ProductPermissionStartupSync: productPermissionStartupSync, OrganizationAPIKeyMapper: organizationAPIKeyMapper, OrganizationAPIKeyRepository: organizationAPIKeyRepository, OrganizationAPIKeyEventService: organizationAPIKeyEventService, APIKeyEventWorker: apiKeyEventWorker, EncryptionService: encryptionService, IntegrationInstanceMapper: integrationInstanceMapper, IntegrationInstanceRepository: integrationInstanceRepository, IntegrationEventMapper: integrationEventMapper, IntegrationEventRepository: integrationEventRepository, IntegrationAuditLogMapper: integrationAuditLogMapper, IntegrationAuditLogRepository: integrationAuditLogRepository, ProductUserMapper: productUserMapper, ProductUserRepository: productUserRepository, RoleassignmentRepositoryRepository: roleassignmentRepositoryRepository, OrganizationMapper: organizationMapper, OrganizationRepository: organizationRepository, ResourceRepositoryRepository: resourceRepositoryRepository, ProductRoleMapper: productRoleMapper, ProductRoleRepository: productRoleRepository, RoleassignmentServiceService: roleassignmentServiceService, Provider: provider2, Provider2: provider22, Providers: providers, Registry: registry, IntegrationService: integrationService, ClerkBanSync: clerkBanSync, IntegrationEventWorker: integrationEventWorker, QueueRetention: queueRetention, SMTPVerification: smtpVerification, EndpointRepository: endpointRepository, EndpointService: endpointService, Worker: worker, LicenseTemplateMapper: licenseTemplateMapper, LicenseRepositoryTemplateRepository: licenseRepositoryTemplateRepository, OrganizationLicenseMapper: organizationLicenseMapper, OrganizationLicenseRepository: organizationLicenseRepository, OrganizationLicenseChangeMapper: organizationLicenseChangeMapper, OrganizationLicenseChangeRepository: organizationLicenseChangeRepository, LicenseSchemaMapper: licenseSchemaMapper, SchemaRepository: schemaRepository, LicenseSchemaFieldMapper: licenseSchemaFieldMapper, SchemaFieldRepository: schemaFieldRepository, LicenseTemplateSyncEnqueuer: licenseTemplateSyncEnqueuer, LicenseSchemaService: licenseSchemaService, Store: store2, CacheCache: cacheCache, LicenseTemplateSyncService: licenseTemplateSyncService, LicenseTemplateSyncWorker: licenseTemplateSyncWorker, Config: config2, TenantMapper: tenantMapper, TenantRepository: tenantRepository, TenantService: tenantService, UserMapper: userMapper, InvitationMapper: invitationMapper, UserRepository: userRepository, InvitationRepository: invitationRepository, PlatformUserMapper: platformUserMapper, PlatformTenantUserRepository: platformTenantUserRepository, SessionRepositoryRepository: sessionRepositoryRepository, SessionServiceService: sessionServiceService, AuthConfig: authConfig, JWTHelper: jwtHelper, AuthService: authService, InvitationService: invitationService, PlatformUserService: platformUserService, PermissionService: permissionService, CacheCache2: cacheCache2, ProductService: productService, ProductAPIKeyMapper: productAPIKeyMapper, ProductAPIKeyRepository: productAPIKeyRepository, CacheCache3: cacheCache3, ProductAPIKeyService: productAPIKeyService, ProductResourcePermissionMapper: productResourcePermissionMapper, ProductResourcePermissionRepository: productResourcePermissionRepository, OrganizationAPIKeyService: organizationAPIKeyService, InvitationRepositoryRepository: invitationRepositoryRepository, ProductRoleService: productRoleService, OrganizationRoleService: organizationRoleService, OrganizationMembershipRepository: organizationMembershipRepository, ProductUserService: productUserService, SuspensionRecordRepository: suspensionRecordRepository, SuspensionService: suspensionService, ResourcePermissionService: resourcePermissionService, ResourceServiceService: resourceServiceService, LicenseTemplateService: licenseTemplateService, UsageObservationMapper: usageObservationMapper, UsageObservationRepository: usageObservationRepository, OrganizationLicenseService: organizationLicenseService, OrganizationService: organizationService, OrganizationMembershipService: organizationMembershipService, OrganizationInvitationService: organizationInvitationService, EmailTemplateMapper: emailTemplateMapper, EmailRepositoryTemplateRepository: emailRepositoryTemplateRepository, EmailTemplateVersionMapper: emailTemplateVersionMapper, TemplateVersionRepository: templateVersionRepository, EmailSendRecordMapper: emailSendRecordMapper, SendRecordRepository: sendRecordRepository, Renderer: renderer2, EmailService: emailService, LicenseHistoryService: licenseHistoryService, LicenseMigrationService: licenseMigrationService, UsageService: usageService, UsageSeriesRepository: usageSeriesRepository, UsageSeriesService: usageSeriesService, PermissionChecker: permissionChecker, Evaluator: evaluator, AnchorAPI: anchorAPI, Identity: identity, Resolver: resolver, AuthMiddleware: authMiddleware, Handler: handler, Server: server, QueueDashboard: queueDashboard}, nil
+	return app, &Components{Loggers: loggers, Logger: logger, NanotraceProvider: nanotraceProvider, Installer: installer, TracerProvider: tracerProvider, NanopgDB: nanopgDB, SQLDB: sqldb, Migrator: migrator, SchemaCheck: schemaCheck, EngineProvider: engineProvider, Engines: engines, Scoped: scoped, StoreStores: storeStores, FgasyncStores: fgasyncStores, FgasyncRepository: fgasyncRepository, Transactor: transactor2, PglockClient: pglockClient, Locker: locker, Tables: tables, ResourcetypeRepositoryRepository: resourcetypeRepositoryRepository, QueueClient: queueClient, EventRegistration: eventRegistration, EventRegistration2: eventRegistration2, EventRegistration3: eventRegistration3, OrganizationEventRegistration: organizationEventRegistration, OrganizationAPIKeyEventRegistration: organizationAPIKeyEventRegistration, ProductUserEventRegistration: productUserEventRegistration, ProductRBACEventRegistration: productRBACEventRegistration, WebhookEventRegistration: webhookEventRegistration, EventRegistration4: eventRegistration4, EventRegistration5: eventRegistration5, Registrations: registrations, EventsCatalog: eventsCatalog, Assignments: assignments, RoleGrants: roleGrants, APIKeyGrants: apiKeyGrants, ResourceParents: resourceParents, ResourceAssignments: resourceAssignments, Sources: sources, Marker: marker, ModelSizeGuard: modelSizeGuard, TxObservers: txObservers, CoreConfig: coreConfig, Emitter: emitter, ResourcetypeServiceService: resourcetypeServiceService, SourceCatalog: sourceCatalog, ModelSource: modelSource, Syncer: syncer, ProductMapper: productMapper, ProductRepository: productRepository, ProductPermissionMapper: productPermissionMapper, ProductPermissionRepository: productPermissionRepository, ProductPermissionStartupSync: productPermissionStartupSync, OrganizationAPIKeyMapper: organizationAPIKeyMapper, OrganizationAPIKeyRepository: organizationAPIKeyRepository, OrganizationAPIKeyEventService: organizationAPIKeyEventService, APIKeyEventWorker: apiKeyEventWorker, EncryptionService: encryptionService, IntegrationInstanceMapper: integrationInstanceMapper, IntegrationInstanceRepository: integrationInstanceRepository, IntegrationEventMapper: integrationEventMapper, IntegrationEventRepository: integrationEventRepository, IntegrationAuditLogMapper: integrationAuditLogMapper, IntegrationAuditLogRepository: integrationAuditLogRepository, ProductUserMapper: productUserMapper, ProductUserRepository: productUserRepository, RoleassignmentRepositoryRepository: roleassignmentRepositoryRepository, OrganizationMapper: organizationMapper, OrganizationRepository: organizationRepository, ResourceRepositoryRepository: resourceRepositoryRepository, ProductRoleMapper: productRoleMapper, ProductRoleRepository: productRoleRepository, RoleassignmentServiceService: roleassignmentServiceService, Provider: provider2, Provider2: provider22, Providers: providers, Registry: registry, IntegrationService: integrationService, ClerkBanSync: clerkBanSync, IntegrationEventWorker: integrationEventWorker, QueueRetention: queueRetention, SMTPVerification: smtpVerification, EndpointRepository: endpointRepository, EndpointService: endpointService, Worker: worker, LicenseTemplateMapper: licenseTemplateMapper, LicenseRepositoryTemplateRepository: licenseRepositoryTemplateRepository, OrganizationLicenseMapper: organizationLicenseMapper, OrganizationLicenseRepository: organizationLicenseRepository, OrganizationLicenseChangeMapper: organizationLicenseChangeMapper, OrganizationLicenseChangeRepository: organizationLicenseChangeRepository, LicenseSchemaMapper: licenseSchemaMapper, SchemaRepository: schemaRepository, LicenseSchemaFieldMapper: licenseSchemaFieldMapper, SchemaFieldRepository: schemaFieldRepository, LicenseTemplateSyncEnqueuer: licenseTemplateSyncEnqueuer, LicenseSchemaService: licenseSchemaService, Store: store2, CacheCache: cacheCache, LicenseTemplateSyncService: licenseTemplateSyncService, LicenseTemplateSyncWorker: licenseTemplateSyncWorker, Config: config2, TenantMapper: tenantMapper, TenantRepository: tenantRepository, TenantService: tenantService, UserMapper: userMapper, UserRepository: userRepository, InvitationMapper: invitationMapper, InvitationRepository: invitationRepository, PlatformUserMapper: platformUserMapper, PlatformTenantUserRepository: platformTenantUserRepository, SessionRepositoryRepository: sessionRepositoryRepository, SessionServiceService: sessionServiceService, AuthConfig: authConfig, JWTHelper: jwtHelper, AuthService: authService, InvitationService: invitationService, PlatformUserService: platformUserService, PermissionService: permissionService, CacheCache2: cacheCache2, ProductService: productService, ProductAPIKeyMapper: productAPIKeyMapper, ProductAPIKeyRepository: productAPIKeyRepository, CacheCache3: cacheCache3, ProductAPIKeyService: productAPIKeyService, ProductResourcePermissionMapper: productResourcePermissionMapper, ProductResourcePermissionRepository: productResourcePermissionRepository, OrganizationAPIKeyService: organizationAPIKeyService, InvitationRepositoryRepository: invitationRepositoryRepository, ProductRoleService: productRoleService, OrganizationRoleService: organizationRoleService, OrganizationMembershipRepository: organizationMembershipRepository, ProductUserService: productUserService, SuspensionRecordRepository: suspensionRecordRepository, SuspensionService: suspensionService, ResourcePermissionService: resourcePermissionService, ResourceServiceService: resourceServiceService, LicenseTemplateService: licenseTemplateService, UsageObservationMapper: usageObservationMapper, UsageObservationRepository: usageObservationRepository, OrganizationLicenseService: organizationLicenseService, OrganizationService: organizationService, OrganizationMembershipService: organizationMembershipService, OrganizationInvitationService: organizationInvitationService, EmailTemplateMapper: emailTemplateMapper, EmailRepositoryTemplateRepository: emailRepositoryTemplateRepository, EmailTemplateVersionMapper: emailTemplateVersionMapper, TemplateVersionRepository: templateVersionRepository, EmailSendRecordMapper: emailSendRecordMapper, SendRecordRepository: sendRecordRepository, Renderer: renderer2, EmailService: emailService, LicenseHistoryService: licenseHistoryService, LicenseMigrationService: licenseMigrationService, UsageService: usageService, UsageSeriesRepository: usageSeriesRepository, UsageSeriesService: usageSeriesService, PermissionChecker: permissionChecker, Evaluator: evaluator, AnchorAPI: anchorAPI, Identity: identity, Resolver: resolver, AuthMiddleware: authMiddleware, Handler: handler, Server: server, QueueDashboard: queueDashboard}, nil
 }

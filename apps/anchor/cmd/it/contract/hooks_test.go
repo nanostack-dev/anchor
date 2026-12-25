@@ -189,7 +189,6 @@ func (r *flowRun) recordDeliveries(node *flowNode, deliveries []*response) {
 	}
 	rel := filepath.Join("gate", r.prefix, safeName(node.ID)+".golden")
 	checkGolden(r.t, rel, b.String())
-	r.goldens = append(r.goldens, rel)
 }
 
 func (r *flowRun) renderDelivery(d *response) string {

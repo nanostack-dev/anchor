@@ -102,17 +102,10 @@ func (tp *ProductContext) CreateAPIKeyClientWithAllScopes() (
 			return permission.Name
 		})
 
-	return tp.createAPIKeyClientWithScopes(allScopes)
+	return tp.CreateAPIKeyClientWithScopes(allScopes)
 }
 
 func (tp *ProductContext) CreateAPIKeyClientWithScopes(scopes []string) (
-	*nanostackClient.ClientWithResponses,
-	string,
-) {
-	return tp.createAPIKeyClientWithScopes(scopes)
-}
-
-func (tp *ProductContext) createAPIKeyClientWithScopes(scopes []string) (
 	*nanostackClient.ClientWithResponses,
 	string,
 ) {

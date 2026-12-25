@@ -78,7 +78,7 @@ export function ProductResourcePermissionDetailView({
 
 	return (
 		<Page
-			variant={editing ? "narrow" : "default"}
+			narrow={editing}
 			breadcrumb={[
 				{
 					label: "Resource permissions",

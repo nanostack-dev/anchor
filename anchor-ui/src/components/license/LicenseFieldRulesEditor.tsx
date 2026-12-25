@@ -1,10 +1,9 @@
 import { type LicenseFieldRules, LicenseFieldType } from "@/client";
-import { Box, Field, Input, Text } from "@nanostackorg/design-system";
+import { Box, Field, Input } from "@nanostackorg/design-system";
 import { useState } from "react";
 
 interface LicenseFieldRulesEditorProps {
-	idPrefix: string;
-	type: LicenseFieldType;
+	type: Exclude<LicenseFieldType, LicenseFieldType.BOOLEAN>;
 	rules: LicenseFieldRules;
 	onChange: (rules: LicenseFieldRules) => void;
 	disabled?: boolean;
@@ -133,21 +132,13 @@ export function LicenseFieldRulesEditor({
 		);
 	}
 
-	if (type === LicenseFieldType.ENUM) {
-		return (
-			<Field label="Allowed values (comma-separated)">
-				<AllowedValuesInput
-					values={rules.values ?? []}
-					onChange={(values) => onChange({ ...rules, values })}
-					disabled={disabled}
-				/>
-			</Field>
-		);
-	}
-
 	return (
-		<Text size="xs" tone="muted">
-			Boolean fields take no validation rules.
-		</Text>
+		<Field label="Allowed values (comma-separated)">
+			<AllowedValuesInput
+				values={rules.values ?? []}
+				onChange={(values) => onChange({ ...rules, values })}
+				disabled={disabled}
+			/>
+		</Field>
 	);
 }

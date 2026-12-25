@@ -1,6 +1,6 @@
 import { Page } from "@/components/common/Page";
 import { ProductPermissionDatatable } from "@/components/product/permissions/ProductPermissionDatatable";
-import { useProduct } from "@/hooks/useProduct";
+import { useProduct } from "@/context/product/ProductContext";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { EmptyState } from "@nanostackorg/design-system";
 

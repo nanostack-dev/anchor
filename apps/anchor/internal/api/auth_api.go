@@ -22,7 +22,7 @@ func mapAuthUserToAPIUserResponse(user *platform.User) UserResponse {
 	return UserResponse{
 		Id:    user.ID,
 		Email: user.Email,
-		Role:  user.Role.ToString(),
+		Role:  string(user.Role),
 	}
 }
 

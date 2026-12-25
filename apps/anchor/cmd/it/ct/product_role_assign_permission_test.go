@@ -218,7 +218,7 @@ func TestProductRole_AssignPermission(t *testing.T) {
 	)
 
 	t.Run(
-		"Assigning permission with empty permission name succeeds", func(t *testing.T) {
+		"Assigning permission with empty permission name is refused with 400", func(t *testing.T) {
 			createRoleResp, err := testCtx.OwnerAuthenticatedClient().CreateProductRoleWithResponse(
 				ctx, productID, ct.CreateProductRoleJSONRequestBody{
 					ResourceType: "organization",

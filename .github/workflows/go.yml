@@ -27,7 +27,6 @@ on:
       - 'scripts/build-anchor.sh'
       - '.dockerignore'
       - '.github/actions/build-image/**'
-      - 'lint-fix.sh'
       - 'anchor-ui/**'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
@@ -134,7 +133,6 @@ jobs:
         scripts/build-anchor.sh
         .dockerignore
         .github/actions/build-image/**
-        lint-fix.sh
         apps/anchor/cmd/http/openapi.yaml
         .github/workflows/go.yml
         .dagger/**

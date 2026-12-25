@@ -19,7 +19,7 @@ func TestSMTPRejectsNonPublicHostsByDefault(t *testing.T) {
 	t.Parallel()
 
 	logger := slog.New(slog.DiscardHandler)
-	strict := NewProvider(nil, logger)
+	strict := NewProviderWithOptions(nil, false, logger)
 
 	t.Run("ValidateConfig refuses loopback, private, metadata, and localhost hosts", func(t *testing.T) {
 		t.Parallel()

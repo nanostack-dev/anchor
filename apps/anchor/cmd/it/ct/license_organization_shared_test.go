@@ -158,10 +158,6 @@ func (w *licenseWorld) DeleteOrganization() {
 	require.Equal(w.t, http.StatusNoContent, resp.StatusCode(), string(resp.Body))
 }
 
-// ---------------------------------------------------------------------------
-// License handle
-// ---------------------------------------------------------------------------
-
 // licenseHandle addresses one organization's license with one credential.
 type licenseHandle struct {
 	t              *testing.T
@@ -296,10 +292,6 @@ func (h licenseHandle) HistoryPage(
 	return *resp.JSON200
 }
 
-// ---------------------------------------------------------------------------
-// Usage handle
-// ---------------------------------------------------------------------------
-
 type usageHandle struct {
 	t              *testing.T
 	client         *ct.ClientWithResponses
@@ -416,10 +408,6 @@ func billingPeriod() (time.Time, time.Time) {
 	return start, start.AddDate(0, 1, 0)
 }
 
-// ---------------------------------------------------------------------------
-// Template and schema handles
-// ---------------------------------------------------------------------------
-
 // templateHandle addresses the world's template. It exists so a test can move
 // the tier underneath an already-licensed organization, which is the arrange
 // half of every isolation and drift case.
@@ -486,10 +474,6 @@ func (w *licenseWorld) NewNamedOrganization(name string) string {
 	return resp.JSON201.Id
 }
 
-// ---------------------------------------------------------------------------
-// Search handle
-// ---------------------------------------------------------------------------
-
 // searchHandle reads the product's customer book with one credential.
 type searchHandle struct {
 	t         *testing.T
@@ -550,10 +534,6 @@ func (w *licenseWorld) ArchiveTemplateByID(templateID string) {
 		t: w.t, client: w.client(), productID: w.productID(), templateID: templateID,
 	}.Archive()
 }
-
-// ---------------------------------------------------------------------------
-// Migration handle
-// ---------------------------------------------------------------------------
 
 // migrationHandle runs one product-scoped migration with one credential.
 type migrationHandle struct {
@@ -620,10 +600,6 @@ func (w *licenseWorld) RedeclareSchema(fields []ct.LicenseFieldDeclaration) {
 	require.NoError(w.t, err)
 	require.Equal(w.t, http.StatusOK, resp.StatusCode(), string(resp.Body))
 }
-
-// ---------------------------------------------------------------------------
-// Assertions and identifiers
-// ---------------------------------------------------------------------------
 
 // assertValues compares a whole set of license field values.
 //

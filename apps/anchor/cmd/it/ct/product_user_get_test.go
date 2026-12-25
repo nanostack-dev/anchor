@@ -20,7 +20,6 @@ func TestGetProductUser(t *testing.T) {
 
 			nonExistentUserID := ids.MustNew("puser")
 
-			// Use API key client with product_user:read scope
 			apiKeyClient, _ := productContext.CreateAPIKeyClientWithScopes([]string{"product_user:read"})
 
 			resp, err := apiKeyClient.GetProductUserWithResponse(
@@ -38,12 +37,10 @@ func TestGetProductUser(t *testing.T) {
 
 	t.Run(
 		"Reading with invalid user ID returns a bad request", func(t *testing.T) {
-			// Create test product with API key
 			productContext := createTestProductContext(t)
 
 			invalidUserID := "invalid-productuserservice-id"
 
-			// Use API key client with product_user:read scope
 			apiKeyClient, _ := productContext.CreateAPIKeyClientWithScopes([]string{"product_user:read"})
 
 			resp, err := apiKeyClient.GetProductUserWithResponse(
@@ -58,15 +55,11 @@ func TestGetProductUser(t *testing.T) {
 
 	t.Run(
 		"Reading an existing product user returns its saved details", func(t *testing.T) {
-			// Create test product with API key
 			productContext := createTestProductContext(t)
 
-			// Create a test product user first via DSL
 			testUser := createDSLProductUser(t, productContext)
 			assert.NotEmpty(t, testUser.ID, "test product user should have ID")
 
-			// Now get the productuserservice
-			// Use API key client with product_user:read scope
 			apiKeyClient, _ := productContext.CreateAPIKeyClientWithScopes([]string{"product_user:read"})
 
 			resp, err := apiKeyClient.GetProductUserWithResponse(

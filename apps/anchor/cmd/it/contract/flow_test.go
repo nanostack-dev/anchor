@@ -115,7 +115,6 @@ const (
 type flowRun struct {
 	t        *testing.T
 	ctx      context.Context
-	slug     string
 	prefix   string // request-id and golden path prefix (module runs nest)
 	flow     *flowFile
 	inputs   map[string]any
@@ -124,7 +123,6 @@ type flowRun struct {
 	dyn      *dynamicVars
 	states   map[string]nodeState
 	failures []string
-	goldens  []string
 	webhook  *hookInbox
 }
 
@@ -150,7 +148,6 @@ func newFlowRun(t *testing.T, flow *flowFile, slug string) *flowRun {
 	run := &flowRun{
 		t:      t,
 		ctx:    t.Context(),
-		slug:   slug,
 		prefix: slug,
 		flow:   flow,
 		inputs: map[string]any{
@@ -329,7 +326,6 @@ func (r *flowRun) executeRequest(node *flowNode, cleanup bool) nodeState {
 	}
 	rel := filepath.Join("gate", r.prefix, safeName(node.ID)+".golden")
 	checkGolden(r.t, rel, r.norm.render(ex))
-	r.goldens = append(r.goldens, rel)
 	if len(failed) > 0 {
 		return r.fail(
 			node,
@@ -502,7 +498,6 @@ func (r *flowRun) executeModule(node *flowNode) nodeState {
 	sub := &flowRun{
 		t:       r.t,
 		ctx:     r.ctx,
-		slug:    r.slug,
 		prefix:  r.prefix + "/" + safeName(node.ID),
 		flow:    module,
 		inputs:  map[string]any{},
@@ -520,7 +515,6 @@ func (r *flowRun) executeModule(node *flowNode) nodeState {
 		sub.inputs[k] = v
 	}
 	sub.run(module.Definition)
-	r.goldens = append(r.goldens, sub.goldens...)
 	if len(sub.failures) > 0 {
 		r.failures = append(r.failures, sub.failures...)
 		return stateFailed
@@ -578,7 +572,7 @@ func (r *flowRun) executeLoop(node *flowNode) nodeState {
 			r.scope[data.IndexVar] = i
 		}
 		body := &flowRun{
-			t: r.t, ctx: r.ctx, slug: r.slug, prefix: fmt.Sprintf("%s/%s/%d", r.prefix, safeName(node.ID), i),
+			t: r.t, ctx: r.ctx, prefix: fmt.Sprintf("%s/%s/%d", r.prefix, safeName(node.ID), i),
 			flow: r.flow, inputs: r.inputs, scope: r.scope, norm: r.norm, dyn: r.dyn,
 			states: map[string]nodeState{}, webhook: r.webhook,
 		}
@@ -651,9 +645,6 @@ func (r *flowRun) lookup(ref string) (any, bool) {
 	parts := strings.Split(ref, ".")
 	current, ok := r.scope[parts[0]]
 	if !ok {
-		if v, isInput := r.inputs[parts[0]]; isInput && len(parts) == 1 {
-			return v, true
-		}
 		return nil, false
 	}
 	for _, part := range parts[1:] {

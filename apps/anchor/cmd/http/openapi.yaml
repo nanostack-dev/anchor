@@ -1,8 +1,8 @@
 openapi: 3.1.1
 info:
-  title: Anchor API (V1) # Renamed title
-  version: 1.0.0 # Initial version
-  description: |- # Updated description based on our design
+  title: Anchor API (V1)
+  version: 1.0.0
+  description: |-
     API for managing organizational structures including Products, Organizations,
     Resources, Users (Platform & Product), Roles, Permissions, and API Keys.
     V1 focuses on a single-PlatformTenant deployment model (Open Source).
@@ -13,7 +13,6 @@ tags:
   description: Platform User authentication operations (Login, User Info).
 - name: PlatformInvitation
   description: Manage Platform User invitations
-  # Product
 - name: Product
   description: Manage Products within the PlatformTenant. (Admin operation)
 - name: ProductPermission
@@ -61,7 +60,6 @@ tags:
     consuming Product. (Admin + Product API Key operation)
 components:
   parameters:
-    # --- Define Path Parameters for re-use ---
     PlatformInvitationIdParameter:
       name: invitation_id
       in: path
@@ -74,7 +72,7 @@ components:
       name: platform_user_id
       in: path
       required: true
-      description: The KSUID of the platform invitation.
+      description: The KSUID of the platform user.
       schema:
         $ref: "#/components/schemas/ksuid"
         examples: ["puser_9sTUV..."]
@@ -282,7 +280,6 @@ components:
       in: header
       name: X-Product-API-Key
   schemas:
-    # Generic
     ksuid:
       type: string
       description: Unique identifier using KSUID format with a resource-specific
@@ -406,7 +403,6 @@ components:
         values at most 512 characters. Sending metadata replaces the stored
         metadata in full.
       examples: [{"billing_ref": "cust_abc123", "region": "us-east-1", "sla_level": "gold"}]
-    # Auth
     AuthTokenResponse:
       additionalProperties: false
       properties:
@@ -447,7 +443,7 @@ components:
           type: string
           minLength: 2
           maxLength: 100
-          description: Optional tenantservice name for the initial setup. If not
+          description: Optional tenant name for the initial setup. If not
             provided, defaults to "Default".
           examples: ["Acme Corporation"]
       required:
@@ -455,7 +451,6 @@ components:
       - password
       type: object
 
-    # Platform Invitation Schemas
     PlatformInvitationRequest:
       type: object
       properties:
@@ -553,7 +548,6 @@ components:
             x-go-type-import:
               path: anchor/internal/domain/invitation
 
-    # Platform User Schemas
     PlatformUserRole:
       type: string
       enum: [OWNER, ADMIN]
@@ -578,7 +572,7 @@ components:
           type: string
           format: email
           x-go-type: string
-          description: The email address the invitation was sent to.
+          description: The email address of the platform user.
           examples: ["new.admin@example.com"]
         role:
           $ref: "#/components/schemas/PlatformUserRole"
@@ -587,15 +581,15 @@ components:
         created_at:
           type: string
           format: date-time
-          description: Timestamp when the invitation was created.
+          description: Timestamp when the platform user was created.
         updated_at:
           type: string
           format: date-time
-          description: Timestamp when the invitation was last updated.
+          description: Timestamp when the platform user was last updated.
         tenant_id:
           $ref: "#/components/schemas/ksuid"
-          description: The ID of the PlatformTenant this invitation is 
-            associated with.
+          description: The ID of the PlatformTenant this platform user
+            belongs to.
           examples: ["tenant_1single..."]
       required:
       - id
@@ -636,7 +630,7 @@ components:
         properties:
           filter:
             $ref: "#/components/schemas/PlatformUserFilter"
-            description: Filter criteria for platform invitations
+            description: Filter criteria for platform users
           sort_by:
             type: string
             enum:
@@ -660,7 +654,6 @@ components:
         required:
         - items
 
-    # Product
     ProductFilter:
       type: object
       properties:
@@ -682,7 +675,7 @@ components:
       - properties:
           filter:
             $ref: "#/components/schemas/ProductFilter"
-            description: Filter criteria for platform invitations
+            description: Filter criteria for products
           sort_by:
             type: string
             enum:
@@ -874,7 +867,7 @@ components:
           examples: ["anchor"]
       required:
       - prefix
-    ProductResponse: # Response Schema
+    ProductResponse:
       type: object
       properties:
         id:
@@ -921,7 +914,7 @@ components:
               $ref: "#/components/schemas/ProductResponse"
         required:
         - items
-    ProductPermissionResponse: # Response Schema
+    ProductPermissionResponse:
       description: >-
         A built-in permission that controls access to the product itself within
         Anchor (e.g. product:settings:read, product:billing:update). These
@@ -1733,7 +1726,7 @@ components:
       - permissions
       - created_at
       - updated_at
-    ProductRolePermissionResponse: # Response Schema
+    ProductRolePermissionResponse:
       description: >-
         Represents a product resource permission (e.g. "document:read") that
         has been assigned to a ProductRole. These are domain-specific
@@ -1770,15 +1763,6 @@ components:
               $ref: "#/components/schemas/ProductRoleResponse"
         required:
         - items
-    ProductPermissionsResponse:
-      type: object
-      properties:
-        permissions:
-          type: array
-          items:
-            $ref: "#/components/schemas/ProductPermissionResponse"
-      required:
-      - permissions
     AssignPermissionRequest:
       description: >-
         Request body for assigning a product resource permission to a role.
@@ -1913,7 +1897,7 @@ components:
         - created_at
         - updated_at
         - status
-    ProductAPIKeyPermissionResponse: # Response Schema
+    ProductAPIKeyPermissionResponse:
       description: >-
         Represents a Anchor built-in scope granted to a Product API Key.
         These are the operational permissions that control what the product
@@ -2096,7 +2080,6 @@ components:
         required:
         - items
 
-    # Product User Schemas
     ProductUserStatus:
       type: string
       enum: [active, invited, suspended]   # Define possible statuses
@@ -2492,35 +2475,6 @@ components:
       - organization
       - role
       - joined_at
-    OrganizationMembershipRequest:
-      type: object
-      description: Request body for adding a product user to an organization 
-        with a specific role.
-      properties:
-        organization_id:
-          $ref: "#/components/schemas/ksuid"
-          description: The organization to add the user to.
-          examples: ["org_3iXYZ..."]
-        role_id:
-          $ref: "#/components/schemas/ksuid"
-          description: >-
-            The role to assign to the user within the organization. It must be a role the Product manages or a custom role of this Organization; any other role answers 400 ROLE_NOT_FOUND_IN_REQUEST.
-          examples: ["product_role_3A0Yy5f38miFJl65gf4ldxVmWKh"]
-      required:
-      - organization_id
-      - role_id
-    OrganizationMembershipUpdateRequest:
-      type: object
-      description: Request body for updating a product user's role within an 
-        organization.
-      properties:
-        role_id:
-          $ref: "#/components/schemas/ksuid"
-          description: >-
-            The new role to assign to the user within the organization. It must be a role the Product manages or a custom role of this Organization; any other role answers 400 ROLE_NOT_FOUND_IN_REQUEST.
-          examples: ["product_role_3A0Yy5f38miFJl65gf4ldxVmWKh"]
-      required:
-      - role_id
     UserOrganizationListResponse:
       type: object
       properties:
@@ -3066,7 +3020,6 @@ components:
       - email
       - role
       type: object
-    # Organization Schemas
     ProductOrganizationRequest:
       type: object
       properties:
@@ -3559,7 +3512,6 @@ components:
             x-go-type-import:
               path: anchor/internal/domain/organizationinvitation
 
-    # Integration Schemas
     IntegrationProviderType:
       type: string
       enum: [CLERK, SMTP]
@@ -3927,7 +3879,6 @@ components:
               $ref: "#/components/schemas/IntegrationAuditLogEntryResponse"
         required:
         - items
-    # Email schemas
     EmailVariableType:
       type: string
       enum: [STRING, NUMBER, BOOL, LIST, OBJECT]
@@ -4329,7 +4280,6 @@ components:
               $ref: '#/components/schemas/EmailSendRecordResponse'
         required:
         - items
-    # --- Licensing ---
     # A license field's type. Flat and closed: a license field is never a list
     # or a nested object, so this deliberately does not reuse EmailVariableType.
     # Only `limit` fields ever carry usage and a derived status.
@@ -5455,7 +5405,6 @@ components:
             $ref: "#/components/schemas/ApiErrorResponse"
 
 paths:
-  # --- Auth API for platform ---
   /v1/auth/logout:
     post:
       security:
@@ -5623,13 +5572,11 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
-  # PLATFORM RELATED API
-  # --- Product Management (Platform Admin Auth) ---
   /v1/products:
     post:
       summary: Create Product
       description: Creates a new product within the PlatformTenant (single 
-        tenantservice in OS V1). Requires Platform Bearer token.
+        tenant in OS V1). Requires Platform Bearer token.
       operationId: createProduct
       tags: [Product]
       security:
@@ -5793,7 +5740,6 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-  # --- Integration Instance Management (Platform Admin Auth) ---
   /v1/products/{product_id}/integrations:
     parameters:
     - $ref: "#/components/parameters/ProductIdParameter"
@@ -6003,7 +5949,6 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-  # --- Webhook Ingress (Public, No Auth) ---
   /v1/products/{product_id}/integrations/webhooks/{provider_type}:
     parameters:
     - $ref: "#/components/parameters/ProductIdParameter"
@@ -6046,7 +5991,6 @@ paths:
           $ref: "#/components/responses/NotFound"
         '409':
           $ref: '#/components/responses/Conflict'
-  # --- Product Resource Permission Management ---
   # ProductResourcePermissions are domain-specific permissions defined by the
   # product owner for their own application resources. For example, if you are
   # building a Google Drive-like product you would define permissions such as
@@ -6318,7 +6262,7 @@ paths:
     post:
       summary: Search Product Resource Permissions
       description: >-
-        Searches for resource permissions within a product. Requires  Platform Bearer token or Product API Key with permissions:read.
+        Searches for resource permissions within a product. Requires  Platform Bearer token or Product API Key with resources_permissions:read.
 
         Default order is `created_at` ascending, then `name`, which identifies a permission within its product. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
       operationId: searchProductResourcePermissions
@@ -6355,7 +6299,7 @@ paths:
     get:
       summary: Get Product Resource Permission
       description: Retrieves details of a specific resource permission. Requires
-        Platform Bearer token or Product API Key with permissions:read.
+        Platform Bearer token or Product API Key with resources_permissions:read.
       operationId: getProductResourcePermission
       tags: [ProductResourcePermission]
       security:
@@ -6377,7 +6321,7 @@ paths:
     put:
       summary: Update Product Resource Permission
       description: Updates a resource permission's details. Requires Platform 
-        Bearer token or Product API Key with permissions:update.
+        Bearer token or Product API Key with resources_permissions:update.
       operationId: updateProductResourcePermission
       tags: [ProductResourcePermission]
       security:
@@ -6429,7 +6373,6 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-  # Platform Invitation Management (Authenticated via Platform Bearer Token)
   /v1/platform-invitations:
     post:
       summary: Create Platform Invitation
@@ -6545,7 +6488,6 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-  # Platform User Management (Authenticated via Platform Bearer Token)
   /v1/platform-users/search:
     post:
       summary: Search Platform Users
@@ -6624,9 +6566,7 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-  # PRODUCT RELATED API
 
-  # --- ProductPermission Management (Platform Admin Auth) ---
   # ProductPermissions are built-in Anchor permissions that control access
   # to the product itself (e.g. product:settings:read, product:billing:update).
   # They are system-defined and read-only — the API only exposes search/get.
@@ -6700,7 +6640,6 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-  # --- ProductRole Management ---
   /v1/products/{product_id}/roles/search:
     parameters:
     - $ref: "#/components/parameters/ProductIdParameter"
@@ -6853,15 +6792,8 @@ paths:
       responses:
         "204":
           description: Application role deleted successfully.
-        "400": # Bad Request if role is in use
-          description: Bad Request (Role is currently assigned via memberships or named by a pending invitation)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorResponse"
-              example:
-                errors: [{"code": "ROLE_IN_USE", "message": "Cannot delete role as
-                      it is currently assigned to users or named by a pending invitation."}]
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -6922,8 +6854,9 @@ paths:
       summary: Unassign Resource Permission from ProductRole
       description: >-
         Removes a product resource permission assignment from a product role.
-        The permission_name path parameter must match a ProductResourcePermission
-        name (e.g. "document:read"), not a built-in Anchor ProductPermission.
+        The permission_id path parameter takes the name of a
+        ProductResourcePermission (e.g. "document:read"), not a built-in Anchor
+        ProductPermission.
         Requires Platform Bearer token or Product API Key with
         product_role:update scope.
       operationId: unassignPermissionFromProductRole
@@ -6948,7 +6881,6 @@ paths:
           $ref: "#/components/responses/NotFound"
         '409':
           $ref: '#/components/responses/Conflict'
-  # --- ProductAPIKey Management  ---
   /v1/products/{product_id}/api-keys/search:
     parameters:
     - $ref: "#/components/parameters/ProductIdParameter"
@@ -7097,7 +7029,6 @@ paths:
           $ref: "#/components/responses/NotFound"
         '409':
           $ref: '#/components/responses/Conflict'
-  # --- ProductUser Management ---
   /v1/products/{product_id}/product-users:
     parameters:
     - $ref: "#/components/parameters/ProductIdParameter"
@@ -7337,7 +7268,6 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-  # --- Product User Organization Memberships (User Perspective) ---
   /v1/products/{product_id}/product-users/{product_user_id}/organizations:
     parameters:
     - $ref: "#/components/parameters/ProductIdParameter"
@@ -7470,7 +7400,6 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-  # --- OrganizationAPIKey Management ---
   /v1/products/{product_id}/organizations/{organization_id}/api-keys/search:
     parameters:
     - $ref: "#/components/parameters/ProductIdParameter"
@@ -7844,7 +7773,6 @@ paths:
           $ref: "#/components/responses/InternalServerError"
         "503":
           $ref: "#/components/responses/AccessDecisionsUnavailable"
-  # --- Product Organization Management ---
   /v1/products/{product_id}/organizations:
     parameters:
     - $ref: "#/components/parameters/ProductIdParameter"
@@ -7860,7 +7788,7 @@ paths:
         written, so a template this product does not have is a 400
         (`ORGANIZATION_LICENSE_TEMPLATE_NOT_FOUND`) naming the body field at fault, never
         a 404 for the organization collection the call addressed.
-        Requires an API Key with `product_organization:create` permission or Platform Bearer token.
+        Requires an API Key with `organization:create` permission.
       operationId: createProductOrganization
       tags: [ProductOrganization]
       security:
@@ -7897,7 +7825,7 @@ paths:
         Retrieves a list of organizations associated with the specified Product,
         allowing filtering and pagination. Pass `include` to read a related
         resource alongside every organization in the page.
-        Requires API Key with `product_organization:read` permission or Platform Bearer token.
+        Requires API Key with `organization:read` permission or Platform Bearer token.
         Default order is `created_at` ascending, then `id`. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
       operationId: searchProductOrganizations
       tags: [ProductOrganization]

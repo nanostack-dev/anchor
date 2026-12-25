@@ -106,7 +106,7 @@ export const getCurrentUser = <ThrowOnError extends boolean = false>(options?: O
 /**
  * Create Product
  *
- * Creates a new product within the PlatformTenant (single tenantservice in OS V1). Requires Platform Bearer token.
+ * Creates a new product within the PlatformTenant (single tenant in OS V1). Requires Platform Bearer token.
  */
 export const createProduct = <ThrowOnError extends boolean = false>(options: Options<CreateProductData, ThrowOnError>) => (options.client ?? client).post<CreateProductResponses, CreateProductErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -403,7 +403,7 @@ export const createProductResourcePermission = <ThrowOnError extends boolean = f
 /**
  * Search Product Resource Permissions
  *
- * Searches for resource permissions within a product. Requires  Platform Bearer token or Product API Key with permissions:read.
+ * Searches for resource permissions within a product. Requires  Platform Bearer token or Product API Key with resources_permissions:read.
  * Default order is `created_at` ascending, then `name`, which identifies a permission within its product. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
  */
 export const searchProductResourcePermissions = <ThrowOnError extends boolean = false>(options: Options<SearchProductResourcePermissionsData, ThrowOnError>) => (options.client ?? client).post<SearchProductResourcePermissionsResponses, SearchProductResourcePermissionsErrors, ThrowOnError>({
@@ -430,7 +430,7 @@ export const deleteProductResourcePermission = <ThrowOnError extends boolean = f
 /**
  * Get Product Resource Permission
  *
- * Retrieves details of a specific resource permission. Requires Platform Bearer token or Product API Key with permissions:read.
+ * Retrieves details of a specific resource permission. Requires Platform Bearer token or Product API Key with resources_permissions:read.
  */
 export const getProductResourcePermission = <ThrowOnError extends boolean = false>(options: Options<GetProductResourcePermissionData, ThrowOnError>) => (options.client ?? client).get<GetProductResourcePermissionResponses, GetProductResourcePermissionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-Product-API-Key', type: 'apiKey' }],
@@ -441,7 +441,7 @@ export const getProductResourcePermission = <ThrowOnError extends boolean = fals
 /**
  * Update Product Resource Permission
  *
- * Updates a resource permission's details. Requires Platform Bearer token or Product API Key with permissions:update.
+ * Updates a resource permission's details. Requires Platform Bearer token or Product API Key with resources_permissions:update.
  */
 export const updateProductResourcePermission = <ThrowOnError extends boolean = false>(options: Options<UpdateProductResourcePermissionData, ThrowOnError>) => (options.client ?? client).put<UpdateProductResourcePermissionResponses, UpdateProductResourcePermissionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-Product-API-Key', type: 'apiKey' }],
@@ -666,7 +666,7 @@ export const assignPermissionToProductRole = <ThrowOnError extends boolean = fal
 /**
  * Unassign Resource Permission from ProductRole
  *
- * Removes a product resource permission assignment from a product role. The permission_name path parameter must match a ProductResourcePermission name (e.g. "document:read"), not a built-in Anchor ProductPermission. Requires Platform Bearer token or Product API Key with product_role:update scope.
+ * Removes a product resource permission assignment from a product role. The permission_id path parameter takes the name of a ProductResourcePermission (e.g. "document:read"), not a built-in Anchor ProductPermission. Requires Platform Bearer token or Product API Key with product_role:update scope.
  */
 export const unassignPermissionFromProductRole = <ThrowOnError extends boolean = false>(options: Options<UnassignPermissionFromProductRoleData, ThrowOnError>) => (options.client ?? client).delete<UnassignPermissionFromProductRoleResponses, UnassignPermissionFromProductRoleErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-Product-API-Key', type: 'apiKey' }],
@@ -1037,7 +1037,7 @@ export const evaluateAccessBatch = <ThrowOnError extends boolean = false>(option
  * written, so a template this product does not have is a 400
  * (`ORGANIZATION_LICENSE_TEMPLATE_NOT_FOUND`) naming the body field at fault, never
  * a 404 for the organization collection the call addressed.
- * Requires an API Key with `product_organization:create` permission or Platform Bearer token.
+ * Requires an API Key with `organization:create` permission.
  */
 export const createProductOrganization = <ThrowOnError extends boolean = false>(options: Options<CreateProductOrganizationData, ThrowOnError>) => (options.client ?? client).post<CreateProductOrganizationResponses, CreateProductOrganizationErrors, ThrowOnError>({
     security: [{ name: 'X-Product-API-Key', type: 'apiKey' }],
@@ -1055,7 +1055,7 @@ export const createProductOrganization = <ThrowOnError extends boolean = false>(
  * Retrieves a list of organizations associated with the specified Product,
  * allowing filtering and pagination. Pass `include` to read a related
  * resource alongside every organization in the page.
- * Requires API Key with `product_organization:read` permission or Platform Bearer token.
+ * Requires API Key with `organization:read` permission or Platform Bearer token.
  * Default order is `created_at` ascending, then `id`. Page with a cursor: send the `next_cursor` of the previous response as `pagination.cursor`; an absent `next_cursor` marks the last page.
  */
 export const searchProductOrganizations = <ThrowOnError extends boolean = false>(options: Options<SearchProductOrganizationsData, ThrowOnError>) => (options.client ?? client).post<SearchProductOrganizationsResponses, SearchProductOrganizationsErrors, ThrowOnError>({

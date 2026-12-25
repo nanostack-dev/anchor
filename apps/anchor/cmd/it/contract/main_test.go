@@ -34,10 +34,9 @@ const (
 
 // suite holds the process-wide state the cases share.
 var suite struct {
-	logs        *logSink
-	baseURL     string
-	ownerToken  string
-	bootElapsed time.Duration
+	logs       *logSink
+	baseURL    string
+	ownerToken string
 }
 
 func TestMain(m *testing.M) {
@@ -61,12 +60,10 @@ func TestMain(m *testing.M) {
 	realStdout := os.Stdout
 	os.Stdout = sink.writer //nolint:reassign // the framework logger writes to os.Stdout; the suite captures it
 	sink.forward = realStdout
-	bootStart := time.Now()
 
 	itshared.RunTestMain(m, itshared.TestConfig{
 		EnableRedis: true,
 		AfterInit: func() {
-			suite.bootElapsed = time.Since(bootStart)
 			os.Stdout = realStdout //nolint:reassign // give the testing package its stdout back
 			suite.baseURL = itshared.ServerURL
 			if bootstrapErr := bootstrapOwner(); bootstrapErr != nil {

@@ -1,7 +1,6 @@
 package email
 
 import (
-	"encoding/json"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/pkg/ids"
@@ -115,12 +114,4 @@ type TemplateVersion struct {
 // GenerateID sets the version's ID to a new prefixed KSUID.
 func (v *TemplateVersion) GenerateID() {
 	v.ID = ids.MustNew("etplv")
-}
-
-// VariablesJSON serialises the variable schema for storage in JSONB.
-func (v *TemplateVersion) VariablesJSON() (json.RawMessage, error) {
-	if len(v.Variables) == 0 {
-		return json.RawMessage("[]"), nil
-	}
-	return json.Marshal(v.Variables)
 }

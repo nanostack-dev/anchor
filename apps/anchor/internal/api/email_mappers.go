@@ -16,9 +16,7 @@ func mapVariableSchemasFromAPI(schemas *[]EmailVariableSchema) []email.VariableS
 			Type:     s.Type,
 			Required: functional.FromPtr(s.Required).OrElse(false),
 			Help:     functional.FromPtr(s.Help).OrElse(""),
-		}
-		if s.Items != nil {
-			vs.Items = mapSchemaItemsFromAPI(s.Items)
+			Items:    mapSchemaItemsFromAPI(s.Items),
 		}
 		if s.Properties != nil {
 			vs.Properties = mapSchemaPropsFromAPI(*s.Properties)
@@ -41,9 +39,7 @@ func mapVariableSchemasToAPI(schemas []email.VariableSchema) *[]EmailVariableSch
 			Type:     s.Type,
 			Required: functional.OptionOf(s.Required, s.Required).ToPtr(),
 			Help:     functional.OptionOf(s.Help, s.Help != "").ToPtr(),
-		}
-		if s.Items != nil {
-			vs.Items = mapSchemaItemsToAPI(s.Items)
+			Items:    mapSchemaItemsToAPI(s.Items),
 		}
 		if len(s.Properties) > 0 {
 			props := mapSchemaPropsToAPI(s.Properties)
@@ -65,13 +61,9 @@ func mapSchemaPropsFromAPI(props []EmailVariableSchemaProperty) []email.Variable
 }
 
 func mapSchemaPropsToAPI(props []email.VariableSchemaProperty) []EmailVariableSchemaProperty {
-	out := functional.Slice(props).Map(func(p email.VariableSchemaProperty) EmailVariableSchemaProperty {
+	return functional.Slice(props).Map(func(p email.VariableSchemaProperty) EmailVariableSchemaProperty {
 		return EmailVariableSchemaProperty{Name: p.Name, Type: p.Type}
 	}).ToSlice()
-	if out == nil {
-		out = []EmailVariableSchemaProperty{}
-	}
-	return out
 }
 
 func mapSchemaItemsFromAPI(items *EmailVariableSchemaItems) *email.VariableSchemaItems {

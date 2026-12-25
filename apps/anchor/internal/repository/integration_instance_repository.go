@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/pkg/db/transactor"
@@ -82,14 +81,6 @@ type IntegrationInstanceRepository interface {
 	Update(
 		ctx context.Context, tenantID string, instance integration.Instance,
 	) (integration.Instance, error)
-	// UpdateOptional is Update for a caller that already expects the row might
-	// be gone by the time the write lands (e.g. a concurrent tenant delete
-	// racing a background verification pass). A zero-row UPDATE ... RETURNING
-	// comes back as an absent Option rather than an error to catch — ask
-	// result.IsPresent() instead of matching a driver sentinel.
-	UpdateOptional(
-		ctx context.Context, tenantID string, instance integration.Instance,
-	) (functional.Option[integration.Instance], error)
 	// ApplyVerificationResult updates only status, last_error and updated_at
 	// when the row is still enabled, CONFIGURING, and unchanged since
 	// expectedUpdatedAt. Prevents a stale verification run from activating a
@@ -112,17 +103,15 @@ type integrationInstanceRepositoryImpl struct {
 
 	db     *sql.DB
 	mapper *mapper.IntegrationInstanceMapper
-	logger *slog.Logger
 }
 
 func NewIntegrationInstanceRepository(
-	db *sql.DB, m *mapper.IntegrationInstanceMapper, logger *slog.Logger,
+	db *sql.DB, m *mapper.IntegrationInstanceMapper,
 ) IntegrationInstanceRepository {
 	return &integrationInstanceRepositoryImpl{
 		integrationInstancesBase: newIntegrationInstancesBase(db),
 		db:                       db,
 		mapper:                   m,
-		logger:                   logger.With(slog.String("component", "integration_instance_repository")),
 	}
 }
 
@@ -271,23 +260,6 @@ func (r *integrationInstanceRepositoryImpl) Update(
 	return transactor.QueryMap(
 		ctx, r.db, stmt, r.mapper.ToDomain,
 	).Value()
-}
-
-func (r *integrationInstanceRepositoryImpl) UpdateOptional(
-	ctx context.Context, tenantID string, instance integration.Instance,
-) (functional.Option[integration.Instance], error) {
-	instance.UpdatedAt = time.Now()
-	entity := r.mapper.ToEntity(instance)
-
-	stmt := table.IntegrationInstances.UPDATE(
-		integrationInstanceUpdateColumns(instance),
-	).MODEL(entity).WHERE(
-		table.IntegrationInstances.ID.EQ(postgres.String(instance.ID)).AND(
-			table.IntegrationInstances.PlatformTenantID.EQ(postgres.String(tenantID)),
-		),
-	).RETURNING(table.IntegrationInstances.AllColumns)
-
-	return transactor.QueryOptionalMap(ctx, r.db, stmt, r.mapper.ToDomain)
 }
 
 func (r *integrationInstanceRepositoryImpl) ApplyVerificationResult(

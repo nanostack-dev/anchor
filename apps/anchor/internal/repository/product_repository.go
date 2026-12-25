@@ -4,8 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"log/slog"
-	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/pkg/db/transactor"
 
@@ -113,15 +111,13 @@ type productRepositoryImpl struct {
 
 	db            *sql.DB
 	productMapper *mapper.ProductMapper
-	logger        *slog.Logger
 }
 
-func NewProductRepository(db *sql.DB, productMapper *mapper.ProductMapper, logger *slog.Logger) ProductRepository {
+func NewProductRepository(db *sql.DB, productMapper *mapper.ProductMapper) ProductRepository {
 	return &productRepositoryImpl{
 		productsBase:  newProductsBase(db),
 		db:            db,
 		productMapper: productMapper,
-		logger:        logger.With(slog.String("component", "product_repository")),
 	}
 }
 
@@ -277,7 +273,6 @@ func (r *productRepositoryImpl) UpsertOrganizationAPIKeyConfig(
 func (r *productRepositoryImpl) Update(
 	ctx context.Context, tenantID string, currentProd product.Product,
 ) (product.Product, error) {
-	currentProd.UpdatedAt = time.Now()
 	entityToUpdate := r.productMapper.ToEntity(currentProd)
 
 	updateStmt := table.Products.UPDATE(

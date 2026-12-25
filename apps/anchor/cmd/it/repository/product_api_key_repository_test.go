@@ -10,11 +10,10 @@ import (
 )
 
 // createProductAPIKey inserts a product API key fixture under productID and
-// returns the created domain entity. Callers may override Name/Status/LastUsedAt
-// before Create to shape sort/filter test data; HashedValue/ObfuscatedValue are
+// returns the created domain entity. HashedValue/ObfuscatedValue are
 // always unique to satisfy the entity's natural identity even though the schema
 // itself only enforces (product_id, name) uniqueness.
-func createProductAPIKey(t *testing.T, productID string, mutate func(*apikey.ProductAPIKey)) apikey.ProductAPIKey {
+func createProductAPIKey(t *testing.T, productID string) apikey.ProductAPIKey {
 	t.Helper()
 
 	entity := apikey.ProductAPIKey{
@@ -25,10 +24,6 @@ func createProductAPIKey(t *testing.T, productID string, mutate func(*apikey.Pro
 		Status:          apikey.StatusActive,
 	}
 	entity.GenerateID()
-
-	if mutate != nil {
-		mutate(&entity)
-	}
 
 	created, err := repoCtx.ProductAPIKeyRepository.Create(context.Background(), entity)
 	require.NoError(t, err)

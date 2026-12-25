@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"log/slog"
 
 	"github.com/nanostack-dev/nanostack-framework/db/search"
 
@@ -24,18 +23,15 @@ type LicenseHistoryService interface {
 type licenseHistoryService struct {
 	changes       licenserepo.OrganizationLicenseChangeRepository
 	organizations intrepo.OrganizationRepository
-	logger        *slog.Logger
 }
 
 func NewLicenseHistoryService(
 	changes licenserepo.OrganizationLicenseChangeRepository,
 	organizations intrepo.OrganizationRepository,
-	logger *slog.Logger,
 ) LicenseHistoryService {
 	return &licenseHistoryService{
 		changes:       changes,
 		organizations: organizations,
-		logger:        logger.With(slog.String("component", "license_history_service")),
 	}
 }
 

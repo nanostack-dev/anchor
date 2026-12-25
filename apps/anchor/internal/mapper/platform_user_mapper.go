@@ -41,7 +41,7 @@ func (m *PlatformUserMapper) ToEntity(domain platform.User) model.PlatformUsers 
 		Name:             name,
 		HashedPassword:   domain.HashedPassword,
 		PlatformTenantID: domain.PlatformTenantID,
-		Role:             domain.Role.ToString(),
+		Role:             string(domain.Role),
 		CreatedAt:        domain.CreatedAt,
 		UpdatedAt:        domain.UpdatedAt,
 	}

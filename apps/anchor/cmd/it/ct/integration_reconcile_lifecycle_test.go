@@ -60,13 +60,8 @@ func TestSchedulerLifecycle_NoKeyOnCreate_NoSchedulerJob(t *testing.T) {
 // Not parallel: it counts scheduler jobs across the process-wide reconcile queue.
 func TestSchedulerLifecycle_FirstKeyAdded_SeedsScheduler(t *testing.T) {
 	t.Run("Adding the first Clerk API key schedules reconciliation", func(t *testing.T) {
-		// Each sub-test that mutates the queue must run serially to avoid
-		// interference with the RemoveLastKey / DeleteLastInstance tests that
-		// assert queue drains to zero.  These additive tests are safe to run in
-		// any order; the cancel tests are collected in their own group below.
-
 		productContext := createTestProductContext(t)
-		instance := createInstanceWithAPIKey(t, productContext, fakeAPIKey)
+		instance := createInstanceWithAPIKey(t, productContext)
 		t.Cleanup(func() { deleteInstance(t, productContext, instance.Id) })
 
 		// A scheduler job must appear shortly after the API call returns.
@@ -82,7 +77,7 @@ func TestSchedulerLifecycle_SecondKeyAdded_DoesNotDuplicate(t *testing.T) {
 	t.Run("Adding a second Clerk API key does not duplicate the reconciliation job", func(t *testing.T) {
 		// Seed the queue with the first instance.
 		productContextA := createTestProductContext(t)
-		instanceA := createInstanceWithAPIKey(t, productContextA, fakeAPIKey)
+		instanceA := createInstanceWithAPIKey(t, productContextA)
 		t.Cleanup(func() { deleteInstance(t, productContextA, instanceA.Id) })
 
 		require.Eventually(t, func() bool {
@@ -93,7 +88,7 @@ func TestSchedulerLifecycle_SecondKeyAdded_DoesNotDuplicate(t *testing.T) {
 
 		// Add a second instance with an API key on a different product.
 		productContextB := createTestProductContext(t)
-		instanceB := createInstanceWithAPIKey(t, productContextB, fakeAPIKey)
+		instanceB := createInstanceWithAPIKey(t, productContextB)
 		t.Cleanup(func() { deleteInstance(t, productContextB, instanceB.Id) })
 
 		// Wait briefly, then assert the scheduler count did not grow.
@@ -108,19 +103,13 @@ func TestSchedulerLifecycle_SecondKeyAdded_DoesNotDuplicate(t *testing.T) {
 // Not parallel: it counts scheduler jobs across the process-wide reconcile queue.
 func TestSchedulerLifecycle_RemoveLastKey_CancelsScheduler(t *testing.T) {
 	t.Run("Removing the last Clerk API key cancels reconciliation", func(t *testing.T) {
-		// This test must run after all additive tests have already seeded at
-		// least one scheduler job (or with a clean queue) and must be the sole
-		// consumer of that state. Because test isolation within a shared server
-		// is tricky we accept that the assertion is "eventually zero" — meaning
-		// all keys across all products have been removed.
-		//
 		// Strategy: we create the instance, confirm the scheduler job appears, then
 		// remove the key. Because removeAPIKey patches *only* the config field
 		// and passes api_key: nil, the service will call maybeCancelScheduler which
 		// deletes pending scheduler jobs when no instance with a key remains.
 
 		productContext := createTestProductContext(t)
-		instance := createInstanceWithAPIKey(t, productContext, fakeAPIKey)
+		instance := createInstanceWithAPIKey(t, productContext)
 
 		require.Eventually(t, func() bool {
 			return countPendingSchedulerJobs(t) >= 1
@@ -139,7 +128,7 @@ func TestSchedulerLifecycle_RemoveLastKey_CancelsScheduler(t *testing.T) {
 func TestSchedulerLifecycle_DeleteLastInstance_CancelsScheduler(t *testing.T) {
 	t.Run("Deleting the last Clerk integration cancels reconciliation", func(t *testing.T) {
 		productContext := createTestProductContext(t)
-		instance := createInstanceWithAPIKey(t, productContext, fakeAPIKey)
+		instance := createInstanceWithAPIKey(t, productContext)
 
 		require.Eventually(t, func() bool {
 			return countPendingSchedulerJobs(t) >= 1
@@ -158,7 +147,7 @@ func TestSchedulerLifecycle_DeleteLastInstance_CancelsScheduler(t *testing.T) {
 func TestSchedulerLifecycle_DuplicateSchedulerJobs_CollapseToOne(t *testing.T) {
 	t.Run("A reconciliation pass collapses duplicate pending scheduler jobs into one", func(t *testing.T) {
 		productContext := createTestProductContext(t)
-		instance := createInstanceWithAPIKey(t, productContext, fakeAPIKey)
+		instance := createInstanceWithAPIKey(t, productContext)
 		t.Cleanup(func() { deleteInstance(t, productContext, instance.Id) })
 
 		require.Eventually(t, func() bool {

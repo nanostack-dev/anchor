@@ -9,7 +9,6 @@ export function RegisterPage() {
 			<SignupForm
 				variant="register"
 				email={queryParam.email}
-				tenantId={queryParam.tenantId}
 				invitationCode={queryParam.invitationCode}
 			/>
 		</AuthScreen>

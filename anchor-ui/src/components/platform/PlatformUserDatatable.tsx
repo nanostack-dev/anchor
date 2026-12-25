@@ -286,7 +286,6 @@ export function PlatformUserDatatable() {
 						await queryClient.invalidateQueries({
 							queryKey: searchPlatformUsersQueryKey(searchParams),
 						});
-						setPagination((p) => ({ ...p }));
 					}}
 				/>
 			) : null}

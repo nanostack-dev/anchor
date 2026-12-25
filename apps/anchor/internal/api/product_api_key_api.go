@@ -81,9 +81,6 @@ func (s *AnchorAPI) SearchProductAPIKeys(
 	ctx context.Context, request SearchProductAPIKeysRequestObject,
 ) (SearchProductAPIKeysResponseObject, error) {
 	body := request.Body
-	if body == nil {
-		body = &SearchProductAPIKeysJSONRequestBody{}
-	}
 	if err := validateProductAPIKeysSearch(request.ProductId, body); err != nil {
 		return nil, err
 	}

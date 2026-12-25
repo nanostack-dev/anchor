@@ -9,10 +9,11 @@ export interface OrganizationAdjustments {
 	changes: ValueChange[];
 }
 
+const LISTED_ORGANIZATIONS = 5;
+
 interface CarriedAdjustmentsProps {
 	groups: OrganizationAdjustments[];
 	tierName: string;
-	maxOrganizations?: number;
 }
 
 /**
@@ -29,12 +30,11 @@ interface CarriedAdjustmentsProps {
 export function CarriedAdjustments({
 	groups,
 	tierName,
-	maxOrganizations = 5,
 }: CarriedAdjustmentsProps) {
 	if (groups.length === 0) return null;
 
-	const shown = groups.slice(0, maxOrganizations);
-	const hidden = groups.slice(maxOrganizations);
+	const shown = groups.slice(0, LISTED_ORGANIZATIONS);
+	const hidden = groups.slice(LISTED_ORGANIZATIONS);
 	const hiddenChanges = hidden.reduce(
 		(total, group) => total + group.changes.length,
 		0,

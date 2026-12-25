@@ -111,7 +111,7 @@ func TestProductResourcePermissionGetWithInvalidPermissionName(t *testing.T) {
 		{
 			name:           "empty permission name",
 			permissionName: "",
-			expectedStatus: http.StatusBadRequest,
+			expectedStatus: http.StatusNotFound,
 		},
 		{
 			name:           "permission name with special characters",
@@ -129,10 +129,7 @@ func TestProductResourcePermissionGetWithInvalidPermissionName(t *testing.T) {
 					tc.permissionName,
 				)
 				require.NoError(t, err, "request should not error")
-				assert.GreaterOrEqual(
-					t, resp.StatusCode(), 400,
-					"should return client error for invalid permission name",
-				)
+				assert.Equal(t, tc.expectedStatus, resp.StatusCode(), string(resp.Body))
 			},
 		)
 	}

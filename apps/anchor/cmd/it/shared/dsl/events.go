@@ -195,10 +195,7 @@ func decodeRecordedEvent(msgID string, body []byte) (anchorsdk.Event, error) {
 	}
 	timestamp, err := time.Parse(time.RFC3339Nano, envelope.Timestamp)
 	if err != nil {
-		timestamp, err = time.Parse(time.RFC3339, envelope.Timestamp)
-		if err != nil {
-			return anchorsdk.Event{}, err
-		}
+		return anchorsdk.Event{}, err
 	}
 	return anchorsdk.Event{
 		ID:        msgID,

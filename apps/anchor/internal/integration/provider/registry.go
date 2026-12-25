@@ -29,12 +29,3 @@ func (r *Registry) GetProvider(providerType string) (Provider, error) {
 	}
 	return p, nil
 }
-
-// ProviderTypes returns all registered provider type names.
-func (r *Registry) ProviderTypes() []string {
-	types := make([]string, 0, len(r.providers))
-	for t := range r.providers {
-		types = append(types, t)
-	}
-	return types
-}

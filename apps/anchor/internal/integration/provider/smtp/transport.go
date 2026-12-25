@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"mime"
 	"mime/quotedprintable"
 	"net"
 	"net/mail"
@@ -357,17 +358,10 @@ func formatAddressList(addrs []provider.Address) string {
 func encodeHeader(s string) string {
 	for _, r := range s {
 		if r > asciiMaxRune {
-			return mimeBEncodingHeader(s)
+			return mime.BEncoding.Encode("utf-8", s)
 		}
 	}
 	return s
-}
-
-// mimeBEncodingHeader is a thin wrapper that escapes the import cycle
-// (mime.BEncoding lives in mime, but using it here keeps the import
-// surface lean).
-func mimeBEncodingHeader(s string) string {
-	return mimeBEncode(s)
 }
 
 // generateMessageID returns an RFC 5322 Message-ID derived from a KSUID and

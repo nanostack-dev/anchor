@@ -14,7 +14,7 @@ import {
 import { ProductCreateDialog } from "@/components/product/ProductCreateDialog";
 import { useAuth } from "@/context/auth/AuthContext";
 import { ProductProvider } from "@/context/product/ProductContext";
-import { useProduct } from "@/hooks/useProduct";
+import { useProduct } from "@/context/product/ProductContext";
 import { getErrorDetail } from "@/lib/api-error";
 import {
 	navigationScopeOf,

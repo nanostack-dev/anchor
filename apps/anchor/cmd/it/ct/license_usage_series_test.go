@@ -88,7 +88,7 @@ func TestUsageSeries(t *testing.T) {
 		// observed_at is stamped by Anchor at write time, so reports made in quick
 		// succession land in the same minute bucket regardless of how many there
 		// are. Pagination and ordering across distinct buckets is proved at the
-		// aggregate/SQL level in usage_aggregates_test.go, where observed_at can
+		// aggregate/SQL level in license_usage_aggregates_test.go, where observed_at can
 		// be placed deliberately; the HTTP surface cannot control it.
 		w.Usage().Report(gauge("flows", 10))
 		w.Usage().Report(gauge("flows", 20))

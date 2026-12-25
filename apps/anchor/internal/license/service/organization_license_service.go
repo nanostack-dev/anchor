@@ -96,7 +96,6 @@ type organizationLicenseService struct {
 	transactor  transactor.Transactor
 	licenses    *organizationLicenseCache
 	events      events.Emitter
-	logger      *slog.Logger
 }
 
 func NewOrganizationLicenseService(
@@ -119,7 +118,6 @@ func NewOrganizationLicenseService(
 		transactor:  tx,
 		licenses:    newOrganizationLicenseCache(licenseEntries, logger),
 		events:      eventEmitter,
-		logger:      logger.With(slog.String("component", "organization_license_service")),
 	}
 }
 

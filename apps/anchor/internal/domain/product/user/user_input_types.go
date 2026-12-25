@@ -28,11 +28,6 @@ type FindProductUserInput struct {
 	ProductUserID string `validate:"required,notblank"`
 }
 
-type FindProductUserByExternalIDInput struct {
-	ProductID  string `validate:"required,notblank"`
-	ExternalID string `validate:"required,notblank"`
-}
-
 type DeleteProductUserInput struct {
 	ProductID     string `validate:"required,notblank"`
 	ProductUserID string `validate:"required,notblank"`
@@ -114,27 +109,4 @@ type GetUserOrganizationInput struct {
 	ProductUserID      string `validate:"required,notblank"`
 	OrganizationID     string `validate:"required,notblank"`
 	IncludePermissions bool
-}
-
-// CreateOrganizationMembershipInput is the input for creating a user organization membership.
-type CreateOrganizationMembershipInput struct {
-	ProductID      string `validate:"required,notblank"`
-	ProductUserID  string `validate:"required,notblank"`
-	OrganizationID string `validate:"required,notblank"`
-	RoleID         string `validate:"required,notblank"`
-}
-
-// UpdateOrganizationMembershipInput is the input for setting a user organization membership role.
-type UpdateOrganizationMembershipInput struct {
-	ProductID      string `validate:"required,notblank"`
-	ProductUserID  string `validate:"required,notblank"`
-	OrganizationID string `validate:"required,notblank"`
-	RoleID         string `validate:"required,notblank"`
-}
-
-// DeleteOrganizationMembershipInput is the input for deleting a user organization membership.
-type DeleteOrganizationMembershipInput struct {
-	ProductID      string `validate:"required,notblank"`
-	ProductUserID  string `validate:"required,notblank"`
-	OrganizationID string `validate:"required,notblank"`
 }

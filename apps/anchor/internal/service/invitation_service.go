@@ -15,7 +15,6 @@ import (
 
 	"anchor/internal/domain/invitation"
 	"anchor/internal/domain/platform"
-	"anchor/internal/mapper"
 	"anchor/internal/repository"
 )
 
@@ -37,7 +36,6 @@ type invitationService struct {
 	invitationRepo   repository.InvitationRepository
 	platformUserRepo repository.PlatformTenantUserRepository
 	logger           *slog.Logger
-	mapper           *mapper.InvitationMapper
 }
 
 func NewInvitationService(
@@ -47,7 +45,6 @@ func NewInvitationService(
 	return &invitationService{
 		invitationRepo:   invitationRepo,
 		logger:           logger.With(slog.String("component", "invitation_service")),
-		mapper:           mapper.NewInvitationMapper(),
 		platformUserRepo: platformUserRepo,
 	}
 }

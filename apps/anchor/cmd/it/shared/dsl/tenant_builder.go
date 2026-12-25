@@ -16,7 +16,6 @@ import (
 type TenantOpts struct {
 	Alias    string
 	Isolated bool
-	Name     string
 }
 
 // Tenant registers the shared tenant context under the provided alias.
@@ -31,7 +30,7 @@ func (b *Builder) Tenant(opts TenantOpts) *Builder {
 
 	tenantID := defaultTenantID(b.t)
 	if opts.Isolated {
-		createdTenant := createTenant(b.t, opts.Name)
+		createdTenant := createTenant(b.t)
 		tenantID = createdTenant.ID
 	}
 	ownerUserResult := dslfactory.CreatePlatformUserWithRole(
@@ -72,7 +71,7 @@ func defaultTenantID(t require.TestingT) string {
 		tenants, err := itshared.TenantRepository.FindAll(context.Background())
 		require.NoError(t, err)
 		if len(tenants) == 0 {
-			defaultTenant = createTenant(t, "").ID
+			defaultTenant = createTenant(t).ID
 			return
 		}
 		defaultTenant = tenants[0].ID
@@ -82,14 +81,9 @@ func defaultTenantID(t require.TestingT) string {
 	return defaultTenant
 }
 
-func createTenant(t require.TestingT, name string) tenant.PlatformTenant {
-	tenantName := name
-	if tenantName == "" {
-		tenantName = "tenant-" + itshared.Faker.Company().Name()
-	}
-
+func createTenant(t require.TestingT) tenant.PlatformTenant {
 	newTenant := tenant.PlatformTenant{
-		Name:   tenantName,
+		Name:   "tenant-" + itshared.Faker.Company().Name(),
 		Status: tenant.Active,
 	}
 	newTenant.GenerateID()

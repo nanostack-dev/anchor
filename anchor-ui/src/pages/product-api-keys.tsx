@@ -1,6 +1,6 @@
 import { Page } from "@/components/common/Page";
 import { ProductApiKeyDatatable } from "@/components/product/apikey/ProductApiKeyDatatable";
-import { useProduct } from "@/hooks/useProduct";
+import { useProduct } from "@/context/product/ProductContext";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { ButtonLink, EmptyState } from "@nanostackorg/design-system";
 import { KeyIcon, PlusIcon } from "@phosphor-icons/react";

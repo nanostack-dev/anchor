@@ -43,7 +43,6 @@ func TestUserOrganizationsOfAProductUser(t *testing.T) {
 		productUser := createDSLProductUser(t, productCtx)
 		apiKeyClient, _ := productCtx.CreateAPIKeyClientWithAllScopes()
 
-		// Create an organization
 		orgResp, err := apiKeyClient.CreateProductOrganizationWithResponse(
 			ctx,
 			productCtx.ProductID,
@@ -56,11 +55,9 @@ func TestUserOrganizationsOfAProductUser(t *testing.T) {
 		require.Equal(t, http.StatusCreated, orgResp.StatusCode())
 		require.NotNil(t, orgResp.JSON201)
 
-		// Create a role
 		role := createDSLProductRole(t, productCtx, "Member Role", new("A member role"))
 		createDSLMembership(t, productCtx, productUser.ID, orgResp.JSON201.Id, role.ID)
 
-		// List user organizations
 		readClient, _ := productCtx.CreateAPIKeyClientWithScopes([]string{"product_user:read"})
 		listResp, err := readClient.SearchUserOrganizationsWithResponse(
 			ctx,
@@ -93,7 +90,6 @@ func TestUserOrganizationsOfAProductUser(t *testing.T) {
 		productUser := createDSLProductUser(t, productCtx)
 		apiKeyClient, _ := productCtx.CreateAPIKeyClientWithAllScopes()
 
-		// Create two organizations
 		org1Resp, err := apiKeyClient.CreateProductOrganizationWithResponse(
 			ctx,
 			productCtx.ProductID,
@@ -116,7 +112,6 @@ func TestUserOrganizationsOfAProductUser(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, http.StatusCreated, org2Resp.StatusCode())
 
-		// Create roles
 		role1 := createDSLProductRole(t, productCtx, "Admin", new("Admin role"))
 		role2 := createDSLProductRole(t, productCtx, "Viewer", new("Viewer role"))
 		createDSLMembership(t, productCtx, productUser.ID, org1Resp.JSON201.Id, role1.ID)
@@ -146,7 +141,6 @@ func TestUserOrganizationsOfAProductUser(t *testing.T) {
 			productUser := createDSLProductUser(t, productCtx)
 			apiKeyClient, _ := productCtx.CreateAPIKeyClientWithAllScopes()
 
-			// Create an organization
 			orgResp, err := apiKeyClient.CreateProductOrganizationWithResponse(
 				ctx,
 				productCtx.ProductID,
@@ -158,7 +152,6 @@ func TestUserOrganizationsOfAProductUser(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, http.StatusCreated, orgResp.StatusCode())
 
-			// Create role with permissions
 			role := createDSLProductRoleWithPermissions(
 				t,
 				productCtx,
@@ -168,7 +161,6 @@ func TestUserOrganizationsOfAProductUser(t *testing.T) {
 			)
 			createDSLMembership(t, productCtx, productUser.ID, orgResp.JSON201.Id, role.ID)
 
-			// List with include=role_permissions
 			readClient, _ := productCtx.CreateAPIKeyClientWithScopes([]string{"product_user:read"})
 			include := []ct.UserOrganizationInclude{ct.UserOrganizationIncludeRolePermissions}
 			listResp, err := readClient.SearchUserOrganizationsWithResponse(
@@ -220,7 +212,6 @@ func TestUserOrganizationsOfAProductUser(t *testing.T) {
 		productCtx := createTestProductContext(t)
 		productUser := createDSLProductUser(t, productCtx)
 
-		// Create client with wrong scope
 		apiKeyClient, apiKeyID := productCtx.CreateAPIKeyClientWithScopes(
 			[]string{"organization:read"},
 		)

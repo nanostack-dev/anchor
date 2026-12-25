@@ -4,9 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"log/slog"
 	"strings"
-	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/pkg/db/transactor"
 
@@ -24,33 +22,20 @@ import (
 )
 
 type ProductPermissionRepository interface {
-	// FindByProductIDAndPermissionName finds permission by product_id and name
 	FindByProductIDAndPermissionName(
 		ctx context.Context, productID, name string,
 	) (functional.Option[permission.ProductPermission], error)
 
-	// Create creates a new permission
 	Create(
 		ctx context.Context, perm permission.ProductPermission,
 	) (permission.ProductPermission, error)
 
-	// Update updates an existing permission (by composite key)
-	Update(
-		ctx context.Context, perm permission.ProductPermission,
-	) (permission.ProductPermission, error)
-
-	// DeleteByProductAndName deletes a permission by product_id and name.
 	DeleteByProductAndName(
 		ctx context.Context, productID, name string,
 	) error
 
-	// SearchByProduct searches permissions within a product
 	SearchByProduct(ctx context.Context, q ProductPermissionSearch) (search.Result[permission.ProductPermission], error)
 
-	// CountRoleAssignments counts how many roles use this permission
-	CountAPIKeyAssignments(
-		ctx context.Context, productID, permissionName string,
-	) (int, error)
 	FindByProductIDAndPermissionNames(
 		ctx context.Context, id string, permissions []string,
 	) ([]permission.ProductPermission, error)
@@ -92,19 +77,16 @@ type productPermissionRepositoryImpl struct {
 
 	db                      *sql.DB
 	productPermissionMapper *mapper.ProductPermissionMapper
-	logger                  *slog.Logger
 }
 
 func NewProductPermissionRepository(
 	db *sql.DB,
 	productPermissionMapper *mapper.ProductPermissionMapper,
-	logger *slog.Logger,
 ) ProductPermissionRepository {
 	return &productPermissionRepositoryImpl{
 		productPermissionsBase:  newProductPermissionsBase(db),
 		db:                      db,
 		productPermissionMapper: productPermissionMapper,
-		logger:                  logger.With(slog.String("component", "product_permission_repository")),
 	}
 }
 
@@ -150,47 +132,6 @@ func (r *productPermissionRepositoryImpl) Create(
 	return transactor.QueryMap(
 		ctx, r.db, stmt, r.productPermissionMapper.ToDomain,
 	).OnUnique(ErrProductPermissionExists, productPermissionPrimaryKey, productPermissionNameLowerUniqueIndex).Value()
-}
-
-func (r *productPermissionRepositoryImpl) Update(
-	ctx context.Context, perm permission.ProductPermission,
-) (permission.ProductPermission, error) {
-	perm.UpdatedAt = time.Now()
-	entity := r.productPermissionMapper.ToEntity(perm)
-
-	stmt := table.ProductPermissions.UPDATE(
-		productPermissionsUpdatableColumns().Except(
-			table.ProductPermissions.ProductID,
-			table.ProductPermissions.Name,
-			table.ProductPermissions.CreatedAt,
-		),
-	).MODEL(
-		entity,
-	).WHERE(
-		table.ProductPermissions.ProductID.EQ(postgres.String(perm.ProductID)).
-			AND(table.ProductPermissions.Name.EQ(postgres.String(perm.Name))),
-	).RETURNING(table.ProductPermissions.AllColumns)
-
-	return transactor.QueryMap(
-		ctx, r.db, stmt, r.productPermissionMapper.ToDomain,
-	).Value()
-}
-
-func (r *productPermissionRepositoryImpl) CountAPIKeyAssignments(
-	ctx context.Context, productID, permissionName string,
-) (int, error) {
-	whereStmt := table.ProductAPIKeyPermissions.ProductID.EQ(postgres.String(productID)).
-		AND(table.ProductAPIKeyPermissions.PermissionName.EQ(postgres.String(permissionName)))
-
-	count, err := transactor.QueryCount(
-		ctx,
-		r.db,
-		table.ProductAPIKeyPermissions.SELECT(postgres.COUNT(postgres.STAR)).WHERE(whereStmt),
-	).Value()
-	if err != nil {
-		return 0, err
-	}
-	return int(count), nil
 }
 
 func (r *productPermissionRepositoryImpl) FindByProductIDAndPermissionNames(

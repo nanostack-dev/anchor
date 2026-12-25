@@ -17,7 +17,6 @@ export interface SuspensionBackendState {
 	organizations: ProductOrganizationResponse[];
 	members: Record<string, string[]>;
 	failingOrganizationIds?: string[];
-	failingUserIds?: string[];
 }
 
 export interface RecordedChange {
@@ -176,9 +175,6 @@ export function createSuspensionBackend(state: SuspensionBackendState) {
 		if (userChange) {
 			const [, id, action] = userChange;
 			changes.push({ path, reason: body.reason ?? "" });
-			if (state.failingUserIds?.includes(id)) {
-				return errorResponse(503, "UNAVAILABLE", "Anchor is unavailable.");
-			}
 			const suspend = action === "suspend";
 			state.users = state.users.map((user) =>
 				user.id === id

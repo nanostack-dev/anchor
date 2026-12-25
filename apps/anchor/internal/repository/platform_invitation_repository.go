@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"log/slog"
 
 	"github.com/nanostack-dev/nanostack-framework/pkg/db/transactor"
 
@@ -78,19 +77,16 @@ type invitationRepositoryImpl struct {
 
 	db     *sql.DB
 	mapper *mapper.InvitationMapper // Use concrete type
-	logger *slog.Logger
 }
 
 func NewPlatformInvitationRepository(
 	db *sql.DB,
 	mapper *mapper.InvitationMapper,
-	logger *slog.Logger,
 ) InvitationRepository {
 	return &invitationRepositoryImpl{
 		platformInvitationsBase: newPlatformInvitationsBase(db),
 		db:                      db,
 		mapper:                  mapper,
-		logger:                  logger.With(slog.String("component", "invitation_repository")),
 	}
 }
 

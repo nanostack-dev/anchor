@@ -31,7 +31,6 @@ interface LicenseSchemaFormDialogProps {
 	trigger: ReactElement;
 	mode?: "create" | "edit";
 	existingSchema?: LicenseSchemaResponse;
-	onSaved?: () => void;
 }
 
 /**
@@ -48,7 +47,6 @@ export function LicenseSchemaFormDialog({
 	trigger,
 	mode = "create",
 	existingSchema,
-	onSaved,
 }: LicenseSchemaFormDialogProps) {
 	const queryClient = useQueryClient();
 	const toast = useToast();
@@ -111,7 +109,6 @@ export function LicenseSchemaFormDialog({
 			toast.show({ tone: "success", title: "License schema created" });
 			setOpen(false);
 			invalidate();
-			onSaved?.();
 		},
 		onError: (error) => handleError(error, "Failed to create license schema."),
 	});
@@ -122,7 +119,6 @@ export function LicenseSchemaFormDialog({
 			toast.show({ tone: "success", title: "License schema updated" });
 			setOpen(false);
 			invalidate();
-			onSaved?.();
 		},
 		onError: (error) => handleError(error, "Failed to update license schema."),
 	});

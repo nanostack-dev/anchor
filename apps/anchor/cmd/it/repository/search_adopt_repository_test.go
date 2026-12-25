@@ -197,10 +197,10 @@ func TestOrganizationAPIKeySearchScopesToTheOrganization(t *testing.T) {
 func TestProductAPIKeySearchOrdersAndScopesToTheProduct(t *testing.T) {
 	productID := tenantProductChain(t)
 	for range 4 {
-		createProductAPIKey(t, productID, nil)
+		createProductAPIKey(t, productID)
 	}
 	otherProduct := tenantProductChain(t)
-	createProductAPIKey(t, otherProduct, nil)
+	createProductAPIKey(t, otherProduct)
 
 	want := queryIDs(t,
 		`SELECT id FROM product_api_keys WHERE product_id = $1 ORDER BY created_at ASC, id ASC LIMIT 3`, productID)
@@ -235,7 +235,6 @@ func TestPlatformUserSearchOrdersFoldsTheRoleAndScopesToTheTenant(t *testing.T) 
 
 func TestOrganizationMemberSearchOrdersAndScopesToTheOrganization(t *testing.T) {
 	productID, organizationID := tenantProductOrgChain(t)
-	_, otherOrganization := tenantProductOrgChain(t)
 	var members []string
 	for range 3 {
 		userID := createOrgMembership(t, productID, organizationID)
@@ -243,7 +242,6 @@ func TestOrganizationMemberSearchOrdersAndScopesToTheOrganization(t *testing.T) 
 	}
 	otherProduct := tenantProductChain(t)
 	createOrgMembership(t, otherProduct, createOrganization(t, otherProduct))
-	_ = otherOrganization
 
 	want := queryIDs(t, `SELECT m.product_user_id FROM organization_memberships m `+
 		`JOIN organizations o ON o.id = m.organization_id `+

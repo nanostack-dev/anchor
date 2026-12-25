@@ -10,7 +10,6 @@ export default function ProductsPage() {
 		<Page
 			title="Products"
 			description="Every product on this platform. Create one, open it to configure it, or delete it."
-			variant="full"
 			actions={
 				<Button
 					variant="solid"

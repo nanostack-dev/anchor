@@ -11,10 +11,6 @@ import (
 	"anchor/internal/security"
 )
 
-// ---------------------------------------------------------------------------
-// License schema handlers
-// ---------------------------------------------------------------------------
-//
 // A Product declares exactly one license schema, so every handler addresses it
 // by product rather than by its own identifier.
 

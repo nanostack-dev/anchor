@@ -191,7 +191,7 @@ export function ProductApiKeyForm({
 
 	if (isEditMode && isLoadingExisting) {
 		return (
-			<Page title="Edit API key" variant="narrow">
+			<Page title="Edit API key" narrow>
 				<div aria-busy="true">
 					<Stack gap={4}>
 						<Skeleton shape="text" width="1/2" />
@@ -204,7 +204,7 @@ export function ProductApiKeyForm({
 
 	if (isEditMode && (existingError || !existingApiKey)) {
 		return (
-			<Page title="Edit API key" variant="narrow">
+			<Page title="Edit API key" narrow>
 				<EmptyState
 					icon={<WarningCircleIcon />}
 					title="API key not found"
@@ -227,7 +227,7 @@ export function ProductApiKeyForm({
 					? `Update the details and permissions for this API key in ${productName}.`
 					: `Create a new API key to grant programmatic access to ${productName}.`
 			}
-			variant="narrow"
+			narrow
 		>
 			<form
 				onSubmit={(event) => {
@@ -342,7 +342,7 @@ function CreatedPanel({
 		<Page
 			title="API key created"
 			description={`${createdApiKey.name} is ready to use.`}
-			variant="narrow"
+			narrow
 			actions={
 				<Button variant="solid" tone="accent" onClick={onDone}>
 					Done

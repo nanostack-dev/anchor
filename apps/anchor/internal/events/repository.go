@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"anchor/internal/db/gen/anchor/public/model"
@@ -45,15 +44,13 @@ type EndpointRepository interface {
 type endpointRepository struct {
 	productEventEndpointConfigsBase
 
-	db     *sql.DB
-	logger *slog.Logger
+	db *sql.DB
 }
 
-func NewEndpointRepository(db *sql.DB, logger *slog.Logger) EndpointRepository {
+func NewEndpointRepository(db *sql.DB) EndpointRepository {
 	return &endpointRepository{
 		productEventEndpointConfigsBase: newProductEventEndpointConfigsBase(db),
 		db:                              db,
-		logger:                          logger.With(slog.String("component", "event_endpoint_repository")),
 	}
 }
 

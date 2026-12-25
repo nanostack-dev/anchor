@@ -33,13 +33,11 @@ func TestDeletePlatformUser(t *testing.T) {
 
 	t.Run(
 		"Deleting a platform user removes the newly created user", func(t *testing.T) {
-			// Create a test admin productuserservice first
 			testUser := createPlatformAdmin(t)
 			assert.NotEmpty(
 				t, testUser.AccessToken, "test productuserservice should have access token",
 			)
 
-			// Search for the created productuserservice to get their platform productuserservice ID
 			email := testUser.Email
 			filter := ct.PlatformUserFilter{
 				Emails: []string{
@@ -64,14 +62,12 @@ func TestDeletePlatformUser(t *testing.T) {
 
 			createdUserID := searchResp.JSON200.Items[0].Id
 
-			// Now delete the productuserservice
 			resp, err := testOwnerClient(t).DeletePlatformUserWithResponse(
 				ctx, createdUserID,
 			)
 			require.NoError(t, err, "delete created productuserservice request should not error")
 			assert.Equal(t, http.StatusNoContent, resp.StatusCode())
 
-			// Verify the productuserservice is deleted by trying to get it
 			getResp, err := testOwnerClient(t).GetPlatformUserWithResponse(
 				ctx, createdUserID,
 			)
@@ -82,7 +78,6 @@ func TestDeletePlatformUser(t *testing.T) {
 
 	t.Run(
 		"Self should deletion fail", func(t *testing.T) {
-			// Search for the owner productuserservice to get their platform productuserservice ID
 			email := testOwnerUser(t).Email
 			filter := ct.PlatformUserFilter{
 				Emails: []string{
@@ -107,7 +102,6 @@ func TestDeletePlatformUser(t *testing.T) {
 
 			ownerUserID := searchResp.JSON200.Items[0].Id
 
-			// Try to delete self (should fail)
 			resp, err := testOwnerClient(t).DeletePlatformUserWithResponse(
 				ctx, ownerUserID,
 			)

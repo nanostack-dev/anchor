@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"database/sql"
-	"log/slog"
 
 	"github.com/nanostack-dev/nanostack-framework/db/search"
 	"github.com/nanostack-dev/nanostack-framework/pkg/db/transactor"
@@ -71,17 +70,15 @@ type integrationAuditLogRepositoryImpl struct {
 
 	db     *sql.DB
 	mapper *mapper.IntegrationAuditLogMapper
-	logger *slog.Logger
 }
 
 func NewIntegrationAuditLogRepository(
-	db *sql.DB, m *mapper.IntegrationAuditLogMapper, logger *slog.Logger,
+	db *sql.DB, m *mapper.IntegrationAuditLogMapper,
 ) IntegrationAuditLogRepository {
 	return &integrationAuditLogRepositoryImpl{
 		integrationAuditLogsBase: newIntegrationAuditLogsBase(db),
 		db:                       db,
 		mapper:                   m,
-		logger:                   logger.With(slog.String("component", "integration_audit_log_repository")),
 	}
 }
 

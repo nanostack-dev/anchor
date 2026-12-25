@@ -1,7 +1,7 @@
 import { getProductRoleOptions } from "@/client/@tanstack/react-query.gen";
 import { Page } from "@/components/common/Page";
 import { ProductRoleDetailView } from "@/components/product/roles/ProductRoleDetailView";
-import { useProduct } from "@/hooks/useProduct";
+import { useProduct } from "@/context/product/ProductContext";
 import { apiErrorHasCode, getApiErrorMessage } from "@/lib/api-error";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { Alert, Button, Skeleton, Stack } from "@nanostackorg/design-system";
@@ -44,7 +44,6 @@ export default function ProductRoleDetailPage({
 	) {
 		return (
 			<Page
-				variant="default"
 				breadcrumb={[{ label: "Roles", href: ROUTE_PATHS.PRODUCT_ROLES }]}
 				title={
 					!currentProduct

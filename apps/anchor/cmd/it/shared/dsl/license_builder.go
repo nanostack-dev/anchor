@@ -19,15 +19,6 @@ type LicenseTemplate struct {
 	Values       nanostackClient.LicenseTemplateValues
 }
 
-// OrganizationLicense is a DSL-level organization license runtime context.
-type OrganizationLicense struct {
-	ID             string
-	ProductAlias   string
-	OrganizationID string
-	TemplateID     string
-	Values         nanostackClient.LicenseTemplateValues
-}
-
 // LicenseTemplateOpts configures a license template under a product alias.
 type LicenseTemplateOpts struct {
 	Alias        string
@@ -35,16 +26,6 @@ type LicenseTemplateOpts struct {
 	Name         string
 	Description  *string
 	Values       nanostackClient.LicenseTemplateValues
-}
-
-// OrganizationLicenseOpts instantiates a template onto an organization. Both
-// are named by alias, so a test states the relationship rather than threading
-// identifiers through its setup.
-type OrganizationLicenseOpts struct {
-	Alias             string
-	ProductAlias      string
-	OrganizationAlias string
-	TemplateAlias     string
 }
 
 // LicenseTemplate defines a license template under a product alias. The product
@@ -87,58 +68,10 @@ func (b *Builder) LicenseTemplate(opts LicenseTemplateOpts) *Builder {
 	return b
 }
 
-// OrganizationLicense instantiates a template onto an organization, giving that
-// organization its own copy of the template's values.
-func (b *Builder) OrganizationLicense(opts OrganizationLicenseOpts) *Builder {
-	b.t.Helper()
-	require.NotEmpty(b.t, opts.Alias, "organization license alias is required")
-	require.NotEmpty(b.t, opts.ProductAlias, "product alias is required")
-	require.NotEmpty(b.t, opts.OrganizationAlias, "organization alias is required")
-	require.NotEmpty(b.t, opts.TemplateAlias, "license template alias is required")
-	_, exists := b.organizationLicenses[opts.Alias]
-	require.False(b.t, exists, "organization license alias '%s' already exists", opts.Alias)
-
-	productCtx, ok := b.products[opts.ProductAlias]
-	require.True(b.t, ok, "unknown product alias '%s'", opts.ProductAlias)
-	organization, orgExists := b.organizations[opts.OrganizationAlias]
-	require.True(b.t, orgExists, "unknown organization alias '%s'", opts.OrganizationAlias)
-	template, templateExists := b.licenseTemplates[opts.TemplateAlias]
-	require.True(b.t, templateExists, "unknown license template alias '%s'", opts.TemplateAlias)
-
-	apiKeyClient, _ := productCtx.CreateAPIKeyClientWithScopes(
-		[]string{"organization_license:create"},
-	)
-	resp, err := apiKeyClient.InstantiateOrganizationLicenseWithResponse(
-		context.Background(),
-		productCtx.ProductID,
-		organization.ID,
-		nanostackClient.InstantiateOrganizationLicenseJSONRequestBody{TemplateId: template.ID},
-	)
-	require.NoError(b.t, err)
-	require.NotNil(b.t, resp.JSON201, "license instantiation failed: %s", string(resp.Body))
-
-	b.organizationLicenses[opts.Alias] = &OrganizationLicense{
-		ID:             resp.JSON201.Id,
-		ProductAlias:   opts.ProductAlias,
-		OrganizationID: resp.JSON201.OrganizationId,
-		TemplateID:     resp.JSON201.TemplateId,
-		Values:         resp.JSON201.Values,
-	}
-	return b
-}
-
 // LicenseTemplate returns the license template context for an alias.
 func (s *State) LicenseTemplate(alias string) *LicenseTemplate {
 	s.t.Helper()
 	template, ok := s.licenseTemplates[alias]
 	require.True(s.t, ok, "unknown license template alias '%s'", alias)
 	return template
-}
-
-// OrganizationLicense returns the organization license context for an alias.
-func (s *State) OrganizationLicense(alias string) *OrganizationLicense {
-	s.t.Helper()
-	organizationLicense, ok := s.organizationLicenses[alias]
-	require.True(s.t, ok, "unknown organization license alias '%s'", alias)
-	return organizationLicense
 }

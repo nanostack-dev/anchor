@@ -26,7 +26,6 @@ export interface IntegrationAuditEntry {
 interface IntegrationDetailPageProps {
 	title: string;
 	description: string;
-	meta?: ReactNode;
 	summary: { label: string; value: string | number }[];
 	children: ReactNode;
 	/** The provider's activity feed. Omit it for a provider that records none. */
@@ -60,7 +59,6 @@ function AuditSeverityBadge({
 export function IntegrationDetailPage({
 	title,
 	description,
-	meta,
 	summary,
 	children,
 	auditEntries,
@@ -80,9 +78,8 @@ export function IntegrationDetailPage({
 		<Page
 			title={title}
 			description={description}
-			meta={meta}
 			breadcrumb={breadcrumb}
-			variant="narrow"
+			narrow
 		>
 			{summary.length > 0 && (
 				<Card>

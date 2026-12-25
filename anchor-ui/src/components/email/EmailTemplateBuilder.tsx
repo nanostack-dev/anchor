@@ -176,9 +176,7 @@ function extractRangeBlocks(src: string): Array<{
 		let innerEnd = -1;
 		let blockEnd = -1;
 
-		// regex for block-openers that increment depth
 		const openerRe = /\{\{-?\s*(?:range|if|with|block|define)\b/g;
-		// regex for {{ end }} that decrements depth
 		const closerRe = /\{\{-?\s*end\s*-?\}\}/g;
 
 		while (depth > 0 && pos < src.length) {
@@ -478,7 +476,6 @@ function VariableEditor({
 									/>
 								</Box>
 
-								{/* LIST sub-schema */}
 								{v.type === EmailVariableType.LIST && (
 									<Box className="pt-3 flex flex-col gap-2">
 										<Inline gap={3} wrap={false}>
@@ -516,7 +513,6 @@ function VariableEditor({
 									</Box>
 								)}
 
-								{/* OBJECT sub-schema */}
 								{v.type === EmailVariableType.OBJECT && (
 									<Box className="pt-3 flex flex-col gap-1.5">
 										<Text as="p" size="xs" tone="muted" weight="medium">
@@ -545,10 +541,6 @@ function VariableEditor({
 		</Stack>
 	);
 }
-
-// ---------------------------------------------------------------------------
-// Schema-aware example variable inputs
-// ---------------------------------------------------------------------------
 
 function ListObjectInput({
 	properties,
@@ -616,7 +608,6 @@ function ListObjectInput({
 	return (
 		<Stack gap={2}>
 			<Card padding="none">
-				{/* Header */}
 				<div
 					className="grid border-b border-border"
 					style={{
@@ -636,7 +627,6 @@ function ListObjectInput({
 					))}
 					<div />
 				</div>
-				{/* Rows */}
 				{rows.length === 0 ? (
 					<div className="px-2 py-3 text-center text-xs text-fg-muted">
 						No items yet. Add a row.
@@ -717,18 +707,6 @@ function ObjectInput({
 		onChange(JSON.stringify(newObj));
 	}
 
-	if (properties.length === 0) {
-		return (
-			<Textarea
-				mono
-				value={value}
-				onChange={(e) => onChange(e.target.value)}
-				placeholder='{"field": "value"}'
-				rows={3}
-			/>
-		);
-	}
-
 	return (
 		<Card padding="none">
 			{properties.map((p, i) => (
@@ -771,9 +749,6 @@ function ExampleVarInput({
 	const isListOfObject =
 		type === EmailVariableType.LIST &&
 		schema?.items?.type === EmailVariableType.OBJECT;
-	const isListPrimitive =
-		type === EmailVariableType.LIST &&
-		schema?.items?.type !== EmailVariableType.OBJECT;
 	const isObjectWithProps =
 		type === EmailVariableType.OBJECT && (schema?.properties?.length ?? 0) > 0;
 	const isComplexNoSchema =
@@ -814,7 +789,7 @@ function ExampleVarInput({
 					value={value}
 					onChange={onChange}
 				/>
-			) : isListPrimitive || isComplexNoSchema ? (
+			) : isComplexNoSchema ? (
 				<Textarea
 					mono
 					value={value}
@@ -1016,7 +991,6 @@ function ExampleManager({
 
 	return (
 		<Stack gap={6}>
-			{/* Header */}
 			<Inline justify="between" gap={4}>
 				<Text tone="muted">Named variable sets for preview and test sends</Text>
 				<Button
@@ -1063,7 +1037,6 @@ function ExampleManager({
 				/>
 			) : (
 				<Box className="flex flex-col gap-3 sm:flex-row">
-					{/* Example list sidebar */}
 					<Box className="w-full sm:w-44 sm:shrink-0">
 						<Box className="text-xs font-medium text-fg-muted mb-1.5 px-1">
 							Examples ({examples.length})
@@ -1086,10 +1059,8 @@ function ExampleManager({
 						</Stack>
 					</Box>
 
-					{/* Active example editor */}
 					{activeExample && (
 						<Box className="flex-1 flex flex-col gap-3">
-							{/* Editor toolbar */}
 							<Inline gap={3} wrap={false}>
 								<Input
 									size="sm"
@@ -1117,7 +1088,6 @@ function ExampleManager({
 								/>
 							</Inline>
 
-							{/* Editor content */}
 							{rawMode ? (
 								<Stack gap={2}>
 									<Textarea
@@ -1161,7 +1131,6 @@ function ExampleManager({
 				</Box>
 			)}
 
-			{/* Footer actions */}
 			<Inline gap={3} wrap={false}>
 				<Button
 					variant="solid"
@@ -1745,7 +1714,7 @@ export function EmailTemplateBuilder({
 
 	if (templateLoading || draftLoading) {
 		return (
-			<Page title="Email template" variant="full">
+			<Page title="Email template">
 				<Stack gap={3} aria-busy="true">
 					<Skeleton width="1/2" />
 					<Skeleton height="xl" />
@@ -1756,7 +1725,7 @@ export function EmailTemplateBuilder({
 
 	if (!template) {
 		return (
-			<Page title="Email template" variant="full">
+			<Page title="Email template">
 				<Alert tone="critical" title="Template not found">
 					This email template does not exist or was deleted.
 				</Alert>
@@ -1855,7 +1824,6 @@ export function EmailTemplateBuilder({
 					/{template.slug}
 				</Text>
 			}
-			variant="full"
 			meta={
 				<Inline gap={3}>
 					{template.published_version_id ? (

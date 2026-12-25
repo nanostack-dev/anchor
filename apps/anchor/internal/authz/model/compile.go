@@ -94,12 +94,6 @@ func (c Catalog) hash() string {
 // overwrite each other's model pointer (ADR-0025).
 const Version = "anchor-authz-model-3"
 
-// HasPermission reports whether the model holds the permission, so tuples
-// never name a relation it lacks.
-func (c Catalog) HasPermission(name string) bool {
-	return slices.ContainsFunc(c.Permissions, func(p Permission) bool { return p.Name == name })
-}
-
 // normalized sorts everything, so the same catalog always compiles the same
 // model.
 func (c Catalog) normalized() Catalog {

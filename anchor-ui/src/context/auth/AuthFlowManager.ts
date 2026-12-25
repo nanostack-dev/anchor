@@ -1,15 +1,7 @@
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { AuthFlowState } from "./AuthContext";
 
-/**
- * AuthFlowManager handles the logic for determining the current authentication flow state
- * and managing transitions between different states based on tenantservice initialization and user authentication.
- */
 export class AuthFlowManager {
-	/**
-	 * Determines the current authentication flow state based on loading states,
-	 * tenantservice initialization status, user authentication status, and error conditions.
-	 */
 	determineAuthState(
 		tenantInitialized: boolean,
 		isAuthenticated: boolean,
@@ -31,28 +23,13 @@ export class AuthFlowManager {
 		if (authError && authError.type === "auth" && !authError.retryable) {
 			return AuthFlowState.UNAUTHENTICATED;
 		}
-		// If there's a non-retryable error, return error state
-		if (authError && !authError.retryable) {
+		if (authError) {
 			return AuthFlowState.ERROR;
 		}
 
-		// If there's a retryable error and we're not loading, return error state
-		if (authError?.retryable) {
-			return AuthFlowState.ERROR;
-		}
-
-		// If tenantservice is initialized but user is not authenticated
-		if (tenantInitialized && !isAuthenticated) {
-			return AuthFlowState.UNAUTHENTICATED;
-		}
-
-		// If tenantservice is initialized and user is authenticated
-		if (tenantInitialized && isAuthenticated) {
-			return AuthFlowState.AUTHENTICATED;
-		}
-
-		// Fallback to loading state for any unexpected combinations
-		return AuthFlowState.LOADING;
+		return isAuthenticated
+			? AuthFlowState.AUTHENTICATED
+			: AuthFlowState.UNAUTHENTICATED;
 	}
 
 	/**
@@ -104,44 +81,6 @@ export class AuthFlowManager {
 				return null;
 		}
 	}
-
-	/**
-	 * Determines if a redirect should occur based on current path and auth state.
-	 */
-	shouldRedirect(currentPath: string, authState: AuthFlowState): boolean {
-		const requiredRoute = this.getRequiredRoute(currentPath, authState);
-		return requiredRoute !== null && requiredRoute !== currentPath;
-	}
-
-	/**
-	 * Determines if a user can access a specific route based on their auth state.
-	 */
-	canAccessRoute(path: string, authState: AuthFlowState): boolean {
-		switch (authState) {
-			case AuthFlowState.LOADING:
-				return true;
-
-			case AuthFlowState.ERROR:
-				return true;
-
-			case AuthFlowState.TENANT_NOT_INITIALIZED:
-				return path === ROUTE_PATHS.INIT;
-
-			case AuthFlowState.UNAUTHENTICATED:
-				return path === ROUTE_PATHS.LOGIN || path === ROUTE_PATHS.REGISTER;
-
-			case AuthFlowState.AUTHENTICATED:
-				return (
-					path !== ROUTE_PATHS.LOGIN &&
-					path !== ROUTE_PATHS.REGISTER &&
-					path !== ROUTE_PATHS.INIT
-				);
-
-			default:
-				return false;
-		}
-	}
 }
 
-// Export a singleton instance for use throughout the application
 export const authFlowManager = new AuthFlowManager();

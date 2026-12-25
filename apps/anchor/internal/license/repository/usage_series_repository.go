@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"database/sql"
-	"log/slog"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/db/postgres"
@@ -18,14 +17,12 @@ import (
 var _ UsageSeriesRepository = (*usageSeriesRepositoryImpl)(nil)
 
 type usageSeriesRepositoryImpl struct {
-	db     *sql.DB
-	logger *slog.Logger
+	db *sql.DB
 }
 
-func NewUsageSeriesRepository(db *sql.DB, logger *slog.Logger) UsageSeriesRepository {
+func NewUsageSeriesRepository(db *sql.DB) UsageSeriesRepository {
 	return &usageSeriesRepositoryImpl{
-		db:     db,
-		logger: logger.With(slog.String("component", "usage_series_repository")),
+		db: db,
 	}
 }
 

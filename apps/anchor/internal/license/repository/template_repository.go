@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"database/sql"
-	"log/slog"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/db/postgres"
@@ -56,17 +55,15 @@ type templateRepositoryImpl struct {
 
 	db     *sql.DB
 	mapper *mapper.LicenseTemplateMapper
-	logger *slog.Logger
 }
 
 func NewTemplateRepository(
-	db *sql.DB, m *mapper.LicenseTemplateMapper, logger *slog.Logger,
+	db *sql.DB, m *mapper.LicenseTemplateMapper,
 ) TemplateRepository {
 	return &templateRepositoryImpl{
 		licenseTemplatesBase: newLicenseTemplatesBase(db),
 		db:                   db,
 		mapper:               m,
-		logger:               logger.With(slog.String("component", "license_template_repository")),
 	}
 }
 

@@ -34,12 +34,6 @@ type renderBudget struct {
 }
 
 func newRenderBudget(ctx context.Context, stepNode parse.Node) *renderBudget {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	if stepNode == nil {
-		stepNode = parseStepNode()
-	}
 	return &renderBudget{ctx: ctx, stepNode: stepNode}
 }
 

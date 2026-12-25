@@ -53,10 +53,9 @@ func TestResourceTypeWrittenWithoutTheSwitch(t *testing.T) {
 	})
 }
 
-// The next releases write custom roles, owned by one Organization. This
-// release runs beside them during their deploy, so it reads them correctly
-// before it makes any.
-func TestCustomRolesWrittenByTheNextRelease(t *testing.T) {
+// A custom role belongs to one Organization, so the product role routes never
+// show it.
+func TestCustomRolesStayInTheirOrganization(t *testing.T) {
 	t.Run("A product role search leaves custom roles out", func(t *testing.T) {
 		fixture := givenACustomRole(t)
 
@@ -202,7 +201,7 @@ func TestCustomRolesWrittenByTheNextRelease(t *testing.T) {
 
 // The next release adds members and invitations with no role. This release
 // runs beside it during that deploy, so it reads them.
-func TestMembersWithoutARoleWrittenByTheNextRelease(t *testing.T) {
+func TestMembersWithoutARole(t *testing.T) {
 	t.Run("A member with no role still lists", func(t *testing.T) {
 		fixture := givenAMemberWithoutARole(t)
 

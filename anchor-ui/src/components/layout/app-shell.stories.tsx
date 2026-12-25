@@ -6,7 +6,7 @@ import {
 import { client } from "@/client/client.gen";
 import { SortDirection } from "@/client/types.gen";
 import { AuthenticatedLayout } from "@/components/layout/AuthenticatedLayout";
-import { useProduct } from "@/hooks/useProduct";
+import { useProduct } from "@/context/product/ProductContext";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { Heading, Stack, Text } from "@nanostackorg/design-system";
 import type { Meta, StoryObj } from "@storybook/react-vite";

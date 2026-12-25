@@ -226,7 +226,6 @@ export function ProductDatatable({
 					await queryClient.invalidateQueries({
 						queryKey: searchProductsQueryKey(searchProductsOptionsParams),
 					});
-					setPagination((p) => ({ ...p }));
 					refreshProducts();
 				}}
 			/>
@@ -306,7 +305,6 @@ export function ProductDatatable({
 						await queryClient.invalidateQueries({
 							queryKey: searchProductsQueryKey(searchProductsOptionsParams),
 						});
-						setPagination((p) => ({ ...p }));
 						refreshProducts();
 					}}
 				/>

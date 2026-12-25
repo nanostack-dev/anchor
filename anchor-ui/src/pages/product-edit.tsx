@@ -25,7 +25,7 @@ export default function ProductEditPage() {
 		<Page
 			title="General"
 			description={`The name, description and configuration of ${product.name}.`}
-			variant="narrow"
+			narrow
 		>
 			<ProductEditForm
 				product={product}

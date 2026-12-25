@@ -176,14 +176,6 @@ async function assertTheme(page, theme) {
 		theme === "dark",
 		{ timeout: 5000 },
 	);
-	const isDark = await page.evaluate(() =>
-		document.documentElement.classList.contains("dark"),
-	);
-	if (isDark !== (theme === "dark")) {
-		throw new Error(
-			`asked for the ${theme} theme but <html> is ${isDark ? "dark" : "light"}; the page did not honour the theme`,
-		);
-	}
 }
 
 async function main() {
@@ -247,7 +239,7 @@ async function main() {
 
 main().catch((error) => {
 	const hint = error.message.includes("ERR_CONNECTION_REFUSED")
-		? "\nIs the server running? Start Storybook with `pnpm storybook` (port 6006) or the dev server with `pnpm dev`."
+		? "\nIs the server running? Start Storybook with `pnpm storybook` (port 6007) or the dev server with `pnpm dev`."
 		: "";
 	fail(`${error.message}${hint}`);
 });

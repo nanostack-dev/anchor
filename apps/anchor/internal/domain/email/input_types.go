@@ -139,13 +139,11 @@ type SendInput struct {
 	Variables    map[string]any
 	DedupeKey    *string
 	UseDraft     bool
-	IsTestSend   bool
 }
 
 // TestSendInput is the request shape for the UI's "send test" button. It
 // renders the template's current DRAFT version with the provided variables
-// and dispatches once, flagged so it does not consume the product's
-// per-template metrics.
+// and dispatches once.
 type TestSendInput struct {
 	TenantID   string `validate:"required"`
 	ProductID  string `validate:"required"`

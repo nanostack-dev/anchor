@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"database/sql"
-	"log/slog"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/db/postgres"
@@ -19,16 +18,14 @@ var _ UsageObservationRepository = (*usageObservationRepositoryImpl)(nil)
 type usageObservationRepositoryImpl struct {
 	db     *sql.DB
 	mapper *mapper.UsageObservationMapper
-	logger *slog.Logger
 }
 
 func NewUsageObservationRepository(
-	db *sql.DB, m *mapper.UsageObservationMapper, logger *slog.Logger,
+	db *sql.DB, m *mapper.UsageObservationMapper,
 ) UsageObservationRepository {
 	return &usageObservationRepositoryImpl{
 		db:     db,
 		mapper: m,
-		logger: logger.With(slog.String("component", "usage_observation_repository")),
 	}
 }
 

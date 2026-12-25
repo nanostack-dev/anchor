@@ -8,10 +8,8 @@ ARG BUILD_DATE
 ARG TARGETOS
 ARG TARGETARCH
 
-# Install build dependencies
 RUN apk add --no-cache git ca-certificates tzdata
 
-# Set working directory to the anchor app
 WORKDIR /app
 
 # Copy the Go client library first (required by replace directive)
@@ -20,7 +18,6 @@ COPY clients/go/ /clients/go/
 # Copy go.mod and go.sum first for better layer caching
 COPY apps/anchor/go.mod apps/anchor/go.sum ./
 
-# Download dependencies
 RUN go mod download
 
 # Copy source code
@@ -48,7 +45,6 @@ COPY --from=builder /app/anchor /${TARGETARCH}/anchor
 # Production stage - using distroless for minimal attack surface
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:e2e927ec666bae08560abb3c55d0659eceabb657f56b6782ab500a9fc7f555e3
 
-# Add metadata labels
 LABEL org.opencontainers.image.title="anchor"
 LABEL org.opencontainers.image.description="Multi-tenant service platform"
 LABEL org.opencontainers.image.source="https://github.com/nanostack-dev/anchor"
@@ -59,18 +55,14 @@ LABEL org.opencontainers.image.licenses="MIT"
 # it gets the old fx format, which this binary refuses at boot.
 LABEL dev.nanostack.config-format="nano"
 
-# Set working directory
 WORKDIR /app
 
-# Copy application binary
 ARG TARGETARCH
 COPY --from=binary /${TARGETARCH}/anchor .
 
-# Copy configuration and migrations
 COPY apps/anchor/application.yaml .
 COPY apps/anchor/migrations ./migrations
 
-# Expose port
 EXPOSE 8080
 
 # Set default environment variables (non-sensitive defaults only)
@@ -83,6 +75,7 @@ ENV SERVER_PORT=8080
 # - POSTGRES_PASSWORD
 # - POSTGRES_DB
 # - ADMIN_JWT_SECRET
+# - APP_ENCRYPTION_KEY
 
 # Container healthcheck: the app binary probes its own /health endpoint (exec
 # form — this is a distroless image with no shell), so a process that is running
@@ -91,6 +84,5 @@ ENV SERVER_PORT=8080
 HEALTHCHECK --interval=15s --timeout=5s --start-period=45s --retries=3 \
     CMD ["/app/anchor", "-healthcheck"]
 
-# Run the application
 ENTRYPOINT ["/app/anchor"]
 CMD []

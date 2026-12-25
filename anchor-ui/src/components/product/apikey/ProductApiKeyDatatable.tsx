@@ -179,11 +179,7 @@ export function ProductApiKeyDatatable({
 				cell: (info) => {
 					const status = info.getValue();
 					const tone =
-						status === ProductApiKeyStatus.ACTIVE
-							? "success"
-							: status === ProductApiKeyStatus.INACTIVE
-								? "neutral"
-								: "warning";
+						status === ProductApiKeyStatus.ACTIVE ? "success" : "neutral";
 					return <StatusBadge tone={tone}>{status}</StatusBadge>;
 				},
 				enableSorting: true,

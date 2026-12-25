@@ -1,6 +1,8 @@
 package security_test
 
 import (
+	"fmt"
+	"hash/crc32"
 	"strings"
 	"testing"
 
@@ -14,57 +16,16 @@ const (
 	customRootPrefix        = "acme"
 )
 
-func TestCompareAPIKey(t *testing.T) {
-	type args struct {
-		apiKey       string
-		hashedAPIKey string
+// requireAPIKeyFormat checks the prefix, 48 random characters, an underscore and
+// the CRC32 of the random characters in 8 hex digits.
+func requireAPIKeyFormat(t *testing.T, prefix, key string) {
+	t.Helper()
+	secret, found := strings.CutPrefix(key, prefix)
+	if !found || len(secret) != 57 {
+		t.Fatalf("API key %q does not have the prefix %q and 57 more characters", key, prefix)
 	}
-	tests := []struct {
-		name string
-		args args
-		want bool
-	}{
-		{
-			name: "Valid API key comparison",
-			args: args{
-				apiKey:       validAPIKey,
-				hashedAPIKey: hashedAPIKey,
-			},
-			want: true,
-		},
-		{
-			name: "Invalid API key comparison",
-			args: args{
-				apiKey:       "invalid_key",
-				hashedAPIKey: hashedAPIKey,
-			},
-			want: false,
-		},
-		{
-			name: "Empty API key",
-			args: args{
-				apiKey:       "",
-				hashedAPIKey: hashedAPIKey,
-			},
-			want: false,
-		},
-		{
-			name: "Empty hashed API key",
-			args: args{
-				apiKey:       validAPIKey,
-				hashedAPIKey: "",
-			},
-			want: false,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(
-			tt.name, func(t *testing.T) {
-				if got := security.CompareAPIKey(tt.args.apiKey, tt.args.hashedAPIKey); got != tt.want {
-					t.Errorf("security.CompareAPIKey() = %v, want %v", got, tt.want)
-				}
-			},
-		)
+	if want := fmt.Sprintf("_%08x", crc32.ChecksumIEEE([]byte(secret[:48]))); secret[48:] != want {
+		t.Fatalf("API key %q ends with %q, want %q", key, secret[48:], want)
 	}
 }
 
@@ -87,18 +48,7 @@ func TestGenerateProductAPIKey(t *testing.T) {
 					return
 				}
 				if err == nil {
-					if !security.IsValidProductAPIKey(got) {
-						t.Errorf("security.GenerateProductAPIKey() generated invalid API key: %v", got)
-					}
-					if !strings.HasPrefix(got, security.DefaultProductAPIKeyPrefix) {
-						t.Errorf("security.GenerateProductAPIKey() missing correct prefix: %v", got)
-					}
-					if len(got) != security.ProductAPIKeyLength() {
-						t.Errorf(
-							"security.GenerateProductAPIKey() incorrect length: got %d, want %d", len(got),
-							security.ProductAPIKeyLength(),
-						)
-					}
+					requireAPIKeyFormat(t, security.DefaultProductAPIKeyPrefix, got)
 				}
 			},
 		)
@@ -124,19 +74,7 @@ func TestGenerateOrganizationAPIKey(t *testing.T) {
 					return
 				}
 				if err == nil {
-					if !security.IsValidOrganizationAPIKey(security.DefaultOrganizationAPIKeyRootPrefix, got) {
-						t.Errorf("security.GenerateOrganizationAPIKey() generated invalid API key: %v", got)
-					}
-					if !strings.HasPrefix(got, security.DefaultOrganizationAPIKeyPrefix) {
-						t.Errorf("security.GenerateOrganizationAPIKey() missing correct prefix: %v", got)
-					}
-					if len(got) != security.OrganizationAPIKeyLength(security.DefaultOrganizationAPIKeyRootPrefix) {
-						t.Errorf(
-							"security.GenerateOrganizationAPIKey() incorrect length: got %d, want %d",
-							len(got),
-							security.OrganizationAPIKeyLength(security.DefaultOrganizationAPIKeyRootPrefix),
-						)
-					}
+					requireAPIKeyFormat(t, security.DefaultOrganizationAPIKeyPrefix, got)
 				}
 			},
 		)
@@ -148,26 +86,13 @@ func TestGenerateAPIKeysWithCustomOrganizationRootPrefix(t *testing.T) {
 	if err != nil {
 		t.Fatalf("security.GenerateProductAPIKey() failed: %v", err)
 	}
-	if !strings.HasPrefix(productKey, security.DefaultProductAPIKeyPrefix) {
-		t.Fatalf("product API key has unexpected prefix: %s", productKey)
-	}
-	if strings.HasPrefix(productKey, customRootPrefix+"_prd_apikey_") {
-		t.Fatalf("product API key should not use custom organization prefix: %s", productKey)
-	}
-	if !security.IsValidProductAPIKey(productKey) {
-		t.Fatalf("product API key is invalid: %s", productKey)
-	}
+	requireAPIKeyFormat(t, security.DefaultProductAPIKeyPrefix, productKey)
 
 	organizationKey, err := security.GenerateOrganizationAPIKey(customRootPrefix)
 	if err != nil {
 		t.Fatalf("security.GenerateOrganizationAPIKey() failed: %v", err)
 	}
-	if !strings.HasPrefix(organizationKey, security.OrganizationAPIKeyPrefix(customRootPrefix)) {
-		t.Fatalf("organization API key has unexpected prefix: %s", organizationKey)
-	}
-	if !security.IsValidOrganizationAPIKey(customRootPrefix, organizationKey) {
-		t.Fatalf("organization API key with custom prefix is invalid: %s", organizationKey)
-	}
+	requireAPIKeyFormat(t, customRootPrefix+"_org_apikey_", organizationKey)
 }
 
 func TestIsValidOrganizationAPIKeyRootPrefix(t *testing.T) {
@@ -217,105 +142,6 @@ func TestHashSecret(t *testing.T) {
 			tt.name, func(t *testing.T) {
 				if got := security.HashSecret(tt.args.apiKey); got != tt.want {
 					t.Errorf("security.HashSecret() = %v, want %v", got, tt.want)
-				}
-			},
-		)
-	}
-}
-
-func TestIsValidProductAPIKey(t *testing.T) {
-	type args struct {
-		apiKey string
-	}
-	tests := []struct {
-		name string
-		args args
-		want bool
-	}{
-		{
-			name: "Valid API key",
-			args: args{
-				apiKey: validAPIKey,
-			},
-			want: true,
-		},
-		{
-			name: "Empty API key",
-			args: args{
-				apiKey: "",
-			},
-			want: false,
-		},
-		{
-			name: "Invalid prefix",
-			args: args{
-				apiKey: "invalid_prefix_NlNpZWllYW1qRzZnNVA4VWF0bFVWbUNwbU5lTmhPY1ZHZ2FlUExEcGhzM1NEZjRy_65bbe609",
-			},
-			want: false,
-		},
-		{
-			name: "Too short API key",
-			args: args{
-				apiKey: "anchor_prd_apikey_short",
-			},
-			want: false,
-		},
-		{
-			name: "Invalid checksum",
-			args: args{
-				apiKey: "anchor_prd_apikey_NlNpZWllYW1qRzZnNVA4VWF0bFVWbUNwbU5lTmhPY1ZHZ2FlUExEcGhzM1NEZjRy_invalidcrc",
-			},
-			want: false,
-		},
-		{
-			name: "Missing checksum separator",
-			args: args{
-				apiKey: "anchor_prd_apikey_NlNpZWllYW1qRzZnNVA4VWF0bFVWbUNwbU5lTmhPY1ZHZ2FlUExEcGhzM1NEZjRy65bbe609",
-			},
-			want: false,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(
-			tt.name, func(t *testing.T) {
-				if got := security.IsValidProductAPIKey(tt.args.apiKey); got != tt.want {
-					t.Errorf("security.IsValidProductAPIKey() = %v, want %v", got, tt.want)
-				}
-			},
-		)
-	}
-}
-
-func TestIsValidOrganizationAPIKey(t *testing.T) {
-	tests := []struct {
-		name string
-		args struct{ apiKey string }
-		want bool
-	}{
-		{
-			name: "Valid API key",
-			args: struct{ apiKey string }{apiKey: validOrganizationAPIKey},
-			want: true,
-		},
-		{
-			name: "Empty API key",
-			args: struct{ apiKey string }{apiKey: ""},
-			want: false,
-		},
-		{
-			name: "Invalid prefix",
-			args: struct{ apiKey string }{apiKey: validAPIKey},
-			want: false,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(
-			tt.name, func(t *testing.T) {
-				if got := security.IsValidOrganizationAPIKey(
-					security.DefaultOrganizationAPIKeyRootPrefix,
-					tt.args.apiKey,
-				); got != tt.want {
-					t.Errorf("security.IsValidOrganizationAPIKey() = %v, want %v", got, tt.want)
 				}
 			},
 		)
@@ -391,51 +217,7 @@ func TestGenerateMultipleUniqueAPIKeys(t *testing.T) {
 		}
 		keys[key] = true
 
-		// Verify each generated key is valid
-		if !security.IsValidProductAPIKey(key) {
-			t.Fatalf("security.GenerateProductAPIKey() generated invalid key on iteration %d: %s", i, key)
-		}
-	}
-}
-
-func TestValidateSecretFormat(t *testing.T) {
-	tests := []struct {
-		name   string
-		apiKey string
-		want   bool
-	}{
-		{
-			name:   "Valid format with correct checksum",
-			apiKey: validAPIKey,
-			want:   true,
-		},
-		{
-			name:   "Generated key should be valid",
-			apiKey: "",
-			want:   true,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(
-			tt.name, func(t *testing.T) {
-				testKey := tt.apiKey
-				if testKey == "" {
-					// Generate a fresh key for testing
-					var err error
-					testKey, err = security.GenerateProductAPIKey()
-					if err != nil {
-						t.Fatalf("Failed to generate test key: %v", err)
-					}
-				}
-
-				if got := security.IsValidProductAPIKey(testKey); got != tt.want {
-					t.Errorf(
-						"security.IsValidProductAPIKey() = %v, want %v for key: %s", got, tt.want, testKey,
-					)
-				}
-			},
-		)
+		requireAPIKeyFormat(t, security.DefaultProductAPIKeyPrefix, key)
 	}
 }
 
@@ -448,15 +230,6 @@ func TestAPIKeyRoundTrip(t *testing.T) {
 	hashedKey := security.HashSecret(apiKey)
 	if hashedKey == "" {
 		t.Fatal("security.HashSecret() returned empty string")
-	}
-
-	if !security.CompareAPIKey(apiKey, hashedKey) {
-		t.Error("security.CompareAPIKey() failed for generated and hashed key")
-	}
-
-	wrongKey := "wrong_key"
-	if security.CompareAPIKey(wrongKey, hashedKey) {
-		t.Error("security.CompareAPIKey() incorrectly matched wrong key")
 	}
 
 	obfuscated := security.ObfuscateProductAPIKey(apiKey)

@@ -108,7 +108,7 @@ func (h *jwtHelper) validateTokenWithAudience(
 ) (*AuthClaims, error) {
 	claims := &AuthClaims{}
 
-	token, err := jwt.ParseWithClaims(
+	_, err := jwt.ParseWithClaims(
 		tokenString, claims, func(token *jwt.Token) (any, error) {
 			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 				return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
@@ -122,19 +122,11 @@ func (h *jwtHelper) validateTokenWithAudience(
 		return nil, fmt.Errorf("token validation failed: %w", err)
 	}
 
-	if !token.Valid {
-		return nil, errors.New("token is invalid")
-	}
-
-	// Validate audience if specified
-	if expectedAudience != "" {
-		audienceValid := slices.Contains(claims.Audience, expectedAudience)
-		if !audienceValid {
-			return nil, fmt.Errorf(
-				"token has invalid audience: expected %s, got %v", expectedAudience,
-				claims.Audience,
-			)
-		}
+	if !slices.Contains(claims.Audience, expectedAudience) {
+		return nil, fmt.Errorf(
+			"token has invalid audience: expected %s, got %v", expectedAudience,
+			claims.Audience,
+		)
 	}
 
 	return claims, nil

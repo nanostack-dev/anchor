@@ -7,16 +7,13 @@ import (
 	"github.com/nanostack-dev/nanostack-framework/pkg/ids"
 )
 
-// Status represents the state of a product API key.
 type Status string
 
-// API key status constants.
 const (
 	StatusActive   Status = "ACTIVE"
 	StatusInactive Status = "INACTIVE"
 )
 
-// ProductAPIKey represents an API key for a product.
 type ProductAPIKey struct {
 	ID              string
 	ProductID       string
@@ -32,7 +29,6 @@ type ProductAPIKey struct {
 	Permissions     []ProductAPIKeyPermission
 }
 
-// ProductAPIKeyPermission represents a permission assigned to an API key.
 type ProductAPIKeyPermission struct {
 	APIKeyID       string
 	ProductID      string

@@ -293,7 +293,6 @@ export function LicenseSchemaFieldsEditor({
 
 												{field.type !== LicenseFieldType.BOOLEAN && (
 													<LicenseFieldRulesEditor
-														idPrefix={field.uiKey}
 														type={field.type}
 														rules={field.rules}
 														onChange={(rules) =>

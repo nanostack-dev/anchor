@@ -21,14 +21,14 @@ import (
 	"anchor/internal/authz/fgasync"
 )
 
-// Repository keeps marks and store records in memory. Postgres runs a sync's
-// reads and writes in the lock's transaction; this one applies them at once,
-// which is what the syncer's correctness rests on anyway.
 type modelKey struct {
 	productID string
 	version   string
 }
 
+// Repository keeps marks and store records in memory. Postgres runs a sync's
+// reads and writes in the lock's transaction; this one applies them at once,
+// which is what the syncer's correctness rests on anyway.
 type Repository struct {
 	mu         sync.Mutex
 	revision   int64
@@ -104,24 +104,17 @@ func (r *Repository) ClearIfUnchanged(_ context.Context, mark fgasync.Mark) erro
 func (r *Repository) Oldest(_ context.Context, limit int) ([]fgasync.Mark, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	type aged struct {
-		mark fgasync.Mark
-		at   time.Time
-	}
-	var all []aged
+	var all []fgasync.Mark
 	for scope, row := range r.marks {
-		all = append(all, aged{
-			mark: fgasync.Mark{Scope: scope, Revision: row.revision, MarkedAt: row.markedAt}, at: row.markedAt,
-		})
+		all = append(all, fgasync.Mark{Scope: scope, Revision: row.revision, MarkedAt: row.markedAt})
 	}
-	slices.SortFunc(all, func(a, b aged) int {
-		if c := a.at.Compare(b.at); c != 0 {
+	slices.SortFunc(all, func(a, b fgasync.Mark) int {
+		if c := a.MarkedAt.Compare(b.MarkedAt); c != 0 {
 			return c
 		}
-		return int(a.mark.Revision - b.mark.Revision)
+		return int(a.Revision - b.Revision)
 	})
-	all = all[:min(limit, len(all))]
-	return functional.Slice(all).Map(func(a aged) fgasync.Mark { return a.mark }), nil
+	return all[:min(limit, len(all))], nil
 }
 
 func (r *Repository) Postpone(_ context.Context, productID string, until time.Time) error {

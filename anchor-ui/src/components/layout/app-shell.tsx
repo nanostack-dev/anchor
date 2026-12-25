@@ -1,5 +1,4 @@
 import { AnchorLogo } from "@/components/brand/AnchorLogo";
-import { cn } from "@/lib/utils";
 import {
 	AppShell as FieldAppShell,
 	type AppShellProps as FieldAppShellProps,
@@ -53,17 +52,11 @@ export function AppShellTopbar({ children }: { children: ReactNode }) {
 }
 
 /** The region under the top bar that holds the page. */
-export function AppShellContent({
-	children,
-	className,
-}: {
-	children: ReactNode;
-	className?: string;
-}) {
+export function AppShellContent({ children }: { children: ReactNode }) {
 	return (
 		<div
 			data-slot="app-shell-content"
-			className={cn("flex min-h-0 min-w-0 flex-1 flex-col", className)}
+			className="flex min-h-0 min-w-0 flex-1 flex-col"
 		>
 			{children}
 		</div>

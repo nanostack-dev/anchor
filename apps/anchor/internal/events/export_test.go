@@ -21,8 +21,6 @@ func DeliveryClientForTest(allowPrivate bool) *http.Client {
 	return newDeliveryClient(allowPrivate)
 }
 
-var ErrNonPublicAddressForTest = errNonPublicAddress
-
 func DeliveredDataForTest(data Data) Data {
 	return deliveredData(data)
 }

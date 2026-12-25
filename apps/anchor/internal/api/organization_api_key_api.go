@@ -88,9 +88,6 @@ func (s *AnchorAPI) SearchOrganizationAPIKeys(
 	request SearchOrganizationAPIKeysRequestObject,
 ) (SearchOrganizationAPIKeysResponseObject, error) {
 	body := request.Body
-	if body == nil {
-		body = &SearchOrganizationAPIKeysJSONRequestBody{}
-	}
 	if err := validateOrganizationAPIKeysSearch(request.ProductId, request.OrganizationId, body); err != nil {
 		return nil, err
 	}

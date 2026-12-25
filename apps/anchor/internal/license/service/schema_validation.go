@@ -3,7 +3,7 @@ package service
 // Checking a set of license field values against the declaration they must
 // satisfy. This is the schema's half of the licensing subsystem that consumers
 // ask about rather than edit: a license template asks it on every write, and
-// the per-Organization license will ask the same question.
+// the per-Organization license asks the same question.
 //
 // # Values being set, never values observed
 //

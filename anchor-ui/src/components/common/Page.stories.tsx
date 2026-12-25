@@ -146,13 +146,13 @@ export const WithoutBreadcrumbs: Story = {
 };
 
 /**
- * `full` is the default and spans the region; the constrained variants are what
- * settings and detail routes use. Widths are a class concern, so the story is
+ * A page spans the region; `narrow` caps it for settings and detail routes.
+ * Widths are a class concern, so the story is
  * here to be looked at rather than asserted.
  */
-export const NarrowVariant: Story = {
+export const Narrow: Story = {
 	args: {
-		variant: "narrow",
+		narrow: true,
 		title: "Rename product",
 	},
 };

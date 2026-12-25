@@ -2140,10 +2140,10 @@ type PlatformUserListResponse struct {
 
 // PlatformUserResponse defines model for PlatformUserResponse.
 type PlatformUserResponse struct {
-	// CreatedAt Timestamp when the invitation was created.
+	// CreatedAt Timestamp when the platform user was created.
 	CreatedAt time.Time `json:"created_at"`
 
-	// Email The email address the invitation was sent to.
+	// Email The email address of the platform user.
 	//
 	// Examples: new.admin@example.com
 	Email string `json:"email"`
@@ -2158,12 +2158,12 @@ type PlatformUserResponse struct {
 	// Examples: ADMIN
 	Role PlatformUserRole `json:"role"`
 
-	// TenantId The ID of the PlatformTenant this invitation is associated with.
+	// TenantId The ID of the PlatformTenant this platform user belongs to.
 	//
 	// Examples: tenant_1single...
 	TenantId Ksuid `json:"tenant_id"`
 
-	// UpdatedAt Timestamp when the invitation was last updated.
+	// UpdatedAt Timestamp when the platform user was last updated.
 	UpdatedAt time.Time `json:"updated_at"`
 
 	// UserId Unique identifier for the Product User (e.g., prefix 'user_').
@@ -2177,7 +2177,7 @@ type PlatformUserRole = platform.TenantRole
 
 // PlatformUserSearchRequest defines model for PlatformUserSearchRequest.
 type PlatformUserSearchRequest struct {
-	// Filter Filter criteria for platform invitations
+	// Filter Filter criteria for platform users
 	Filter *PlatformUserFilter `json:"filter,omitempty"`
 
 	// FullTextSearch Search term, matched as a case-insensitive, literal substring of the searchable fields: % and _ match themselves.
@@ -3027,7 +3027,7 @@ type ProductRoleUpdateRequest struct {
 
 // ProductSearchRequest defines model for ProductSearchRequest.
 type ProductSearchRequest struct {
-	// Filter Filter criteria for platform invitations
+	// Filter Filter criteria for products
 	Filter *ProductFilter `json:"filter,omitempty"`
 
 	// FullTextSearch Search term, matched as a case-insensitive, literal substring of the searchable fields: % and _ match themselves.
@@ -3145,7 +3145,7 @@ type RegisterRequest struct {
 	InvitationCode *string `json:"invitation_code,omitempty"`
 	Password       string  `json:"password"`
 
-	// TenantName Optional tenantservice name for the initial setup. If not provided, defaults to "Default".
+	// TenantName Optional tenant name for the initial setup. If not provided, defaults to "Default".
 	//
 	// Examples: Acme Corporation
 	TenantName *string `json:"tenant_name,omitempty"`
@@ -21846,7 +21846,7 @@ func (response DeleteProductRole204Response) VisitDeleteProductRoleResponse(w ht
 	return nil
 }
 
-type DeleteProductRole400JSONResponse ApiErrorResponse
+type DeleteProductRole400JSONResponse struct{ BadRequestJSONResponse }
 
 func (response DeleteProductRole400JSONResponse) VisitDeleteProductRoleResponse(w http.ResponseWriter) error {
 

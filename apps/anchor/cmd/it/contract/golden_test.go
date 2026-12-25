@@ -243,12 +243,7 @@ func (n *normalizer) render(ex exchange) string {
 	}
 	for _, name := range ordered {
 		for _, value := range ex.resp.header.Values(name) {
-			value = cookieToken.ReplaceAllStringFunc(value, func(m string) string {
-				if m == "refresh_token=" {
-					return m
-				}
-				return "refresh_token=<token>"
-			})
+			value = cookieToken.ReplaceAllString(value, "${1}<token>")
 			fmt.Fprintf(&b, "header %s: %s\n", name, n.string(value))
 		}
 	}

@@ -9,7 +9,6 @@ package service
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net/http"
 
 	"github.com/nanostack-dev/nanostack-framework/pkg/db/pgerr"
@@ -118,7 +117,7 @@ func errLicenseFieldUsageShapeInvalid(name string, shape license.UsageShape) *fa
 // [LicenseSchemaService.ValidateValues], defined in schema_validation.go. That
 // question belongs to the schema because the schema is what makes a value legal
 // or not; a license template asks it on every write, and the per-Organization
-// license will ask it with the same question and the same errors. A consumer
+// license asks the same question and gets the same errors. A consumer
 // that reached for the schema repositories itself would end up owning a second
 // copy of the answer, and the two would drift.
 type LicenseSchemaService interface {
@@ -141,7 +140,6 @@ type licenseSchemaService struct {
 	fieldRepo    licenserepo.SchemaFieldRepository
 	templateRepo licenserepo.TemplateRepository
 	sync         LicenseTemplateSyncEnqueuer
-	logger       *slog.Logger
 }
 
 func NewLicenseSchemaService(
@@ -150,7 +148,6 @@ func NewLicenseSchemaService(
 	fieldRepo licenserepo.SchemaFieldRepository,
 	templateRepo licenserepo.TemplateRepository,
 	sync LicenseTemplateSyncEnqueuer,
-	logger *slog.Logger,
 ) LicenseSchemaService {
 	return &licenseSchemaService{
 		transactor:   tx,
@@ -158,7 +155,6 @@ func NewLicenseSchemaService(
 		fieldRepo:    fieldRepo,
 		templateRepo: templateRepo,
 		sync:         sync,
-		logger:       logger.With(slog.String("component", "license_schema_service")),
 	}
 }
 

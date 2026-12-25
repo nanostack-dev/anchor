@@ -1,10 +1,6 @@
 import { setTimeout as presentationDelay } from "node:timers/promises";
 import type { Page, TestInfo } from "playwright/test";
 
-async function holdReviewFrame(milliseconds: number) {
-	await presentationDelay(milliseconds);
-}
-
 export async function captureReviewCheckpoint(
 	page: Page,
 	testInfo: TestInfo,
@@ -31,5 +27,5 @@ export async function captureReviewCheckpoint(
 		path: screenshot,
 		contentType: "image/png",
 	});
-	await holdReviewFrame(holdMs);
+	await presentationDelay(holdMs);
 }

@@ -2,6 +2,7 @@ package source
 
 import (
 	"context"
+	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/db/postgres"
 	"github.com/nanostack-dev/nanostack-framework/pkg/db/transactor"
@@ -69,7 +70,7 @@ func (k APIKeyGrants) desired(
 			WHERE(table.OrganizationAPIKeyPermissions.ProductID.EQ(postgres.String(productID)).
 				AND(table.OrganizationAPIKeys.Status.EQ(postgres.String(string(orgapikey.StatusActive)))).
 				AND(table.OrganizationAPIKeys.ExpiresAt.IS_NULL().
-					OR(table.OrganizationAPIKeys.ExpiresAt.GT(postgres.TimestampzT(k.tables.now())))).
+					OR(table.OrganizationAPIKeys.ExpiresAt.GT(postgres.TimestampzT(time.Now())))).
 				AND(where)).
 			ORDER_BY(table.OrganizationAPIKeyPermissions.APIKeyID.ASC(),
 				table.OrganizationAPIKeyPermissions.PermissionName.ASC()),

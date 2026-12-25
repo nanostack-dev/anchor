@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// createPlatformInvitation is a helper function to create a platform invitation using the owner context.
 func createPlatformInvitation(t *testing.T, email string) string {
 	inviteReq := ct.CreatePlatformInvitationJSONRequestBody{
 		Email: email,
@@ -25,7 +24,6 @@ func createPlatformInvitation(t *testing.T, email string) string {
 	assert.Equal(t, http.StatusCreated, resp.StatusCode())
 	assert.NotNil(t, resp.JSON201)
 
-	// Return the invitation code
 	return resp.JSON201.Code
 }
 
@@ -55,7 +53,6 @@ func TestRegister(t *testing.T) {
 
 	t.Run(
 		"Registration refuses a request missing required account fields", func(t *testing.T) {
-			// Missing password
 			registerReq := ct.RegisterJSONRequestBody{
 				Email: "missingpw@example.com",
 			}
@@ -74,7 +71,6 @@ func TestRegister(t *testing.T) {
 	t.Run(
 		"Registration requires a valid invitation code before creating the account", func(t *testing.T) {
 			email := itshared.Faker.Internet().Email()
-			// Setup: Create invitation using platform owner
 			invitationCode := createPlatformInvitation(t, email)
 
 			t.Run(

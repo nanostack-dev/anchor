@@ -14,16 +14,6 @@ type LicenseSchema struct {
 	Fields       []nanostackClient.LicenseFieldResponse
 }
 
-// FieldByName returns the declared field with the given name, or nil.
-func (s *LicenseSchema) FieldByName(name string) *nanostackClient.LicenseFieldResponse {
-	for i := range s.Fields {
-		if s.Fields[i].Name == name {
-			return &s.Fields[i]
-		}
-	}
-	return nil
-}
-
 // LicenseSchemaOpts configures license schema creation linked to a product alias.
 //
 // A product declares exactly one license schema, so the alias identifies the

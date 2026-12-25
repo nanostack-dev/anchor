@@ -1,4 +1,4 @@
-import { useProduct } from "@/hooks/useProduct";
+import { useProduct } from "@/context/product/ProductContext";
 import { routeGuard } from "@/lib/route-auth";
 import { rootRoute } from "@/routes/__root";
 import { ROUTE_PATHS } from "@/routes/routePaths";

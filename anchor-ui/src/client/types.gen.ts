@@ -109,7 +109,7 @@ export type RegisterRequest = {
      */
     invitation_code?: string;
     /**
-     * Optional tenantservice name for the initial setup. If not provided, defaults to "Default".
+     * Optional tenant name for the initial setup. If not provided, defaults to "Default".
      */
     tenant_name?: string;
 };
@@ -192,7 +192,7 @@ export type PlatformUserResponse = {
      */
     user_id: Ksuid;
     /**
-     * The email address the invitation was sent to.
+     * The email address of the platform user.
      */
     email: string;
     /**
@@ -200,15 +200,15 @@ export type PlatformUserResponse = {
      */
     role: PlatformUserRole;
     /**
-     * Timestamp when the invitation was created.
+     * Timestamp when the platform user was created.
      */
     created_at: string;
     /**
-     * Timestamp when the invitation was last updated.
+     * Timestamp when the platform user was last updated.
      */
     updated_at: string;
     /**
-     * The ID of the PlatformTenant this invitation is associated with.
+     * The ID of the PlatformTenant this platform user belongs to.
      */
     tenant_id: Ksuid;
 };
@@ -230,7 +230,7 @@ export type PlatformUserFilter = {
 
 export type PlatformUserSearchRequest = SearchRequest & {
     /**
-     * Filter criteria for platform invitations
+     * Filter criteria for platform users
      */
     filter?: PlatformUserFilter;
     /**
@@ -256,7 +256,7 @@ export type ProductFilter = {
 
 export type ProductSearchRequest = SearchRequest & {
     /**
-     * Filter criteria for platform invitations
+     * Filter criteria for products
      */
     filter?: ProductFilter;
     /**
@@ -921,10 +921,6 @@ export type ProductRoleListResponse = PagedListResponse & {
     items: Array<ProductRoleResponse>;
 };
 
-export type ProductPermissionsResponse = {
-    permissions: Array<ProductPermissionResponse>;
-};
-
 /**
  * Request body for assigning a product resource permission to a role. The permission must already exist under the product's resource permissions (see /resource-permissions endpoints).
  */
@@ -1419,30 +1415,6 @@ export type UserOrganizationResponse = {
      * Timestamp when the user joined this organization.
      */
     joined_at: string;
-};
-
-/**
- * Request body for adding a product user to an organization with a specific role.
- */
-export type OrganizationMembershipRequest = {
-    /**
-     * The organization to add the user to.
-     */
-    organization_id: Ksuid;
-    /**
-     * The role to assign to the user within the organization. It must be a role the Product manages or a custom role of this Organization; any other role answers 400 ROLE_NOT_FOUND_IN_REQUEST.
-     */
-    role_id: Ksuid;
-};
-
-/**
- * Request body for updating a product user's role within an organization.
- */
-export type OrganizationMembershipUpdateRequest = {
-    /**
-     * The new role to assign to the user within the organization. It must be a role the Product manages or a custom role of this Organization; any other role answers 400 ROLE_NOT_FOUND_IN_REQUEST.
-     */
-    role_id: Ksuid;
 };
 
 export type UserOrganizationListResponse = {
@@ -3229,7 +3201,7 @@ export type UsageSeriesResponse = PagedListResponse & {
 export type PlatformInvitationIdParameter = Ksuid;
 
 /**
- * The KSUID of the platform invitation.
+ * The KSUID of the platform user.
  */
 export type PlatformUserIdParameter = Ksuid;
 
@@ -4779,7 +4751,7 @@ export type DeletePlatformUserData = {
     body?: never;
     path: {
         /**
-         * The KSUID of the platform invitation.
+         * The KSUID of the platform user.
          */
         platform_user_id: Ksuid;
     };
@@ -4821,7 +4793,7 @@ export type GetPlatformUserData = {
     body?: never;
     path: {
         /**
-         * The KSUID of the platform invitation.
+         * The KSUID of the platform user.
          */
         platform_user_id: Ksuid;
     };
@@ -5054,7 +5026,7 @@ export type DeleteProductRoleData = {
 
 export type DeleteProductRoleErrors = {
     /**
-     * Bad Request (Role is currently assigned via memberships or named by a pending invitation)
+     * The request is well-formed HTTP but the server will not process it. An entity named in the request body or the query string does not resolve, a field failed validation, or a non-credential header is absent or malformed. The `code` field says which.
      */
     400: ApiErrorResponse;
     /**

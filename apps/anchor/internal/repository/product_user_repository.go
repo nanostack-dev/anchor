@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/pkg/db/pgerr"
@@ -79,12 +78,6 @@ type ProductUserRepository interface {
 		id string,
 		entity user.ProductUser,
 	) (user.ProductUser, error)
-	// UpsertByExternalID inserts or updates a product user by external ID.
-	// The returned bool is true when a new row was inserted, false when an
-	// existing row was updated.
-	UpsertByExternalID(
-		ctx context.Context, entity user.ProductUser,
-	) (user.ProductUser, bool, error)
 	// LockClerkUser acquires a transaction-scoped advisory lock on
 	// (productID, externalID) so concurrent upserts and deletes serialize even
 	// when no product_users row exists yet.
@@ -141,7 +134,6 @@ type productUserRepositoryImpl struct {
 	db                *sql.DB
 	productUserMapper *mapper.ProductUserMapper
 	rows              *productUserRows
-	logger            *slog.Logger
 }
 
 // productUserRows maps rows of product users. The mapper can fail on a row, and
@@ -165,14 +157,12 @@ func (m *productUserRows) page(_ context.Context, rows []model.ProductUsers) ([]
 func NewProductUserRepository(
 	db *sql.DB,
 	productUserMapper *mapper.ProductUserMapper,
-	logger *slog.Logger,
 ) ProductUserRepository {
 	return &productUserRepositoryImpl{
 		productUsersBase:  newProductUsersBase(db),
 		db:                db,
 		productUserMapper: productUserMapper,
 		rows:              &productUserRows{mapper: productUserMapper},
-		logger:            logger.With(slog.String("component", "product_user_repository")),
 	}
 }
 
@@ -285,7 +275,6 @@ func (r *productUserRepositoryImpl) Update(
 	id string,
 	entity user.ProductUser,
 ) (user.ProductUser, error) {
-	entity.UpdatedAt = time.Now()
 	entityToUpdate := r.productUserMapper.ToEntity(entity)
 
 	updateStmt := table.ProductUsers.UPDATE(
@@ -302,53 +291,6 @@ func (r *productUserRepositoryImpl) Update(
 	).RETURNING(table.ProductUsers.AllColumns)
 
 	return r.one(transactor.Query[model.ProductUsers](ctx, r.db, updateStmt).Value())
-}
-
-var ErrProductUserExternalIDMissing = errors.New("product user upsert requires an external ID")
-
-func (r *productUserRepositoryImpl) UpsertByExternalID(
-	ctx context.Context,
-	entity user.ProductUser,
-) (user.ProductUser, bool, error) {
-	if entity.ExternalID == nil {
-		return user.ProductUser{}, false, ErrProductUserExternalIDMissing
-	}
-	dbEntity := r.productUserMapper.ToEntity(entity)
-
-	insertStmt := table.ProductUsers.INSERT(
-		productUsersUpdatableColumns(),
-	).MODEL(dbEntity).
-		ON_CONFLICT(table.ProductUsers.ProductID, table.ProductUsers.ExternalID).
-		WHERE(table.ProductUsers.ExternalID.IS_NOT_NULL()).
-		DO_NOTHING().
-		RETURNING(table.ProductUsers.AllColumns)
-
-	inserted, err := r.optional(transactor.QueryOptional[model.ProductUsers](ctx, r.db, insertStmt))
-	if err != nil {
-		return user.ProductUser{}, false, err
-	}
-	if inserted.IsPresent() {
-		return inserted.Value(), true, nil
-	}
-
-	updateStmt := table.ProductUsers.UPDATE(
-		table.ProductUsers.Email,
-		table.ProductUsers.Name,
-		table.ProductUsers.Status,
-	).MODEL(dbEntity).
-		WHERE(
-			table.ProductUsers.ProductID.EQ(postgres.String(dbEntity.ProductID)).AND(
-				table.ProductUsers.ExternalID.EQ(postgres.String(*entity.ExternalID)),
-			),
-		).
-		RETURNING(table.ProductUsers.AllColumns)
-
-	updated, err := r.one(transactor.Query[model.ProductUsers](ctx, r.db, updateStmt).Value())
-	if err != nil {
-		return user.ProductUser{}, false, err
-	}
-
-	return updated, false, nil
 }
 
 func (r *productUserRepositoryImpl) LockClerkUser(ctx context.Context, productID, externalID string) error {

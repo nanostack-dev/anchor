@@ -44,7 +44,7 @@ func TestGetCurrentUserPlatformUser(t *testing.T) {
 	)
 
 	t.Run(
-		"Reading current user after user deletion succeeds", func(t *testing.T) {
+		"A deleted user's token is refused", func(t *testing.T) {
 			testUser := createPlatformAdmin(t)
 			assert.NotEmpty(
 				t, testUser.AccessToken, "test productuserservice should have access token",
@@ -79,7 +79,6 @@ func TestGetCurrentUserPlatformUser(t *testing.T) {
 
 			resp2, err := testUser.AuthenticatedClient.GetCurrentUserWithResponse(ctx)
 			require.NoError(t, err, "get current productuserservice request should not error")
-			// The response depends on how token invalidation is handled
 			assert.Equal(t, http.StatusUnauthorized, resp2.StatusCode())
 		},
 	)

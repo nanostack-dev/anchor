@@ -167,9 +167,6 @@ func probeSMTPInstance(ctx context.Context, verifier provider.ConnectionVerifier
 // smtpVerificationInterval returns the configured interval, or the default
 // when it is not positive.
 func smtpVerificationInterval(logger *slog.Logger, cfg *serviceconfig.CoreConfig) time.Duration {
-	if cfg == nil {
-		return defaultSMTPVerificationInterval
-	}
 	d := cfg.Integration.SMTPVerificationInterval
 	if d <= 0 {
 		logger.Warn("invalid smtp integration verification interval, using default",

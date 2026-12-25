@@ -19,7 +19,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const ErrorVariant: Story = {
+export const DefaultTitle: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(canvas.getByText("Error")).toBeInTheDocument();
@@ -29,41 +29,8 @@ export const ErrorVariant: Story = {
 	},
 };
 
-export const Warning: Story = {
-	args: {
-		variant: "warning",
-		message: "This key expires in 3 days.",
-	},
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await expect(canvas.getByText("Warning")).toBeInTheDocument();
-	},
-};
-
-export const Info: Story = {
-	args: {
-		variant: "info",
-		message: "Changes apply to new sessions only.",
-	},
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await expect(canvas.getByText("Information")).toBeInTheDocument();
-	},
-};
-
-export const Success: Story = {
-	args: {
-		variant: "success",
-		message: "Product created.",
-	},
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await expect(canvas.getByText("Success")).toBeInTheDocument();
-	},
-};
-
 /**
- * An explicit title replaces the variant's default heading.
+ * An explicit title replaces the default heading.
  */
 export const CustomTitle: Story = {
 	args: {

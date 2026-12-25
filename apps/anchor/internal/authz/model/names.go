@@ -144,12 +144,6 @@ func ParseAssignment(object string) (AssignmentParts, bool) {
 	return AssignmentParts{ObjectID: objectID, RoleRowID: roleRowID}, true
 }
 
-// ObjectID returns the ID part of an object reference.
-func ObjectID(object string) string {
-	_, id, _ := strings.Cut(object, ":")
-	return id
-}
-
 // unregisteredID names the object of a resource the registry lacks. It exists
 // for one check only, under the contextual parent tuple the check gives it, and
 // can't meet a stored object: those are named by prefixed row IDs.

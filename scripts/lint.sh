@@ -146,7 +146,7 @@ select_changes() {
   fi
   while IFS= read -r -d '' path; do
     case "$path" in
-      .golangci.*|go.mod|go.sum|go.work|go.work.sum|scripts/*|lint-fix.sh|Makefile|.github/workflows/*)
+      .golangci.*|go.mod|go.sum|go.work|go.work.sum|scripts/*|Makefile|.github/workflows/*)
         use_full_scope validation_inputs_changed; return ;;
       clients/go/*.go|clients/go/go.mod|clients/go/go.sum)
         use_full_scope local_dependency_changed; return ;;

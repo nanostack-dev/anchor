@@ -15,27 +15,12 @@ const statusTones: Record<LicenseUsageStatus, StatusTone> = {
 	[LicenseUsageStatus.STALE]: "neutral",
 };
 
-const statusExplanations: Record<LicenseUsageStatus, string> = {
-	[LicenseUsageStatus.WITHIN_LIMIT]:
-		"The latest reported usage is below this limit.",
-	[LicenseUsageStatus.AT_LIMIT]:
-		"The latest reported usage has reached this limit exactly.",
-	[LicenseUsageStatus.EXCEEDED]:
-		"The latest reported usage is above this limit. Anchor records this and never blocks on it.",
-	[LicenseUsageStatus.STALE]:
-		"Nothing has been reported against this limit, so there is no current number to trust.",
-};
-
 export function usageStatusLabel(status: LicenseUsageStatus) {
 	return statusLabels[status] ?? status;
 }
 
 export function usageStatusTone(status: LicenseUsageStatus) {
 	return statusTones[status] ?? "neutral";
-}
-
-export function usageStatusExplanation(status: LicenseUsageStatus) {
-	return statusExplanations[status] ?? "";
 }
 
 /**

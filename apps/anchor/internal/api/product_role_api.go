@@ -105,9 +105,7 @@ func (s *AnchorAPI) UpdateProductRole(
 		ID:           request.RoleId,
 		Name:         &request.Body.Name,
 		ResourceType: request.Body.ResourceType,
-	}
-	if request.Body.Description != nil {
-		input.Description = request.Body.Description
+		Description:  request.Body.Description,
 	}
 
 	input.Permissions = s.mapToProductRolePermissionSlice(

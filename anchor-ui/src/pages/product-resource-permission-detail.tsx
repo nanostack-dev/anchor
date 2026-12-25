@@ -1,7 +1,7 @@
 import { getProductResourcePermissionOptions } from "@/client/@tanstack/react-query.gen";
 import { Page } from "@/components/common/Page";
 import { ProductResourcePermissionDetailView } from "@/components/product/permissions/ProductResourcePermissionDetailView";
-import { useProduct } from "@/hooks/useProduct";
+import { useProduct } from "@/context/product/ProductContext";
 import { apiErrorHasCode, getApiErrorMessage } from "@/lib/api-error";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { Alert, Button, Skeleton, Stack } from "@nanostackorg/design-system";
@@ -45,7 +45,6 @@ export default function ProductResourcePermissionDetailPage({
 	) {
 		return (
 			<Page
-				variant="default"
 				breadcrumb={[
 					{
 						label: "Resource permissions",

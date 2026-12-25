@@ -1,7 +1,5 @@
 package license
 
-import "slices"
-
 // UsageShape declares whether a limit's usage is a gauge or a windowed
 // counter — see [ReportUsageInput] and docs/adr/0003-usage-reported-as-snapshots.md
 // for what each means.
@@ -27,13 +25,7 @@ const (
 	UsageShapeWindowedCounter UsageShape = "WINDOWED_COUNTER"
 )
 
-// UsageShapes lists every recognised usage shape, for validation and for
-// enumerating the type in the API contract.
-func UsageShapes() []UsageShape {
-	return []UsageShape{UsageShapeGauge, UsageShapeWindowedCounter}
-}
-
 // Valid reports whether s is one of the recognised shapes.
 func (s UsageShape) Valid() bool {
-	return slices.Contains(UsageShapes(), s)
+	return s == UsageShapeGauge || s == UsageShapeWindowedCounter
 }

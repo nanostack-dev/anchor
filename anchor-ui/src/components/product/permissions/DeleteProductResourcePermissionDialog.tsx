@@ -87,20 +87,16 @@ function AffectedRoles({
 interface DeleteProductPermissionDialogProps {
 	productId: string;
 	permission: ProductPermissionResponse;
-	/** Opens the dialog itself. Omit it and pass `open` to control the dialog. */
-	trigger?: React.ReactElement;
+	/** Controlled open state; with it the dialog renders no trigger. */
 	open?: boolean;
 	onOpenChange?: (open: boolean) => void;
-	onDeleted?: () => void;
 }
 
 export function DeleteProductResourcePermissionDialog({
 	productId,
 	permission,
-	trigger,
 	open: openProp,
 	onOpenChange,
-	onDeleted,
 }: DeleteProductPermissionDialogProps) {
 	const queryClient = useQueryClient();
 	const toast = useToast();
@@ -126,7 +122,6 @@ export function DeleteProductResourcePermissionDialog({
 					body: {},
 				}),
 			});
-			onDeleted?.();
 		},
 		onError: (error) => {
 			console.error("Failed to delete product permission:", error);
@@ -153,7 +148,7 @@ export function DeleteProductResourcePermissionDialog({
 		<ConfirmDialog
 			open={open}
 			onOpenChange={setOpen}
-			trigger={controlled ? undefined : trigger || defaultTrigger}
+			trigger={controlled ? undefined : defaultTrigger}
 			title={`Delete the permission ${permission.name}?`}
 			description="This cannot be undone and permanently removes the permission."
 			confirmLabel="Delete permission"

@@ -430,9 +430,6 @@ func (s *AnchorAPI) SearchUserOrganizations(
 		})
 
 	body := request.Body
-	if body == nil {
-		body = &SearchUserOrganizationsJSONRequestBody{}
-	}
 
 	if err := validateUserOrganizationsSearch(
 		request.ProductId,

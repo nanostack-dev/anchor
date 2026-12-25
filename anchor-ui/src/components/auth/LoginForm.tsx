@@ -39,10 +39,6 @@ export function LoginForm() {
 			password: "",
 		} as LoginFormData,
 		onSubmit: async ({ value }) => {
-			const result = loginFormSchema.safeParse(value);
-			if (!result.success) {
-				return;
-			}
 			await onSubmit(value);
 		},
 		validators: {

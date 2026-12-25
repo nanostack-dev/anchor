@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"database/sql"
-	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -29,16 +28,14 @@ func licenseSchemaFieldsUpdatableColumns() postgres.ColumnList {
 type schemaFieldRepositoryImpl struct {
 	db     *sql.DB
 	mapper *mapper.LicenseSchemaFieldMapper
-	logger *slog.Logger
 }
 
 func NewSchemaFieldRepository(
-	db *sql.DB, m *mapper.LicenseSchemaFieldMapper, logger *slog.Logger,
+	db *sql.DB, m *mapper.LicenseSchemaFieldMapper,
 ) SchemaFieldRepository {
 	return &schemaFieldRepositoryImpl{
 		db:     db,
 		mapper: m,
-		logger: logger.With(slog.String("component", "license_schema_field_repository")),
 	}
 }
 

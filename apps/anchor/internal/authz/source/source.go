@@ -24,7 +24,6 @@ import (
 	"database/sql"
 	"fmt"
 	"slices"
-	"time"
 
 	"anchor/internal/events"
 )
@@ -51,13 +50,10 @@ func WithoutAccess() []events.Type {
 }
 
 // Tables reads the tables the sources sync.
-type Tables struct {
-	db  *sql.DB
-	now func() time.Time
-}
+type Tables struct{ db *sql.DB }
 
 func NewTables(db *sql.DB) Tables {
-	return Tables{db: db, now: time.Now}
+	return Tables{db: db}
 }
 
 func isOneOf(event events.Event, types ...events.Type) bool {

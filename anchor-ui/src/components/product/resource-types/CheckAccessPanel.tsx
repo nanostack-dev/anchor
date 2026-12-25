@@ -390,7 +390,6 @@ export function CheckAccessPanel({
 						<SearchPicker<ProductOrganizationResponse>
 							id="check-access-organization"
 							placeholder="Search organizations"
-							listLabel="Organizations"
 							value={organization}
 							onChange={(next) => {
 								setOrganization(next);
@@ -428,7 +427,6 @@ export function CheckAccessPanel({
 									? "Search members by name or email"
 									: "Choose an organization first"
 							}
-							listLabel="Members"
 							value={member}
 							disabled={!organization}
 							onChange={(next) => {
@@ -480,7 +478,6 @@ export function CheckAccessPanel({
 						<SearchPicker<ProductResourcePermissionResponse>
 							id="check-access-permission"
 							placeholder="Search permissions"
-							listLabel="Permissions"
 							value={permission}
 							onChange={(next) => {
 								setPermission(next);
@@ -543,7 +540,6 @@ export function CheckAccessPanel({
 										? `Search ${typeLabel} resources by name`
 										: "Choose an organization first"
 								}
-								listLabel="Resources"
 								value={resource}
 								disabled={!organization}
 								onChange={(next) => {

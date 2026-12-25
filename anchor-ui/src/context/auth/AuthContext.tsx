@@ -54,23 +54,17 @@ interface AuthContextType {
 	token: string | null;
 	isTenantInitialized: boolean;
 
-	// Loading states
 	authLoading: boolean;
 	tenantLoading: boolean;
 
-	// Error handling
 	authError: AuthError | null;
 	retryAuth: () => void;
 
-	// Actions
 	login: (token: string, user: AuthClaims) => void;
 	logout: () => void;
 
-	// New: Flow state management
 	authFlowState: AuthFlowState;
-	canAccessRoute: (path: string) => boolean;
 
-	// Navigation methods
 	handleSuccessfulAuth: (redirectUrl?: string) => void;
 }
 
@@ -80,23 +74,17 @@ const AuthContext = createContext<AuthContextType>({
 	token: null,
 	isTenantInitialized: false,
 
-	// Loading states
 	authLoading: true,
 	tenantLoading: true,
 
-	// Error handling
 	authError: null,
 	retryAuth: () => {},
 
-	// Actions
 	login: () => {},
 	logout: () => {},
 
-	// New: Flow state management
 	authFlowState: AuthFlowState.LOADING,
-	canAccessRoute: () => false,
 
-	// Navigation methods
 	handleSuccessfulAuth: () => {},
 });
 
@@ -137,7 +125,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 	// so we never need to re-register the interceptor when the token changes.
 	const tokenRef = useRef<string | null>(null);
 
-	// State persistence and synchronization functions
 	const saveAuthState = useCallback(
 		(authUser: AuthClaims | null, authToken: string | null) => {
 			try {
@@ -162,7 +149,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
 			const authState: AuthState = JSON.parse(stored);
 
-			// Validate stored token if it exists
 			if (authState.token) {
 				try {
 					const claims = jwtDecode<AuthClaims>(authState.token);
@@ -215,7 +201,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 		};
 	}, []);
 
-	// Initialize auth state from localStorage on mount
 	useEffect(() => {
 		if (!isInitializing.current) return;
 
@@ -439,7 +424,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 		setShouldBootstrapRefresh(false);
 		setAuthError(null);
 
-		// Save auth state to localStorage and sync across tabs
 		saveAuthState(claims, token);
 	};
 
@@ -449,7 +433,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 		} catch (error) {
 			console.error("Logout API call failed:", error);
 		} finally {
-			// Clear auth state regardless of API call success/failure
 			tokenRef.current = null;
 			// The route guard on /login reads this state, so it must be rendered first.
 			flushSync(() => {
@@ -460,7 +443,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 				setAuthError(null);
 			});
 
-			// Clear auth state from localStorage and sync across tabs
 			clearAuthState();
 
 			navigationController.redirectToRoute(ROUTE_PATHS.LOGIN);
@@ -471,7 +453,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 		navigationController.handleSuccessfulAuth(redirectUrl);
 	};
 
-	// Error handling functions
 	const retryAuth = () => {
 		setAuthError(null);
 		const needsBootstrapRefresh = !tokenRef.current;
@@ -492,7 +473,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 		}
 	}, [healthData]);
 
-	// Handle health check errors
 	useEffect(() => {
 		if (healthError && !tenantLoading) {
 			setAuthLoading(false);
@@ -519,10 +499,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 		authError,
 	);
 
-	const canAccessRoute = (path: string): boolean => {
-		return authFlowManager.canAccessRoute(path, authFlowState);
-	};
-
 	return (
 		<AuthContext.Provider
 			value={{
@@ -531,22 +507,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 				token,
 				isTenantInitialized,
 
-				// Loading states
 				authLoading,
 				tenantLoading,
 
-				// Error handling
 				authError,
 				retryAuth,
 
-				// Actions
 				login,
 				logout,
 
 				authFlowState,
-				canAccessRoute,
 
-				// Navigation methods
 				handleSuccessfulAuth,
 			}}
 		>

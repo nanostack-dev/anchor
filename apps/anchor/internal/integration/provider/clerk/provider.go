@@ -52,7 +52,6 @@ const (
 	clerkHTTPMaxIdleConns          = 100
 )
 
-// Provider implements the provider.Provider interface for Clerk identity webhooks.
 type Provider struct {
 	productUserRepo repository.ProductUserRepository
 	auditLogRepo    repository.IntegrationAuditLogRepository
@@ -66,7 +65,6 @@ type Provider struct {
 	logger          *slog.Logger
 }
 
-// NewProvider creates a new Clerk provider.
 func NewProvider(
 	productUserRepo repository.ProductUserRepository,
 	auditLogRepo repository.IntegrationAuditLogRepository,
@@ -140,7 +138,7 @@ func (p *Provider) OverrideEndpointForTesting(baseURL string, client *http.Clien
 
 // Config represents the config stored in integration_instances.config_json.
 type Config struct {
-	// Clerk API key for backfill/reconciliation calls (future use).
+	// Clerk API key for reconciliation and ban calls.
 	APIKey string `json:"api_key,omitempty"`
 	// Optional operator note for known integration issues.
 	IssueReason *string `json:"issue_reason,omitempty"`
@@ -192,16 +190,6 @@ func (p *Provider) PrepareConfigForStorage(_ context.Context, configJSON []byte)
 	}
 
 	return normalized, nil
-}
-
-func (p *Provider) MigrateConfig(_ context.Context, fromVersion int32, configJSON []byte) (
-	[]byte, error,
-) {
-	if fromVersion >= clerkLatestConfigVer {
-		return configJSON, nil
-	}
-	// No migrations needed for v1 -> v1.
-	return configJSON, nil
 }
 
 func (p *Provider) resolveConfig(configJSON []byte) (Config, error) {
@@ -266,7 +254,6 @@ func (p *Provider) ValidateWebhook(
 	return nil
 }
 
-// clerkWebhookEvent represents the top-level structure of a Clerk webhook payload.
 type clerkWebhookEvent struct {
 	Type      string          `json:"type"`
 	Timestamp *int64          `json:"timestamp"`
@@ -283,7 +270,6 @@ func (p *Provider) ExtractEventType(payload []byte) string {
 	return envelope.Type
 }
 
-// clerkUserData represents the user data from a Clerk webhook.
 type clerkUserData struct {
 	ID             string              `json:"id"`
 	EmailAddresses []clerkEmailAddress `json:"email_addresses"`
@@ -330,7 +316,6 @@ func (p *Provider) ToStandardsCommands(
 	}
 }
 
-// ExecuteCommand executes a single canonical command produced by this provider.
 func (p *Provider) ExecuteCommand(
 	ctx context.Context,
 	logger *slog.Logger,

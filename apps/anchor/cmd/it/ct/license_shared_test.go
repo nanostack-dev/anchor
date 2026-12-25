@@ -27,9 +27,7 @@ var templateSync licenseservice.LicenseTemplateSyncService
 // Postgres, and is exercised through the generated public client, the same
 // surface a consuming product uses.
 type licenseTestCtx struct {
-	tenantID string
-	product  *itdsl.ProductContext
-	state    *itdsl.State
+	product *itdsl.ProductContext
 }
 
 // newLicenseTestCtx builds an isolated tenant and product. A license schema is a
@@ -41,11 +39,7 @@ func newLicenseTestCtx(t *testing.T) licenseTestCtx {
 		Tenant(itdsl.TenantOpts{Alias: "t", Isolated: true}).
 		Product(itdsl.ProductOpts{Alias: "p", TenantAlias: "t"}).
 		Build()
-	return licenseTestCtx{
-		tenantID: state.Tenant("t").ID,
-		product:  state.Product("p"),
-		state:    state,
-	}
+	return licenseTestCtx{product: state.Product("p")}
 }
 
 func uniqueFieldName() string {

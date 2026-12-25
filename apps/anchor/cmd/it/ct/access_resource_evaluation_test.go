@@ -363,16 +363,12 @@ func TestAccessEvaluationResourceParents(t *testing.T) {
 
 	t.Run("An organization resource takes no parent", func(t *testing.T) {
 		as := w.access.User(w.memberExternalID)
-		for _, question := range []itdsl.AccessQuestion{
-			as.InOrganization(w.org.Id).Under("project", w.project),
-		} {
-			resp := question.Can(documentView).Send()
+		resp := as.InOrganization(w.org.Id).Under("project", w.project).Can(documentView).Send()
 
-			requireStatus(t, http.StatusBadRequest, resp.StatusCode(), resp.Body)
-			require.NotNil(t, resp.JSON400)
-			require.NotEmpty(t, resp.JSON400.Errors)
-			assert.Equal(t, "INVALID_ACCESS_RESOURCE", resp.JSON400.Errors[0].Code)
-		}
+		requireStatus(t, http.StatusBadRequest, resp.StatusCode(), resp.Body)
+		require.NotNil(t, resp.JSON400)
+		require.NotEmpty(t, resp.JSON400.Errors)
+		assert.Equal(t, "INVALID_ACCESS_RESOURCE", resp.JSON400.Errors[0].Code)
 	})
 
 	t.Run("A resource without an id is a bad request", func(t *testing.T) {

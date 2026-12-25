@@ -16,20 +16,6 @@ import (
 	"anchor/internal/service"
 )
 
-type PlatformTenantTest struct {
-	tenantID string                //nolint:unused // May be used in future tests
-	users    []PlatformUserTest    //nolint:unused // May be used in future tests
-	products []PlatformProductTest //nolint:unused // May be used in future tests
-}
-
-type PlatformProductTest struct {
-	productID string //nolint:unused // May be used in future tests
-}
-
-type PlatformUserTest struct {
-	userID string //nolint:unused // May be used in future tests
-}
-
 func GivenARandomTenant(t *testing.T) tenant.PlatformTenant {
 	tenantCreated, err := TenantRepository.Create(
 		t.Context(), tenant.PlatformTenant{

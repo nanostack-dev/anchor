@@ -51,12 +51,7 @@ type securityFixture struct {
 	productContext  *itdsl.ProductContext
 	bearerToken     string
 	allAPIKeyScopes []string
-	apiKeyCache     map[string]apiKeyCredential
-}
-
-type apiKeyCredential struct {
-	ID    string
-	Value string
+	apiKeyCache     map[string]string
 }
 
 func newSecurityFixture(t *testing.T) *securityFixture {
@@ -66,7 +61,7 @@ func newSecurityFixture(t *testing.T) *securityFixture {
 		productContext:  createTestProductContext(t),
 		bearerToken:     testOwnerUser(t).AccessToken,
 		allAPIKeyScopes: collectAllProductAPIKeyScopes(t),
-		apiKeyCache:     map[string]apiKeyCredential{},
+		apiKeyCache:     map[string]string{},
 	}
 }
 
@@ -77,9 +72,6 @@ func collectAllProductAPIKeyScopes(t *testing.T) []string {
 	set := map[string]struct{}{}
 	for _, route := range routes {
 		for _, scope := range route.RequiredAPIKeyScopes {
-			if scope == "" {
-				continue
-			}
 			set[scope] = struct{}{}
 		}
 	}
@@ -93,7 +85,7 @@ func collectAllProductAPIKeyScopes(t *testing.T) []string {
 	return allScopes
 }
 
-func (fx *securityFixture) getOrCreateAPIKey(t *testing.T, scopes []string) apiKeyCredential {
+func (fx *securityFixture) getOrCreateAPIKey(t *testing.T, scopes []string) string {
 	t.Helper()
 
 	normalized := normalizeScopes(scopes)
@@ -117,9 +109,8 @@ func (fx *securityFixture) getOrCreateAPIKey(t *testing.T, scopes []string) apiK
 	require.Equal(t, http.StatusCreated, resp.StatusCode())
 	require.NotNil(t, resp.JSON201)
 
-	cred := apiKeyCredential{ID: resp.JSON201.Id, Value: resp.JSON201.Value}
-	fx.apiKeyCache[cacheKey] = cred
-	return cred
+	fx.apiKeyCache[cacheKey] = resp.JSON201.Value
+	return resp.JSON201.Value
 }
 
 func normalizeScopes(scopes []string) []string {
@@ -198,7 +189,7 @@ func buildRouteSecurityCase(
 	hasExplicitSecurity, isPublic, requiresBearer, allowsAPIKey, requiredAPIKeyScopes := parseSecurity(opMap)
 
 	requiresBody := securityCheckIfRequiresBody(opMap)
-	_, requiredQueryParams := securityExtractParameters(opMap, pathMethods, components, paramDefs)
+	requiredQueryParams := securityExtractParameters(opMap, pathMethods, components, paramDefs)
 
 	return routeSecurityCase{
 		OperationID:          opID,
@@ -300,7 +291,7 @@ func replacePathParams(path string, params map[string]string) string {
 	)
 }
 
-// securityExtractParameters extracts required path and query parameters from an
+// securityExtractParameters extracts required query parameters from an
 // operation. A query parameter is resolved to a fake value satisfying its
 // schema — an enum-constrained one in particular, since a value outside its
 // enum is refused before the request ever reaches the auth check this suite
@@ -309,8 +300,7 @@ func securityExtractParameters(
 	opMap map[string]any,
 	pathMethods map[string]any,
 	components, paramDefs map[string]any,
-) (map[string]struct{}, map[string]string) {
-	requiredPathParams := map[string]struct{}{}
+) map[string]string {
 	requiredQueryParams := map[string]string{}
 
 	parseParams := func(raw any) {
@@ -322,11 +312,6 @@ func securityExtractParameters(
 			param := securityResolveParameter(p, paramDefs)
 			if param == nil {
 				continue
-			}
-			if param["in"] == "path" && param["required"] == true {
-				if name, nameOK := param["name"].(string); nameOK {
-					requiredPathParams[name] = struct{}{}
-				}
 			}
 			if param["in"] == "query" && param["required"] == true {
 				if name, nameOK := param["name"].(string); nameOK {
@@ -340,7 +325,7 @@ func securityExtractParameters(
 	parseParams(pathMethods["parameters"])
 	parseParams(opMap["parameters"])
 
-	return requiredPathParams, requiredQueryParams
+	return requiredQueryParams
 }
 
 func securityResolveParameter(p any, paramDefs map[string]any) map[string]any {
@@ -537,12 +522,6 @@ func securityFakeValueForSchema(schema, components map[string]any) any {
 			if minLenRaw, ok := schema["minLength"].(int); ok && minLenRaw > 0 {
 				return strings.Repeat("a", minLenRaw)
 			}
-			if minLenRaw, ok := schema["minLength"].(int64); ok && minLenRaw > 0 {
-				return strings.Repeat("a", int(minLenRaw))
-			}
-			if minLenRaw, ok := schema["minLength"].(float64); ok && minLenRaw > 0 {
-				return strings.Repeat("a", int(minLenRaw))
-			}
 			return "test"
 		}
 	case "integer":
@@ -573,8 +552,7 @@ func validHeadersForRoute(
 		if len(requiredScopes) == 0 {
 			requiredScopes = fx.allAPIKeyScopes
 		}
-		cred := fx.getOrCreateAPIKey(t, requiredScopes)
-		return map[string]string{productAPIKeyHeader: cred.Value}
+		return map[string]string{productAPIKeyHeader: fx.getOrCreateAPIKey(t, requiredScopes)}
 	}
 
 	if route.RequiresBearer {
@@ -603,19 +581,14 @@ func missingScopeHeadersForRoute(
 			}
 			scopes = append(scopes, scope)
 		}
-		cred := fx.getOrCreateAPIKey(t, scopes)
-		return map[string]string{productAPIKeyHeader: cred.Value}
+		return map[string]string{productAPIKeyHeader: fx.getOrCreateAPIKey(t, scopes)}
 	}
 
-	cred := fx.getOrCreateAPIKey(t, fx.allAPIKeyScopes)
-	return map[string]string{productAPIKeyHeader: cred.Value}
+	return map[string]string{productAPIKeyHeader: fx.getOrCreateAPIKey(t, fx.allAPIKeyScopes)}
 }
 
 func readBody(t *testing.T, resp *http.Response) string {
 	t.Helper()
-	if resp == nil || resp.Body == nil {
-		return ""
-	}
 	body, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
 	return string(body)

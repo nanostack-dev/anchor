@@ -283,7 +283,6 @@ export function PlatformInvitationDatatable({
 						await queryClient.invalidateQueries({
 							queryKey: searchPlatformInvitationsQueryKey(searchParams),
 						});
-						setPagination((p) => ({ ...p }));
 					}}
 				/>
 			) : null}
@@ -294,7 +293,6 @@ export function PlatformInvitationDatatable({
 					await queryClient.invalidateQueries({
 						queryKey: searchPlatformInvitationsQueryKey(searchParams),
 					});
-					setPagination((p) => ({ ...p }));
 				}}
 			/>
 		</>
