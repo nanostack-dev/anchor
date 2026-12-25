@@ -12,8 +12,10 @@ services:
     labels:
       dev.nanostack.anchor.e2e.run: ${ANCHOR_E2E_RUN_ID}
       dev.nanostack.anchor.e2e.worktree: ${ANCHOR_E2E_WORKTREE}
+    # Over TCP: the image first runs a temporary server to create the database,
+    # on the Unix socket only, then stops it. A check on the socket passes too early.
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U anchor_e2e -d anchor_e2e"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U anchor_e2e -d anchor_e2e"]
       interval: 1s
       timeout: 2s
       retries: 60

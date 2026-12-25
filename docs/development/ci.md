@@ -118,7 +118,7 @@ Measured on 2026-12-25: the 30-day median was 333 s, of which the tests took 47�
 
 - **Go's cache comes from `publish`.** The workflow never runs on `main`, so its own cache was always cold and the backend build took 94–138 s. The shards now restore, read-only, the cache `publish` saves on `main`: 6–8 s to build with no Go change, 31–39 s after a change to a widely imported package. It matches only while the cache paths and `CGO_ENABLED` equal `publish`'s.
 - **Startup runs in parallel.** `scripts/e2e-runtime.mjs` starts the containers and the Go build together, and `serve-e2e-full.mjs` runs `vite build` beside them. The container images are pulled in the background from the first step.
-- **Mailpit is checked every second.** Its image declares a 15 s health check interval, so `docker compose up --wait` never took less than 18 s. It takes 6–10 s now.
+- **Mailpit is checked every second.** Its image declares a 15 s health check interval, so `docker compose up --wait` never took less than 18 s. It takes 6–10 s now. That wait hid a race: PostgreSQL's check passed on the temporary server that creates the database, which then stops (1 run in 5 failed at startup), so the check now goes over TCP.
 - **The browser is cached** with the key the Storybook shards use (`.github/actions/install-browser-tools`). `playwright install --with-deps` took a median 36 s.
 
 `fsync=off` and `initdb --no-sync` for the disposable PostgreSQL were tried and gave no gain.
