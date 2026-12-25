@@ -1,6 +1,7 @@
 import { createEmailTemplateMutation } from "@/client/@tanstack/react-query.gen";
 import { Page } from "@/components/common/Page";
 import { EmailTemplatesDatatable } from "@/components/email/EmailTemplatesDatatable";
+import { invalidateEmailTemplates } from "@/components/email/invalidateEmailTemplates";
 import { useProduct } from "@/context/product/ProductContext";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { ROUTE_PATHS } from "@/routes/routePaths";
@@ -21,17 +22,7 @@ export default function EmailTemplatesPage() {
 	const createTemplate = useMutation({
 		...createEmailTemplateMutation(),
 		onSuccess: (template) => {
-			void queryClient.invalidateQueries({
-				predicate: (query) => {
-					const key = query.queryKey[0] as
-						| { _id?: string; path?: { product_id?: string } }
-						| undefined;
-					return (
-						key?._id === "searchEmailTemplates" &&
-						key.path?.product_id === template.product_id
-					);
-				},
-			});
+			void invalidateEmailTemplates(queryClient, template.product_id);
 			navigate({
 				to: ROUTE_PATHS.EMAIL_TEMPLATE_BUILDER,
 				params: { templateId: template.id },

@@ -1,5 +1,6 @@
+import type { AuthRouteContext } from "@/lib/route-auth";
 import { indexRoute } from "@/routes";
-import { type RouteContext, rootRoute } from "@/routes/__root";
+import { rootRoute } from "@/routes/__root";
 import { organizationApiKeysRoute } from "@/routes/organizations/organization-api-keys";
 import { organizationLicenseRoute } from "@/routes/organizations/organization-license";
 import {
@@ -102,9 +103,9 @@ const routeTree = rootRoute.addChildren([
 ]);
 
 const routerContext = {
-	queryClient: undefined as unknown as RouteContext["queryClient"],
-	auth: undefined as unknown as RouteContext["auth"],
-} satisfies RouteContext;
+	queryClient: undefined as unknown as AuthRouteContext["queryClient"],
+	auth: undefined as unknown as AuthRouteContext["auth"],
+} satisfies AuthRouteContext;
 
 export const router = createRouter({
 	routeTree,

@@ -38,6 +38,7 @@ import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import dayjs from "dayjs";
 import { useMemo, useState } from "react";
+import { invalidateEmailTemplates } from "./invalidateEmailTemplates";
 
 const columnHelper = createColumnHelper<EmailTemplateResponse>();
 
@@ -73,26 +74,11 @@ export function EmailTemplatesDatatable() {
 		enabled: !!currentProduct,
 	});
 
-	function invalidateTemplates() {
-		if (!currentProduct) return;
-
-		void queryClient.invalidateQueries({
-			predicate: (query) => {
-				const key = query.queryKey[0] as
-					| { _id?: string; path?: { product_id?: string } }
-					| undefined;
-				return (
-					key?._id === "searchEmailTemplates" &&
-					key.path?.product_id === currentProduct.id
-				);
-			},
-		});
-	}
-
 	const { mutate: deleteTemplate } = useMutation({
 		...deleteEmailTemplateMutation(),
 		onSuccess: () => {
-			invalidateTemplates();
+			if (currentProduct)
+				void invalidateEmailTemplates(queryClient, currentProduct.id);
 		},
 	});
 

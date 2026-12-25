@@ -1,12 +1,7 @@
 import type { ApiError, ApiErrorResponse } from "@/client";
 
 export function getApiErrorMessage(error: unknown): string | undefined {
-	if (!error || typeof error !== "object") {
-		return undefined;
-	}
-
-	const maybeError = error as Partial<ApiErrorResponse>;
-	return maybeError.errors?.[0]?.message;
+	return getApiErrors(error)[0]?.message;
 }
 
 /** Every structured error the API returned, or `[]` when the shape doesn't match. */

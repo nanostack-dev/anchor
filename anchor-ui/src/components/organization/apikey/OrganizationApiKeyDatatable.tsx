@@ -1,7 +1,6 @@
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Box, Code, Text } from "@nanostackorg/design-system";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
 import dayjs from "dayjs";
@@ -13,12 +12,12 @@ import {
 	type OrganizationApiKeySearchRequest,
 	OrganizationApiKeyStatus,
 	type SearchOrganizationApiKeysData,
-	SortDirection,
 } from "@/client";
 import { searchOrganizationApiKeysOptions } from "@/client/@tanstack/react-query.gen";
 import { useProduct } from "@/context/product/ProductContext";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
 import { AnchorDataTable } from "../../common/datatable/AnchorDataTable";
+import { useTableSearch } from "../../common/datatable/useTableSearch";
 
 const columnHelper = createColumnHelper<OrganizationApiKeyResponse>();
 
@@ -36,15 +35,7 @@ export function OrganizationApiKeyDatatable({
 }: OrganizationApiKeyDatatableProps) {
 	const { currentProduct } = useProduct();
 
-	const [pagination, setPagination] = useState<PaginationState>({
-		pageIndex: 0,
-		pageSize: 10,
-	});
-	const [sorting, setSorting] = useState<SortingState>([
-		{ id: "created_at", desc: true },
-	]);
-	const [fullTextSearch, setFullTextSearch] = useState("");
-	const debouncedFullTextSearch = useDebounce(fullTextSearch, 300);
+	const table = useTableSearch();
 
 	const [nameFilter, setNameFilter] = useState<string[]>([]);
 	const debouncedNameFilter = useDebounce(nameFilter, 100);
@@ -55,16 +46,11 @@ export function OrganizationApiKeyDatatable({
 
 	const requestBody: OrganizationApiKeySearchRequest = useMemo(
 		() => ({
-			pagination: {
-				limit: pagination.pageSize,
-				offset: pagination.pageIndex * pagination.pageSize,
-			},
+			...table.request,
 			sort_by: mapSortingToApiField<OrganizationApiKeySearchRequest["sort_by"]>(
-				sorting[0]?.id,
+				table.sortedColumn,
 				"created_at",
 			),
-			sort_direction: sorting[0]?.desc ? SortDirection.DESC : SortDirection.ASC,
-			full_text_search: debouncedFullTextSearch || undefined,
 			filter: {
 				names: debouncedNameFilter.length > 0 ? debouncedNameFilter : undefined,
 				status:
@@ -72,9 +58,8 @@ export function OrganizationApiKeyDatatable({
 			},
 		}),
 		[
-			pagination,
-			sorting,
-			debouncedFullTextSearch,
+			table.request,
+			table.sortedColumn,
 			debouncedNameFilter,
 			debouncedStatusFilter,
 		],
@@ -221,12 +206,7 @@ export function OrganizationApiKeyDatatable({
 				columns={columns}
 				data={items}
 				total={total}
-				pagination={pagination}
-				onPaginationChange={setPagination}
-				sorting={sorting}
-				onSortingChange={setSorting}
-				fullTextSearch={fullTextSearch}
-				onFullTextSearchChange={setFullTextSearch}
+				{...table.tableProps}
 				fullTextSearchPlaceHolder="Search organization API keys"
 				filters={[
 					{
@@ -249,7 +229,7 @@ export function OrganizationApiKeyDatatable({
 					},
 				]}
 				onFiltersChange={(filters) => {
-					setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+					table.resetPage();
 					setNameFilter(Array.isArray(filters.name) ? filters.name : []);
 					setStatusFilter(Array.isArray(filters.status) ? filters.status : []);
 				}}

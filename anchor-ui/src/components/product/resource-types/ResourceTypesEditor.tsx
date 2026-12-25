@@ -26,6 +26,7 @@ import { ResourceTypeCanvas } from "./ResourceTypeCanvas";
 import { ResourceTypeInspector, type TypeUsage } from "./ResourceTypeInspector";
 import type { ActionSource, CanvasActions } from "./ResourceTypeNode";
 import { resourceTypesQueryKey, useResourceTypes } from "./ResourceTypeSelect";
+import { ResourceTypesError } from "./ResourceTypesError";
 import type { AccessHighlight } from "./access-explainer";
 import { publishProblems } from "./publish-errors";
 import { layoutTree, neighbour } from "./resource-type-layout";
@@ -532,19 +533,7 @@ export function ResourceTypesEditor({ productId }: ResourceTypesEditorProps) {
 		);
 
 	if (query.isError)
-		return (
-			<Alert
-				tone="critical"
-				title="Couldn't load the resource types"
-				action={
-					<Button size="sm" onClick={() => query.refetch()}>
-						Try again
-					</Button>
-				}
-			>
-				Anchor didn't answer. Check your connection and try again.
-			</Alert>
-		);
+		return <ResourceTypesError retry={() => void query.refetch()} />;
 
 	// A refused delete names a type the draft no longer holds.
 	const nameOf = (slug: string) =>

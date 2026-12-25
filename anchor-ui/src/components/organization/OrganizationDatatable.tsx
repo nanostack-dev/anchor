@@ -4,7 +4,7 @@ import type {
 	ProductOrganizationSearchRequest,
 	SearchProductOrganizationsData,
 } from "@/client";
-import { OrganizationStatus, SortDirection } from "@/client";
+import { OrganizationStatus } from "@/client";
 import { searchProductOrganizationsOptions } from "@/client/@tanstack/react-query.gen";
 import { SuspensionStatus } from "@/components/suspension/SuspensionStatus";
 import { useProduct } from "@/context/product/ProductContext";
@@ -25,31 +25,25 @@ import {
 	ProhibitIcon,
 } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
-import { useEffect, useMemo, useState } from "react";
-import { DateTime } from "../common/DateTime";
+import { useMemo, useState } from "react";
 import { AnchorDataTable } from "../common/datatable/AnchorDataTable";
+import {
+	createdAtColumn,
+	updatedAtColumn,
+} from "../common/datatable/dateColumns";
+import { useTableSearch } from "../common/datatable/useTableSearch";
 import { OrganizationSuspensionDialog } from "./OrganizationSuspensionDialog";
 
 const columnHelper = createColumnHelper<ProductOrganizationResponse>();
 
 export function OrganizationDatatable() {
 	const { currentProduct } = useProduct();
-	const [total, setTotal] = useState(0);
 	const [suspensionTarget, setSuspensionTarget] =
 		useState<ProductOrganizationResponse | null>(null);
 
-	const [pagination, setPagination] = useState<PaginationState>({
-		pageIndex: 0,
-		pageSize: 10,
-	});
-	const [sorting, setSorting] = useState<SortingState>([
-		{ id: "created_at", desc: true },
-	]);
-	const [fullTextSearch, setFullTextSearch] = useState("");
-	const debouncedFullTextSearch = useDebounce(fullTextSearch, 300);
+	const table = useTableSearch();
 
 	const [idFilter, setIdFilter] = useState<string[]>([]);
 	const debouncedIds = useDebounce(idFilter, 100);
@@ -62,29 +56,16 @@ export function OrganizationDatatable() {
 				product_id: currentProduct?.id ?? "",
 			},
 			body: {
-				pagination: {
-					limit: pagination.pageSize,
-					offset: pagination.pageIndex * pagination.pageSize,
-				},
+				...table.request,
 				sort_by: mapSortingToApiField<
 					ProductOrganizationSearchRequest["sort_by"]
-				>(sorting[0]?.id, "created_at"),
-				sort_direction: sorting[0]?.desc
-					? SortDirection.DESC
-					: SortDirection.ASC,
-				full_text_search: debouncedFullTextSearch || undefined,
+				>(table.sortedColumn, "created_at"),
 				filter: {
 					ids: debouncedIds.length > 0 ? debouncedIds : undefined,
 				},
 			},
 		}),
-		[
-			currentProduct?.id,
-			pagination,
-			sorting,
-			debouncedFullTextSearch,
-			debouncedIds,
-		],
+		[currentProduct?.id, table.request, table.sortedColumn, debouncedIds],
 	);
 
 	const {
@@ -100,10 +81,7 @@ export function OrganizationDatatable() {
 		enabled: !!currentProduct?.id,
 	});
 
-	const { items = [], total: fetchedTotal = 0 } = organizationData ?? {};
-	useEffect(() => {
-		setTotal(fetchedTotal);
-	}, [fetchedTotal]);
+	const { items = [], total = 0 } = organizationData ?? {};
 
 	const columns = useMemo(
 		() => [
@@ -163,16 +141,8 @@ export function OrganizationDatatable() {
 				),
 				enableSorting: false,
 			}),
-			columnHelper.accessor("created_at", {
-				header: "Created at",
-				cell: (info) => <DateTime value={info.getValue()} />,
-				enableSorting: true,
-			}),
-			columnHelper.accessor("updated_at", {
-				header: "Updated at",
-				cell: (info) => <DateTime value={info.getValue()} />,
-				enableSorting: true,
-			}),
+			createdAtColumn,
+			updatedAtColumn,
 			columnHelper.display({
 				id: "actions",
 				header: "Actions",
@@ -244,12 +214,7 @@ export function OrganizationDatatable() {
 					void refetch();
 				}}
 				total={total}
-				pagination={pagination}
-				onPaginationChange={setPagination}
-				sorting={sorting}
-				onSortingChange={setSorting}
-				fullTextSearch={fullTextSearch}
-				onFullTextSearchChange={setFullTextSearch}
+				{...table.tableProps}
 				fullTextSearchPlaceHolder="Search organizations"
 				filters={[
 					{
@@ -263,7 +228,7 @@ export function OrganizationDatatable() {
 					},
 				]}
 				onFiltersChange={(filters) => {
-					setPagination((p) => ({ ...p, pageIndex: 0 }));
+					table.resetPage();
 					setIdFilter(Array.isArray(filters.id) ? filters.id : []);
 				}}
 				enableRowSelection={false}

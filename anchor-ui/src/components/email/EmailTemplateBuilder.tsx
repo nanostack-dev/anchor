@@ -1,5 +1,4 @@
 import {
-	type ApiErrorResponse,
 	type EmailTemplateDraftUpdateRequest,
 	type EmailTemplateVersionResponse,
 	type EmailVariableSchema,
@@ -27,6 +26,7 @@ import {
 import { Page } from "@/components/common/Page";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { getApiErrorMessage, getApiErrors } from "@/lib/api-error";
 import {
 	Alert,
 	Box,
@@ -64,6 +64,7 @@ import {
 } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Editor from "./LocalEditor";
+import { invalidateEmailTemplates } from "./invalidateEmailTemplates";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -91,34 +92,11 @@ function syncEditorKeys(keys: string[], targetLength: number): string[] {
 	return nextKeys;
 }
 
-function getApiErrorMessage(error: unknown, fallback: string): string {
-	if (
-		typeof error === "object" &&
-		error !== null &&
-		"errors" in error &&
-		Array.isArray((error as ApiErrorResponse).errors)
-	) {
-		return (error as ApiErrorResponse).errors[0]?.message ?? fallback;
-	}
-
-	if (error instanceof Error && error.message) {
-		return error.message;
-	}
-
-	return fallback;
-}
-
-function getApiErrorCode(error: unknown): string | undefined {
-	if (
-		typeof error === "object" &&
-		error !== null &&
-		"errors" in error &&
-		Array.isArray((error as ApiErrorResponse).errors)
-	) {
-		return (error as ApiErrorResponse).errors[0]?.code;
-	}
-
-	return undefined;
+function errorText(error: unknown, fallback: string): string {
+	return (
+		getApiErrorMessage(error) ??
+		((error instanceof Error && error.message) || fallback)
+	);
 }
 
 function stringifyExampleValues(
@@ -1190,7 +1168,7 @@ function TestSendDialog({
 			setError(null);
 		},
 		onError: (err) => {
-			setError(getApiErrorMessage(err, "Send failed"));
+			setError(errorText(err, "Send failed"));
 			setResult(null);
 		},
 	});
@@ -1409,8 +1387,8 @@ function PreviewPane({
 			setPreviewError(null);
 		},
 		onError: (err) => {
-			const msg = getApiErrorMessage(err, "Preview failed");
-			const code = getApiErrorCode(err);
+			const msg = errorText(err, "Preview failed");
+			const code = getApiErrors(err)[0]?.code;
 			setPreviewError(code ? `[${code}] ${msg}` : msg);
 			setPreview(null);
 		},
@@ -1614,11 +1592,7 @@ export function EmailTemplateBuilder({
 					path: { product_id: productId, email_template_id: templateId },
 				}),
 			});
-			queryClient.invalidateQueries({
-				queryKey: [
-					{ _id: "searchEmailTemplates", path: { product_id: productId } },
-				],
-			});
+			invalidateEmailTemplates(queryClient, productId);
 		},
 	});
 
@@ -1698,14 +1672,10 @@ export function EmailTemplateBuilder({
 					path: { product_id: productId, email_template_id: templateId },
 				}),
 			});
-			queryClient.invalidateQueries({
-				queryKey: [
-					{ _id: "searchEmailTemplates", path: { product_id: productId } },
-				],
-			});
+			invalidateEmailTemplates(queryClient, productId);
 		},
 		onError: (err) => {
-			setPublishError(getApiErrorMessage(err, "Publish failed"));
+			setPublishError(errorText(err, "Publish failed"));
 		},
 	});
 

@@ -5,7 +5,6 @@ import {
 	PlatformUserRole,
 	type PlatformUserSearchRequest,
 	type SearchPlatformUsersData,
-	SortDirection,
 } from "@/client";
 import {
 	searchPlatformUsersOptions,
@@ -19,12 +18,15 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
-import { useEffect, useMemo, useState } from "react";
-import { DateTime } from "../common/DateTime";
+import { useMemo, useState } from "react";
 import { AnchorDataTable } from "../common/datatable/AnchorDataTable";
+import {
+	createdAtColumn,
+	updatedAtColumn,
+} from "../common/datatable/dateColumns";
+import { useTableSearch } from "../common/datatable/useTableSearch";
 import { PlatformDeleteUserDialog } from "./PlatformDeleteUserDialog";
 
 const columnHelper = createColumnHelper<PlatformUserResponse>();
@@ -40,19 +42,10 @@ export const platformRoleLabel = (role: PlatformUserRole) =>
 
 export function PlatformUserDatatable() {
 	const queryClient = useQueryClient();
-	const [total, setTotal] = useState(0);
 	const [pendingDelete, setPendingDelete] =
 		useState<PlatformUserResponse | null>(null);
 
-	const [pagination, setPagination] = useState<PaginationState>({
-		pageIndex: 0,
-		pageSize: 10,
-	});
-	const [sorting, setSorting] = useState<SortingState>([
-		{ id: "created_at", desc: true },
-	]);
-	const [fullTextSearch, setFullTextSearch] = useState("");
-	const debouncedFullTextSearch = useDebounce(fullTextSearch, 300);
+	const table = useTableSearch();
 
 	const [emailFilter, setEmailFilter] = useState<string[]>([]);
 	const debouncedEmail = useDebounce(emailFilter, 100);
@@ -60,26 +53,22 @@ export function PlatformUserDatatable() {
 	const [roleFilter, setRoleFilter] = useState<PlatformUserRole[]>([]);
 	const debouncedRole = useDebounce(roleFilter, 100);
 
-	const [searchParams, setSearchParams] = useState<
-		Options<SearchPlatformUsersData>
-	>({
-		body: {
-			pagination: {
-				limit: pagination.pageSize,
-				offset: pagination.pageIndex * pagination.pageSize,
+	const searchParams = useMemo<Options<SearchPlatformUsersData>>(
+		() => ({
+			body: {
+				...table.request,
+				sort_by: mapSortingToApiField<PlatformUserSearchRequest["sort_by"]>(
+					table.sortedColumn,
+					"created_at",
+				),
+				filter: {
+					emails: debouncedEmail.length > 0 ? debouncedEmail : undefined,
+					roles: debouncedRole.length > 0 ? debouncedRole : undefined,
+				},
 			},
-			sort_by: mapSortingToApiField<PlatformUserSearchRequest["sort_by"]>(
-				sorting[0]?.id,
-				"created_at",
-			),
-			sort_direction: sorting[0]?.desc ? SortDirection.DESC : SortDirection.ASC,
-			full_text_search: debouncedFullTextSearch || undefined,
-			filter: {
-				emails: debouncedEmail.length > 0 ? debouncedEmail : undefined,
-				roles: debouncedRole.length > 0 ? debouncedRole : undefined,
-			},
-		},
-	});
+		}),
+		[table.request, table.sortedColumn, debouncedEmail, debouncedRole],
+	);
 
 	const {
 		data: userData,
@@ -92,40 +81,7 @@ export function PlatformUserDatatable() {
 		placeholderData: keepPreviousData,
 	});
 
-	const { items = [], total: fetchedTotal = 0 } = userData ?? {};
-	useMemo(() => {
-		setTotal(fetchedTotal);
-	}, [fetchedTotal]);
-
-	// Update search parameters when pagination, sorting, or filters change
-	useEffect(() => {
-		setSearchParams({
-			body: {
-				pagination: {
-					limit: pagination.pageSize,
-					offset: pagination.pageIndex * pagination.pageSize,
-				},
-				sort_by: mapSortingToApiField<PlatformUserSearchRequest["sort_by"]>(
-					sorting[0]?.id ?? "created_at",
-					"created_at",
-				),
-				sort_direction: sorting[0]?.desc
-					? SortDirection.DESC
-					: SortDirection.ASC,
-				full_text_search: debouncedFullTextSearch || undefined,
-				filter: {
-					emails: debouncedEmail.length > 0 ? debouncedEmail : undefined,
-					roles: debouncedRole.length > 0 ? debouncedRole : undefined,
-				},
-			},
-		});
-	}, [
-		pagination,
-		sorting,
-		debouncedFullTextSearch,
-		debouncedEmail,
-		debouncedRole,
-	]);
+	const { items = [], total = 0 } = userData ?? {};
 
 	const columns = useMemo(
 		() => [
@@ -141,16 +97,8 @@ export function PlatformUserDatatable() {
 				cell: (info) => platformRoleLabel(info.getValue()),
 				enableSorting: true,
 			}),
-			columnHelper.accessor("created_at", {
-				header: "Created at",
-				cell: (info) => <DateTime value={info.getValue()} />,
-				enableSorting: true,
-			}),
-			columnHelper.accessor("updated_at", {
-				header: "Updated at",
-				cell: (info) => <DateTime value={info.getValue()} />,
-				enableSorting: true,
-			}),
+			createdAtColumn,
+			updatedAtColumn,
 			columnHelper.display({
 				id: "actions",
 				header: "Actions",
@@ -215,12 +163,7 @@ export function PlatformUserDatatable() {
 					void refetch();
 				}}
 				total={total}
-				pagination={pagination}
-				onPaginationChange={setPagination}
-				sorting={sorting}
-				onSortingChange={setSorting}
-				fullTextSearch={fullTextSearch}
-				onFullTextSearchChange={setFullTextSearch}
+				{...table.tableProps}
 				fullTextSearchPlaceHolder="Search users"
 				filters={[
 					{
@@ -243,7 +186,7 @@ export function PlatformUserDatatable() {
 					},
 				]}
 				onFiltersChange={(filters) => {
-					setPagination((p) => ({ ...p, pageIndex: 0 }));
+					table.resetPage();
 					setEmailFilter(Array.isArray(filters.email) ? filters.email : []);
 					setRoleFilter(
 						Array.isArray(filters.role)

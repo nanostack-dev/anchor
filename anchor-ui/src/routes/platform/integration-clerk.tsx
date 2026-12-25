@@ -1,38 +1,16 @@
-import { useProduct } from "@/context/product/ProductContext";
+import { ProductRedirect } from "@/components/common/ProductRedirect";
 import { routeGuard } from "@/lib/route-auth";
 import { rootRoute } from "@/routes/__root";
 import { ROUTE_PATHS } from "@/routes/routePaths";
-import { EmptyState } from "@nanostackorg/design-system";
-import { createRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { createRoute } from "@tanstack/react-router";
 
 function IntegrationClerkRedirect() {
-	const { currentProduct, isLoading } = useProduct();
-	const navigate = useNavigate();
-	const productId = currentProduct?.id;
-	useEffect(() => {
-		if (!isLoading && productId)
-			void navigate({
-				to: ROUTE_PATHS.PRODUCT_INTEGRATION_CLERK,
-				params: { productId },
-				replace: true,
-			});
-	}, [isLoading, productId, navigate]);
-
-	if (isLoading) {
-		return <div>Loading...</div>;
-	}
-
-	if (!currentProduct) {
-		return (
-			<EmptyState
-				title="Select a product"
-				description="Select a product to manage its Clerk integration."
-			/>
-		);
-	}
-
-	return null;
+	return (
+		<ProductRedirect
+			to={ROUTE_PATHS.PRODUCT_INTEGRATION_CLERK}
+			description="Select a product to manage its Clerk integration."
+		/>
+	);
 }
 
 export const integrationClerkRoute = createRoute({

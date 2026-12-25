@@ -1,28 +1,18 @@
 import { deletePlatformInvitationMutation } from "@/client/@tanstack/react-query.gen";
 import { getApiErrorMessage } from "@/lib/api-error";
-import {
-	ConfirmDialog,
-	IconButton,
-	useToast,
-} from "@nanostackorg/design-system";
-import { TrashIcon } from "@phosphor-icons/react";
+import { ConfirmDialog, useToast } from "@nanostackorg/design-system";
 import { useMutation } from "@tanstack/react-query";
-import type { ReactElement } from "react";
 
 type PlatformDeleteInvitationDialogProps = {
 	invitationId: string;
 	onDeleted?: () => void;
-	/** The element that opens the dialog; defaults to a trash icon button. */
-	trigger?: ReactElement;
-	/** Controlled open state; with it the dialog renders no trigger. */
-	open?: boolean;
-	onOpenChange?: (open: boolean) => void;
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
 };
 
 export function PlatformDeleteInvitationDialog({
 	invitationId,
 	onDeleted,
-	trigger,
 	open,
 	onOpenChange,
 }: PlatformDeleteInvitationDialogProps) {
@@ -37,18 +27,6 @@ export function PlatformDeleteInvitationDialog({
 			tone="critical"
 			open={open}
 			onOpenChange={onOpenChange}
-			trigger={
-				open !== undefined
-					? undefined
-					: (trigger ?? (
-							<IconButton
-								tone="critical"
-								variant="outline"
-								icon={<TrashIcon />}
-								label="Delete invitation"
-							/>
-						))
-			}
 			onConfirm={async () => {
 				try {
 					await mutateAsync({ path: { invitation_id: invitationId } });

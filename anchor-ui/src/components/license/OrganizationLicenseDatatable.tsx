@@ -375,10 +375,7 @@ export function OrganizationLicenseDatatable({
 				sorting={sorting}
 				onSortingChange={setSorting}
 				fullTextSearch={fullTextSearch}
-				onFullTextSearchChange={(value) => {
-					setPagination((p) => ({ ...p, pageIndex: 0 }));
-					setFullTextSearch(value);
-				}}
+				onFullTextSearchChange={setFullTextSearch}
 				fullTextSearchPlaceHolder="Search organizations"
 				filters={[
 					{

@@ -1,5 +1,5 @@
 import { AuthenticatedLayout } from "@/components/layout/AuthenticatedLayout";
-import type { QueryClient } from "@tanstack/react-query";
+import type { AuthRouteContext } from "@/lib/route-auth";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import {
 	Outlet,
@@ -8,20 +8,7 @@ import {
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 
-export interface RouteContext {
-	queryClient: QueryClient;
-	auth: {
-		user: import("@/context/auth/AuthContext").AuthClaims | null;
-		isAuthenticated: boolean;
-		token: string | null;
-		isTenantInitialized: boolean;
-		authFlowState: import("@/context/auth/AuthContext").AuthFlowState;
-		authLoading: boolean;
-		tenantLoading: boolean;
-	};
-}
-
-export const rootRoute = createRootRouteWithContext<RouteContext>()({
+export const rootRoute = createRootRouteWithContext<AuthRouteContext>()({
 	component: __root,
 });
 

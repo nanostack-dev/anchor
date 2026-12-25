@@ -5,7 +5,6 @@ import {
 	type ProductApiKeySearchRequest,
 	ProductApiKeyStatus,
 	type SearchProductApiKeysData,
-	SortDirection,
 } from "@/client";
 import { searchProductApiKeysOptions } from "@/client/@tanstack/react-query.gen";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -26,12 +25,13 @@ import {
 } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { DateTime } from "../../common/DateTime";
 import { AnchorDataTable } from "../../common/datatable/AnchorDataTable";
+import { createdAtColumn } from "../../common/datatable/dateColumns";
+import { useTableSearch } from "../../common/datatable/useTableSearch";
 
 const columnHelper = createColumnHelper<ProductApiKeyResponse>();
 
@@ -48,48 +48,42 @@ export function ProductApiKeyDatatable({
 	productId,
 }: ProductApiKeyDatatableProps) {
 	const navigate = useNavigate();
-	const [total, setTotal] = useState(0);
 	const [pendingDelete, setPendingDelete] =
 		useState<ProductApiKeyResponse | null>(null);
 
-	const [pagination, setPagination] = useState<PaginationState>({
-		pageIndex: 0,
-		pageSize: 10,
-	});
-	const [sorting, setSorting] = useState<SortingState>([
-		{ id: "created_at", desc: true },
-	]);
-	const [fullTextSearch, setFullTextSearch] = useState("");
-	const debouncedFullTextSearch = useDebounce(fullTextSearch, 300);
+	const table = useTableSearch();
 
 	const [nameFilter, setNameFilter] = useState<string[]>([]);
 	const debouncedName = useDebounce(nameFilter, 100);
 	const [statusFilter, setStatusFilter] = useState<ProductApiKeyStatus[]>([]);
 	const debouncedStatus = useDebounce(statusFilter, 100);
-	const [
-		searchProductApiKeysOptionsParams,
-		setSearchProductApiKeysOptionsParams,
-	] = useState<Options<SearchProductApiKeysData>>(() => ({
-		path: {
-			product_id: productId,
-		},
-		body: {
-			pagination: {
-				limit: pagination.pageSize,
-				offset: pagination.pageIndex * pagination.pageSize,
+	const searchProductApiKeysOptionsParams = useMemo<
+		Options<SearchProductApiKeysData>
+	>(
+		() => ({
+			path: {
+				product_id: productId,
 			},
-			sort_by: mapSortingToApiField<ProductApiKeySearchRequest["sort_by"]>(
-				sorting[0]?.id,
-				"created_at",
-			),
-			sort_direction: sorting[0]?.desc ? SortDirection.DESC : SortDirection.ASC,
-			full_text_search: debouncedFullTextSearch || undefined,
-			filter: {
-				names: debouncedName.length > 0 ? debouncedName : undefined,
-				status: debouncedStatus.length > 0 ? debouncedStatus : undefined,
+			body: {
+				...table.request,
+				sort_by: mapSortingToApiField<ProductApiKeySearchRequest["sort_by"]>(
+					table.sortedColumn,
+					"created_at",
+				),
+				filter: {
+					names: debouncedName.length > 0 ? debouncedName : undefined,
+					status: debouncedStatus.length > 0 ? debouncedStatus : undefined,
+				},
 			},
-		},
-	}));
+		}),
+		[
+			table.request,
+			table.sortedColumn,
+			productId,
+			debouncedName,
+			debouncedStatus,
+		],
+	);
 	const {
 		data: apiKeyData,
 		isLoading,
@@ -101,42 +95,7 @@ export function ProductApiKeyDatatable({
 		placeholderData: keepPreviousData,
 	});
 
-	const { items = [], total: fetchedTotal = 0 } = apiKeyData ?? {};
-	useMemo(() => {
-		setTotal(fetchedTotal);
-	}, [fetchedTotal]);
-
-	useEffect(() => {
-		setSearchProductApiKeysOptionsParams({
-			path: {
-				product_id: productId,
-			},
-			body: {
-				pagination: {
-					limit: pagination.pageSize,
-					offset: pagination.pageIndex * pagination.pageSize,
-				},
-				sort_by: mapSortingToApiField<
-					"id" | "name" | "created_at" | "last_used_at" | "status"
-				>(sorting[0]?.id, "created_at"),
-				sort_direction: sorting[0]?.desc
-					? SortDirection.DESC
-					: SortDirection.ASC,
-				full_text_search: debouncedFullTextSearch || undefined,
-				filter: {
-					names: debouncedName.length > 0 ? debouncedName : undefined,
-					status: debouncedStatus.length > 0 ? debouncedStatus : undefined,
-				},
-			},
-		});
-	}, [
-		productId,
-		pagination,
-		sorting,
-		debouncedFullTextSearch,
-		debouncedName,
-		debouncedStatus,
-	]);
+	const { items = [], total = 0 } = apiKeyData ?? {};
 
 	const columns = useMemo(
 		() => [
@@ -161,11 +120,7 @@ export function ProductApiKeyDatatable({
 				},
 				enableSorting: false,
 			}),
-			columnHelper.accessor("created_at", {
-				header: "Created at",
-				cell: (info) => <DateTime value={info.getValue()} />,
-				enableSorting: true,
-			}),
+			createdAtColumn,
 			columnHelper.accessor("last_used_at", {
 				header: "Last used",
 				cell: (info) => {
@@ -268,12 +223,7 @@ export function ProductApiKeyDatatable({
 					void refetch();
 				}}
 				total={total}
-				pagination={pagination}
-				onPaginationChange={setPagination}
-				sorting={sorting}
-				onSortingChange={setSorting}
-				fullTextSearch={fullTextSearch}
-				onFullTextSearchChange={setFullTextSearch}
+				{...table.tableProps}
 				fullTextSearchPlaceHolder="Search API keys"
 				filters={[
 					{
@@ -296,7 +246,7 @@ export function ProductApiKeyDatatable({
 					},
 				]}
 				onFiltersChange={(filters) => {
-					setPagination((p) => ({ ...p, pageIndex: 0 }));
+					table.resetPage();
 					setNameFilter(Array.isArray(filters.name) ? filters.name : []);
 					setStatusFilter(Array.isArray(filters.status) ? filters.status : []);
 				}}

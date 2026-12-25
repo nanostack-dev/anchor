@@ -5,8 +5,7 @@ import {
 } from "@/client";
 import { searchOrganizationLicenseHistoryQueryKey } from "@/client/@tanstack/react-query.gen";
 import { allLicenseTemplatesOptions } from "@/hooks/useAllLicenseTemplates";
-import { getErrorDetail } from "@/lib/api-error";
-import { isHttpQueryError, unwrapQuery } from "@/lib/http-query-error";
+import { describeQueryError, unwrapQuery } from "@/lib/http-query-error";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { OrganizationLicenseHistoryView } from "./OrganizationLicenseHistoryView";
@@ -60,11 +59,7 @@ export function OrganizationLicenseHistory({
 
 	if (historyQuery.error && !historyQuery.data) {
 		const error = historyQuery.error;
-		const detail = isHttpQueryError(error)
-			? (getErrorDetail(error.body) ??
-				`The server responded with HTTP ${error.status}.`)
-			: (getErrorDetail(error) ??
-				"No response was received at all — the request never reached a server, or a browser-level failure (offline, DNS, CORS) stopped it before one could answer.");
+		const detail = describeQueryError(error);
 
 		return (
 			<OrganizationLicenseHistoryView

@@ -107,6 +107,13 @@ export function parseResourceTypeSearch(value: unknown): string[] {
 	].slice(0, RESOURCE_TYPE_FILTER_LIMIT);
 }
 
+export function validateResourceTypeSearch(search: Record<string, unknown>): {
+	resource_type?: string;
+} {
+	const slugs = parseResourceTypeSearch(search.resource_type);
+	return { resource_type: slugs.length ? slugs.join(",") : undefined };
+}
+
 export function resourceTypeSearch(slugs: string[]) {
 	return slugs.length ? slugs.join(",") : undefined;
 }
