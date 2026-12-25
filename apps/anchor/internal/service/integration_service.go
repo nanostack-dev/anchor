@@ -549,7 +549,10 @@ func (s *integrationService) applyWebhookSecretUpdate(
 		return ErrIntegrationWebhookSecretUnsupported
 	}
 
-	existing.WebhookSecret = webhookSecret
+	// A pasted secret often carries spaces, which no signature check accepts.
+	existing.WebhookSecret = functional.Some(strings.TrimSpace(*webhookSecret)).
+		Filter(func(secret string) bool { return secret != "" }).
+		ToPtr()
 	if existing.Status == integration.StatusConfiguring {
 		existing.Status = integration.StatusActive
 		existing.LastError = nil
@@ -1237,6 +1240,7 @@ func (s *integrationService) hasSchedulerJob(ctx context.Context) (bool, error) 
 // instance with an API key. It uses a distributed advisory lock so that concurrent
 // requests and multi-replica deployments do not duplicate the scheduler seed.
 func (s *integrationService) maybeStartReconcileScheduler(ctx context.Context, logger *slog.Logger) {
+	started := false
 	acquired, err := s.lock.TryWithLock(ctx, lockKeyReconcileSchedulerSeed, func(ctx context.Context, _ *sql.Tx) error {
 		n, countErr := s.countClerkInstancesWithKey(ctx)
 		if countErr != nil {
@@ -1255,6 +1259,7 @@ func (s *integrationService) maybeStartReconcileScheduler(ctx context.Context, l
 			return nil
 		}
 
+		started = true
 		return enqueueReconcileSchedulerJob(ctx, s.queue, nil)
 	})
 	if err != nil {
@@ -1263,6 +1268,9 @@ func (s *integrationService) maybeStartReconcileScheduler(ctx context.Context, l
 	}
 	if !acquired {
 		logger.DebugContext(ctx, "reconcile scheduler start lock not acquired; another replica is handling it")
+		return
+	}
+	if !started {
 		return
 	}
 

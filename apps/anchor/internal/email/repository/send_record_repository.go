@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/pkg/db/transactor"
+	"github.com/nanostack-dev/nanostack-framework/pkg/functional"
 
 	"github.com/nanostack-dev/nanostack-framework/db/nanorepo"
 	"github.com/nanostack-dev/nanostack-framework/db/postgres"
@@ -112,6 +113,21 @@ func (r *sendRecordRepositoryImpl) UpdateStatus(
 			AND(table.EmailSendRecords.PlatformTenantID.EQ(postgres.String(tenantID))),
 	)
 	return transactor.Exec(ctx, r.db, stmt).Err()
+}
+
+func (r *sendRecordRepositoryImpl) RequeueFailed(
+	ctx context.Context, tenantID string, id string,
+) (functional.Option[email.SendRecord], error) {
+	stmt := table.EmailSendRecords.UPDATE(
+		table.EmailSendRecords.Status, table.EmailSendRecords.LastError, table.EmailSendRecords.UpdatedAt,
+	).MODEL(model.EmailSendRecords{
+		Status: string(email.SendStatusQueued), UpdatedAt: time.Now(),
+	}).WHERE(
+		table.EmailSendRecords.ID.EQ(postgres.String(id)).
+			AND(table.EmailSendRecords.PlatformTenantID.EQ(postgres.String(tenantID))).
+			AND(table.EmailSendRecords.Status.EQ(postgres.String(string(email.SendStatusFailed)))),
+	).RETURNING(table.EmailSendRecords.AllColumns)
+	return transactor.QueryOptionalMap(ctx, r.db, stmt, r.mapper.ToDomain)
 }
 
 func (r *sendRecordRepositoryImpl) CountSince(

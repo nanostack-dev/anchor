@@ -32,7 +32,9 @@ type fakeSMTPServer struct {
 	resets      map[int]string
 	rcptReplies map[int]string
 	delivered   atomic.Int32
-	wg          sync.WaitGroup
+	// message holds the DATA lines; read it after delivered has counted them.
+	message strings.Builder
+	wg      sync.WaitGroup
 	// dropOnQuit closes the connection on QUIT without the 221 reply, like a
 	// relay that resets the connection after accepting the message.
 	dropOnQuit bool
@@ -110,6 +112,7 @@ func (s *fakeSMTPServer) serve(c net.Conn, n int) {
 				if l == ".\r\n" {
 					break
 				}
+				s.message.WriteString(l)
 			}
 			s.delivered.Add(1)
 			if resetAt("EOD") {
@@ -138,6 +141,7 @@ func sendThroughFake(t *testing.T, s *fakeSMTPServer) error {
 	cfg := Config{
 		Host: host, Port: port, Username: "u", Password: "p",
 		FromAddress: "from@example.com", Encryption: EncryptionNone, AuthMethod: AuthMethodPlain,
+		ReplyTo: "support@example.com",
 	}
 	return p.Send(t.Context(), &integration.Instance{ConfigJSON: mustMarshalConfig(t, cfg)}, provider.OutboundMessage{
 		To:      []provider.Address{{Email: "to@example.com"}},

@@ -128,6 +128,58 @@ func TestEmailSendRedispatchesFailedDedupe(t *testing.T) {
 	)
 }
 
+// TestEmailSendRetriesOfOneFailedSend covers two callers that retry the same
+// failed send while the relay is slow.
+func TestEmailSendRetriesOfOneFailedSend(t *testing.T) {
+	t.Parallel()
+
+	t.Run("Two retries of one failed send deliver the message once", func(t *testing.T) {
+		t.Parallel()
+
+		tc := newEmailTestCtx(t)
+		client := tc.product.OwnerAuthenticatedClient()
+		instance := unreachableSMTPInstance(t, tc)
+		tplID := createPublishedTemplate(t, client, tc)
+		dedupeKey := "retries-" + uniqueSlug()
+		body := ct.SendEmailJSONRequestBody{
+			TemplateId: &tplID,
+			ToAddress:  openapi_types.Email("bob@example.com"),
+			Variables:  &map[string]any{"name": "Bob"},
+			DedupeKey:  &dedupeKey,
+		}
+		failed, err := client.SendEmailWithResponse(t.Context(), tc.product.ProductID, body)
+		require.NoError(t, err)
+		require.NotEqual(t, http.StatusCreated, failed.StatusCode())
+
+		stub := newSlowAuthSMTPStub(t, 2*time.Second)
+		instance.ConfigJSON = smtpConfigJSON(t, "127.0.0.1", stub.port())
+		instance.ConfigVersion = 2
+		_, err = IntegrationRepo.Update(t.Context(), tc.tenantID, instance)
+		require.NoError(t, err)
+
+		type result struct {
+			resp *ct.SendEmailResponse
+			err  error
+		}
+		firstRetry := make(chan result, 1)
+		go func() {
+			resp, sendErr := client.SendEmailWithResponse(t.Context(), tc.product.ProductID, body)
+			firstRetry <- result{resp, sendErr}
+		}()
+		<-stub.firstAuth
+		second, err := client.SendEmailWithResponse(t.Context(), tc.product.ProductID, body)
+		require.NoError(t, err)
+		first := <-firstRetry
+		require.NoError(t, first.err)
+
+		require.NotNil(t, first.resp.JSON201)
+		assert.Equal(t, "SENT", string(first.resp.JSON201.Status))
+		require.NotNil(t, second.JSON201)
+		assert.Equal(t, "QUEUED", string(second.JSON201.Status), "the second retry gets the send in flight")
+		assert.EqualValues(t, 1, stub.delivered.Load())
+	})
+}
+
 // createPublishedTemplate creates and publishes a minimal template, returning its id.
 func createPublishedTemplate(t *testing.T, client *ct.ClientWithResponses, tc emailTestCtx) string {
 	t.Helper()

@@ -623,6 +623,7 @@ func readBody(t *testing.T, resp *http.Response) string {
 
 func assertNoAuthError(t *testing.T, resp *http.Response, route routeSecurityCase, scenario string) {
 	t.Helper()
+	body := readBody(t, resp)
 	require.NotEqual(
 		t,
 		http.StatusUnauthorized,
@@ -630,7 +631,7 @@ func assertNoAuthError(t *testing.T, resp *http.Response, route routeSecurityCas
 		"expected non-401 for %s (%s), got body: %s",
 		route.OperationID,
 		scenario,
-		readBody(t, resp),
+		body,
 	)
 	require.NotEqual(
 		t,
@@ -639,7 +640,7 @@ func assertNoAuthError(t *testing.T, resp *http.Response, route routeSecurityCas
 		"expected non-403 for %s (%s), got body: %s",
 		route.OperationID,
 		scenario,
-		readBody(t, resp),
+		body,
 	)
 }
 

@@ -2,14 +2,18 @@ package api
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/core/log"
+	"github.com/nanostack-dev/nanostack-framework/pkg/functional"
 
 	"anchor/internal/domain/auth"
 	"anchor/internal/domain/platform"
+	"anchor/internal/service"
 )
 
 const refreshTokenCookieName = "refresh_token"
@@ -101,7 +105,7 @@ func (s *AnchorAPI) Login(ctx context.Context, request LoginRequestObject) (
 func (s *AnchorAPI) RefreshToken(
 	ctx context.Context, request RefreshTokenRequestObject,
 ) (RefreshTokenResponseObject, error) {
-	if request.Params.RefreshToken == nil {
+	if strings.TrimSpace(functional.FromPtr(request.Params.RefreshToken).OrElse("")) == "" {
 		return RefreshToken401Response{
 			Headers: RefreshToken401ResponseHeaders{
 				SetCookie: s.clearRefreshTokenCookie(),
@@ -114,6 +118,10 @@ func (s *AnchorAPI) RefreshToken(
 		RefreshToken: refreshTokenValue,
 	}
 	refreshResponse, err := s.AuthService.RefreshToken(ctx, refreshInput)
+	// Any other error says nothing about the token, so the cookie stays.
+	if err != nil && !errors.Is(err, service.ErrTokenRefreshFailed) {
+		return nil, err
+	}
 	if err != nil {
 		log.ErrorTo(ctx, s.logger, err, "Error refreshing token")
 		return RefreshToken401Response{

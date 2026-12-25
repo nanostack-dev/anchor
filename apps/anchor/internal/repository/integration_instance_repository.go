@@ -25,6 +25,22 @@ func _() {
 	)
 }
 
+// integrationInstanceUpdateColumns leaves the webhook secret out when it is
+// blank: the mapper reads a stored secret it cannot decrypt as blank, and an
+// update of another field must not erase it. A nil secret clears the column.
+func integrationInstanceUpdateColumns(instance integration.Instance) postgres.ColumnList {
+	columns := integrationInstancesUpdatableColumns().Except(
+		table.IntegrationInstances.ID,
+		table.IntegrationInstances.PlatformTenantID,
+		table.IntegrationInstances.ProductID,
+		table.IntegrationInstances.ProviderType,
+	)
+	if instance.WebhookSecret != nil && *instance.WebhookSecret == "" {
+		return columns.Except(table.IntegrationInstances.WebhookSecret)
+	}
+	return columns
+}
+
 func integrationInstancesUpdatableColumns() postgres.ColumnList {
 	return table.IntegrationInstances.AllColumns.Except(
 		table.IntegrationInstances.CreatedAt, table.IntegrationInstances.UpdatedAt,
@@ -245,12 +261,7 @@ func (r *integrationInstanceRepositoryImpl) Update(
 	entity := r.mapper.ToEntity(instance)
 
 	stmt := table.IntegrationInstances.UPDATE(
-		integrationInstancesUpdatableColumns().Except(
-			table.IntegrationInstances.ID,
-			table.IntegrationInstances.PlatformTenantID,
-			table.IntegrationInstances.ProductID,
-			table.IntegrationInstances.ProviderType,
-		),
+		integrationInstanceUpdateColumns(instance),
 	).MODEL(entity).WHERE(
 		table.IntegrationInstances.ID.EQ(postgres.String(instance.ID)).AND(
 			table.IntegrationInstances.PlatformTenantID.EQ(postgres.String(tenantID)),
@@ -269,12 +280,7 @@ func (r *integrationInstanceRepositoryImpl) UpdateOptional(
 	entity := r.mapper.ToEntity(instance)
 
 	stmt := table.IntegrationInstances.UPDATE(
-		integrationInstancesUpdatableColumns().Except(
-			table.IntegrationInstances.ID,
-			table.IntegrationInstances.PlatformTenantID,
-			table.IntegrationInstances.ProductID,
-			table.IntegrationInstances.ProviderType,
-		),
+		integrationInstanceUpdateColumns(instance),
 	).MODEL(entity).WHERE(
 		table.IntegrationInstances.ID.EQ(postgres.String(instance.ID)).AND(
 			table.IntegrationInstances.PlatformTenantID.EQ(postgres.String(tenantID)),

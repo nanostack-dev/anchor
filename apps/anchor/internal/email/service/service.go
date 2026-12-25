@@ -311,35 +311,39 @@ func (s *emailService) CreateTemplate(
 		IsActive:         true,
 	}
 	tpl.GenerateID()
-	created, err := s.templateRepo.Create(ctx, tpl)
-	if errors.Is(err, emailrepo.ErrTemplateSlugExists) {
-		return email.Template{}, ErrEmailTemplateSlugTaken
-	}
+
+	// One transaction so a failed draft leaves no template holding the slug.
+	var created email.Template
+	err = s.transactor.InTx(ctx, func(txCtx context.Context) error {
+		var createErr error
+		created, createErr = s.templateRepo.Create(txCtx, tpl)
+		if errors.Is(createErr, emailrepo.ErrTemplateSlugExists) {
+			return ErrEmailTemplateSlugTaken
+		}
+		if createErr != nil {
+			return createErr
+		}
+
+		ver := email.TemplateVersion{
+			TemplateID:    created.ID,
+			VersionNumber: 1,
+			Subject:       in.Subject,
+			BodyHTML:      in.BodyHTML,
+			BodyText:      in.BodyText,
+			Variables:     in.Variables,
+			Status:        email.TemplateVersionStatusDraft,
+		}
+		ver.GenerateID()
+		draft, draftErr := s.versionRepo.Create(txCtx, ver)
+		if draftErr != nil {
+			return draftErr
+		}
+		created.DraftVersionID = &draft.ID
+		return s.templateRepo.SetVersionPointers(txCtx, in.TenantID, created.ID, &draft.ID, nil)
+	})
 	if err != nil {
 		return email.Template{}, err
 	}
-
-	ver := email.TemplateVersion{
-		TemplateID:    created.ID,
-		VersionNumber: 1,
-		Subject:       in.Subject,
-		BodyHTML:      in.BodyHTML,
-		BodyText:      in.BodyText,
-		Variables:     in.Variables,
-		Status:        email.TemplateVersionStatusDraft,
-	}
-	ver.GenerateID()
-	draft, err := s.versionRepo.Create(ctx, ver)
-	if err != nil {
-		return email.Template{}, err
-	}
-
-	if err = s.templateRepo.SetVersionPointers(
-		ctx, in.TenantID, created.ID, &draft.ID, nil,
-	); err != nil {
-		return email.Template{}, err
-	}
-	created.DraftVersionID = &draft.ID
 	return created, nil
 }
 
@@ -746,9 +750,7 @@ func (s *emailService) Send(
 		return email.SendRecord{}, fault.BadRequest("EMAIL_TEMPLATE_RENDER_ERROR", err.Error())
 	}
 	// A retry resends the recorded message, so the send record always matches what was delivered.
-	if retryRecord != nil && (retryRecord.ToAddress != in.ToAddress || retryRecord.ToName != in.ToName ||
-		retryRecord.Subject != rendered.Subject || retryRecord.BodyHTML != rendered.BodyHTML ||
-		retryRecord.BodyText != rendered.BodyText) {
+	if retryRecord != nil && !isSameMessage(*retryRecord, in, rendered) {
 		return email.SendRecord{}, fault.Conflict("EMAIL_DEDUPE_KEY_REUSED",
 			"The dedupe key belongs to a failed send of another message; use a new dedupe key.")
 	}
@@ -772,7 +774,11 @@ func (s *emailService) Send(
 	if retryRecord != nil {
 		// Re-dispatch a previously FAILED send, reusing its row (the dedupe unique
 		// index forbids a second row for the same key).
-		persisted = *retryRecord
+		var claimed bool
+		persisted, claimed, err = s.claimFailedSend(ctx, in, *retryRecord)
+		if err != nil || !claimed {
+			return persisted, err
+		}
 		messageID = persisted.MessageID
 	} else {
 		rec := email.SendRecord{
@@ -908,6 +914,35 @@ func (s *emailService) createSendRecord(
 	}
 
 	return email.SendRecord{}, false, err
+}
+
+func isSameMessage(record email.SendRecord, in email.SendInput, rendered renderer.Result) bool {
+	return record.ToAddress == in.ToAddress && record.ToName == in.ToName &&
+		record.Subject == rendered.Subject && record.BodyHTML == rendered.BodyHTML &&
+		record.BodyText == rendered.BodyText
+}
+
+// claimFailedSend takes a FAILED record for one more dispatch. When another
+// retry took it first, it returns the record as that retry left it.
+func (s *emailService) claimFailedSend(
+	ctx context.Context, in email.SendInput, failed email.SendRecord,
+) (email.SendRecord, bool, error) {
+	claimed, err := s.sendRepo.RequeueFailed(ctx, in.TenantID, failed.ID)
+	if err != nil {
+		return email.SendRecord{}, false, err
+	}
+	if claimed.IsPresent() {
+		return claimed.Value(), true, nil
+	}
+
+	current, err := s.sendRepo.FindByTenantAndProductAndDedupeKey(ctx, in.TenantID, in.ProductID, *in.DedupeKey)
+	if err != nil {
+		return email.SendRecord{}, false, err
+	}
+	if current.IsAbsent() {
+		return email.SendRecord{}, false, fmt.Errorf("email send %s missing after a lost retry claim", failed.ID)
+	}
+	return current.Value(), false, nil
 }
 
 func (s *emailService) TestSend(

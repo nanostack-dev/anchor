@@ -371,6 +371,13 @@ func (s *organizationService) CreateWithMember(
 	acquired, err := s.lock.TryWithLock(ctx, lockKey, func(lockCtx context.Context, tx *sql.Tx) error {
 		lockCtx = transactor.WithTx(lockCtx, tx)
 
+		// A create that committed after the first check is visible only here.
+		var existingErr error
+		existing, existingErr = s.findExistingOrganizationWithMember(lockCtx, input, logger)
+		if existingErr != nil || existing.IsPresent() {
+			return existingErr
+		}
+
 		foundProductUser, lookupErr := s.productUserRepo.FindByProductIDAndID(
 			lockCtx,
 			input.ProductID,
@@ -478,6 +485,9 @@ func (s *organizationService) CreateWithMember(
 			"product_id":      input.ProductID,
 			"product_user_id": input.ProductUserID,
 		})
+	}
+	if existing.IsPresent() {
+		return existing.Value(), nil
 	}
 
 	logger.InfoContext(ctx, "organization created with founding member",

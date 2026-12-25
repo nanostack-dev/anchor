@@ -393,7 +393,8 @@ if errors.As(err, &apiErr) {
 ## Retry
 
 Transport failures, 5xx, and 429 are retried with exponential backoff and jitter. Every other 4xx
-returns on the first attempt. Jitter keeps concurrent callers recovering from one outage from
+returns on the first attempt. `Organizations().Create` without a `FoundingMember` is sent once, whatever
+the error: a retry after a lost response would create a second organization. Jitter keeps concurrent callers recovering from one outage from
 re-converging on Anchor in lockstep.
 
 ```go

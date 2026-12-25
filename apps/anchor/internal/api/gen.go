@@ -11131,6 +11131,22 @@ func (response RefreshToken401Response) VisitRefreshTokenResponse(w http.Respons
 	return nil
 }
 
+type RefreshToken500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response RefreshToken500JSONResponse) VisitRefreshTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RegisterRequestObject struct {
 	Body *RegisterJSONRequestBody
 }

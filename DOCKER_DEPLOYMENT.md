@@ -31,6 +31,9 @@ This guide provides comprehensive instructions for deploying the Anchor applicat
    # Required - JWT secret for authentication
    ADMIN_JWT_SECRET=your_very_secure_jwt_secret_key_here
 
+   # Required - encrypts the stored integration secrets; make one with: openssl rand -base64 32
+   APP_ENCRYPTION_KEY=your_base64_encoded_32_byte_key
+
    # Optional - Application settings
    ENVIRONMENT=production
    SERVER_PORT=8080
@@ -98,6 +101,7 @@ docker run -d \
   -e POSTGRES_DB=anchor \
   -e POSTGRES_SSLMODE=disable \
   -e ADMIN_JWT_SECRET=your_very_secure_jwt_secret_key_here \
+  -e APP_ENCRYPTION_KEY=your_base64_encoded_32_byte_key \
   -e ENVIRONMENT=production \
   -e SERVER_PORT=8080 \
   -p 8080:8080 \
@@ -114,6 +118,7 @@ The following environment variables are **mandatory** and the application will f
 - `POSTGRES_PASSWORD` - Database password  
 - `POSTGRES_DB` - Database name
 - `ADMIN_JWT_SECRET` - Secret key for JWT token signing
+- `APP_ENCRYPTION_KEY` - Base64-encoded 32-byte key that encrypts the stored integration secrets
 
 ### Optional Environment Variables
 
