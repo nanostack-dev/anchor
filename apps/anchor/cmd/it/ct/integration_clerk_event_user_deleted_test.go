@@ -23,7 +23,7 @@ func TestClerkWebhookUserDeletedEvent(t *testing.T) {
 		createActiveClerkIntegrationInstance(t, productContext)
 
 		externalID := "user_clerk_" + itshared.Faker.UUID().V4()
-		createdPayload := clerkUserCreatedPayload(t, externalID, itshared.Faker.Internet().Email(), "Delete", "Me")
+		createdPayload := clerkUserCreatedPayload(t, externalID, itshared.UniqueEmail(), "Delete", "Me")
 		createdResp := sendClerkWebhook(t, productContext.ProductID, createdPayload, clerkTestWebhookSecret)
 		require.Equal(t, http.StatusOK, createdResp.StatusCode())
 		var deletedUserID string

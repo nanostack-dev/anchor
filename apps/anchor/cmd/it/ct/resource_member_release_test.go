@@ -72,7 +72,7 @@ func TestDeletesReleaseResourceRoles(t *testing.T) {
 		createActiveClerkIntegrationInstance(t, w.product)
 		externalID := "user_clerk_" + itshared.Faker.UUID().V4()
 		created := sendClerkWebhook(t, w.product.ProductID,
-			clerkUserCreatedPayload(t, externalID, itshared.Faker.Internet().Email(), "Held", "Roles"),
+			clerkUserCreatedPayload(t, externalID, itshared.UniqueEmail(), "Held", "Roles"),
 			clerkTestWebhookSecret)
 		require.Equal(t, http.StatusOK, created.StatusCode())
 		var userID string

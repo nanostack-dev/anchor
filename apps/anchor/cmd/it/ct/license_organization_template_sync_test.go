@@ -28,6 +28,16 @@ func waitForLicenseValues(
 	return last
 }
 
+// waitForTemplateSync waits on the history, which is not cached. A license read
+// that starts before the sync commits can store the old row in the cache after
+// the sync evicted it, and every later read then answers the old values.
+func waitForTemplateSync(t *testing.T, handle licenseHandle) {
+	t.Helper()
+	require.Eventually(t, func() bool {
+		return countTemplateSyncChanges(t, handle) > 0
+	}, templateSyncWaitTimeout, templateSyncWaitTick, "the template sync never reached the license")
+}
+
 func countTemplateSyncChanges(t *testing.T, handle licenseHandle) int {
 	t.Helper()
 	history := handle.History()

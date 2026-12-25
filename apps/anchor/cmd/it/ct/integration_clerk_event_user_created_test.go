@@ -23,7 +23,7 @@ func TestClerkWebhookUserCreatedEvent(t *testing.T) {
 		createActiveClerkIntegrationInstance(t, productContext)
 
 		externalID := "user_clerk_" + itshared.Faker.UUID().V4()
-		email := itshared.Faker.Internet().Email()
+		email := itshared.UniqueEmail()
 		firstName := itshared.Faker.Person().FirstName()
 		lastName := itshared.Faker.Person().LastName()
 		payload := clerkUserCreatedPayload(t, externalID, email, firstName, lastName)

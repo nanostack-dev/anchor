@@ -23,7 +23,7 @@ func TestClerkWebhookUserUpdatedEvent(t *testing.T) {
 		createActiveClerkIntegrationInstance(t, productContext)
 
 		externalID := "user_clerk_" + itshared.Faker.UUID().V4()
-		initialEmail := itshared.Faker.Internet().Email()
+		initialEmail := itshared.UniqueEmail()
 
 		createdPayload := clerkUserCreatedPayload(t, externalID, initialEmail, "Original", "User")
 		createdResp := sendClerkWebhook(
@@ -40,7 +40,7 @@ func TestClerkWebhookUserUpdatedEvent(t *testing.T) {
 			}, 10*time.Second, 200*time.Millisecond,
 		)
 
-		updatedEmail := itshared.Faker.Internet().Email()
+		updatedEmail := itshared.UniqueEmail()
 		updatedPayload := clerkUserUpdatedPayload(t, externalID, updatedEmail, "Updated", "Name")
 		updatedResp := sendClerkWebhook(
 			t, productContext.ProductID, updatedPayload, clerkTestWebhookSecret,
@@ -77,7 +77,7 @@ func TestClerkWebhookUnchangedUserDoesNotEmit(t *testing.T) {
 		createActiveClerkIntegrationInstance(t, productContext)
 
 		externalID := "user_clerk_" + itshared.Faker.UUID().V4()
-		email := itshared.Faker.Internet().Email()
+		email := itshared.UniqueEmail()
 		createdPayload := clerkUserCreatedPayload(t, externalID, email, "Stable", "User")
 		createdResp := sendClerkWebhook(
 			t, productContext.ProductID, createdPayload, clerkTestWebhookSecret,

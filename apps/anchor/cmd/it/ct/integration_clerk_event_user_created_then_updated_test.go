@@ -21,10 +21,10 @@ func TestClerkWebhookBackToBackCreatedThenUpdatedEmitsOneOfEach(t *testing.T) {
 
 		externalID := "user_clerk_" + itshared.Faker.UUID().V4()
 		createdPayload := clerkUserCreatedPayload(
-			t, externalID, itshared.Faker.Internet().Email(), "Original", "User",
+			t, externalID, itshared.UniqueEmail(), "Original", "User",
 		)
 		updatedPayload := clerkUserUpdatedPayload(
-			t, externalID, itshared.Faker.Internet().Email(), "Updated", "Name",
+			t, externalID, itshared.UniqueEmail(), "Updated", "Name",
 		)
 
 		createdResp := sendClerkWebhook(t, productContext.ProductID, createdPayload, clerkTestWebhookSecret)

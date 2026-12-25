@@ -50,7 +50,7 @@ func TestClerkWebhookEventOrderingAndTombstones(t *testing.T) {
 		inst := createActiveClerkIntegrationInstance(t, productContext)
 
 		externalID := "user_clerk_" + itshared.Faker.UUID().V4()
-		email := itshared.Faker.Internet().Email()
+		email := itshared.UniqueEmail()
 		baseMs := int64(1730000000000)
 
 		created := clerkUserCreatedPayload(t, externalID, email, "Alice", "Initial")
@@ -97,7 +97,7 @@ func TestClerkWebhookEventOrderingAndTombstones(t *testing.T) {
 		inst := createActiveClerkIntegrationInstance(t, productContext)
 
 		externalID := "user_clerk_" + itshared.Faker.UUID().V4()
-		email := itshared.Faker.Internet().Email()
+		email := itshared.UniqueEmail()
 		baseMs := int64(1730000100000)
 
 		deleted := clerkUserDeletedPayload(t, externalID)
@@ -129,8 +129,8 @@ func TestClerkWebhookEventOrderingAndTombstones(t *testing.T) {
 		inst := createActiveClerkIntegrationInstance(t, productContext)
 
 		externalID := "user_clerk_" + itshared.Faker.UUID().V4()
-		newerEmail := "new-" + itshared.Faker.Internet().Email()
-		olderEmail := "old-" + itshared.Faker.Internet().Email()
+		newerEmail := "new-" + itshared.UniqueEmail()
+		olderEmail := "old-" + itshared.UniqueEmail()
 		baseMs := int64(1730000200000)
 
 		newerUpdate := clerkUserUpdatedPayload(t, externalID, newerEmail, "Newer", "Name")
@@ -167,7 +167,7 @@ func TestClerkWebhookEventOrderingAndTombstones(t *testing.T) {
 		productContext := createTestProductContext(t)
 		createActiveClerkIntegrationInstance(t, productContext)
 
-		email := "resignup-" + itshared.Faker.Internet().Email()
+		email := "resignup-" + itshared.UniqueEmail()
 		oldExternalID := "user_clerk_old_" + itshared.Faker.UUID().V4()
 		newExternalID := "user_clerk_new_" + itshared.Faker.UUID().V4()
 		baseMs := int64(1730000300000)

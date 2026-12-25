@@ -26,7 +26,7 @@ func newExternalID() string {
 func newProductUserBody(externalID *string) ct.CreateProductUserJSONRequestBody {
 	name := itshared.Faker.Person().Name()
 	return ct.CreateProductUserJSONRequestBody{
-		Email:      itshared.Faker.Internet().Email(),
+		Email:      itshared.UniqueEmail(),
 		Name:       &name,
 		ExternalId: externalID,
 	}
@@ -251,7 +251,7 @@ func TestClerkIngestOfAProductCreatedUser(t *testing.T) {
 		createActiveClerkIntegrationInstance(t, product)
 		clerkUserID := "user_clerk_" + itshared.Faker.UUID().V4()
 		created := product.ProductUsers().Create(newProductUserBody(&clerkUserID))
-		syncedEmail := itshared.Faker.Internet().Email()
+		syncedEmail := itshared.UniqueEmail()
 
 		resp := sendClerkWebhook(
 			t, product.ProductID,
@@ -312,7 +312,7 @@ func TestAnchorSDKCreatesAProductUserWithAnExternalID(t *testing.T) {
 		sdk := product.SDKClient()
 		externalID := newExternalID()
 
-		user, err := sdk.Users().Create(itshared.Faker.Internet().Email()).
+		user, err := sdk.Users().Create(itshared.UniqueEmail()).
 			Name("SDK User").
 			ExternalID(externalID).
 			Do(t.Context())
@@ -329,7 +329,7 @@ func TestAnchorSDKCreatesAProductUserWithAnExternalID(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, decision.Decision)
 
-		_, err = sdk.Users().Create(itshared.Faker.Internet().Email()).
+		_, err = sdk.Users().Create(itshared.UniqueEmail()).
 			Name("SDK Duplicate").
 			ExternalID(externalID).
 			Do(t.Context())

@@ -44,7 +44,7 @@ func TestAccessEvaluationSuspendedUser(t *testing.T) {
 		createActiveClerkIntegrationInstance(t, w.product)
 		user, externalID := w.givenSuspendedMember(t)
 
-		updatedEmail := itshared.Faker.Internet().Email()
+		updatedEmail := itshared.UniqueEmail()
 		resp := sendClerkWebhook(t, w.product.ProductID,
 			clerkUserUpdatedPayload(t, externalID, updatedEmail, "Renamed", "In Clerk"), clerkTestWebhookSecret)
 		require.Equal(t, http.StatusOK, resp.StatusCode(), string(resp.Body))

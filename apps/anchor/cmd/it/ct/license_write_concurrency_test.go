@@ -369,7 +369,9 @@ func TestTemplateUpdateDuringOrganizationCreationReachesTheNewLicense(t *testing
 		require.NotNil(t, response.JSON201.License)
 		assertValues(t, response.JSON201.License.Values, validTemplateValues())
 		requireTemplateUpdated(t, updated)
-		waitForLicenseValues(t, w.License().For(response.JSON201.Id), updatedValues)
+		license := w.License().For(response.JSON201.Id)
+		waitForTemplateSync(t, license)
+		waitForLicenseValues(t, license, updatedValues)
 	})
 }
 
@@ -398,6 +400,7 @@ func TestTemplateUpdateDuringInstantiationReachesTheNewLicense(t *testing.T) {
 		require.Equal(t, http.StatusCreated, response.StatusCode(), string(response.Body))
 		assertValues(t, response.JSON201.Values, validTemplateValues())
 		requireTemplateUpdated(t, updated)
+		waitForTemplateSync(t, w.License())
 		waitForLicenseValues(t, w.License(), updatedValues)
 	})
 }

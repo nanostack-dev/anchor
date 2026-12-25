@@ -24,7 +24,7 @@ func TestCreateProductUser(t *testing.T) {
 		"Creating a product user succeeds", func(t *testing.T) {
 			productContext := createTestProductContext(t)
 
-			email := itshared.Faker.Internet().Email()
+			email := itshared.UniqueEmail()
 			name := itshared.Faker.Person().Name()
 			status := ct.Active
 
@@ -59,7 +59,7 @@ func TestCreateProductUser(t *testing.T) {
 		"Creating a product user without a status stores it as active", func(t *testing.T) {
 			productContext := createTestProductContext(t)
 
-			email := itshared.Faker.Internet().Email()
+			email := itshared.UniqueEmail()
 
 			apiKeyClient, _ := productContext.CreateAPIKeyClientWithScopes(
 				[]string{"product_user:create", "product_user:read"})
@@ -101,7 +101,7 @@ func TestCreateProductUser(t *testing.T) {
 		"A status in the legacy upper case is read as the contract value", func(t *testing.T) {
 			productContext := createTestProductContext(t)
 
-			email := itshared.Faker.Internet().Email()
+			email := itshared.UniqueEmail()
 			apiKeyClient, _ := productContext.CreateAPIKeyClientWithScopes(
 				[]string{"product_user:create", "product_user:read"})
 
@@ -139,7 +139,7 @@ func TestCreateProductUser(t *testing.T) {
 			for _, status := range []string{"INACTIVE", "banana"} {
 				resp, err := apiKeyClient.CreateProductUserWithBodyWithResponse(
 					ctx, productContext.ProductID, "application/json",
-					strings.NewReader(`{"email":"`+itshared.Faker.Internet().Email()+`","status":"`+status+`"}`),
+					strings.NewReader(`{"email":"`+itshared.UniqueEmail()+`","status":"`+status+`"}`),
 				)
 				require.NoError(t, err, "create product user should not error")
 				assert.Equal(
@@ -204,7 +204,7 @@ func TestCreateProductUser(t *testing.T) {
 		"Creating a product user with only an email succeeds", func(t *testing.T) {
 			productContext := createTestProductContext(t)
 
-			email := itshared.Faker.Internet().Email()
+			email := itshared.UniqueEmail()
 
 			apiKeyClient, _ := productContext.CreateAPIKeyClientWithScopes([]string{"product_user:create"})
 
@@ -243,7 +243,7 @@ func TestCreateProductUser(t *testing.T) {
 		"Creating a product user with name longer than 100 characters returns a bad request", func(t *testing.T) {
 			productContext := createTestProductContext(t)
 
-			email := itshared.Faker.Internet().Email()
+			email := itshared.UniqueEmail()
 			tooLongName := strings.Repeat("a", 101)
 
 			apiKeyClient, _ := productContext.CreateAPIKeyClientWithScopes([]string{"product_user:create"})
@@ -273,7 +273,7 @@ func TestCreateProductUser(t *testing.T) {
 		"Creating a product user with empty name returns a bad request", func(t *testing.T) {
 			productContext := createTestProductContext(t)
 
-			email := itshared.Faker.Internet().Email()
+			email := itshared.UniqueEmail()
 			emptyName := ""
 			status := ct.Active
 
@@ -305,7 +305,7 @@ func TestCreateProductUser(t *testing.T) {
 		"Creating a product user with inactive status succeeds", func(t *testing.T) {
 			productContext := createTestProductContext(t)
 
-			email := itshared.Faker.Internet().Email()
+			email := itshared.UniqueEmail()
 			name := itshared.Faker.Person().Name()
 			status := ct.Suspended
 
@@ -339,7 +339,7 @@ func TestCreateProductUser(t *testing.T) {
 		"Creating a product user with an existing email returns a conflict", func(t *testing.T) {
 			productContext := createTestProductContext(t)
 
-			email := itshared.Faker.Internet().Email()
+			email := itshared.UniqueEmail()
 			name1 := itshared.Faker.Person().Name()
 			name2 := itshared.Faker.Person().Name()
 			status := ct.Active
@@ -398,7 +398,7 @@ func TestCreateProductUser(t *testing.T) {
 		resp, err := apiKeyClient.CreateProductUserWithResponse(
 			ctx, productContext.ProductID,
 			ct.CreateProductUserJSONRequestBody{
-				Email: itshared.Faker.Internet().Email(),
+				Email: itshared.UniqueEmail(),
 				Name:  &name,
 			},
 		)
