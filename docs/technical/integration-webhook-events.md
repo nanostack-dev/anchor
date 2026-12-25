@@ -14,11 +14,11 @@ How Anchor stores and processes an inbound integration webhook (today, Clerk's).
 - **A failed attempt is recorded even during a shutdown.** The second transaction runs on a context the shutdown does not cancel, bounded to 10 s, and returns its own error with the cause.
 - **A shutdown does not spend an attempt.** An attempt the shutdown interrupts (while it reads the event or in its command transaction) hands the job back with `SnoozeTx`: due now, attempt refunded, event left `PENDING`.
 - **An audit row cannot lose the status written with it.** Audit rows written inside a transaction use a savepoint, so a failed insert rolls back only the audit row.
+- **A worker settles only the claim it holds.** pgkit's Ack, Retry and Fail act on the claim number of the job. A worker whose claim was reaped changes nothing, and pgkit logs `queue ack dropped, the claim was lost` (or `retry`, `fail`) at warn.
 - **No event stays unsettled without a job.** Every 5 minutes each replica's integration worker runs `SweepStrandedEvents`: events `PENDING` or `PROCESSING` with no `pending` or `processing` job on `integration-webhooks` become `FAILED` (100 per pass, rows another transaction holds skipped), each with a `WEBHOOK_PROCESSING_FAILED` error audit row, and the sweep logs an error. That catches a failed read or an unrecorded failure on the last attempt, and a job the reaper failed.
 
 ## Known limitations
 
-- pgkit settles a job by id, not by claim: a worker whose claim was reaped can still Ack, Retry or Fail the job the next claim holds. The guarded event statuses keep the event right, but the job can end `done` while the next claim still runs, or go back to `pending` and run once more. The fix is a pgkit change (settle `WHERE claims = $claims`, as `Heartbeat`, `SnoozeTx` and `LockClaimTx` already do); until then pgkit logs `queue ack failed` for the losing claim.
 - A swept or failed event is not retried on its own. Replay its job from the queue dashboard to process it again; for a Clerk instance with an API key, the next reconcile also repairs the user it named. Replaying the job of a `PROCESSED` event does nothing.
 - The sweep reads pgkit's `pgqueue_jobs` table and relies on the job payload `{"event_id": ...}`.
 
