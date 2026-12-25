@@ -14,7 +14,7 @@ Times are per job with warm caches. They include the 6–13 s that a job spends 
 | One line in a service package (#383, #385) | same | lint 54–56 s, slowest test part 51–53 s; run 83–86 s; frontend skipped |
 | A package almost everything imports (`internal/repository`) | same | lint 59–70 s, test parts 46–64 s; run ~100 s |
 | `go.sum` (everything compiles) | same | ~200 s |
-| `e2e-app` | 264–385 s | 203–248 s |
+| `e2e-app` | 264–385 s | 203–248 s; 143–158 s since 2026-12-25 ([below](#e2e-appyml-the-browser-suite)) |
 
 The bar: lint and each test job under 1 min, and a cached binary build under 10 s. A typical change meets it. A change to a package that nearly everything imports is 0–10 s over on lint and the slowest part. On these runners that is the floor: about 13 s of setup, then about 22 s of compile through a chain of packages that each wait for the one before (repository → service → api → app → test package), then the tests.
 
@@ -109,6 +109,19 @@ Each item lists the change, the reason, and the measured effect. PR numbers are 
 
 - **Change:** each part lists its top-level tests over 5 s.
 - **Why:** it shows when `go-test-times.txt` drifts and a part grows.
+
+## `e2e-app.yml`: the browser suite
+
+It runs on pull requests only. Four shards of 2 Playwright workers each start the whole app and run a quarter of the scenarios; `tooling` runs the checks that need no app; `app` passes only when `tooling` and every shard passed and the shards together ran every scenario once.
+
+Measured on 2026-12-25: the 30-day median was 333 s, of which the tests took 47–75 s per shard. The rest was startup, so that is what changed:
+
+- **Go's cache comes from `publish`.** The workflow never runs on `main`, so its own cache was always cold and the backend build took 94–138 s. The shards now restore, read-only, the cache `publish` saves on `main`: 6–8 s to build with no Go change, 31–39 s after a change to a widely imported package. It matches only while the cache paths and `CGO_ENABLED` equal `publish`'s.
+- **Startup runs in parallel.** `scripts/e2e-runtime.mjs` starts the containers and the Go build together, and `serve-e2e-full.mjs` runs `vite build` beside them. The container images are pulled in the background from the first step.
+- **Mailpit is checked every second.** Its image declares a 15 s health check interval, so `docker compose up --wait` never took less than 18 s. It takes 6–10 s now. That wait hid a race: PostgreSQL's check passed on the temporary server that creates the database, which then stops (1 run in 5 failed at startup), so the check now goes over TCP.
+- **The browser is cached** with the key the Storybook shards use (`.github/actions/install-browser-tools`). `playwright install --with-deps` took a median 36 s.
+
+`fsync=off` and `initdb --no-sync` for the disposable PostgreSQL were tried and gave no gain.
 
 ## Tried and dropped
 

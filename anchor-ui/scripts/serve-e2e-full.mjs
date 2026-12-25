@@ -42,10 +42,45 @@ const startup = startRuntime({
 	frontendURL,
 	signal: cancellation.signal,
 });
-runtime = await startup;
-const runtimeMs = performance.now() - launchedAt;
+const runtimeReady = startup.then(() => performance.now() - launchedAt);
+// The build needs only the fixed frontend URL, so it runs while the backend
+// starts.
+const frontendReady = new Promise((resolve, reject) => {
+	build = spawn("pnpm", ["build"], {
+		stdio: "inherit",
+		env: {
+			...process.env,
+			VITE_API_BASE_URL: frontendURL,
+			E2E_EMAIL: "",
+			E2E_PASSWORD: "",
+		},
+	});
+	build.once("error", reject);
+	build.once("exit", (code) =>
+		code === 0
+			? resolve(performance.now() - launchedAt)
+			: reject(new Error(`Frontend build exited ${code}`)),
+	);
+});
+let runtimeMs;
+let frontendBuildMs;
+try {
+	[runtimeMs, frontendBuildMs] = await Promise.all([
+		runtimeReady,
+		frontendReady,
+	]);
+	runtime = await startup;
+} catch (error) {
+	// shutdown() owns the cleanup and exits the process.
+	if (shuttingDown) await new Promise(() => {});
+	cancellation.abort();
+	build.kill("SIGTERM");
+	const started = await startup.catch(() => undefined);
+	if (started) await stopRuntime(started);
+	throw error;
+}
 console.error(
-	`Anchor backend ready in ${Math.round(runtimeMs)} ms; building the frontend`,
+	`Anchor backend ready in ${Math.round(runtimeMs)} ms, frontend built in ${Math.round(frontendBuildMs)} ms`,
 );
 const ownerPath = path.join(runtime.directory, "owner.json");
 if (!existsSync(ownerPath)) {
@@ -60,26 +95,7 @@ if (!existsSync(ownerPath)) {
 }
 
 try {
-	const buildStartedAt = performance.now();
-	await new Promise((resolve, reject) => {
-		build = spawn("pnpm", ["build"], {
-			stdio: "inherit",
-			env: {
-				...process.env,
-				VITE_API_BASE_URL: frontendURL,
-				E2E_EMAIL: "",
-				E2E_PASSWORD: "",
-			},
-		});
-		build.once("error", reject);
-		build.once("exit", (code) =>
-			code === 0
-				? resolve()
-				: reject(new Error(`Frontend build exited ${code}`)),
-		);
-	});
 	const fingerprint = frontendFingerprint();
-	const frontendBuildMs = performance.now() - buildStartedAt;
 	server = await preview({
 		plugins: [
 			{

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { orphanedProjects, startupFailureReport } from "./e2e-runtime.mjs";
+import {
+	orphanedProjects,
+	settleAll,
+	startupFailureReport,
+} from "./e2e-runtime.mjs";
 
 const own = "anchor-e2e-aaaaaaaaaa-";
 const select = (projects, overrides = {}) =>
@@ -88,4 +92,21 @@ test("a startup that failed before the API ran reports only the container logs",
 		"--- docker compose logs (last 80 lines per service) ---\nredis-1 | ok",
 	);
 	assert.equal(startupFailureReport({ apiLog: "  ", composeLogs: "" }), "");
+});
+
+test("a failed startup task waits for the others and reports the first error", async () => {
+	let finished = false;
+	const slow = new Promise((resolve) => setTimeout(resolve, 20)).then(() => {
+		finished = true;
+		throw new Error("second");
+	});
+	await assert.rejects(
+		settleAll([slow, Promise.reject(new Error("first"))]),
+		/first/,
+	);
+	assert.equal(finished, true);
+	assert.deepEqual(
+		await settleAll([Promise.resolve(1), 2].map(async (v) => v)),
+		[1, 2],
+	);
 });
