@@ -533,7 +533,7 @@ func (s *productRoleService) AssignPermissionToProductRole(
 		if target.IsAbsent() {
 			return role.ErrProductRoleNotFound
 		}
-		roleScope := scopeSlug(tree, target.Value().ResourceTypeID)
+		roleScope := tree.ScopeSlug(target.Value().ResourceTypeID)
 		if scopeErr := s.checkPermissionScopes(
 			txCtx,
 			tree,

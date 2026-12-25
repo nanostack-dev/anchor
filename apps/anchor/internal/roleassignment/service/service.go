@@ -186,7 +186,7 @@ func (s *service) resolveRoles(
 			return nil, err
 		}
 		if role.ResourceTypeID != target.TypeID {
-			return nil, roleassignment.NewScopeMismatchError(roleID, scopeSlug(tree, role.ResourceTypeID), target.Type)
+			return nil, roleassignment.NewScopeMismatchError(roleID, tree.ScopeSlug(role.ResourceTypeID), target.Type)
 		}
 		if !slices.Contains(wanted, role.ID) {
 			wanted = append(wanted, role.ID)
@@ -330,7 +330,7 @@ func (s *service) ReleaseMember(txCtx context.Context, productID, organizationID
 	if err := s.resources.ShareOrganization(txCtx, organizationID); err != nil {
 		return err
 	}
-	if err := s.repo.FindMembership(transactor.ForUpdate(txCtx), organizationID, productUserID); err != nil {
+	if _, err := s.repo.MembershipExists(transactor.ForUpdate(txCtx), organizationID, productUserID); err != nil {
 		return err
 	}
 	held, err := s.repo.HeldByMember(txCtx, organizationID, productUserID)
@@ -387,7 +387,7 @@ func (s *service) ReleaseUser(txCtx context.Context, productID, productUserID st
 	// the lock order. A membership write takes FOR KEY SHARE on the user, so
 	// one committed before the lock is in the list read after it, and a later
 	// one waits for the delete and fails its foreign key.
-	if err = s.repo.FindUser(transactor.ForUpdate(txCtx), productID, productUserID); err != nil {
+	if _, err = s.repo.UserExistsInProduct(transactor.ForUpdate(txCtx), productID, productUserID); err != nil {
 		return nil, err
 	}
 	return s.repo.UserOrganizations(txCtx, productID, productUserID)
@@ -501,12 +501,6 @@ func (s *service) emit(txCtx context.Context, eventType events.Type, productID s
 			events.FieldRoleID:         held.RoleID,
 		},
 	})
-}
-
-// scopeSlug names a role's scope.
-func scopeSlug(tree resourcetype.Tree, typeID string) string {
-	return tree.ByID(typeID).Map(func(rt resourcetype.ResourceType) string { return rt.Slug }).
-		OrElse(resourcetype.OrganizationSlug)
 }
 
 // unexpected passes client errors through and logs anything else once.

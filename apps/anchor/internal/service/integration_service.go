@@ -1182,31 +1182,6 @@ func (s *integrationService) countClerkInstancesWithKey(ctx context.Context) (in
 	return count, nil
 }
 
-const (
-	maxSchedulerJobsToInspect = 1000
-)
-
-// hasSchedulerJob checks if there are any scheduler jobs currently pending or processing.
-func (s *integrationService) hasSchedulerJob(ctx context.Context) (bool, error) {
-	for _, status := range []queue.JobStatus{queue.StatusPending, queue.StatusProcessing} {
-		jobs, err := s.queue.ListJobs(ctx, queue.ListJobsParams{
-			QueueName: integrationReconcileQueueName,
-			Status:    status,
-			Limit:     maxSchedulerJobsToInspect,
-		})
-		if err != nil {
-			return false, err
-		}
-		for _, job := range jobs {
-			var payload integrationReconcileQueuePayload
-			if jsonErr := json.Unmarshal(job.Payload, &payload); jsonErr == nil && payload.IsScheduler {
-				return true, nil
-			}
-		}
-	}
-	return false, nil
-}
-
 // maybeStartReconcileScheduler seeds a reconcile scheduler job if this is the very first Clerk
 // instance with an API key. It uses a distributed advisory lock so that concurrent
 // requests and multi-replica deployments do not duplicate the scheduler seed.
@@ -1222,7 +1197,7 @@ func (s *integrationService) maybeStartReconcileScheduler(ctx context.Context, l
 		}
 
 		// Check if a scheduler is already queued or processing.
-		hasScheduler, err := s.hasSchedulerJob(ctx)
+		hasScheduler, err := hasPendingOrProcessingSchedulerJob(ctx, s.queue)
 		if err != nil {
 			return err
 		}

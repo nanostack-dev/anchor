@@ -1889,14 +1889,6 @@ components:
             examples: ["anchor_prd_apikey_5mNOP1234567890abcdefg"]
         required:
         - value
-        - id
-        - product_id
-        - name
-        - obfuscated_value
-        - permissions
-        - created_at
-        - updated_at
-        - status
     ProductAPIKeyPermissionResponse:
       description: >-
         Represents a Anchor built-in scope granted to a Product API Key.
@@ -2036,14 +2028,6 @@ components:
             examples: ["anchor_org_apikey_5mNOP1234567890abcdefg"]
         required:
         - value
-        - id
-        - organization_id
-        - name
-        - obfuscated_value
-        - permissions
-        - created_at
-        - updated_at
-        - status
     OrganizationAPIKeyPermissionResponse:
       description: Represents a Anchor built-in scope granted to an Organization API Key.
       type: object

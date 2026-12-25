@@ -203,28 +203,41 @@ func (s *organizationMembershipService) UpdateMemberRole(
 	)
 }
 
+// findMembership reads the current membership, if any, and logs a failure with message.
+func (s *organizationMembershipService) findMembership(
+	ctx context.Context,
+	productID, organizationID, productUserID, message string,
+	logger *slog.Logger,
+) (functional.Option[organization.Membership], error) {
+	found, err := s.orgMembershipRepo.FindByOrgIDAndUserID(
+		ctx, productID, organizationID, productUserID, organization.WithoutRolePermissions,
+	)
+	if err != nil {
+		logger.ErrorContext(ctx, message,
+			log.Err(err),
+			slog.String("product_id", productID),
+			slog.String("organization_id", organizationID),
+			slog.String("product_user_id", productUserID),
+		)
+	}
+	return found, err
+}
+
 // checkMembershipAbsence verifies that no membership exists; returns an error if one does.
 func (s *organizationMembershipService) checkMembershipAbsence(
 	ctx context.Context,
 	productID, organizationID, productUserID string,
 	logger *slog.Logger,
 ) error {
-	found, err := s.orgMembershipRepo.FindByOrgIDAndUserID(
-		ctx, productID, organizationID, productUserID, organization.WithoutRolePermissions,
+	found, err := s.findMembership(
+		ctx, productID, organizationID, productUserID, "failed to check existing membership", logger,
 	)
 	if err != nil {
-		logger.ErrorContext(ctx, "failed to check existing membership",
-			log.Err(err),
-			slog.String("product_id", productID),
-			slog.String("organization_id", organizationID),
-			slog.String("product_user_id", productUserID),
-		)
 		return err
 	}
 	if found.IsPresent() {
 		return NewOrganizationMembershipAlreadyExistsError(productUserID, organizationID)
 	}
-
 	return nil
 }
 
@@ -234,22 +247,15 @@ func (s *organizationMembershipService) checkMembershipPresence(
 	productID, organizationID, productUserID string,
 	logger *slog.Logger,
 ) error {
-	found, err := s.orgMembershipRepo.FindByOrgIDAndUserID(
-		ctx, productID, organizationID, productUserID, organization.WithoutRolePermissions,
+	found, err := s.findMembership(
+		ctx, productID, organizationID, productUserID, "failed to verify existing membership", logger,
 	)
 	if err != nil {
-		logger.ErrorContext(ctx, "failed to verify existing membership",
-			log.Err(err),
-			slog.String("product_id", productID),
-			slog.String("organization_id", organizationID),
-			slog.String("product_user_id", productUserID),
-		)
 		return err
 	}
 	if found.IsAbsent() {
 		return organization.ErrMembershipNotFound
 	}
-
 	return nil
 }
 
@@ -533,8 +539,7 @@ func CheckOrganizationScoped(ctx context.Context, resourceTypes rtservice.Servic
 	if err != nil {
 		return err
 	}
-	scope := tree.ByID(r.ResourceTypeID).Map(func(rt resourcetype.ResourceType) string { return rt.Slug }).
-		OrElse(resourcetype.OrganizationSlug)
+	scope := tree.ScopeSlug(r.ResourceTypeID)
 	if scope != resourcetype.OrganizationSlug {
 		return NewBodyRoleNotOrganizationScopedError(r.ID, scope)
 	}

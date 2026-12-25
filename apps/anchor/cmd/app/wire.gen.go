@@ -529,7 +529,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 	needProductRoleRepository := (needRoleassignmentServiceService && ov.RoleassignmentServiceService == nil) || (needProductRoleService && ov.ProductRoleService == nil) || (needOrganizationRoleService && ov.OrganizationRoleService == nil) || (needOrganizationService && ov.OrganizationService == nil) || (needOrganizationMembershipService && ov.OrganizationMembershipService == nil) || (needOrganizationInvitationService && ov.OrganizationInvitationService == nil)
 	needProductRoleMapper := needProductRoleRepository && ov.ProductRoleRepository == nil
 	needResourceRepositoryRepository := (needRoleassignmentServiceService && ov.RoleassignmentServiceService == nil) || (needResourceServiceService && ov.ResourceServiceService == nil) || (needEvaluator && ov.Evaluator == nil)
-	needOrganizationRepository := (needRoleassignmentServiceService && ov.RoleassignmentServiceService == nil) || (needOrganizationAPIKeyService && ov.OrganizationAPIKeyService == nil) || (needOrganizationRoleService && ov.OrganizationRoleService == nil) || (needSuspensionService && ov.SuspensionService == nil) || (needResourceServiceService && ov.ResourceServiceService == nil) || (needOrganizationService && ov.OrganizationService == nil) || (needOrganizationMembershipService && ov.OrganizationMembershipService == nil) || (needOrganizationInvitationService && ov.OrganizationInvitationService == nil) || (needLicenseHistoryService && ov.LicenseHistoryService == nil) || (needLicenseMigrationService && ov.LicenseMigrationService == nil) || (needUsageSeriesService && ov.UsageSeriesService == nil) || (needEvaluator && ov.Evaluator == nil)
+	needOrganizationRepository := (needRoleassignmentServiceService && ov.RoleassignmentServiceService == nil) || (needOrganizationAPIKeyService && ov.OrganizationAPIKeyService == nil) || (needOrganizationRoleService && ov.OrganizationRoleService == nil) || (needSuspensionService && ov.SuspensionService == nil) || (needOrganizationService && ov.OrganizationService == nil) || (needOrganizationMembershipService && ov.OrganizationMembershipService == nil) || (needOrganizationInvitationService && ov.OrganizationInvitationService == nil) || (needLicenseHistoryService && ov.LicenseHistoryService == nil) || (needLicenseMigrationService && ov.LicenseMigrationService == nil) || (needUsageSeriesService && ov.UsageSeriesService == nil) || (needEvaluator && ov.Evaluator == nil)
 	needOrganizationMapper := needOrganizationRepository && ov.OrganizationRepository == nil
 	needRoleassignmentRepositoryRepository := (needRoleassignmentServiceService && ov.RoleassignmentServiceService == nil) || (needEvaluator && ov.Evaluator == nil)
 	needProductUserRepository := (needProvider && ov.Provider == nil) || (needClerkBanSync && ov.ClerkBanSync == nil) || (needProductUserService && ov.ProductUserService == nil) || (needSuspensionService && ov.SuspensionService == nil) || (needOrganizationService && ov.OrganizationService == nil) || (needOrganizationMembershipService && ov.OrganizationMembershipService == nil) || (needEvaluator && ov.Evaluator == nil)
@@ -1736,10 +1736,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.AuthConfig != nil {
 			authConfig = *ov.AuthConfig
 		} else {
-			authConfig, err = config.ProvideAuthConfig(coreConfig)
-			if err != nil {
-				return nil, nil, fmt.Errorf("nano: provide config.AuthConfig: config.ProvideAuthConfig: %w", err)
-			}
+			authConfig = config.ProvideAuthConfig(coreConfig)
 		}
 	}
 
@@ -1970,7 +1967,7 @@ func BuildComponents(ctx context.Context, cfg Config, ov Overrides) (_ *nano.App
 		if ov.ResourceServiceService != nil {
 			resourceServiceService = ov.ResourceServiceService
 		} else {
-			resourceServiceService = service5.NewService(resourceRepositoryRepository, organizationRepository, resourcetypeServiceService, roleassignmentServiceService, transactor2, emitter, logger)
+			resourceServiceService = service5.NewService(resourceRepositoryRepository, resourcetypeServiceService, roleassignmentServiceService, transactor2, emitter, logger)
 		}
 		app.Manage("service.Service", resourceServiceService) // interface: lifecycle by dynamic type
 	}

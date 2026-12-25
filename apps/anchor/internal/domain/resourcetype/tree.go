@@ -31,6 +31,12 @@ func (t Tree) ByID(id string) functional.Option[ResourceType] {
 	return functional.OptionOf(found, ok)
 }
 
+// ScopeSlug names the type a stored role or permission is scoped to. An ID
+// the tree lacks reads as organization.
+func (t Tree) ScopeSlug(id string) string {
+	return t.ByID(id).Map(func(rt ResourceType) string { return rt.Slug }).OrElse(OrganizationSlug)
+}
+
 // Organization is the built-in root. Every stored tree has one.
 func (t Tree) Organization() functional.Option[ResourceType] {
 	return t.BySlug(OrganizationSlug)

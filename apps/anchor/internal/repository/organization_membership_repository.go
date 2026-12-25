@@ -105,7 +105,7 @@ func userOrganizationToDomain(row userOrganizationRow) user.OrganizationMembersh
 		OrganizationStatus:       row.OrganizationStatus,
 		Role: heldRole(
 			row.OrganizationMemberships,
-			model.ProductRoles{Name: derefString(row.RoleName)},
+			model.ProductRoles{Name: functional.FromPtr(row.RoleName).OrElse("")},
 		),
 		RolePermissions: []string{},
 		JoinedAt:        row.CreatedAt,
@@ -115,22 +115,18 @@ func userOrganizationToDomain(row userOrganizationRow) user.OrganizationMembersh
 // memberToDomain maps a search row.
 func memberToDomain(row orgMemberRow) organization.Membership {
 	return organization.Membership{
-		OrganizationID:  row.OrganizationID,
-		ProductUserID:   row.ProductUserID,
-		UserEmail:       row.UserEmail,
-		UserName:        derefString(row.UserName),
-		UserExternalID:  row.UserExternalID,
-		Role:            heldRole(row.OrganizationMemberships, model.ProductRoles{Name: derefString(row.RoleName)}),
+		OrganizationID: row.OrganizationID,
+		ProductUserID:  row.ProductUserID,
+		UserEmail:      row.UserEmail,
+		UserName:       functional.FromPtr(row.UserName).OrElse(""),
+		UserExternalID: row.UserExternalID,
+		Role: heldRole(
+			row.OrganizationMemberships,
+			model.ProductRoles{Name: functional.FromPtr(row.RoleName).OrElse("")},
+		),
 		RolePermissions: []string{},
 		JoinedAt:        row.CreatedAt,
 	}
-}
-
-func derefString(value *string) string {
-	if value == nil {
-		return ""
-	}
-	return *value
 }
 
 // userOrgMembershipRow is the composite struct for scanning the joined query result
@@ -375,21 +371,7 @@ func (r *organizationMembershipRepositoryImpl) Create(
 		return organization.Membership{}, err
 	}
 
-	found, err := r.FindByOrgIDAndUserID(
-		ctx,
-		productID,
-		organizationID,
-		productUserID,
-		organization.WithoutRolePermissions,
-	)
-	if err != nil {
-		return organization.Membership{}, err
-	}
-	if found.IsAbsent() {
-		return organization.Membership{}, organization.ErrMembershipNotFound
-	}
-
-	return found.Value(), nil
+	return r.readBack(ctx, productID, organizationID, productUserID)
 }
 
 func (r *organizationMembershipRepositoryImpl) Update(
@@ -423,33 +405,24 @@ func (r *organizationMembershipRepositoryImpl) Update(
 		return organization.Membership{}, err
 	}
 
+	return r.readBack(ctx, productID, organizationID, productUserID)
+}
+
+// readBack reads the membership a write left.
+func (r *organizationMembershipRepositoryImpl) readBack(
+	ctx context.Context, productID, organizationID, productUserID string,
+) (organization.Membership, error) {
 	found, err := r.FindByOrgIDAndUserID(
-		ctx,
-		productID,
-		organizationID,
-		productUserID,
-		organization.WithoutRolePermissions,
+		ctx, productID, organizationID, productUserID, organization.WithoutRolePermissions,
 	)
 	if err != nil {
 		return organization.Membership{}, err
 	}
-	if found.IsAbsent() {
-		return organization.Membership{}, organization.ErrMembershipNotFound
-	}
-
-	return found.Value(), nil
+	return found.ToResult(organization.ErrMembershipNotFound).Value()
 }
 
 func (r *organizationMembershipRepositoryImpl) buildQuery(includePermissions bool) postgres.SelectStatement {
-	joinExpr := table.OrganizationMemberships.
-		INNER_JOIN(
-			table.Organizations,
-			table.OrganizationMemberships.OrganizationID.EQ(table.Organizations.ID),
-		).
-		LEFT_JOIN(
-			table.ProductRoles,
-			table.OrganizationMemberships.ProductRoleID.EQ(table.ProductRoles.ID),
-		)
+	joinExpr := membershipsWithTheirOrganization()
 
 	if includePermissions {
 		joinExpr = joinExpr.LEFT_JOIN(
@@ -510,15 +483,7 @@ func orgMembershipToDomain(row orgMembershipRow) organization.Membership {
 // buildOrgQuery builds the base SELECT for org-perspective membership queries.
 // It joins: organization_memberships → product_users → product_roles [→ product_role_resource_permissions].
 func (r *organizationMembershipRepositoryImpl) buildOrgQuery(includePermissions bool) postgres.SelectStatement {
-	joinExpr := table.OrganizationMemberships.
-		INNER_JOIN(
-			table.ProductUsers,
-			table.OrganizationMemberships.ProductUserID.EQ(table.ProductUsers.ID),
-		).
-		LEFT_JOIN(
-			table.ProductRoles,
-			table.OrganizationMemberships.ProductRoleID.EQ(table.ProductRoles.ID),
-		)
+	joinExpr := membershipsWithTheirUser()
 
 	if includePermissions {
 		joinExpr = joinExpr.LEFT_JOIN(

@@ -59,6 +59,7 @@ func TestLoadConfigKeepsTheDeployedEnvNamesAndDefaults(t *testing.T) {
 	assert.Equal(t, "redis:6379", cfg.Redis.Address)
 	assert.Equal(t, int64(60), cfg.Core.Auth.RefreshTokenLifetime)
 	assert.Equal(t, int64(3600), cfg.Core.Auth.AccessTokenLifetime)
+	assert.Equal(t, int64(2592000), cfg.Core.Auth.SessionMaxLifetime)
 	assert.Equal(t, "jwt", cfg.Core.Auth.AdminJWTSecret.Reveal())
 	assert.Equal(t, "key", cfg.Core.Encryption.GlobalKey.Reveal())
 	assert.Equal(t, "v2", cfg.Core.Encryption.GlobalKeyVersion)
@@ -101,6 +102,20 @@ func TestLoadConfigCoreEnvironment(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "dev", cfg.Core.Environment, "the file wins")
 	assert.Equal(t, "development", cfg.Log.Environment)
+}
+
+// A lifetime read as zero would expire every token at issue.
+func TestLoadConfigRefusesATokenLifetimeBelowOneSecond(t *testing.T) {
+	for _, name := range []string{"ACCESS_TOKEN_LIFETIME", "REFRESH_TOKEN_LIFETIME", "SESSION_MAX_LIFETIME"} {
+		for _, value := range []string{"0", "-1"} {
+			t.Run(name+"="+value, func(t *testing.T) {
+				setRequired(t)
+				t.Setenv(name, value)
+				_, err := app.LoadConfig(t.Context())
+				require.ErrorContains(t, err, name)
+			})
+		}
+	}
 }
 
 func TestLoadConfigRefusesASecretInTheFile(t *testing.T) {

@@ -47,66 +47,44 @@ func dialSMTP(ctx context.Context, cfg Config, allowPrivateHosts bool) (*smtp.Cl
 		dialer.Control = netguard.RefuseNonPublicDial
 	}
 
+	tlsCfg := &tls.Config{ServerName: cfg.Host, MinVersion: tls.VersionTLS12}
+	startTLS := false
+	var conn net.Conn
+	var err error
 	switch cfg.Encryption {
 	case EncryptionTLS:
-		tlsCfg := &tls.Config{ServerName: cfg.Host, MinVersion: tls.VersionTLS12}
-		tlsDialer := &tls.Dialer{NetDialer: dialer, Config: tlsCfg}
-		conn, err := tlsDialer.DialContext(ctx, "tcp", addr)
+		conn, err = (&tls.Dialer{NetDialer: dialer, Config: tlsCfg}).DialContext(ctx, "tcp", addr)
 		if err != nil {
 			return nil, fmt.Errorf("smtp tls dial: %w", err)
 		}
-		if deadlineErr := conn.SetDeadline(deadline); deadlineErr != nil {
-			_ = conn.Close()
-			return nil, fmt.Errorf("smtp set deadline: %w", deadlineErr)
-		}
-		client, err := newClient(conn, cfg.Host)
-		if err != nil {
-			return nil, err
-		}
-		return client, nil
-
-	case EncryptionStartTLS, "":
-		conn, err := dialer.DialContext(ctx, "tcp", addr)
+	case EncryptionStartTLS, "", EncryptionNone:
+		startTLS = cfg.Encryption != EncryptionNone
+		conn, err = dialer.DialContext(ctx, "tcp", addr)
 		if err != nil {
 			return nil, fmt.Errorf("smtp dial: %w", err)
 		}
-		if deadlineErr := conn.SetDeadline(deadline); deadlineErr != nil {
-			_ = conn.Close()
-			return nil, fmt.Errorf("smtp set deadline: %w", deadlineErr)
-		}
-		client, err := newClient(conn, cfg.Host)
-		if err != nil {
-			return nil, err
-		}
-		if ok, _ := client.Extension("STARTTLS"); !ok {
-			_ = client.Close()
-			return nil, errors.New("smtp server does not advertise STARTTLS")
-		}
-		tlsCfg := &tls.Config{ServerName: cfg.Host, MinVersion: tls.VersionTLS12}
-		if startTLSErr := client.StartTLS(tlsCfg); startTLSErr != nil {
-			_ = client.Close()
-			return nil, fmt.Errorf("smtp starttls: %w", startTLSErr)
-		}
-		return client, nil
-
-	case EncryptionNone:
-		conn, err := dialer.DialContext(ctx, "tcp", addr)
-		if err != nil {
-			return nil, fmt.Errorf("smtp dial: %w", err)
-		}
-		if deadlineErr := conn.SetDeadline(deadline); deadlineErr != nil {
-			_ = conn.Close()
-			return nil, fmt.Errorf("smtp set deadline: %w", deadlineErr)
-		}
-		client, err := newClient(conn, cfg.Host)
-		if err != nil {
-			return nil, err
-		}
-		return client, nil
-
 	default:
 		return nil, fmt.Errorf("unknown smtp encryption %q", cfg.Encryption)
 	}
+
+	if err = conn.SetDeadline(deadline); err != nil {
+		_ = conn.Close()
+		return nil, fmt.Errorf("smtp set deadline: %w", err)
+	}
+	client, err := newClient(conn, cfg.Host)
+	if err != nil || !startTLS {
+		return client, err
+	}
+
+	if ok, _ := client.Extension("STARTTLS"); !ok {
+		_ = client.Close()
+		return nil, errors.New("smtp server does not advertise STARTTLS")
+	}
+	if err = client.StartTLS(tlsCfg); err != nil {
+		_ = client.Close()
+		return nil, fmt.Errorf("smtp starttls: %w", err)
+	}
+	return client, nil
 }
 
 // newClient reads the relay's greeting and sends EHLO. net/smtp otherwise
@@ -332,17 +310,12 @@ func buildRFC5322Message(
 }
 
 func writeQuotedPrintable(w *strings.Builder, s string) error {
-	qp := quotedprintable.NewWriter(stringWriter{w})
+	qp := quotedprintable.NewWriter(w)
 	if _, err := qp.Write([]byte(s)); err != nil {
 		return err
 	}
 	return qp.Close()
 }
-
-// stringWriter adapts strings.Builder to io.Writer.
-type stringWriter struct{ b *strings.Builder }
-
-func (s stringWriter) Write(p []byte) (int, error) { return s.b.Write(p) }
 
 func formatAddress(a provider.Address) string {
 	addr := mail.Address{Name: a.Name, Address: a.Email}

@@ -467,16 +467,12 @@ func (s *service) fitRoles(
 	if err != nil {
 		return err
 	}
-	root, _ := next.Organization().Get()
-	scopeOf := func(id string) string {
-		return next.ByID(id).Map(func(rt resourcetype.ResourceType) string { return rt.Slug }).OrElse(root.Slug)
-	}
 	var managed []string
 	stripped := map[string][]string{}
 	for _, role := range roles {
-		below := next.Below(scopeOf(role.ResourceTypeID))
+		below := next.Below(next.ScopeSlug(role.ResourceTypeID))
 		for _, permission := range role.Permissions {
-			if below[scopeOf(permission.ResourceTypeID)] {
+			if below[next.ScopeSlug(permission.ResourceTypeID)] {
 				continue
 			}
 			if role.OrganizationID == "" {

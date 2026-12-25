@@ -157,6 +157,34 @@ func (s *resourcePermissionService) Create(
 	return created, nil
 }
 
+// find reads one permission with its scope, and the tree that names the scope.
+func (s *resourcePermissionService) find(
+	ctx context.Context, logger *slog.Logger, productID, name string,
+) (resourcepermission.ProductResourcePermission, resourcetype.Tree, error) {
+	found, err := s.resourcePermissionRepo.FindByName(ctx, productID, name)
+	if err != nil {
+		logger.ErrorContext(ctx, "failed to get resource permission",
+			slog.String("product_id", productID),
+			slog.String("name", name),
+			log.Err(err),
+		)
+		return resourcepermission.ProductResourcePermission{}, resourcetype.Tree{}, fault.ErrUnexpected
+	}
+	if found.IsAbsent() {
+		return resourcepermission.ProductResourcePermission{}, resourcetype.Tree{},
+			resourcepermission.ErrResourcePermissionNotFound
+	}
+	tree, err := s.resourceTypes.Tree(ctx, productID)
+	if err != nil {
+		logger.ErrorContext(ctx, "failed to read resource types",
+			slog.String("product_id", productID),
+			log.Err(err),
+		)
+		return resourcepermission.ProductResourcePermission{}, resourcetype.Tree{}, fault.ErrUnexpected
+	}
+	return withPermissionScope(tree)(found.Value()), tree, nil
+}
+
 func (s *resourcePermissionService) GetByID(
 	ctx context.Context, input resourcepermission.GetProductResourcePermissionInput,
 ) (resourcepermission.ProductResourcePermission, error) {
@@ -166,30 +194,8 @@ func (s *resourcePermissionService) GetByID(
 		return resourcepermission.ProductResourcePermission{}, err
 	}
 
-	found, err := s.resourcePermissionRepo.FindByName(
-		ctx, input.ProductID, input.PermissionName,
-	)
-	if err != nil {
-		logger.ErrorContext(ctx, "failed to get resource permission",
-			slog.String("product_id", input.ProductID),
-			slog.String("permission_name", input.PermissionName),
-			log.Err(err),
-		)
-		return resourcepermission.ProductResourcePermission{}, fault.ErrUnexpected
-	}
-
-	if found.IsAbsent() {
-		return resourcepermission.ProductResourcePermission{}, resourcepermission.ErrResourcePermissionNotFound
-	}
-	tree, err := s.resourceTypes.Tree(ctx, input.ProductID)
-	if err != nil {
-		logger.ErrorContext(ctx, "failed to read resource types",
-			slog.String("product_id", input.ProductID),
-			log.Err(err),
-		)
-		return resourcepermission.ProductResourcePermission{}, fault.ErrUnexpected
-	}
-	return withPermissionScope(tree)(found.Value()), nil
+	found, _, err := s.find(ctx, logger, input.ProductID, input.PermissionName)
+	return found, err
 }
 
 func (s *resourcePermissionService) Update(
@@ -201,30 +207,10 @@ func (s *resourcePermissionService) Update(
 		return resourcepermission.ProductResourcePermission{}, err
 	}
 
-	// Get existing resource permission
-	found, err := s.resourcePermissionRepo.FindByName(ctx, input.ProductID, input.Name)
+	updated, tree, err := s.find(ctx, logger, input.ProductID, input.Name)
 	if err != nil {
-		logger.ErrorContext(ctx, "failed to find existing resource permission",
-			slog.String("product_id", input.ProductID),
-			slog.String("name", input.Name),
-			log.Err(err),
-		)
-		return resourcepermission.ProductResourcePermission{}, fault.ErrUnexpected
+		return resourcepermission.ProductResourcePermission{}, err
 	}
-
-	if found.IsAbsent() {
-		return resourcepermission.ProductResourcePermission{}, resourcepermission.ErrResourcePermissionNotFound
-	}
-
-	tree, err := s.resourceTypes.Tree(ctx, input.ProductID)
-	if err != nil {
-		logger.ErrorContext(ctx, "failed to read resource types",
-			slog.String("product_id", input.ProductID),
-			log.Err(err),
-		)
-		return resourcepermission.ProductResourcePermission{}, fault.ErrUnexpected
-	}
-	updated := withPermissionScope(tree)(found.Value())
 	if input.ResourceType != nil && *input.ResourceType != updated.ResourceType {
 		return resourcepermission.ProductResourcePermission{}, resourcepermission.ErrScopeImmutable
 	}

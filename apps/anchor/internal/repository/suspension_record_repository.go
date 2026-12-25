@@ -6,6 +6,7 @@ import (
 
 	"github.com/nanostack-dev/nanostack-framework/db/postgres"
 	"github.com/nanostack-dev/nanostack-framework/pkg/db/transactor"
+	"github.com/nanostack-dev/nanostack-framework/pkg/jetx"
 
 	"anchor/internal/db/gen/anchor/public/model"
 	"anchor/internal/db/gen/anchor/public/table"
@@ -57,10 +58,6 @@ func (r *suspensionRecordRepository) LatestSuspensions(
 	if len(subjectIDs) == 0 {
 		return latest, nil
 	}
-	ids := make([]postgres.Expression, len(subjectIDs))
-	for i, id := range subjectIDs {
-		ids[i] = postgres.String(id)
-	}
 	records := table.SuspensionRecords
 	// DISTINCT ON keeps the first row of each subject in the order below: its
 	// latest suspend record, read from idx_suspension_records_subject.
@@ -69,7 +66,7 @@ func (r *suspensionRecordRepository) LatestSuspensions(
 		FROM(records).
 		WHERE(records.ProductID.EQ(postgres.String(productID)).
 			AND(records.SubjectType.EQ(postgres.String(string(subjectType)))).
-			AND(records.SubjectID.IN(ids...)).
+			AND(records.SubjectID.IN(jetx.ToStringExpressions(subjectIDs)...)).
 			AND(records.Action.EQ(postgres.String(string(suspension.ActionSuspend))))).
 		ORDER_BY(records.SubjectID.ASC(), records.CreatedAt.DESC(), records.ID.DESC())
 

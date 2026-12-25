@@ -79,11 +79,6 @@ func (p *Provider) Reconcile(
 		}
 		seen[u.ID] = struct{}{}
 		email, verified := extractPrimaryEmailFromSDKUser(u)
-		var eventAt *time.Time
-		if u.UpdatedAt > 0 {
-			t := time.UnixMilli(u.UpdatedAt).UTC()
-			eventAt = &t
-		}
 		commands = append(commands, provider.Command{
 			Type: CommandUpsertUser,
 			Data: UpsertUserData{
@@ -91,7 +86,7 @@ func (p *Provider) Reconcile(
 				Email:         email,
 				EmailVerified: verified,
 				Name:          buildFullName(u.FirstName, u.LastName),
-				EventAt:       eventAt,
+				EventAt:       clerkUnixMillis(&u.UpdatedAt),
 				Source:        SyncSourceReconcile,
 			},
 		})

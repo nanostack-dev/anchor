@@ -20,7 +20,6 @@ import (
 	"anchor/internal/domain/resourcetype"
 	"anchor/internal/domain/roleassignment"
 	"anchor/internal/events"
-	orgrepository "anchor/internal/repository"
 	"anchor/internal/resource/repository"
 	rtservice "anchor/internal/resourcetype/service"
 	assignments "anchor/internal/roleassignment/service"
@@ -42,7 +41,6 @@ type Service interface {
 
 type service struct {
 	repo          repository.Repository
-	organizations orgrepository.OrganizationRepository
 	resourceTypes rtservice.Service
 	assignments   assignments.Service
 	transactor    transactor.Transactor
@@ -52,7 +50,6 @@ type service struct {
 
 func NewService(
 	repo repository.Repository,
-	organizations orgrepository.OrganizationRepository,
 	resourceTypes rtservice.Service,
 	roleAssignments assignments.Service,
 	tx transactor.Transactor,
@@ -61,7 +58,6 @@ func NewService(
 ) Service {
 	return &service{
 		repo:          repo,
-		organizations: organizations,
 		resourceTypes: resourceTypes,
 		assignments:   roleAssignments,
 		transactor:    tx,
@@ -368,22 +364,15 @@ func allowedParentType(
 // holdOrganization keeps the Organization from being deleted until the write
 // commits: a delete racing it would otherwise trip the resource's foreign key.
 func (s *service) holdOrganization(ctx context.Context, productID, organizationID string) error {
-	exists, err := s.repo.OrganizationExists(transactor.ForKeyShare(ctx), productID, organizationID)
+	return s.requireOrganization(transactor.ForKeyShare(ctx), productID, organizationID)
+}
+
+func (s *service) requireOrganization(ctx context.Context, productID, organizationID string) error {
+	exists, err := s.repo.OrganizationExists(ctx, productID, organizationID)
 	if err != nil {
 		return err
 	}
 	if !exists {
-		return organization.ErrOrganizationNotFound
-	}
-	return nil
-}
-
-func (s *service) requireOrganization(ctx context.Context, productID, organizationID string) error {
-	found, err := s.organizations.FindByProductAndID(ctx, productID, organizationID)
-	if err != nil {
-		return err
-	}
-	if found.IsAbsent() {
 		return organization.ErrOrganizationNotFound
 	}
 	return nil

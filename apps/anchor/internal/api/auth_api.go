@@ -27,51 +27,36 @@ func mapAuthUserToAPIUserResponse(user *platform.User) UserResponse {
 }
 
 func (s *AnchorAPI) setRefreshTokenCookie(token string, expiresAt time.Time) *string {
-	isDev := s.CoreConfig.IsDevelopment()
-
-	if isDev {
+	if s.CoreConfig.IsDevelopment() {
 		s.logger.Warn("Running in development mode - using insecure cookie settings")
 	}
-
-	//nolint:gosec // Local development needs a non-Secure refresh cookie on localhost.
-	cookie := http.Cookie{
-		Name:     refreshTokenCookieName,
-		Value:    token,
-		Path:     "/v1/auth/refresh",
-		Expires:  expiresAt,
-		HttpOnly: true,
-		Secure:   !isDev, // false for development, true for production
-		SameSite: func() http.SameSite {
-			if isDev {
-				return http.SameSiteLaxMode // Better for localhost development
-			}
-			return http.SameSiteNoneMode // Required for cross-origin in production
-		}(),
-	}
-	value := cookie.String()
-	return &value
+	return s.refreshTokenCookie(token, expiresAt)
 }
 
 func (s *AnchorAPI) clearRefreshTokenCookie() *string {
+	return s.refreshTokenCookie("", time.Unix(0, 0))
+}
+
+// refreshTokenCookie renders the cookie. A browser replaces or clears it only
+// when its name and path match the ones it was set with.
+func (s *AnchorAPI) refreshTokenCookie(value string, expiresAt time.Time) *string {
 	isDev := s.CoreConfig.IsDevelopment()
+	sameSite := http.SameSiteNoneMode // Required for cross-origin in production
+	if isDev {
+		sameSite = http.SameSiteLaxMode // Better for localhost development
+	}
 
 	//nolint:gosec // Local development needs a non-Secure refresh cookie on localhost.
 	cookie := http.Cookie{
 		Name:     refreshTokenCookieName,
-		Value:    "",
+		Value:    value,
 		Path:     "/v1/auth/refresh",
-		Expires:  time.Unix(0, 0),
+		Expires:  expiresAt,
 		HttpOnly: true,
-		Secure:   !isDev, // false for development, true for production
-		SameSite: func() http.SameSite {
-			if isDev {
-				return http.SameSiteLaxMode
-			}
-			return http.SameSiteNoneMode
-		}(),
+		Secure:   !isDev,
+		SameSite: sameSite,
 	}
-	value := cookie.String()
-	return &value
+	return new(cookie.String())
 }
 
 func (s *AnchorAPI) Login(ctx context.Context, request LoginRequestObject) (

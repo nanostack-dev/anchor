@@ -121,29 +121,27 @@ func NewProductRepository(db *sql.DB, productMapper *mapper.ProductMapper) Produ
 	}
 }
 
+func selectProductsWithTheirConfig() postgres.SelectStatement {
+	return postgres.SELECT(
+		table.Products.AllColumns,
+		table.ProductOrganizationAPIKeyConfigs.AllColumns,
+	).FROM(productsWithTheirConfig())
+}
+
+func (r *productRepositoryImpl) withConfigToDomain(row productWithOrganizationAPIKeyConfig) product.Product {
+	return r.productMapper.ToDomain(row.Products, row.ProductOrganizationAPIKeyConfigs)
+}
+
 func (r *productRepositoryImpl) FindByID(
 	ctx context.Context, tenantID string, id string,
 ) (functional.Option[product.Product], error) {
-	stmt := postgres.SELECT(
-		table.Products.AllColumns,
-		table.ProductOrganizationAPIKeyConfigs.AllColumns,
-	).FROM(
-		table.Products.LEFT_JOIN(
-			table.ProductOrganizationAPIKeyConfigs,
-			table.Products.ID.EQ(table.ProductOrganizationAPIKeyConfigs.ProductID),
-		),
-	).WHERE(
+	stmt := selectProductsWithTheirConfig().WHERE(
 		table.Products.ID.EQ(postgres.String(id)).AND(
 			table.Products.PlatformTenantID.EQ(postgres.String(tenantID)),
 		),
 	).LIMIT(1)
 
-	return transactor.QueryOptionalMap(
-		ctx, r.db, stmt,
-		func(entity productWithOrganizationAPIKeyConfig) product.Product {
-			return r.productMapper.ToDomain(entity.Products, entity.ProductOrganizationAPIKeyConfigs)
-		},
-	)
+	return transactor.QueryOptionalMap(ctx, r.db, stmt, r.withConfigToDomain)
 }
 
 func (r *productRepositoryImpl) LockByID(ctx context.Context, tenantID, id string) error {
@@ -157,49 +155,23 @@ func (r *productRepositoryImpl) LockByID(ctx context.Context, tenantID, id strin
 func (r *productRepositoryImpl) FindByIDInternal(
 	ctx context.Context, id string,
 ) (functional.Option[product.Product], error) {
-	stmt := postgres.SELECT(
-		table.Products.AllColumns,
-		table.ProductOrganizationAPIKeyConfigs.AllColumns,
-	).FROM(
-		table.Products.LEFT_JOIN(
-			table.ProductOrganizationAPIKeyConfigs,
-			table.Products.ID.EQ(table.ProductOrganizationAPIKeyConfigs.ProductID),
-		),
-	).WHERE(
+	stmt := selectProductsWithTheirConfig().WHERE(
 		table.Products.ID.EQ(postgres.String(id)),
 	).LIMIT(1)
 
-	return transactor.QueryOptionalMap(
-		ctx, r.db, stmt,
-		func(entity productWithOrganizationAPIKeyConfig) product.Product {
-			return r.productMapper.ToDomain(entity.Products, entity.ProductOrganizationAPIKeyConfigs)
-		},
-	)
+	return transactor.QueryOptionalMap(ctx, r.db, stmt, r.withConfigToDomain)
 }
 
 func (r *productRepositoryImpl) FindByTenantIDAndName(
 	ctx context.Context, tenantID string, name string,
 ) (functional.Option[product.Product], error) {
-	stmt := postgres.SELECT(
-		table.Products.AllColumns,
-		table.ProductOrganizationAPIKeyConfigs.AllColumns,
-	).FROM(
-		table.Products.LEFT_JOIN(
-			table.ProductOrganizationAPIKeyConfigs,
-			table.Products.ID.EQ(table.ProductOrganizationAPIKeyConfigs.ProductID),
-		),
-	).WHERE(
+	stmt := selectProductsWithTheirConfig().WHERE(
 		table.Products.PlatformTenantID.EQ(postgres.String(tenantID)).AND(
 			postgres.LOWER(table.Products.Name).EQ(postgres.LOWER(postgres.String(name))),
 		),
 	).LIMIT(1)
 
-	return transactor.QueryOptionalMap(
-		ctx, r.db, stmt,
-		func(entity productWithOrganizationAPIKeyConfig) product.Product {
-			return r.productMapper.ToDomain(entity.Products, entity.ProductOrganizationAPIKeyConfigs)
-		},
-	)
+	return transactor.QueryOptionalMap(ctx, r.db, stmt, r.withConfigToDomain)
 }
 
 // Product names are guarded by two unique constraints, and a racing create can
@@ -307,19 +279,5 @@ func (r *productRepositoryImpl) Update(
 func (r *productRepositoryImpl) FindAllInternal(
 	ctx context.Context,
 ) ([]product.Product, error) {
-	stmt := postgres.SELECT(
-		table.Products.AllColumns,
-		table.ProductOrganizationAPIKeyConfigs.AllColumns,
-	).FROM(
-		table.Products.LEFT_JOIN(
-			table.ProductOrganizationAPIKeyConfigs,
-			table.Products.ID.EQ(table.ProductOrganizationAPIKeyConfigs.ProductID),
-		),
-	)
-
-	return transactor.QueryMapSlice(
-		ctx, r.db, stmt, func(entity productWithOrganizationAPIKeyConfig) product.Product {
-			return r.productMapper.ToDomain(entity.Products, entity.ProductOrganizationAPIKeyConfigs)
-		},
-	).Value()
+	return transactor.QueryMapSlice(ctx, r.db, selectProductsWithTheirConfig(), r.withConfigToDomain).Value()
 }

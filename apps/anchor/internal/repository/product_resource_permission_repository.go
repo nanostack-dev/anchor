@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"strings"
 
 	"github.com/nanostack-dev/nanostack-framework/pkg/db/transactor"
 
@@ -221,12 +220,8 @@ func (r *productResourcePermissionRepository) FindByProductIDAndPermissionNames(
 		table.ProductResourcePermissions.AllColumns,
 	).WHERE(
 		table.ProductResourcePermissions.ProductID.EQ(postgres.String(productID)).
-			AND(postgres.LOWER(table.ProductResourcePermissions.Name).IN(jetx.ToStringExpressions(lowerResourcePermissionStrings(permissionNames))...)),
+			AND(postgres.LOWER(table.ProductResourcePermissions.Name).IN(jetx.ToStringExpressions(lowerStrings(permissionNames))...)),
 	)
 
 	return transactor.QueryMapSlice(ctx, r.db, stmt, r.mapper.ToDomain).Value()
-}
-
-func lowerResourcePermissionStrings(values []string) []string {
-	return functional.Slice(values).Map(strings.ToLower)
 }
