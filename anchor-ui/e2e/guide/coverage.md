@@ -9,7 +9,7 @@ branch, device, browser or API coverage.
 Generated from `playwright.app.config.ts` discovery. Refresh with
 `pnpm update:e2e:coverage`; CI checks this block with `pnpm check:e2e:coverage`.
 
-The managed app suite declares **73 scenarios in 17 spec files**.
+The managed app suite declares **75 scenarios in 17 spec files**.
 
 | Spec | Scenarios |
 | --- | ---: |
@@ -20,7 +20,7 @@ The managed app suite declares **73 scenarios in 17 spec files**.
 | [access/scoped-roles.e2e.ts](../features/access/scoped-roles.e2e.ts) | 5 |
 | [access/tenancy.e2e.ts](../features/access/tenancy.e2e.ts) | 7 |
 | [auth/bootstrap.e2e.ts](../features/auth/bootstrap.e2e.ts) | 1 |
-| [auth/session.e2e.ts](../features/auth/session.e2e.ts) | 5 |
+| [auth/session.e2e.ts](../features/auth/session.e2e.ts) | 7 |
 | [integrations/email.e2e.ts](../features/integrations/email.e2e.ts) | 5 |
 | [integrations/integrations.e2e.ts](../features/integrations/integrations.e2e.ts) | 5 |
 | [licensing/migrations.e2e.ts](../features/licensing/migrations.e2e.ts) | 3 |
