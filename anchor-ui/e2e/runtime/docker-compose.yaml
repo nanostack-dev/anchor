@@ -1,7 +1,11 @@
 services:
   postgres:
     image: timescale/timescaledb:2.23.0-pg18
+    # Every run throws this database away: skip the disk syncs and the tuning.
+    command: ["postgres", "-c", "fsync=off", "-c", "full_page_writes=off"]
     environment:
+      NO_TS_TUNE: "true"
+      POSTGRES_INITDB_ARGS: --no-sync
       POSTGRES_DB: anchor_e2e
       POSTGRES_USER: anchor_e2e
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
