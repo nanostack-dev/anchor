@@ -530,6 +530,9 @@ jobs:
       - if: github.ref == 'refs/heads/main' || steps.cache.outputs.cache-matched-key == ''
         name: Mark the build cache as unused
         run: scripts/ci/go-cache.sh mark-unused
+      - if: github.ref != 'refs/heads/main' && steps.cache.outputs.cache-matched-key != ''
+        name: Keep the restored cache
+        run: scripts/ci/go-cache.sh keep
       # amd64 for the Swarm nodes, arm64 for echopoint's tests on the arm64
       # devbox runner (no matching manifest for linux/arm64 on 2026-11-12). A
       # pull request's image only feeds its preview, on amd64 nodes, so it is
