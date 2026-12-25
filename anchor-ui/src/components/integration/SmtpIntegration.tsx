@@ -3,7 +3,6 @@ import {
 	IntegrationProviderType,
 	type ListIntegrationInstancesData,
 	type Options,
-	type ProductResponse,
 	type SmtpIntegrationConfig,
 	type UpdateIntegrationInstanceData,
 	zSmtpIntegrationConfig,
@@ -18,7 +17,6 @@ import {
 import { Page } from "@/components/common/Page";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { IntegrationDetailPage } from "@/components/integration/IntegrationDetailPage";
-import { useProduct } from "@/context/product/ProductContext";
 import { productIntegrationSmtpRoute } from "@/routes/platform/$productId.integration-smtp";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
@@ -45,6 +43,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
+import { useRouteProduct } from "./integrationProduct";
 
 import { SmtpConfigForm, type SmtpFormState } from "./SmtpConfigForm";
 
@@ -116,26 +115,8 @@ const EMPTY_FORM: SmtpFormState = {
 
 export default function SmtpIntegrationPage() {
 	const { productId } = productIntegrationSmtpRoute.useParams();
-	const {
-		currentProduct,
-		products,
-		selectProduct,
-		isLoading: isProductsLoading,
-	} = useProduct();
+	const { activeProduct, isProductsLoading } = useRouteProduct(productId);
 	const queryClient = useQueryClient();
-
-	const routeProduct = useMemo(
-		() => products.find((p) => p.id === productId) ?? null,
-		[products, productId],
-	);
-	const activeProduct: ProductResponse | null =
-		routeProduct ?? (currentProduct?.id === productId ? currentProduct : null);
-
-	useEffect(() => {
-		if (routeProduct && currentProduct?.id !== routeProduct.id) {
-			selectProduct(routeProduct);
-		}
-	}, [routeProduct, currentProduct, selectProduct]);
 
 	const [form, setForm] = useState<SmtpFormState>(EMPTY_FORM);
 	const [formErrors, setFormErrors] = useState<

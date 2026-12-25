@@ -1,7 +1,10 @@
 import { getLicenseSchema } from "@/client";
 import { getLicenseSchemaQueryKey } from "@/client/@tanstack/react-query.gen";
-import { getErrorDetail } from "@/lib/api-error";
-import { isHttpQueryError, unwrapQuery } from "@/lib/http-query-error";
+import {
+	describeQueryError,
+	isHttpQueryError,
+	unwrapQuery,
+} from "@/lib/http-query-error";
 import {
 	Alert,
 	Box,
@@ -65,11 +68,7 @@ export function LicenseSchemaPanel({ productId }: LicenseSchemaPanelProps) {
 	const notDeclared = isHttpQueryError(error) && error.status === 404;
 
 	if (error && !notDeclared) {
-		const detail = isHttpQueryError(error)
-			? (getErrorDetail(error.body) ??
-				`The server responded with HTTP ${error.status}.`)
-			: (getErrorDetail(error) ??
-				"No response was received at all — the request never reached a server, or a browser-level failure (offline, DNS, CORS) stopped it before one could answer.");
+		const detail = describeQueryError(error);
 
 		return (
 			<Alert

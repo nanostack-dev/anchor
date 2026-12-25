@@ -78,24 +78,17 @@ for (const file of await files("src")) {
 						"Design-system parts accept semantic props, never consumer CSS.",
 					);
 		}
-		if (
-			(ts.isStringLiteralLike(node) ||
-				ts.isTemplateHead(node) ||
-				ts.isTemplateMiddle(node) ||
-				ts.isTemplateTail(node)) &&
-			(palette.test(node.text) || arbitraryColor.test(node.text))
-		)
+		const isText =
+			ts.isStringLiteralLike(node) ||
+			ts.isTemplateHead(node) ||
+			ts.isTemplateMiddle(node) ||
+			ts.isTemplateTail(node);
+		if (isText && (palette.test(node.text) || arbitraryColor.test(node.text)))
 			report(
 				node,
 				"Use semantic design tokens instead of palette or arbitrary color utilities.",
 			);
-		if (
-			(ts.isStringLiteralLike(node) ||
-				ts.isTemplateHead(node) ||
-				ts.isTemplateMiddle(node) ||
-				ts.isTemplateTail(node)) &&
-			scrollClass.test(node.text)
-		)
+		if (isText && scrollClass.test(node.text))
 			report(
 				node,
 				"Use ScrollArea from @nanostackorg/design-system for a scroll region.",

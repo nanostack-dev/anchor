@@ -5,7 +5,6 @@ import {
 	IntegrationProviderType,
 	type ListIntegrationInstancesData,
 	type Options,
-	type ProductResponse,
 } from "@/client";
 import {
 	createIntegrationInstanceMutation,
@@ -14,7 +13,6 @@ import {
 } from "@/client/@tanstack/react-query.gen";
 import { Page } from "@/components/common/Page";
 import { StatusBadge, type StatusTone } from "@/components/common/StatusBadge";
-import { useProduct } from "@/context/product/ProductContext";
 import { productIntegrationsRoute } from "@/routes/platform/$productId.integrations";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
@@ -36,12 +34,7 @@ import {
 import { PlugIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo } from "react";
-
-function getWebhookUrl(productId: string, providerType: string): string {
-	const baseUrl = import.meta.env.VITE_API_BASE_URL || "";
-	return `${baseUrl}/v1/products/${productId}/integrations/webhooks/${providerType}`;
-}
+import { getWebhookUrl, useRouteProduct } from "./integrationProduct";
 
 function getLiveState(instance: IntegrationInstanceResponse | null): {
 	label: string;
@@ -87,28 +80,9 @@ function getLiveState(instance: IntegrationInstanceResponse | null): {
 
 export default function PlatformIntegrationsPage() {
 	const { productId } = productIntegrationsRoute.useParams();
-	const {
-		currentProduct,
-		products,
-		selectProduct,
-		isLoading: isProductsLoading,
-	} = useProduct();
+	const { activeProduct, isProductsLoading } = useRouteProduct(productId);
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();
-
-	const routeProduct = useMemo(
-		() => products.find((product) => product.id === productId) ?? null,
-		[products, productId],
-	);
-
-	const activeProduct: ProductResponse | null =
-		routeProduct ?? (currentProduct?.id === productId ? currentProduct : null);
-
-	useEffect(() => {
-		if (routeProduct && currentProduct?.id !== routeProduct.id) {
-			selectProduct(routeProduct);
-		}
-	}, [routeProduct, currentProduct, selectProduct]);
 
 	const listQueryOptions: Options<ListIntegrationInstancesData> = {
 		path: { product_id: productId },

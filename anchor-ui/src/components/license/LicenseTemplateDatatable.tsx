@@ -33,7 +33,7 @@ import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
 import { useMemo, useState } from "react";
-import { DateTime } from "../common/DateTime";
+import { createdAtColumn } from "../common/datatable/dateColumns";
 
 const columnHelper = createColumnHelper<LicenseTemplateResponse>();
 
@@ -150,11 +150,7 @@ export function LicenseTemplateDatatable({
 				),
 				enableSorting: false,
 			}),
-			columnHelper.accessor("created_at", {
-				header: "Created at",
-				cell: (info) => <DateTime value={info.getValue()} />,
-				enableSorting: true,
-			}),
+			createdAtColumn,
 			columnHelper.display({
 				id: "actions",
 				header: "Actions",

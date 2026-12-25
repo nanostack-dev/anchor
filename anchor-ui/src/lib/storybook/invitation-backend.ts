@@ -4,7 +4,7 @@ import type {
 	ProductResponse,
 	ProductRoleResponse,
 } from "@/client";
-import { client } from "@/client/client.gen";
+import { installFakeFetch } from "./install-fake-fetch";
 
 export type RecordedRequest = {
 	method: string;
@@ -94,22 +94,5 @@ export function createInvitationBackend(state: InvitationBackendState) {
 		);
 	}
 
-	function install() {
-		const previousConfig = client.getConfig();
-		client.setConfig({
-			baseUrl: window.location.origin,
-			fetch: async (input) => {
-				if (!(input instanceof Request)) throw new Error("Expected a Request");
-				return handle(input);
-			},
-		});
-		return () => {
-			client.setConfig({
-				...previousConfig,
-				fetch: previousConfig.fetch ?? globalThis.fetch.bind(globalThis),
-			});
-		};
-	}
-
-	return { state, requests, install };
+	return { state, requests, install: () => installFakeFetch(handle) };
 }

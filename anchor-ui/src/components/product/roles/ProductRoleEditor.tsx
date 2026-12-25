@@ -9,6 +9,7 @@ import {
 	ResourceTypeSelect,
 	useScopeTypes,
 } from "@/components/product/resource-types/ResourceTypeSelect";
+import { ResourceTypesError } from "@/components/product/resource-types/ResourceTypesError";
 import {
 	type ScopeType,
 	scopeFilter,
@@ -78,22 +79,6 @@ function fieldErrors(draft: RoleDraft) {
 			errors.description = "Use at most 500 characters.";
 	}
 	return errors;
-}
-
-function TypesError({ retry }: { retry: () => void }) {
-	return (
-		<Alert
-			tone="critical"
-			title="Couldn't load the resource types"
-			action={
-				<Button size="sm" onClick={retry}>
-					Try again
-				</Button>
-			}
-		>
-			Anchor didn't answer. Check your connection and try again.
-		</Alert>
-	);
 }
 
 function BadgeLabel({ children }: { children: string }) {
@@ -338,7 +323,7 @@ export function ProductRoleEditor({
 							newPermissionHref={`${ROUTE_PATHS.PRODUCT_RESOURCE_PERMISSION_NEW}?resource_type=${encodeURIComponent(draft.scope)}`}
 						/>
 					) : editing && typesQuery.isError ? (
-						<TypesError retry={() => void typesQuery.refetch()} />
+						<ResourceTypesError retry={() => void typesQuery.refetch()} />
 					) : (
 						<Text tone="muted">
 							{editing || typesQuery.isPending

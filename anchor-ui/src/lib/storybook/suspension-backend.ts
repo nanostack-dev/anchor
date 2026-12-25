@@ -6,7 +6,7 @@ import {
 	ProductUserStatus,
 	type Suspension,
 } from "@/client";
-import { client } from "@/client/client.gen";
+import { installFakeFetch } from "./install-fake-fetch";
 
 export const SUSPENSION_STORY_PRODUCT_ID = "prd_2Nq8xKf3pLmR";
 export const STORY_ADMIN_EMAIL = "admin@anchor.example";
@@ -220,22 +220,6 @@ export function createSuspensionBackend(state: SuspensionBackendState) {
 	return {
 		state,
 		changes,
-		install() {
-			const previousConfig = client.getConfig();
-			client.setConfig({
-				baseUrl: window.location.origin,
-				fetch: async (input) => {
-					if (!(input instanceof Request))
-						throw new Error("Expected a Request");
-					return handle(input);
-				},
-			});
-			return () => {
-				client.setConfig({
-					...previousConfig,
-					fetch: previousConfig.fetch ?? globalThis.fetch.bind(globalThis),
-				});
-			};
-		},
+		install: () => installFakeFetch(handle),
 	};
 }

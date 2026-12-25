@@ -4,11 +4,10 @@ import type {
 	ProductResourcePermissionSearchRequest,
 	ProductRoleResponse,
 } from "@/client";
-import { SortDirection } from "@/client";
 import { searchProductResourcePermissionsOptions } from "@/client/@tanstack/react-query.gen";
 import { DeleteProductResourcePermissionDialog } from "@/components/product/permissions/DeleteProductResourcePermissionDialog";
-import { useScopeTypes } from "@/components/product/resource-types/ResourceTypeSelect";
 import { typeName } from "@/components/product/resource-types/resource-type-scope";
+import { useNameAndTypeFilters } from "@/components/product/resource-types/useNameAndTypeFilters";
 import { useRolesHolding } from "@/components/product/roles/role-queries";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
@@ -29,12 +28,11 @@ import {
 } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
-import { useDebounce } from "@uidotdev/usehooks";
 import { useMemo, useRef, useState } from "react";
-import { DateTime } from "../../common/DateTime";
 import { AnchorDataTable } from "../../common/datatable/AnchorDataTable";
+import { createdAtColumn } from "../../common/datatable/dateColumns";
+import { useTableSearch } from "../../common/datatable/useTableSearch";
 
 const columnHelper = createColumnHelper<ProductResourcePermissionResponse>();
 const LISTED_ROLES = 5;
@@ -113,21 +111,9 @@ export function ProductResourcePermissionDatatable({
 	onResourceTypesChange,
 }: ProductResourcePermissionDatatableProps) {
 	const navigate = useNavigate();
-	const [pagination, setPagination] = useState<PaginationState>({
-		pageIndex: 0,
-		pageSize: 10,
-	});
-	const [sorting, setSorting] = useState<SortingState>([
-		{ id: "created_at", desc: true },
-	]);
-	const [fullTextSearch, setFullTextSearch] = useState("");
-	const debouncedFullTextSearch = useDebounce(fullTextSearch, 300);
-	const [nameFilter, setNameFilter] = useState<string[]>([]);
-	const debouncedName = useDebounce(nameFilter, 100);
-	const [localTypes, setLocalTypes] = useState(resourceTypes);
-	const typeFilter = onResourceTypesChange ? resourceTypes : localTypes;
-	const scopeTypes = useScopeTypes(productId);
-	const types = scopeTypes.data ?? [];
+	const table = useTableSearch();
+	const { types, requestFilter, filtersFor, applyFilters } =
+		useNameAndTypeFilters({ productId, resourceTypes, onResourceTypesChange });
 	const typesRef = useRef(types);
 	typesRef.current = types;
 	const [pendingDelete, setPendingDelete] =
@@ -138,31 +124,14 @@ export function ProductResourcePermissionDatatable({
 		() => ({
 			path: { product_id: productId },
 			body: {
-				pagination: {
-					limit: pagination.pageSize,
-					offset: pagination.pageIndex * pagination.pageSize,
-				},
+				...table.request,
 				sort_by: mapSortingToApiField<
 					ProductResourcePermissionSearchRequest["sort_by"]
-				>(sorting[0]?.id ?? "created_at", "created_at"),
-				sort_direction: sorting[0]?.desc
-					? SortDirection.DESC
-					: SortDirection.ASC,
-				full_text_search: debouncedFullTextSearch || undefined,
-				filter: {
-					names: debouncedName.length > 0 ? debouncedName : undefined,
-					resource_types: typeFilter.length > 0 ? typeFilter : undefined,
-				},
+				>(table.sortedColumn, "created_at"),
+				filter: requestFilter,
 			},
 		}),
-		[
-			productId,
-			pagination,
-			sorting,
-			debouncedFullTextSearch,
-			debouncedName,
-			typeFilter,
-		],
+		[productId, table.request, table.sortedColumn, requestFilter],
 	);
 	const {
 		data: productPermissionData,
@@ -237,11 +206,7 @@ export function ProductResourcePermissionDatatable({
 				),
 				enableSorting: false,
 			}),
-			columnHelper.accessor("created_at", {
-				header: "Created at",
-				cell: (info) => <DateTime value={info.getValue()} />,
-				enableSorting: true,
-			}),
+			createdAtColumn,
 			columnHelper.display({
 				id: "actions",
 				header: "Actions",
@@ -289,18 +254,6 @@ export function ProductResourcePermissionDatatable({
 		[],
 	);
 
-	const nameOptions = useMemo(
-		() =>
-			Array.from(new Set(items.map((item) => item.name))).map((name) => ({
-				label: name,
-				value: name,
-			})),
-		[items],
-	);
-	const typeOptions = useMemo(
-		() => types.map((type) => ({ label: type.name, value: type.slug })),
-		[types],
-	);
 	return (
 		<>
 			<AnchorDataTable
@@ -324,41 +277,12 @@ export function ProductResourcePermissionDatatable({
 					void refetch();
 				}}
 				total={total}
-				pagination={pagination}
-				onPaginationChange={setPagination}
-				sorting={sorting}
-				onSortingChange={setSorting}
-				fullTextSearch={fullTextSearch}
-				onFullTextSearchChange={setFullTextSearch}
+				{...table.tableProps}
 				fullTextSearchPlaceHolder="Search permissions"
-				filters={[
-					{
-						key: "name",
-						label: "Name",
-						type: "select",
-						value: nameFilter,
-						options: nameOptions,
-						placeholder: "Filter by name",
-						multi: true,
-					},
-					{
-						key: "resource_type",
-						label: "Resource type",
-						type: "select",
-						value: typeFilter,
-						options: typeOptions,
-						placeholder: "Filter by resource type",
-						multi: true,
-					},
-				]}
+				filters={filtersFor(items)}
 				onFiltersChange={(filters) => {
-					setPagination((p) => ({ ...p, pageIndex: 0 }));
-					setNameFilter(Array.isArray(filters.name) ? filters.name : []);
-					const slugs = Array.isArray(filters.resource_type)
-						? filters.resource_type
-						: [];
-					if (onResourceTypesChange) onResourceTypesChange(slugs);
-					else setLocalTypes(slugs);
+					table.resetPage();
+					applyFilters(filters);
 				}}
 				getRowId={(row) => row.name}
 				getRowLabel={(row) => row.name}

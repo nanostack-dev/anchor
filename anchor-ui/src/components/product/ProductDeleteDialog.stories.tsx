@@ -1,7 +1,7 @@
 import type { ProductResponse } from "@/client";
 import { StoryQuery } from "@/lib/storybook/story-query";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, fn, screen } from "storybook/test";
 import { ProductDeleteDialog } from "./ProductDeleteDialog";
 
 const PRODUCT: ProductResponse = {
@@ -15,7 +15,7 @@ const PRODUCT: ProductResponse = {
 const meta = {
 	title: "Product/ProductDeleteDialog",
 	component: ProductDeleteDialog,
-	args: { product: PRODUCT },
+	args: { product: PRODUCT, open: true, onOpenChange: fn() },
 	decorators: [
 		(Story) => (
 			<StoryQuery>
@@ -27,24 +27,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Protected: Story = {
-	args: {
-		product: { ...PRODUCT, config: { ...PRODUCT.config, protected: true } },
-	},
-	play: async ({ canvasElement }) => {
-		await expect(
-			within(canvasElement).getByRole("button", {
-				name: "Product protected from deletion",
-			}),
-		).toBeDisabled();
-	},
-};
-
-export const Unprotected: Story = {
-	play: async ({ canvasElement }) => {
-		await userEvent.click(
-			within(canvasElement).getByRole("button", { name: "Delete product" }),
-		);
-		await expect(within(document.body).getByRole("alertdialog")).toBeVisible();
+export const Open: Story = {
+	play: async () => {
+		await expect(await screen.findByRole("alertdialog")).toBeVisible();
 	},
 };

@@ -9,7 +9,6 @@ import {
 	IntegrationProviderType,
 	type ListIntegrationInstancesData,
 	type Options,
-	type ProductResponse,
 	SortDirection,
 	type UpdateIntegrationInstanceData,
 	searchIntegrationAuditLogs,
@@ -32,7 +31,6 @@ import {
 	type IntegrationAuditEntry,
 	IntegrationDetailPage,
 } from "@/components/integration/IntegrationDetailPage";
-import { useProduct } from "@/context/product/ProductContext";
 import { productIntegrationClerkRoute } from "@/routes/platform/$productId.integration-clerk";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
@@ -62,6 +60,7 @@ import {
 } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { getWebhookUrl, useRouteProduct } from "./integrationProduct";
 
 interface IntegrationFormState {
 	webhookSecret: string;
@@ -130,34 +129,10 @@ function sentenceCase(action: string): string {
 	return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-function getWebhookUrl(productId: string, providerType: string): string {
-	const baseUrl = import.meta.env.VITE_API_BASE_URL || "";
-	return `${baseUrl}/v1/products/${productId}/integrations/webhooks/${providerType}`;
-}
-
 export default function ClerkIntegrationPage() {
 	const { productId } = productIntegrationClerkRoute.useParams();
-	const {
-		currentProduct,
-		products,
-		selectProduct,
-		isLoading: isProductsLoading,
-	} = useProduct();
+	const { activeProduct, isProductsLoading } = useRouteProduct(productId);
 	const queryClient = useQueryClient();
-
-	const routeProduct = useMemo(
-		() => products.find((product) => product.id === productId) ?? null,
-		[products, productId],
-	);
-
-	const activeProduct: ProductResponse | null =
-		routeProduct ?? (currentProduct?.id === productId ? currentProduct : null);
-
-	useEffect(() => {
-		if (routeProduct && currentProduct?.id !== routeProduct.id) {
-			selectProduct(routeProduct);
-		}
-	}, [routeProduct, currentProduct, selectProduct]);
 
 	const [form, setForm] = useState<IntegrationFormState>(EMPTY_FORM);
 	const [formErrors, setFormErrors] = useState<
@@ -226,20 +201,18 @@ export default function ClerkIntegrationPage() {
 		enabled: Boolean(clerkInstance),
 	});
 
-	useEffect(() => {
-		if (!clerkInstance) {
-			setForm(EMPTY_FORM);
-			setFormErrors({});
-			return;
-		}
-
-		setForm({
-			webhookSecret: "",
-			apiKey: "",
-			enabled: clerkInstance.is_enabled,
-		});
+	const resetForm = useCallback(() => {
+		setForm(
+			clerkInstance
+				? { ...EMPTY_FORM, enabled: clerkInstance.is_enabled }
+				: EMPTY_FORM,
+		);
 		setFormErrors({});
 	}, [clerkInstance]);
+
+	useEffect(() => {
+		resetForm();
+	}, [resetForm]);
 
 	const isDirty = useMemo(() => {
 		if (!clerkInstance) {
@@ -362,19 +335,6 @@ export default function ClerkIntegrationPage() {
 		};
 		updateMutation.mutate(updateOptions);
 	};
-
-	const handleReset = useCallback(() => {
-		if (!clerkInstance) {
-			return;
-		}
-
-		setForm({
-			webhookSecret: "",
-			apiKey: "",
-			enabled: clerkInstance.is_enabled,
-		});
-		setFormErrors({});
-	}, [clerkInstance]);
 
 	const handleDelete = () => {
 		if (!productId || !clerkInstance) return;
@@ -551,7 +511,7 @@ export default function ClerkIntegrationPage() {
 							<>
 								<Button
 									variant="ghost"
-									onClick={handleReset}
+									onClick={resetForm}
 									disabled={isMutating || !isDirty}
 								>
 									Reset

@@ -7,7 +7,7 @@ import { useOrganizationLicenseQuery } from "@/components/license/use-organizati
 import { useProduct } from "@/context/product/ProductContext";
 import { allLicenseTemplatesOptions } from "@/hooks/useAllLicenseTemplates";
 import { getErrorDetail } from "@/lib/api-error";
-import { isHttpQueryError } from "@/lib/http-query-error";
+import { describeQueryError, isHttpQueryError } from "@/lib/http-query-error";
 import { organizationLicenseDetailRoute } from "@/routes/organizations/organization-license.$organizationId";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
@@ -155,11 +155,7 @@ export default function OrganizationLicenseDetailPage() {
 	const licenseBody = () => {
 		if (licenseQuery.error && !licenseNotFound) {
 			const error = licenseQuery.error;
-			const detail = isHttpQueryError(error)
-				? (getErrorDetail(error.body) ??
-					`The server responded with HTTP ${error.status}.`)
-				: (getErrorDetail(error) ??
-					"No response was received at all — the request never reached a server, or a browser-level failure (offline, DNS, CORS) stopped it before one could answer.");
+			const detail = describeQueryError(error);
 
 			return (
 				<Alert

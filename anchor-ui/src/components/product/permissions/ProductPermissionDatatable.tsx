@@ -4,16 +4,15 @@ import type {
 	ProductPermissionSearchRequest,
 	SearchProductPermissionsData,
 } from "@/client";
-import { SortDirection } from "@/client";
 import { searchProductPermissionsOptions } from "@/client/@tanstack/react-query.gen";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
-import { useEffect, useMemo, useState } from "react";
-import { DateTime } from "../../common/DateTime";
+import { useMemo, useState } from "react";
 import { AnchorDataTable } from "../../common/datatable/AnchorDataTable";
+import { createdAtColumn } from "../../common/datatable/dateColumns";
+import { useTableSearch } from "../../common/datatable/useTableSearch";
 
 const columnHelper = createColumnHelper<ProductPermissionResponse>();
 
@@ -24,43 +23,29 @@ interface ProductPermissionDatatableProps {
 export function ProductPermissionDatatable({
 	productId,
 }: ProductPermissionDatatableProps) {
-	const [total, setTotal] = useState(0);
-
-	const [pagination, setPagination] = useState<PaginationState>({
-		pageIndex: 0,
-		pageSize: 10,
-	});
-	const [sorting, setSorting] = useState<SortingState>([
-		{ id: "created_at", desc: true },
-	]);
-	const [fullTextSearch, setFullTextSearch] = useState("");
-	const debouncedFullTextSearch = useDebounce(fullTextSearch, 300);
+	const table = useTableSearch();
 
 	const [nameFilter, setNameFilter] = useState<string[]>([]);
 	const debouncedName = useDebounce(nameFilter, 100);
-	const [
-		searchProductPermissionsOptionsParams,
-		setSearchProductPermissionsOptionsParams,
-	] = useState<Options<SearchProductPermissionsData>>(() => ({
-		path: {
-			product_id: productId,
-		},
-		body: {
-			pagination: {
-				limit: pagination.pageSize,
-				offset: pagination.pageIndex * pagination.pageSize,
+	const searchProductPermissionsOptionsParams = useMemo<
+		Options<SearchProductPermissionsData>
+	>(
+		() => ({
+			path: {
+				product_id: productId,
 			},
-			sort_by: mapSortingToApiField<ProductPermissionSearchRequest["sort_by"]>(
-				"created_at",
-				"created_at",
-			),
-			sort_direction: sorting[0]?.desc ? SortDirection.DESC : SortDirection.ASC,
-			full_text_search: debouncedFullTextSearch || undefined,
-			filter: {
-				names: debouncedName.length > 0 ? debouncedName : undefined,
+			body: {
+				...table.request,
+				sort_by: mapSortingToApiField<
+					ProductPermissionSearchRequest["sort_by"]
+				>(table.sortedColumn, "created_at"),
+				filter: {
+					names: debouncedName.length > 0 ? debouncedName : undefined,
+				},
 			},
-		},
-	}));
+		}),
+		[table.request, table.sortedColumn, productId, debouncedName],
+	);
 	const {
 		data: productPermissionData,
 		isLoading,
@@ -71,35 +56,7 @@ export function ProductPermissionDatatable({
 		placeholderData: keepPreviousData,
 	});
 
-	const { items = [], total: fetchedTotal = 0 } = productPermissionData ?? {};
-	useEffect(() => {
-		setTotal(fetchedTotal);
-	}, [fetchedTotal]);
-
-	// Update search options when pagination, sorting, or filters change
-	useEffect(() => {
-		setSearchProductPermissionsOptionsParams({
-			path: {
-				product_id: productId,
-			},
-			body: {
-				pagination: {
-					limit: pagination.pageSize,
-					offset: pagination.pageIndex * pagination.pageSize,
-				},
-				sort_by: mapSortingToApiField<
-					ProductPermissionSearchRequest["sort_by"]
-				>(sorting[0]?.id ?? "created_at", "created_at"),
-				sort_direction: sorting[0]?.desc
-					? SortDirection.DESC
-					: SortDirection.ASC,
-				full_text_search: debouncedFullTextSearch || undefined,
-				filter: {
-					names: debouncedName.length > 0 ? debouncedName : undefined,
-				},
-			},
-		});
-	}, [productId, pagination, sorting, debouncedFullTextSearch, debouncedName]);
+	const { items = [], total = 0 } = productPermissionData ?? {};
 
 	const columns = useMemo(
 		() => [
@@ -122,11 +79,7 @@ export function ProductPermissionDatatable({
 				},
 				enableSorting: false,
 			}),
-			columnHelper.accessor("created_at", {
-				header: "Created at",
-				cell: (info) => <DateTime value={info.getValue()} />,
-				enableSorting: true,
-			}),
+			createdAtColumn,
 		],
 		[],
 	);
@@ -154,12 +107,7 @@ export function ProductPermissionDatatable({
 					void refetch();
 				}}
 				total={total}
-				pagination={pagination}
-				onPaginationChange={setPagination}
-				sorting={sorting}
-				onSortingChange={setSorting}
-				fullTextSearch={fullTextSearch}
-				onFullTextSearchChange={setFullTextSearch}
+				{...table.tableProps}
 				fullTextSearchPlaceHolder="Search permissions"
 				filters={[
 					{
@@ -173,7 +121,7 @@ export function ProductPermissionDatatable({
 					},
 				]}
 				onFiltersChange={(filters) => {
-					setPagination((p) => ({ ...p, pageIndex: 0 }));
+					table.resetPage();
 					setNameFilter(Array.isArray(filters.name) ? filters.name : []);
 				}}
 				enableRowSelection={false}

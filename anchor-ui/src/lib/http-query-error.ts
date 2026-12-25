@@ -1,3 +1,5 @@
+import { getErrorDetail } from "./api-error";
+
 /**
  * A generated-SDK error carrying its real HTTP status alongside whatever
  * body the server sent.
@@ -30,6 +32,15 @@ export class HttpQueryError extends Error {
 
 export function isHttpQueryError(error: unknown): error is HttpQueryError {
 	return error instanceof HttpQueryError;
+}
+
+/** What went wrong with a query, as a sentence for an error surface. */
+export function describeQueryError(error: unknown): string {
+	return isHttpQueryError(error)
+		? (getErrorDetail(error.body) ??
+				`The server responded with HTTP ${error.status}.`)
+		: (getErrorDetail(error) ??
+				"No response was received at all — the request never reached a server, or a browser-level failure (offline, DNS, CORS) stopped it before one could answer.");
 }
 
 interface RawSdkResult<TData> {
