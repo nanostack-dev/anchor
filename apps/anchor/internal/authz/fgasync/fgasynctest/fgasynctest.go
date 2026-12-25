@@ -163,6 +163,13 @@ func (r *Repository) SetModel(_ context.Context, productID, version string, mode
 	return nil
 }
 
+func (r *Repository) Reconciled(_ context.Context, productID string) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, reconciled := r.reconciled[productID]
+	return reconciled, nil
+}
+
 func (r *Repository) SetReconciled(_ context.Context, productID string, at time.Time) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -235,7 +242,9 @@ type Locker struct {
 	held   map[string]bool
 	shared map[string]int
 	keys   map[string]bool
-	sweep  sync.Mutex
+	// keyLocks counts the key locks syncs took.
+	keyLocks int
+	sweep    sync.Mutex
 }
 
 // holder is one sync's hold on a lock, carried in the context fn runs with.
@@ -277,8 +286,16 @@ func (l *Locker) TryKeyLocked(
 	}
 	l.shared[productID]++
 	l.keys[keyID] = true
+	l.keyLocks++
 	l.mu.Unlock()
 	return true, l.run(ctx, &holder{productID: productID, keyID: keyID}, fn)
+}
+
+// KeyLocks is how many key locks syncs took so far.
+func (l *Locker) KeyLocks() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.keyLocks
 }
 
 // run runs fn as h, then releases h's locks unless they were lost already. A

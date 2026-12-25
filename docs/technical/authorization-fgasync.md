@@ -56,6 +56,8 @@ type Source interface {
 	Keys(ctx context.Context, productID string) ([]string, error)
 	// Desired lists the tuples the key implies now.
 	Desired(ctx context.Context, productID, key string) ([]fga.Tuple, error)
+	// DesiredByKey is Desired for every key of the Product at once.
+	DesiredByKey(ctx context.Context, productID string) (map[string][]fga.Tuple, error)
 	// Stored lists the tuples the key owns in the store.
 	Stored(ctx context.Context, store fga.Reader, key string) ([]fga.Tuple, error)
 }
@@ -71,7 +73,7 @@ Callers use five methods of `*fgasync.Syncer` and one of `*fgasync.Marker`:
 | `fgasync.CollectMarks(ctx)` | The replay middleware | Collects what a request marks |
 | `Syncer.Replay(ctx, scopes)` | The replay middleware, after commit | Syncs what the request marked |
 | `Syncer.Sync(ctx, scope)` | Replay, sweep, tests | Syncs one scope and clears the marks it covers |
-| `Syncer.Reconcile(ctx, productID)` | The sweeper | Syncs the whole Product, then deletes every tuple no source claims |
+| `Syncer.Reconcile(ctx, productID)` | The sweeper | Syncs the whole Product, then deletes every tuple no source claims. The first rebuild of a store does both in one exclusive step |
 | `Syncer.Sweep(ctx)`, `Syncer.Run(lc)` | The application | Runs the sweeper on one replica at a time |
 
 ## The rules a source must keep
@@ -83,14 +85,16 @@ Callers use five methods of `*fgasync.Syncer` and one of `*fgasync.Marker`:
 5. **Name a cascade's keys on the event; fall back to `fgasync.EveryKey`.** A replayed `EveryKey` syncs every key of the source inside the write's request, so its cost grows with the Product. When a delete cascades rows without their own events, the emitter reads the keys those rows were in, under the same lock the delete takes, and puts them on the event in an observer-only field that the emitter drops from the delivered payload. A product user delete puts the Organizations of its memberships in `events.FieldCascadedOrganizationIDs` (read by `roleassignment.Service.ReleaseUser` after it locks the user's row); a managed role delete puts an empty list there, because the delete is refused while any membership holds the role. `Assignments.Stale` returns those keys, none for an empty list, and `[]string{fgasync.EveryKey}` only when the field is absent, so an emitter that forgets the field costs speed, never a stale grant.
 6. **`Desired` reads the tables as they are now, scoped to the Product.** A key that no longer exists implies no tuple. Filter every query by the Product, so a key of another tenant implies nothing.
 7. **`Keys` lists every key that exists.** The syncer adds the keys that only a mark still names, such as a deleted Organization, so `Keys` never needs to remember deleted ones.
-8. **Nothing a source needs may emit events.** The `Marker` runs inside every write that emits an event, and the wiring builds it from the sources. A source that depends on a service that emits events creates a dependency cycle. Read tables through `source.Tables`, not through services.
+8. **`DesiredByKey` agrees with `Desired`.** A whole-Product sync skips a key whose stored tuples equal what `DesiredByKey` says, so a difference between the two leaves a stale tuple in place. Build both from one query and one mapping that take a condition, as every source in `internal/authz/source` does, in a number of queries that does not grow with the keys. `TestAuthzSourcesReadAlikeByKeyAndInBulk` compares the two for every registered source. `Stored` reads only through the `fga.Reader` it is given: a whole-Product sync passes an `fga.Snapshot`, the store read once.
+9. **Nothing a source needs may emit events.** The `Marker` runs inside every write that emits an event, and the wiring builds it from the sources. A source that depends on a service that emits events creates a dependency cycle. Read tables through `source.Tables`, not through services.
 
 The syncer does the rest:
 
 - It drops each desired tuple whose relation the current model does not define. A permission deleted from the catalog therefore leaves its grants deleted, not rejected.
 - It deletes before it writes, in batches of 100, and treats a tuple already there or already gone as done.
 - It checks right before each batch that its lock is still held (`Locker.Held`) and writes nothing more once it is gone (`ErrLockLost`): a sync whose Postgres session died may be behind another sync of the same key that already wrote newer rows and cleared their mark. A sync that fails after a write may have reached the store marks its scope again, outside the lock, so the next sweep repairs a write that slipped between the check and the store.
-- In a whole-Product sync, each key checks that the model recorded for this release is still the one the sync started with, and takes the newer one first if another sync recorded it meanwhile.
+- A whole-Product or every-key sync reads the marks under the Product's exclusive lock, then the store once, then each source's `DesiredByKey`. It syncs under a key lock only the keys that differ and those only a mark still names, and reads each of them again there. A key in step is skipped: a write that lands after the marks were read leaves a mark, or a newer revision, that this sync does not clear.
+- In a whole-Product sync, each key it syncs checks that the model recorded for this release is still the one the sync started with, and takes the newer one first if another sync recorded it meanwhile.
 - It compiles a model once per hash per process, and writes it only when the hash differs from the one recorded for this release's `model.Version` in `authz_models` (adopting a matching pre-#401 `authz_stores` pointer without an OpenFGA write, and mirroring back to `authz_stores` for rollbacks; [ADR-0025](../adr/0025-one-openfga-model-per-release-version.md)).
 
 ## The replay middleware
@@ -157,19 +161,30 @@ func (p ProjectParents) Keys(ctx context.Context, productID string) ([]string, e
 }
 
 func (p ProjectParents) Desired(ctx context.Context, productID, projectID string) ([]fga.Tuple, error) {
-	parent, err := p.tables.projectOrganization(ctx, productID, projectID) // Option: none once deleted
+	byProject, err := p.desired(ctx, productID, table.Projects.ID.EQ(postgres.String(projectID)))
+	return byProject[projectID], err // none once deleted
+}
+
+func (p ProjectParents) DesiredByKey(ctx context.Context, productID string) (map[string][]fga.Tuple, error) {
+	return p.desired(ctx, productID, postgres.Bool(true))
+}
+
+func (p ProjectParents) desired(
+	ctx context.Context, productID string, where postgres.BoolExpression,
+) (map[string][]fga.Tuple, error) {
+	projects, err := p.tables.projects(ctx, productID, where)
 	if err != nil {
 		return nil, err
 	}
-	organizationID, found := parent.Get()
-	if !found {
-		return nil, nil
+	tuples := make(map[string][]fga.Tuple, len(projects))
+	for _, project := range projects {
+		tuples[project.ID] = []fga.Tuple{{
+			Object:   fga.Ref(model.ResourceType("project"), project.ID),
+			Relation: model.RelationParent,
+			User:     model.Organization(project.OrganizationID),
+		}}
 	}
-	return []fga.Tuple{{
-		Object:   fga.Ref(model.ResourceType("project"), projectID),
-		Relation: model.RelationParent,
-		User:     model.Organization(organizationID),
-	}}, nil
+	return tuples, nil
 }
 
 func (ProjectParents) Stored(ctx context.Context, store fga.Reader, projectID string) ([]fga.Tuple, error) {
@@ -191,6 +206,7 @@ fgasync.AsSource(source.NewProjectParents),
 
 - Add a `TestStale` case per event it claims, and a `TestTuples` case for any pure tuple builder.
 - Add its tuples to `TestOwnership`, so it proves it owns disjoint tuples.
+- Give `givenEverySourceWorld` in `apps/anchor/cmd/it/service/authz_whole_sync_test.go` rows for it, so its bulk read is compared with its per-key read.
 - Add a service test in `apps/anchor/cmd/it/service/authz_sync_test.go`: write the rows, `Sync` the key, and `Check` the store. Then change or delete the rows, sync again, and check that the access went.
 
 No migration is needed: marks of every source share `authz_sync_marks`.

@@ -51,11 +51,33 @@ func (a Assignments) Keys(ctx context.Context, productID string) ([]string, erro
 }
 
 func (a Assignments) Desired(ctx context.Context, productID, organizationID string) ([]fga.Tuple, error) {
-	members, err := a.tables.members(ctx, productID, organizationID)
+	byOrganization, err := a.desired(ctx, productID, table.OrganizationMemberships.OrganizationID.EQ(
+		postgres.String(organizationID)))
+	return byOrganization[organizationID], err
+}
+
+func (a Assignments) DesiredByKey(ctx context.Context, productID string) (map[string][]fga.Tuple, error) {
+	return a.desired(ctx, productID, postgres.Bool(true))
+}
+
+// desired is what the memberships the condition keeps imply, per Organization.
+func (a Assignments) desired(
+	ctx context.Context, productID string, where postgres.BoolExpression,
+) (map[string][]fga.Tuple, error) {
+	memberships, err := a.tables.memberships(ctx, productID, where)
 	if err != nil {
 		return nil, err
 	}
-	return assignmentTuples(organizationID, members), nil
+	members := map[string][]member{}
+	for _, m := range memberships {
+		members[m.OrganizationID] = append(members[m.OrganizationID],
+			member{productUserID: m.ProductUserID, roleRowID: *m.ProductRoleID})
+	}
+	tuples := make(map[string][]fga.Tuple, len(members))
+	for organizationID, held := range members {
+		tuples[organizationID] = assignmentTuples(organizationID, held)
+	}
+	return tuples, nil
 }
 
 func (Assignments) Stored(ctx context.Context, store fga.Reader, organizationID string) ([]fga.Tuple, error) {
@@ -128,20 +150,21 @@ func assignmentRoleTuple(assignment string) functional.Option[fga.Tuple] {
 	)
 }
 
-// members lists the Organization's members that hold a role; a member without
-// one holds nothing the store mirrors.
-func (t Tables) members(ctx context.Context, productID, organizationID string) ([]member, error) {
-	return transactor.QueryMapSlice(ctx, t.db,
-		postgres.SELECT(table.OrganizationMemberships.ProductUserID, table.OrganizationMemberships.ProductRoleID).
+// memberships lists the Product's memberships that hold a role, among those
+// the condition keeps; one without a role holds nothing the store mirrors.
+func (t Tables) memberships(
+	ctx context.Context, productID string, where postgres.BoolExpression,
+) ([]dbmodel.OrganizationMemberships, error) {
+	return transactor.Query[[]dbmodel.OrganizationMemberships](ctx, t.db,
+		postgres.SELECT(table.OrganizationMemberships.OrganizationID, table.OrganizationMemberships.ProductUserID,
+			table.OrganizationMemberships.ProductRoleID).
 			FROM(table.OrganizationMemberships.INNER_JOIN(table.Organizations,
 				table.Organizations.ID.EQ(table.OrganizationMemberships.OrganizationID))).
 			WHERE(table.Organizations.ProductID.EQ(postgres.String(productID)).
-				AND(table.OrganizationMemberships.OrganizationID.EQ(postgres.String(organizationID))).
-				AND(table.OrganizationMemberships.ProductRoleID.IS_NOT_NULL())).
-			ORDER_BY(table.OrganizationMemberships.ProductUserID.ASC()),
-		func(row dbmodel.OrganizationMemberships) member {
-			return member{productUserID: row.ProductUserID, roleRowID: *row.ProductRoleID}
-		},
+				AND(table.OrganizationMemberships.ProductRoleID.IS_NOT_NULL()).
+				AND(where)).
+			ORDER_BY(table.OrganizationMemberships.OrganizationID.ASC(),
+				table.OrganizationMemberships.ProductUserID.ASC()),
 	).Value()
 }
 

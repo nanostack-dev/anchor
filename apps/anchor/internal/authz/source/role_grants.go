@@ -40,17 +40,38 @@ func (r RoleGrants) Keys(ctx context.Context, productID string) ([]string, error
 }
 
 func (r RoleGrants) Desired(ctx context.Context, productID, roleRowID string) ([]fga.Tuple, error) {
-	permissions, err := transactor.QueryMapSlice(ctx, r.tables.db,
-		table.ProductRoleResourcePermissions.SELECT(table.ProductRoleResourcePermissions.PermissionName).
-			WHERE(table.ProductRoleResourcePermissions.ProductID.EQ(postgres.String(productID)).
-				AND(table.ProductRoleResourcePermissions.ProductRoleID.EQ(postgres.String(roleRowID)))).
-			ORDER_BY(table.ProductRoleResourcePermissions.PermissionName.ASC()),
-		func(row dbmodel.ProductRoleResourcePermissions) string { return row.PermissionName },
+	byRole, err := r.desired(ctx, productID, table.ProductRoleResourcePermissions.ProductRoleID.EQ(
+		postgres.String(roleRowID)))
+	return byRole[roleRowID], err
+}
+
+func (r RoleGrants) DesiredByKey(ctx context.Context, productID string) (map[string][]fga.Tuple, error) {
+	return r.desired(ctx, productID, postgres.Bool(true))
+}
+
+// desired is what the role permissions the condition keeps grant, per role.
+func (r RoleGrants) desired(
+	ctx context.Context, productID string, where postgres.BoolExpression,
+) (map[string][]fga.Tuple, error) {
+	rows, err := transactor.Query[[]dbmodel.ProductRoleResourcePermissions](ctx, r.tables.db,
+		table.ProductRoleResourcePermissions.SELECT(
+			table.ProductRoleResourcePermissions.ProductRoleID, table.ProductRoleResourcePermissions.PermissionName,
+		).WHERE(table.ProductRoleResourcePermissions.ProductID.EQ(postgres.String(productID)).AND(where)).
+			ORDER_BY(table.ProductRoleResourcePermissions.ProductRoleID.ASC(),
+				table.ProductRoleResourcePermissions.PermissionName.ASC()),
 	).Value()
 	if err != nil {
 		return nil, err
 	}
-	return roleGrantTuples(roleRowID, permissions), nil
+	permissions := map[string][]string{}
+	for _, row := range rows {
+		permissions[row.ProductRoleID] = append(permissions[row.ProductRoleID], row.PermissionName)
+	}
+	tuples := make(map[string][]fga.Tuple, len(permissions))
+	for roleRowID, granted := range permissions {
+		tuples[roleRowID] = roleGrantTuples(roleRowID, granted)
+	}
+	return tuples, nil
 }
 
 func (RoleGrants) Stored(ctx context.Context, store fga.Reader, roleRowID string) ([]fga.Tuple, error) {
