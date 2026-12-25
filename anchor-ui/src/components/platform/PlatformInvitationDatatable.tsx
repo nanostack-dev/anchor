@@ -128,25 +128,25 @@ export function PlatformInvitationDatatable({
 	const columns = useMemo(
 		() => [
 			columnHelper.accessor("email", {
-				header: () => <span>Email</span>,
+				header: "Email",
 				cell: (info) => (
 					<span className="whitespace-nowrap">{info.getValue()}</span>
 				),
 				enableSorting: true,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created at</span>,
+				header: "Created at",
 				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.accessor("updated_at", {
-				header: () => <span>Updated at</span>,
+				header: "Updated at",
 				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.display({
 				id: "actions",
-				header: () => <span>Actions</span>,
+				header: "Actions",
 				cell: ({ row }) => {
 					const invitation = row.original;
 					return (

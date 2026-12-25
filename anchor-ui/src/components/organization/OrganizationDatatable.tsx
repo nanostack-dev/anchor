@@ -108,7 +108,7 @@ export function OrganizationDatatable() {
 	const columns = useMemo(
 		() => [
 			columnHelper.accessor("name", {
-				header: () => <span>Name</span>,
+				header: "Name",
 				cell: (info) => (
 					<Box
 						as="span"
@@ -120,7 +120,7 @@ export function OrganizationDatatable() {
 				enableSorting: true,
 			}),
 			columnHelper.accessor("description", {
-				header: () => <span>Description</span>,
+				header: "Description",
 				cell: (info) => {
 					const description = info.getValue();
 					return (
@@ -135,7 +135,7 @@ export function OrganizationDatatable() {
 				enableSorting: false,
 			}),
 			columnHelper.accessor("status", {
-				header: () => <span>Status</span>,
+				header: "Status",
 				cell: (info) => (
 					<SuspensionStatus
 						status={info.getValue()}
@@ -145,7 +145,7 @@ export function OrganizationDatatable() {
 				enableSorting: false,
 			}),
 			columnHelper.accessor("id", {
-				header: () => <span>ID</span>,
+				header: "ID",
 				cell: (info) => (
 					<Box
 						as="span"
@@ -164,18 +164,18 @@ export function OrganizationDatatable() {
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created at</span>,
+				header: "Created at",
 				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.accessor("updated_at", {
-				header: () => <span>Updated at</span>,
+				header: "Updated at",
 				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.display({
 				id: "actions",
-				header: () => <span>Actions</span>,
+				header: "Actions",
 				cell: ({ row }) => {
 					const organization = row.original;
 					const suspended =

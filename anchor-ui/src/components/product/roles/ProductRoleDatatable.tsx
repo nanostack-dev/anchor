@@ -116,7 +116,7 @@ export function ProductRoleDatatable({
 	const columns = useMemo(
 		() => [
 			columnHelper.accessor("name", {
-				header: () => <span>Name</span>,
+				header: "Name",
 				cell: (info) => (
 					<span className="block min-w-0 max-w-[16rem] whitespace-normal font-medium break-words">
 						{info.getValue()}
@@ -125,7 +125,7 @@ export function ProductRoleDatatable({
 				enableSorting: true,
 			}),
 			columnHelper.accessor("resource_type", {
-				header: () => <span>Resource type</span>,
+				header: "Resource type",
 				cell: (info) => (
 					<span className="block max-w-[12rem] whitespace-normal break-words">
 						{typeName(typesRef.current, info.getValue())}
@@ -135,7 +135,7 @@ export function ProductRoleDatatable({
 			}),
 			columnHelper.accessor((role) => role.permissions.length, {
 				id: "permissions",
-				header: () => <span>Permissions</span>,
+				header: "Permissions",
 				cell: (info) => (
 					<span className="whitespace-nowrap tabular-nums">
 						{info.getValue()}
@@ -144,7 +144,7 @@ export function ProductRoleDatatable({
 				enableSorting: false,
 			}),
 			columnHelper.accessor("description", {
-				header: () => <span>Description</span>,
+				header: "Description",
 				cell: (info) => (
 					<span className="block max-w-[200px] truncate text-fg-muted text-sm">
 						{info.getValue() || "No description"}
@@ -153,13 +153,13 @@ export function ProductRoleDatatable({
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created at</span>,
+				header: "Created at",
 				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.display({
 				id: "actions",
-				header: () => <span>Actions</span>,
+				header: "Actions",
 				cell: ({ row }) => {
 					const detail = ROUTE_PATHS.PRODUCT_ROLE_DETAIL.replace(
 						"$roleId",

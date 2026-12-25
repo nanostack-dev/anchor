@@ -1,5 +1,6 @@
 import { type LicenseFieldRules, LicenseFieldType } from "@/client";
 import { Box, Field, Input, Text } from "@nanostackorg/design-system";
+import { useState } from "react";
 
 interface LicenseFieldRulesEditorProps {
 	idPrefix: string;
@@ -13,6 +14,38 @@ function numberOrUndefined(raw: string): number | undefined {
 	if (raw.trim() === "") return undefined;
 	const n = Number(raw);
 	return Number.isNaN(n) ? undefined : n;
+}
+
+function parseAllowedValues(text: string): string[] {
+	return text
+		.split(",")
+		.map((value) => value.trim())
+		.filter(Boolean);
+}
+
+/** Keeps the text as typed while it still means `values`: rewriting it would take back each comma. */
+function AllowedValuesInput({
+	values,
+	onChange,
+	disabled,
+}: {
+	values: string[];
+	onChange: (values: string[]) => void;
+	disabled?: boolean;
+}) {
+	const [typed, setTyped] = useState("");
+	const joined = values.join(", ");
+	return (
+		<Input
+			value={parseAllowedValues(typed).join(", ") === joined ? typed : joined}
+			onValueChange={(text) => {
+				setTyped(text);
+				onChange(parseAllowedValues(text));
+			}}
+			placeholder="free, pro, enterprise"
+			disabled={disabled}
+		/>
+	);
 }
 
 /**
@@ -103,18 +136,9 @@ export function LicenseFieldRulesEditor({
 	if (type === LicenseFieldType.ENUM) {
 		return (
 			<Field label="Allowed values (comma-separated)">
-				<Input
-					value={rules.values?.join(", ") ?? ""}
-					onValueChange={(value) =>
-						onChange({
-							...rules,
-							values: value
-								.split(",")
-								.map((v) => v.trim())
-								.filter(Boolean),
-						})
-					}
-					placeholder="free, pro, enterprise"
+				<AllowedValuesInput
+					values={rules.values ?? []}
+					onChange={(values) => onChange({ ...rules, values })}
 					disabled={disabled}
 				/>
 			</Field>

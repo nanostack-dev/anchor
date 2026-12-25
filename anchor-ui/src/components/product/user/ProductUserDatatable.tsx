@@ -117,7 +117,7 @@ export function ProductUserDatatable() {
 	const columns = useMemo(
 		() => [
 			columnHelper.accessor("email", {
-				header: () => <span>Email</span>,
+				header: "Email",
 				cell: (info) => (
 					<span className="whitespace-nowrap text-sm font-medium">
 						{info.getValue()}
@@ -126,7 +126,7 @@ export function ProductUserDatatable() {
 				enableSorting: true,
 			}),
 			columnHelper.accessor("name", {
-				header: () => <span>Name</span>,
+				header: "Name",
 				cell: (info) => {
 					const name = info.getValue();
 					return (
@@ -136,7 +136,7 @@ export function ProductUserDatatable() {
 				enableSorting: true,
 			}),
 			columnHelper.accessor("status", {
-				header: () => <span>Status</span>,
+				header: "Status",
 				cell: (info) => (
 					<SuspensionStatus
 						status={info.getValue()}
@@ -146,7 +146,7 @@ export function ProductUserDatatable() {
 				enableSorting: true,
 			}),
 			columnHelper.accessor("id", {
-				header: () => <span>ID</span>,
+				header: "ID",
 				cell: (info) => (
 					<span className="flex items-center gap-1">
 						<span
@@ -165,18 +165,18 @@ export function ProductUserDatatable() {
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created at</span>,
+				header: "Created at",
 				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.accessor("updated_at", {
-				header: () => <span>Updated at</span>,
+				header: "Updated at",
 				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.display({
 				id: "actions",
-				header: () => <span>Actions</span>,
+				header: "Actions",
 				cell: ({ row }) => {
 					const user = row.original;
 					const suspended = user.status === ProductUserStatus.SUSPENDED;

@@ -74,7 +74,7 @@ export function OrganizationRolesTable({
 	const columns = useMemo(
 		() => [
 			columnHelper.accessor("name", {
-				header: () => <span>Name</span>,
+				header: "Name",
 				cell: (info) => (
 					<Box
 						as="span"
@@ -86,12 +86,12 @@ export function OrganizationRolesTable({
 				enableSorting: true,
 			}),
 			columnHelper.accessor("type", {
-				header: () => <span>Type</span>,
+				header: "Type",
 				cell: (info) => roleKind(info.row.original).label,
 				enableSorting: false,
 			}),
 			columnHelper.accessor("resource_type", {
-				header: () => <span>Resource type</span>,
+				header: "Resource type",
 				cell: (info) => (
 					<Box
 						as="span"
@@ -104,7 +104,7 @@ export function OrganizationRolesTable({
 			}),
 			columnHelper.accessor((role) => role.permissions.length, {
 				id: "permissions",
-				header: () => <span>Permissions</span>,
+				header: "Permissions",
 				cell: (info) => (
 					<Box as="span" className="whitespace-nowrap tabular-nums">
 						{info.getValue()}

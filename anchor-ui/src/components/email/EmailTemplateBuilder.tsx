@@ -1,5 +1,6 @@
 import {
 	type ApiErrorResponse,
+	type EmailTemplateDraftUpdateRequest,
 	type EmailTemplateVersionResponse,
 	type EmailVariableSchema,
 	type EmailVariableSchemaItems,
@@ -7,6 +8,7 @@ import {
 	EmailVariableType,
 	IntegrationProviderType,
 	type TemplateExample,
+	publishEmailTemplate,
 } from "@/client";
 import {
 	getEmailTemplateDraftOptions,
@@ -17,7 +19,6 @@ import {
 	getEmailTemplateQueryKey,
 	listIntegrationInstancesOptions,
 	previewEmailTemplateMutation,
-	publishEmailTemplateMutation,
 	saveEmailTemplateExamplesMutation,
 	sendEmailMutation,
 	updateEmailTemplateDraftMutation,
@@ -64,7 +65,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Editor from "./LocalEditor";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const VARIABLE_TYPES: EmailVariableType[] = [
 	EmailVariableType.STRING,
@@ -176,7 +177,7 @@ function extractRangeBlocks(src: string): Array<{
 		let blockEnd = -1;
 
 		// regex for block-openers that increment depth
-		const openerRe = /\{\{-?\s*(?:range|if|with|block|define|template)\b/g;
+		const openerRe = /\{\{-?\s*(?:range|if|with|block|define)\b/g;
 		// regex for {{ end }} that decrements depth
 		const closerRe = /\{\{-?\s*end\s*-?\}\}/g;
 
@@ -1633,6 +1634,7 @@ export function EmailTemplateBuilder({
 	}, [draft]);
 
 	const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const unsavedDraft = useRef<EmailTemplateDraftUpdateRequest | null>(null);
 	const nameTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	const { mutate: saveMeta } = useMutation({
@@ -1662,8 +1664,10 @@ export function EmailTemplateBuilder({
 		}, 800);
 	}
 
-	const { mutate: saveDraft } = useMutation({
+	const { mutateAsync: saveDraft } = useMutation({
 		...updateEmailTemplateDraftMutation(),
+		// One save at a time, so an older one never lands after a newer one.
+		scope: { id: `email-draft-${templateId}` },
 		onMutate: () => setSaveState("saving"),
 		onSuccess: () => {
 			setSaveState("saved");
@@ -1677,18 +1681,25 @@ export function EmailTemplateBuilder({
 		onError: () => setSaveState("error"),
 	});
 
-	const scheduleSave = useCallback(
-		(s: string, h: string, v: EmailVariableSchema[]) => {
-			if (saveTimer.current) clearTimeout(saveTimer.current);
-			saveTimer.current = setTimeout(() => {
-				saveDraft({
-					path: { product_id: productId, email_template_id: templateId },
-					body: { subject: s, body_html: h, variables: v },
-				});
-			}, 800);
-		},
-		[productId, templateId, saveDraft],
-	);
+	async function saveUnsavedDraft() {
+		if (saveTimer.current) clearTimeout(saveTimer.current);
+		const body = unsavedDraft.current;
+		if (!body) return;
+		await saveDraft({
+			path: { product_id: productId, email_template_id: templateId },
+			body,
+		});
+		if (unsavedDraft.current === body) unsavedDraft.current = null;
+	}
+
+	function scheduleSave(s: string, h: string, v: EmailVariableSchema[]) {
+		unsavedDraft.current = { subject: s, body_html: h, variables: v };
+		if (saveTimer.current) clearTimeout(saveTimer.current);
+		saveTimer.current = setTimeout(() => {
+			// The status next to the title reports a failed save.
+			saveUnsavedDraft().catch(() => {});
+		}, 800);
+	}
 
 	function handleSubjectChange(val: string) {
 		setSubject(val);
@@ -1704,7 +1715,13 @@ export function EmailTemplateBuilder({
 	}
 
 	const { mutate: publish, isPending: isPublishing } = useMutation({
-		...publishEmailTemplateMutation(),
+		mutationFn: async () => {
+			await saveUnsavedDraft();
+			await publishEmailTemplate({
+				path: { product_id: productId, email_template_id: templateId },
+				throwOnError: true,
+			});
+		},
 		onSuccess: () => {
 			setPublishError(null);
 			queryClient.invalidateQueries({
@@ -1866,11 +1883,7 @@ export function EmailTemplateBuilder({
 						variant="solid"
 						tone="accent"
 						size="sm"
-						onClick={() =>
-							publish({
-								path: { product_id: productId, email_template_id: templateId },
-							})
-						}
+						onClick={() => publish()}
 						loading={isPublishing}
 					>
 						Publish
@@ -1973,7 +1986,7 @@ export function EmailTemplateBuilder({
 								</Stack>
 							</TabPanel>
 
-							<TabPanel value="examples">
+							<TabPanel value="examples" keepMounted>
 								<ExampleManager
 									productId={productId}
 									templateId={templateId}

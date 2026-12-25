@@ -87,7 +87,7 @@ test(
 );
 
 test(
-	"login follows an internal redirect, reloads, refreshes cookies and logs out",
+	"login follows an internal redirect, reloads, refreshes cookies and logs out in every tab",
 	{ tag: "@auth" },
 	async ({ page, session }) => {
 		const api = await createAPI(runtime().apiURL);
@@ -126,6 +126,11 @@ test(
 			await expect(
 				page.getByRole("heading", { name: "Products", exact: true }),
 			).toBeVisible();
+			const otherTab = await page.context().newPage();
+			await otherTab.goto("/products");
+			await expect(
+				otherTab.getByRole("heading", { name: "Products", exact: true }),
+			).toBeVisible();
 			await (await revealAccountButton(page, account.email)).click();
 			const logout = page.waitForResponse(
 				(r) => new URL(r.url()).pathname === "/v1/auth/logout",
@@ -135,6 +140,8 @@ test(
 				.click();
 			expect((await logout).status()).toBe(204);
 			await expect(page).toHaveURL(/\/login$/);
+			await expect(otherTab).toHaveURL(/\/login$/);
+			await otherTab.close();
 			await page.goto("/products");
 			await expect(page).toHaveURL(/\/login\?redirect=%2Fproducts$/);
 		} finally {

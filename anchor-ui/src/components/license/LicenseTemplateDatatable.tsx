@@ -102,7 +102,7 @@ export function LicenseTemplateDatatable({
 	const columns = useMemo(
 		() => [
 			columnHelper.accessor("name", {
-				header: () => <span>Name</span>,
+				header: "Name",
 				cell: (info) => (
 					<Box
 						as="span"
@@ -114,7 +114,7 @@ export function LicenseTemplateDatatable({
 				enableSorting: true,
 			}),
 			columnHelper.accessor("status", {
-				header: () => <span>Status</span>,
+				header: "Status",
 				cell: (info) => (
 					<StatusBadge
 						tone={
@@ -129,7 +129,7 @@ export function LicenseTemplateDatatable({
 				enableSorting: true,
 			}),
 			columnHelper.accessor("description", {
-				header: () => <span>Description</span>,
+				header: "Description",
 				cell: (info) => (
 					<Box
 						as="span"
@@ -141,7 +141,7 @@ export function LicenseTemplateDatatable({
 				enableSorting: false,
 			}),
 			columnHelper.accessor("values", {
-				header: () => <span>Values</span>,
+				header: "Values",
 				cell: (info) => (
 					<Text as="span" tone="muted">
 						{Object.keys(info.getValue() ?? {}).length} field
@@ -151,13 +151,13 @@ export function LicenseTemplateDatatable({
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created at</span>,
+				header: "Created at",
 				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
 			columnHelper.display({
 				id: "actions",
-				header: () => <span>Actions</span>,
+				header: "Actions",
 				cell: ({ row }) => {
 					const detailHref =
 						ROUTE_PATHS.PRODUCT_LICENSE_TEMPLATE_DETAIL.replace(

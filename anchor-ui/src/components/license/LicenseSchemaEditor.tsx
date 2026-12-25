@@ -49,10 +49,12 @@ export function LicenseSchemaEditor({
 }: LicenseSchemaEditorProps) {
 	const [mode, setMode] = useState<SchemaEditorMode>(defaultMode);
 	const [source, setSource] = useState(() => serializeSchemaDsl(fields));
+	const [sourceUnreadable, setSourceUnreadable] = useState(false);
 
 	// The draft is the source of truth. Entering text mode renders it; leaving
 	// keeps whatever the last successful parse produced, which the text editor
-	// has already pushed up.
+	// has already pushed up. A line the parser cannot read is not in the draft,
+	// so text mode is left only once every line reads.
 	const switchMode = (next: SchemaEditorMode) => {
 		if (next === mode) return;
 		if (next === "text") setSource(serializeSchemaDsl(fields));
@@ -82,7 +84,12 @@ export function LicenseSchemaEditor({
 						value={mode}
 						onValueChange={(next) => switchMode(next as SchemaEditorMode)}
 						items={[
-							{ value: "visual", label: "Visual", icon: <Rows3 /> },
+							{
+								value: "visual",
+								label: "Visual",
+								icon: <Rows3 />,
+								disabled: sourceUnreadable,
+							},
 							{ value: "text", label: "Text", icon: <Code2 /> },
 						]}
 					/>
@@ -101,6 +108,7 @@ export function LicenseSchemaEditor({
 						onValueChange={setSource}
 						onParsed={(rows, hasErrors) => {
 							onFieldsChange(rows);
+							setSourceUnreadable(hasErrors);
 							onSourceInvalidChange?.(hasErrors);
 						}}
 						disabled={disabled}

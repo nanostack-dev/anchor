@@ -296,7 +296,7 @@ export function ResourceTypesEditor({ productId }: ResourceTypesEditorProps) {
 				queryKey: resourceTypesQueryKey(productId),
 			}),
 	});
-	const closeDraft = (announcement: string) => {
+	const closeSwitchesDraft = () => {
 		setState((current) => ({
 			...current,
 			draft: null,
@@ -305,9 +305,9 @@ export function ResourceTypesEditor({ productId }: ResourceTypesEditorProps) {
 			entering: new Set(),
 			instant: true,
 			toolbarFocus: current.toolbarFocus + 1,
-			announcement,
+			announcement: "Custom roles saved.",
 		}));
-		toast.show({ tone: "success", title: "Resource types published" });
+		toast.show({ tone: "success", title: "Custom roles saved" });
 	};
 	const publishDraft = async () => {
 		const draft = state.draft;
@@ -332,7 +332,7 @@ export function ResourceTypesEditor({ productId }: ResourceTypesEditorProps) {
 				path: { product_id: productId },
 				body: { resource_types: treeRequest(draft) },
 			});
-		else closeDraft("Custom roles saved.");
+		else closeSwitchesDraft();
 	};
 	const announce = useCallback((announcement: string) => {
 		setState((current) => ({ ...current, announcement }));

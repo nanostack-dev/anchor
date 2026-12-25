@@ -51,14 +51,18 @@ const TYPE_KEYWORD_BY_TYPE: Record<LicenseFieldType, string> = {
 	[LicenseFieldType.STRING]: "string",
 };
 
+const STRING_FIELD = /^[^:#]*:\s*string\b/i;
+
 export const DSL_TYPE_KEYWORDS = Object.keys(TYPE_KEYWORDS);
 
 /**
  * Splits a line into its body and its trailing `# description`. A `#` inside a
  * `/regex/` belongs to the pattern, so the scan tracks whether it is currently
- * inside one rather than searching for the last `#`.
+ * inside one rather than searching for the last `#`. Only a string field has a
+ * pattern: elsewhere a `/` is part of an enum value such as `eu/west`.
  */
 function splitComment(line: string): { body: string; description?: string } {
+	const takesPattern = STRING_FIELD.test(line);
 	let inPattern = false;
 	for (let i = 0; i < line.length; i++) {
 		const char = line[i];
@@ -66,7 +70,7 @@ function splitComment(line: string): { body: string; description?: string } {
 			i++;
 			continue;
 		}
-		if (char === "/") {
+		if (char === "/" && takesPattern) {
 			inPattern = !inPattern;
 			continue;
 		}

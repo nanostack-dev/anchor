@@ -74,6 +74,9 @@ export function ProductApiKeyForm({
 			path: { product_id: productId, api_key_id: apiKeyId ?? "" },
 		}),
 		enabled: isEditMode && Boolean(apiKeyId),
+		// The form is filled once, from the first answer: a cached key would fill
+		// it with values from before the last edit.
+		gcTime: 0,
 	});
 
 	const [name, setName] = useState("");
@@ -168,7 +171,7 @@ export function ProductApiKeyForm({
 		if (isEditMode && existingApiKey) {
 			const body: ProductApiKeyUpdateRequest = {
 				name,
-				description: description || undefined,
+				description,
 				permissions: canEditPermissions ? permissions : undefined,
 			};
 			updateMutation.mutate({

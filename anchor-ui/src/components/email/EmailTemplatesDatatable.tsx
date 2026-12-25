@@ -99,7 +99,7 @@ export function EmailTemplatesDatatable() {
 	const columns = useMemo(
 		() => [
 			columnHelper.accessor("slug", {
-				header: () => <span>Slug</span>,
+				header: "Slug",
 				cell: (info) => (
 					<Text as="span" mono>
 						{info.getValue()}
@@ -108,7 +108,7 @@ export function EmailTemplatesDatatable() {
 				enableSorting: false,
 			}),
 			columnHelper.accessor("name", {
-				header: () => <span>Name</span>,
+				header: "Name",
 				cell: (info) => (
 					<Link
 						href={ROUTE_PATHS.EMAIL_TEMPLATE_BUILDER.replace(
@@ -122,7 +122,7 @@ export function EmailTemplatesDatatable() {
 				enableSorting: false,
 			}),
 			columnHelper.accessor("is_active", {
-				header: () => <span>Status</span>,
+				header: "Status",
 				cell: (info) => (
 					<StatusBadge tone={info.getValue() ? "success" : "neutral"}>
 						{info.getValue() ? "Active" : "Inactive"}
@@ -131,7 +131,7 @@ export function EmailTemplatesDatatable() {
 				enableSorting: false,
 			}),
 			columnHelper.accessor("published_version_id", {
-				header: () => <span>Published</span>,
+				header: "Published",
 				cell: (info) => (
 					<StatusBadge tone={info.getValue() ? "success" : "warning"}>
 						{info.getValue() ? "Published" : "Draft"}
@@ -140,7 +140,7 @@ export function EmailTemplatesDatatable() {
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created</span>,
+				header: "Created",
 				cell: (info) => (
 					<Text as="span" tone="muted">
 						{dayjs(info.getValue()).format("D MMM YYYY")}
@@ -150,7 +150,7 @@ export function EmailTemplatesDatatable() {
 			}),
 			columnHelper.display({
 				id: "actions",
-				header: () => <span>Actions</span>,
+				header: "Actions",
 				cell: (info) => (
 					<Menu
 						align="end"

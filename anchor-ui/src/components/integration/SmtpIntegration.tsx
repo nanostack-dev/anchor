@@ -265,7 +265,7 @@ export default function SmtpIntegrationPage() {
 	function buildConfig(): SmtpIntegrationConfig {
 		return {
 			host: form.host.trim(),
-			port: Number.parseInt(form.port, 10) || 587,
+			port: form.port.trim() === "" ? 587 : Number(form.port) || 0,
 			encryption: form.encryption as SmtpIntegrationConfig["encryption"],
 			auth_method: form.authMethod as SmtpIntegrationConfig["auth_method"],
 			username: form.username.trim(),

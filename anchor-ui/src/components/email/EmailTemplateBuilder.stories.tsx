@@ -39,6 +39,7 @@ const draft: EmailTemplateVersionResponse = {
 	],
 };
 const saveRequest = fn();
+const publishRequest = fn();
 const saveExamplesRequest = fn();
 const examplesRequest = fn();
 const releaseExamples = fn<() => void>();
@@ -79,6 +80,7 @@ const meta = {
 	parameters: { layout: "fullscreen" },
 	beforeEach: ({ parameters }) => {
 		saveRequest.mockClear();
+		publishRequest.mockClear();
 		saveExamplesRequest.mockClear();
 		examplesRequest.mockClear();
 		releaseExamples.mockReset();
@@ -98,7 +100,22 @@ const meta = {
 				if (url.pathname.endsWith("/integrations"))
 					return Response.json({ items: [] });
 				if (url.pathname.endsWith("/draft")) {
-					if (request.method === "PUT") saveRequest(await request.json());
+					if (request.method === "PUT") {
+						saveRequest(await request.json());
+						if (parameters.failDraftSave)
+							return Response.json(
+								{
+									errors: [
+										{ code: "INTERNAL_ERROR", message: "Drafts unavailable" },
+									],
+								},
+								{ status: 503 },
+							);
+					}
+					return Response.json(draft);
+				}
+				if (url.pathname.endsWith("/publish")) {
+					publishRequest();
 					return Response.json(draft);
 				}
 				if (url.pathname.endsWith("/preview"))
@@ -391,5 +408,74 @@ export const BoundedEditorAndDraftSurviveTabSwitch: Story = {
 				.getByRole("region", { name: "HTML editor" })
 				.getBoundingClientRect().height,
 		).toBeGreaterThan(200);
+	},
+};
+
+/** Publish sends the edits still waiting for the delayed save before it publishes. */
+export const PublishSavesPendingEditsFirst: Story = {
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const subject = await canvas.findByRole("textbox", { name: "Subject" });
+		await userEvent.clear(subject);
+		await userEvent.type(subject, "Hello again");
+		await userEvent.click(canvas.getByRole("button", { name: "Publish" }));
+		await waitFor(() => expect(publishRequest).toHaveBeenCalledTimes(1));
+		await expect(saveRequest).toHaveBeenLastCalledWith(
+			expect.objectContaining({ subject: "Hello again" }),
+		);
+		await expect(saveRequest.mock.invocationCallOrder.at(-1)).toBeLessThan(
+			publishRequest.mock.invocationCallOrder[0],
+		);
+	},
+};
+
+export const FailedSaveBlocksPublish: Story = {
+	parameters: { failDraftSave: true },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.type(
+			await canvas.findByRole("textbox", { name: "Subject" }),
+			"!",
+		);
+		await expect(
+			await canvas.findByText("Save failed", {}, { timeout: 3000 }),
+		).toBeVisible();
+		await userEvent.click(canvas.getByRole("button", { name: "Publish" }));
+		await expect(await canvas.findByRole("alert")).toHaveTextContent(
+			"The template was not publishedDrafts unavailable",
+		);
+		await expect(publishRequest).not.toHaveBeenCalled();
+	},
+};
+
+export const ExampleEditsSurviveATabSwitch: Story = {
+	parameters: { initialExamples: [savedExample] },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("textbox", { name: "Subject" });
+		await userEvent.click(canvas.getByRole("tab", { name: "Examples" }));
+		const value = await canvas.findByPlaceholderText("value for .name");
+		await userEvent.clear(value);
+		await userEvent.type(value, "Not saved yet");
+		await userEvent.click(canvas.getByRole("tab", { name: "Content" }));
+		await userEvent.click(canvas.getByRole("tab", { name: "Examples" }));
+		await expect(
+			await canvas.findByPlaceholderText("value for .name"),
+		).toHaveValue("Not saved yet");
+	},
+};
+
+/** A nested template call has no end of its own, so the list around it still closes. */
+export const ListAroundATemplateCallIsDetected: Story = {
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const subject = await canvas.findByRole("textbox", { name: "Subject" });
+		await userEvent.clear(subject);
+		await userEvent.click(subject);
+		await userEvent.paste('{{ range .items }}{{ template "row" . }}{{ end }}');
+		await userEvent.click(canvas.getByRole("tab", { name: /^Variables/ }));
+		await expect(
+			await canvas.findByRole("button", { name: /^items\s*LIST/ }),
+		).toBeVisible();
 	},
 };

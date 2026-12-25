@@ -2,9 +2,8 @@ import { Button, ButtonLink, EmptyState } from "@nanostackorg/design-system";
 import { PlusIcon, SquaresFourIcon } from "@phosphor-icons/react";
 
 /**
- * A Product page with no Product selected: there is none yet, or the
- * products failed to load. The same place Echopoint's `WorkspaceRequired`
- * holds.
+ * A Product page with no Product selected, most often because there is none
+ * yet. The same place Echopoint's `WorkspaceRequired` holds.
  */
 export function ProductRequired({
 	hasProducts,

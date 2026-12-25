@@ -104,14 +104,14 @@ export function ProductPermissionDatatable({
 	const columns = useMemo(
 		() => [
 			columnHelper.accessor("name", {
-				header: () => <span>Name</span>,
+				header: "Name",
 				cell: (info) => (
 					<span className="font-mono text-sm">{info.getValue()}</span>
 				),
 				enableSorting: true,
 			}),
 			columnHelper.accessor("description", {
-				header: () => <span>Description</span>,
+				header: "Description",
 				cell: (info) => {
 					const description = info.getValue();
 					return (
@@ -123,7 +123,7 @@ export function ProductPermissionDatatable({
 				enableSorting: false,
 			}),
 			columnHelper.accessor("created_at", {
-				header: () => <span>Created at</span>,
+				header: "Created at",
 				cell: (info) => <DateTime value={info.getValue()} />,
 				enableSorting: true,
 			}),
