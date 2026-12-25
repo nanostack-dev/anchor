@@ -232,7 +232,7 @@ linters:
             - pkg: go.uber.org/dig
               desc: Add a provider to a nano.Module and run go tool nanostack gen from apps/anchor
             - pkg: github.com/nanostack-dev/nanostack-framework/modules/
-              desc: Use the nano module (pg/nanopg, pg/nanomigrate, redis/nanocache, otel/nanotrace, http/nanoserver, http/nanoapisec)
+              desc: Use the nano module (pg/nanopg, pg/nanomigrate, redis/nanoredis/cache, otel/nanotrace, http/nanoserver, http/nanoapisec)
             - pkg: github.com/nanostack-dev/nanostack-framework/app$
               desc: cmd/app.Main runs anchor with nano.Main
             - pkg: github.com/nanostack-dev/nanostack-framework/pkg/fxlog
