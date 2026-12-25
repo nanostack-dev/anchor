@@ -18,6 +18,8 @@ UI `build` does not check types. `scripts/check-migrations.py`, the `ctrules` te
 
 A CT takes its expected status from `openapi.yaml`, not from the handler: every create operation has one case that sends only the contract's required properties and expects 2xx ([postmortem](../postmortems/2026-10-26-product-user-name-contract-drift.md)).
 
+Fixture platform users carry a password hash at bcrypt's lowest cost, because hashing at the production cost was half the suite's CPU. A test about the hash or the time of a login calls `dslfactory.SetProductionPasswordHash` first.
+
 ## Go lint
 
 The repository lint script owns backend lint: it runs in `apps/anchor` with the repository-root `.golangci.yml`, even when invoked by absolute path from another directory. Local commands and backend CI run the same build of the version pinned in [`apps/anchor/tools/golangci-lint/go.mod`](../../apps/anchor/tools/golangci-lint/go.mod), with a 15 m timeout. Details are in [setup](setup.md#go-linter).

@@ -13,6 +13,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	dslfactory "anchor/cmd/it/shared/dsl/factory"
 )
 
 func decodeAPIError(t *testing.T, body []byte) ct.ApiErrorResponse {
@@ -100,6 +102,7 @@ func TestLogin(t *testing.T) {
 func TestLoginTakesAsLongForAnUnknownEmail(t *testing.T) {
 	t.Run("A wrong password and an unknown email take about the same time", func(t *testing.T) {
 		known := createPlatformAdmin(t)
+		dslfactory.SetProductionPasswordHash(t, known.UserID, known.Password)
 		client := testTenant(t).NoAuthClient
 		unknown := "absent-" + uuid.NewString() + "@example.test"
 		login := func(email string) time.Duration {

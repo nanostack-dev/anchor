@@ -53,8 +53,11 @@ func CreatePlatformUserWithRole(
 	email := emailPrefix + itshared.Faker.UUID().V4() + "@example.test"
 	password := itshared.Faker.Internet().Password() + "l@1Q-"
 
+	// The production cost is 50 ms of CPU per user, and most tests create one: at
+	// that cost, hashing was half the CPU of the component suite. A test about the
+	// hash itself calls SetProductionPasswordHash.
 	hashedPassword, hashErr := bcrypt.GenerateFromPassword(
-		[]byte(password), bcrypt.DefaultCost,
+		[]byte(password), bcrypt.MinCost,
 	)
 	require.NoError(t, hashErr)
 
@@ -110,4 +113,17 @@ func CreatePlatformUserWithRole(
 		RefreshToken:        refreshToken,
 		AuthenticatedClient: NewBearerClient(t, itshared.ServerURL, accessToken),
 	}
+}
+
+// SetProductionPasswordHash stores the user's password hashed at the cost that
+// registration uses, for a test that depends on the time a login takes.
+func SetProductionPasswordHash(t require.TestingT, userID, password string) {
+	hashed, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	require.NoError(t, err)
+	result, err := itshared.SQLDB.ExecContext(context.Background(),
+		`UPDATE users SET hashed_password = $1 WHERE id = $2`, string(hashed), userID)
+	require.NoError(t, err)
+	updated, err := result.RowsAffected()
+	require.NoError(t, err)
+	require.EqualValues(t, 1, updated, "user %s does not exist", userID)
 }
