@@ -30,8 +30,9 @@ that check. Stop the manually owned preview with Ctrl-C when done.
 CI uses the Go build-cache path restored by
 [`actions/setup-go`](https://github.com/actions/setup-go/blob/v6.4.0/src/package-managers.ts)
 and the pnpm dependency cache. The runtime caches its backend binary by sources,
-embedded YAML and Go toolchain locally; a fresh database still starts each
-managed run. Install Chromium only in this job. These optimizations preserve
+embedded YAML and Go toolchain locally, and keeps only the latest one. The build
+uses the machine's Go build cache, so a new worktree compiles only what differs.
+A fresh database still starts each managed run. Install Chromium only in this job. These optimizations preserve
 every browser scenario; they avoid recompiling or downloading unrelated work.
 
 ## Keeping coverage while reducing work

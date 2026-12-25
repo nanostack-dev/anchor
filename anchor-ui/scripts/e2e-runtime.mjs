@@ -12,7 +12,7 @@ import {
 	writeFile,
 } from "node:fs/promises";
 import { createServer } from "node:net";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -477,11 +477,12 @@ export async function startRuntime({
 				cwd: appDirectory,
 				timeout: 300_000,
 				signal,
-				env: {
-					...process.env,
-					GOCACHE: process.env.GOCACHE || join(localDirectory, "go-build"),
-				},
 			});
+			// Go's build cache relinks an earlier version in seconds, so keep one binary.
+			for (const name of await readdir(binDirectory)) {
+				if (name !== basename(metadata.executable))
+					await rm(join(binDirectory, name), { force: true });
+			}
 			phase("Anchor built");
 		}
 		const apiPort = await allocatePort();

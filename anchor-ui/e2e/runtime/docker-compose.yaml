@@ -39,6 +39,12 @@ services:
     ports:
       - "127.0.0.1::1025"
       - "127.0.0.1::8025"
+    # The image checks itself only every 15 s, and startup waits for the first check.
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 1s
+      timeout: 2s
+      retries: 30
     labels:
       dev.nanostack.anchor.e2e.run: ${ANCHOR_E2E_RUN_ID}
       dev.nanostack.anchor.e2e.worktree: ${ANCHOR_E2E_WORKTREE}
