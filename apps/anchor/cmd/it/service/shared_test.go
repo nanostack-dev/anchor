@@ -55,6 +55,7 @@ var (
 	AuthzEngines            authzengine.Provider
 	AuthzMarks              fgasync.Repository
 	AuthzSyncer             *fgasync.Syncer
+	AuthzSources            []fgasync.Source
 	Evaluator               accessservice.Evaluator
 	ProductUserRepo         repository.ProductUserRepository
 	MembershipRepo          repository.OrganizationMembershipRepository
@@ -101,6 +102,7 @@ func TestMain(m *testing.M) {
 				AuthzEngines = c.EngineProvider
 				AuthzMarks = c.FgasyncRepository
 				AuthzSyncer = c.Syncer
+				AuthzSources = c.Sources
 				Evaluator = c.Evaluator
 				ProductUserRepo = c.ProductUserRepository
 				MembershipRepo = c.OrganizationMembershipRepository

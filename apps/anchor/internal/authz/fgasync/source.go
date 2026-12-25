@@ -54,7 +54,12 @@ type Source interface {
 	// Desired lists the tuples the key implies now. A key that no longer
 	// exists implies none. A tuple whose relation the model lacks is dropped.
 	Desired(ctx context.Context, productID, key string) ([]fga.Tuple, error)
-	// Stored lists the tuples the key owns in the store.
+	// DesiredByKey is Desired for every key of the Product at once, in a fixed
+	// number of queries. It must agree with Desired: build both from the same
+	// read. A key that implies no tuple may be left out.
+	DesiredByKey(ctx context.Context, productID string) (map[string][]fga.Tuple, error)
+	// Stored lists the tuples the key owns in the store. It reads through store
+	// only: a whole-Product sync gives it a snapshot of the store.
 	Stored(ctx context.Context, store fga.Reader, key string) ([]fga.Tuple, error)
 }
 

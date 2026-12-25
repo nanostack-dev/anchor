@@ -78,7 +78,7 @@ func givenSyncAPIKey(t *testing.T, w syncWorld, permission string) string {
 	keyID := "orgapikey_" + uuid.NewString()
 	_, err := TestDB.ExecContext(t.Context(), `INSERT INTO organization_api_keys
 		(id, organization_id, name, hashed_value, obfuscated_value, status)
-		VALUES ($1, $2, 'key', $3, 'ob', 'ACTIVE')`, keyID, w.organizationID, uuid.NewString())
+		VALUES ($1, $2, $1, $3, 'ob', 'ACTIVE')`, keyID, w.organizationID, uuid.NewString())
 	require.NoError(t, err)
 	_, err = TestDB.ExecContext(t.Context(), `INSERT INTO organization_api_key_permissions
 		(api_key_id, organization_id, product_id, permission_name) VALUES ($1, $2, $3, $4)`,

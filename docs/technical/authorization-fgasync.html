@@ -173,13 +173,14 @@ pre .hl { background: var(--a-bg); border-radius: 4px; display: inline-block; wi
   </section>
 
   <section>
-    <h2><span class="n">2</span>The whole contract: five methods</h2>
+    <h2><span class="n">2</span>The whole contract: six methods</h2>
     <p class="sub">Hover a method to see who calls it, and when.</p>
     <div class="card contract">
 <pre id="code"><span data-m="name">Name() string</span>
 <span data-m="stale">Stale(event events.Event) ([]string, error)</span>
 <span data-m="keys">Keys(ctx, productID string) ([]string, error)</span>
 <span data-m="desired">Desired(ctx, productID, key string) ([]fga.Tuple, error)</span>
+<span data-m="bulk">DesiredByKey(ctx, productID string) (map[string][]fga.Tuple, error)</span>
 <span data-m="stored">Stored(ctx, store fga.Reader, key string) ([]fga.Tuple, error)</span>
 
 <span style="color:var(--muted)">// register it — one line in authz.NewModule</span>
@@ -189,6 +190,7 @@ fgasync.AsSource(source.NewRoleGrants)</pre>
         <div class="call" data-m="stale"><b>Stale</b><span>The <b>Marker</b>, inside the write's transaction. Pure: reads the event only. An error rolls the write back.</span></div>
         <div class="call" data-m="keys"><b>Keys</b><span>A whole-Product or every-key sync, and the reconcile. The syncer adds keys only a mark still names, such as a deleted Organization.</span></div>
         <div class="call" data-m="desired"><b>Desired</b><span>Every sync. Reads the tables now. The syncer drops tuples the model does not define.</span></div>
+        <div class="call" data-m="bulk"><b>DesiredByKey</b><span>A whole-Product or every-key sync, and the reconcile. Desired for every key in one read; the sync then locks only the keys that differ.</span></div>
         <div class="call" data-m="stored"><b>Stored</b><span>Every sync. Reads only the tuples this key owns, so the diff never touches another module's tuples.</span></div>
       </div>
     </div>
@@ -240,7 +242,7 @@ fgasync.AsSource(source.NewRoleGrants)</pre>
     <h2><span class="n">6</span>Adding a module</h2>
     <div class="howto">
       <div class="card"><div class="num">Step 1</div><b>Check the model</b><p>The relation must exist. The syncer silently drops tuples the model does not define.</p></div>
-      <div class="card"><div class="num">Step 2</div><b>Write five methods</b><p>One file in <code>source/</code>. Read tables through <code>Tables</code>, never through a service.</p></div>
+      <div class="card"><div class="num">Step 2</div><b>Write six methods</b><p>One file in <code>source/</code>. Read tables through <code>Tables</code>, never through a service.</p></div>
       <div class="card"><div class="num">Step 3</div><b>Register and classify</b><p><code>fgasync.AsSource(…)</code>, then remove its events from <code>WithoutAccess()</code>.</p></div>
       <div class="card"><div class="num">Step 4</div><b>Test</b><p><code>TestStale</code>, <code>TestOwnership</code>, and one service test: write rows, sync, check, change, sync, check.</p></div>
     </div>

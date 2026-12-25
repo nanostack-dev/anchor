@@ -3,6 +3,7 @@ package fgasync_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"sync"
@@ -47,10 +48,15 @@ type docs struct {
 	// onKeys runs once, when the next whole-Product sync lists the keys,
 	// outside any lock.
 	onKeys func()
-	failOn string
+	// onBulkRead runs once, right after DesiredByKey read the rows. It may set
+	// the hook of the next one.
+	onBulkRead func()
+	failOn     string
+	// failDoc fails the per-key read of one document.
+	failDoc string
 }
 
-func (d *docs) setEditors(productID, doc string, editors ...string) {
+func (d *docs) setEditors(doc string, editors ...string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.editors[productID] == nil {
@@ -113,19 +119,40 @@ func (p docOwners) Desired(_ context.Context, productID, doc string) ([]fga.Tupl
 		p.docs.during = nil
 		during()
 	}
-	if productID == p.docs.failOn {
+	if productID == p.docs.failOn || doc == p.docs.failDoc {
 		return nil, errors.New("tables unreachable")
 	}
 	p.docs.mu.Lock()
 	defer p.docs.mu.Unlock()
+	return p.docs.implied(productID, doc), nil
+}
+
+func (p docOwners) DesiredByKey(_ context.Context, productID string) (map[string][]fga.Tuple, error) {
+	if productID == p.docs.failOn {
+		return nil, errors.New("tables unreachable")
+	}
+	p.docs.mu.Lock()
+	byDoc := map[string][]fga.Tuple{}
+	for doc := range p.docs.owners[productID] {
+		byDoc[doc] = p.docs.implied(productID, doc)
+	}
+	p.docs.mu.Unlock()
+	if hook := take(p.docs, &p.docs.onBulkRead); hook != nil {
+		hook()
+	}
+	return byDoc, nil
+}
+
+// implied is what a document's rows imply; the caller holds the mutex.
+func (d *docs) implied(productID, doc string) []fga.Tuple {
 	var tuples []fga.Tuple
-	for _, owner := range p.docs.owners[productID][doc] {
+	for _, owner := range d.owners[productID][doc] {
 		tuples = append(tuples, owns(doc, owner))
 	}
-	for _, editor := range p.docs.editors[productID][doc] {
+	for _, editor := range d.editors[productID][doc] {
 		tuples = append(tuples, edits(doc, editor))
 	}
-	return tuples, nil
+	return tuples
 }
 
 func (p docOwners) Stored(ctx context.Context, store fga.Reader, doc string) ([]fga.Tuple, error) {
@@ -143,12 +170,29 @@ func edits(doc, user string) fga.Tuple {
 	return fga.Tuple{Object: fga.Ref("doc", doc), Relation: "editor", User: fga.Ref("user", user)}
 }
 
-// hookedEngine runs a hook once, before the next write reaches the store: a
+// hookedEngine counts the reads, and runs a hook once, before the next write reaches the store: a
 // change that lands after a sync's last check and before its write.
 type hookedEngine struct {
 	fga.Engine
 	mu          sync.Mutex
 	beforeWrite func(ctx context.Context)
+	reads       int
+}
+
+func (e *hookedEngine) Read(ctx context.Context, req *openfgav1.ReadRequest) (*openfgav1.ReadResponse, error) {
+	e.mu.Lock()
+	e.reads++
+	e.mu.Unlock()
+	return e.Engine.Read(ctx, req)
+}
+
+// takeReads returns how many reads reached the store since the last call.
+func (e *hookedEngine) takeReads() int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	reads := e.reads
+	e.reads = 0
+	return reads
 }
 
 func (e *hookedEngine) Write(ctx context.Context, req *openfgav1.WriteRequest) (*openfgav1.WriteResponse, error) {
@@ -359,6 +403,205 @@ func TestSync(t *testing.T) {
 	})
 }
 
+// manyDocs is large enough that a read or a lock per key stands out from the
+// pages of one read of the whole store.
+const manyDocs = 300
+
+func givenManyDocsInStep(t *testing.T) world {
+	t.Helper()
+	w := givenWorld(t)
+	for i := range manyDocs {
+		w.docs.set(productID, fmt.Sprintf("doc%03d", i), "ana")
+	}
+	require.NoError(t, w.syncer.Reconcile(t.Context(), productID))
+	require.Len(t, w.stored(t, productID), manyDocs)
+	return w
+}
+
+// The cost of a whole-Product sync follows what differs, not what exists.
+func TestWholeSyncCost(t *testing.T) {
+	const wholeReads = manyDocs / 10
+
+	t.Run("A whole-Product sync locks and reads only the keys that differ", func(t *testing.T) {
+		w := givenManyDocsInStep(t)
+		w.changeDoc(t.Context(), t, productID, "doc007", "bob")
+		w.changeDoc(t.Context(), t, productID, "doc008")
+		locks := w.locker.KeyLocks()
+		w.writes.takeReads()
+
+		require.NoError(t, w.syncer.Sync(t.Context(), fgasync.WholeProduct(productID)))
+
+		assert.Equal(t, 2, w.locker.KeyLocks()-locks, "the changed key and the deleted one")
+		assert.Less(t, w.writes.takeReads(), wholeReads)
+		stored := w.stored(t, productID)
+		assert.Len(t, stored, manyDocs-1)
+		assert.Contains(t, stored, owns("doc007", "bob"))
+		assert.NotContains(t, stored, owns("doc007", "ana"))
+		assert.NotContains(t, stored, owns("doc008", "ana"))
+		assert.Empty(t, w.repo.Marks())
+	})
+
+	t.Run("A reconcile of a store in step locks no key", func(t *testing.T) {
+		w := givenManyDocsInStep(t)
+		locks := w.locker.KeyLocks()
+		w.writes.takeReads()
+
+		require.NoError(t, w.syncer.Reconcile(t.Context(), productID))
+
+		assert.Zero(t, w.locker.KeyLocks()-locks)
+		assert.Less(t, w.writes.takeReads(), wholeReads)
+	})
+
+	t.Run("The first rebuild of a store locks no key", func(t *testing.T) {
+		w := givenManyDocsInStep(t)
+
+		assert.Zero(t, w.locker.KeyLocks())
+		assert.Less(t, w.writes.takeReads(), wholeReads)
+	})
+}
+
+// A whole-Product sync compares the store with one read of the tables, so
+// writes land between that read and the sync's end.
+func TestWholeSyncRaces(t *testing.T) {
+	whole := fgasync.WholeProduct(productID)
+	givenDocs := func(t *testing.T) world {
+		t.Helper()
+		w := givenWorld(t)
+		w.syncer.ShortenLockWait(20 * time.Millisecond)
+		w.docs.set(productID, "notes", "bob")
+		w.docs.set(productID, "readme", "ana")
+		require.NoError(t, w.syncer.Reconcile(t.Context(), productID))
+		return w
+	}
+
+	t.Run("A key changed after the bulk read keeps its mark, and the next sync writes it", func(t *testing.T) {
+		w := givenDocs(t)
+		// The key already has a mark the sync read: the change gives it a newer revision.
+		w.changeDoc(t.Context(), t, productID, "readme", "ana")
+		w.docs.onBulkRead = func() { w.changeDoc(t.Context(), t, productID, "readme", "carol") }
+
+		require.NoError(t, w.syncer.Sync(t.Context(), whole))
+
+		assert.Equal(t, []fgasync.Scope{readmeScope()}, w.repo.Marks())
+		assert.Contains(t, w.stored(t, productID), owns("readme", "ana"))
+		require.NoError(t, w.syncer.Sync(t.Context(), readmeScope()))
+		assert.Equal(t, []fga.Tuple{owns("notes", "bob"), owns("readme", "carol")}, w.stored(t, productID))
+		assert.Empty(t, w.repo.Marks())
+	})
+
+	t.Run("A key changed and synced after the bulk read keeps the newer tuples", func(t *testing.T) {
+		w := givenDocs(t)
+		w.changeDoc(t.Context(), t, productID, "readme", "bob")
+		w.docs.onBulkRead = func() {
+			w.changeDoc(t.Context(), t, productID, "readme", "carol")
+			require.NoError(t, w.syncer.Sync(t.Context(), readmeScope()))
+		}
+
+		require.NoError(t, w.syncer.Sync(t.Context(), whole))
+
+		assert.Equal(t, []fga.Tuple{owns("notes", "bob"), owns("readme", "carol")}, w.stored(t, productID),
+			"the sync must read the key again under its lock, not write what the bulk read saw")
+		assert.Empty(t, w.repo.Marks())
+	})
+
+	t.Run("A key deleted after the bulk read keeps its mark, and the next sync deletes its tuples", func(t *testing.T) {
+		w := givenDocs(t)
+		w.docs.onBulkRead = func() { w.changeDoc(t.Context(), t, productID, "readme") }
+
+		require.NoError(t, w.syncer.Sync(t.Context(), whole))
+
+		assert.Equal(t, []fgasync.Scope{readmeScope()}, w.repo.Marks())
+		require.NoError(t, w.syncer.Sync(t.Context(), whole))
+		assert.Equal(t, []fga.Tuple{owns("notes", "bob")}, w.stored(t, productID))
+		assert.Empty(t, w.repo.Marks())
+	})
+
+	t.Run("A newer model recorded after the bulk read keeps what it alone accepts", func(t *testing.T) {
+		w := givenDocs(t)
+		w.docs.setEditors("readme", "eve")
+		w.docs.setEditors("notes", "fay")
+		w.changeDoc(t.Context(), t, productID, "notes", "gil")
+		w.docs.onBulkRead = func() {
+			w.models.dsl = ownersEditors
+			require.NoError(t, w.marker.ObserveTx(t.Context(), events.Event{Type: modelChanged, ProductID: productID}))
+			require.NoError(t, w.syncer.Sync(t.Context(), whole))
+		}
+
+		require.NoError(t, w.syncer.Sync(t.Context(), whole))
+
+		want := []fga.Tuple{
+			owns("notes", "gil"), edits("notes", "fay"), owns("readme", "ana"), edits("readme", "eve"),
+		}
+		fga.Sort(want)
+		assert.Equal(t, want, w.stored(t, productID))
+		assert.Empty(t, w.repo.Marks())
+	})
+
+	t.Run("A sync that fails halfway keeps every mark, and its retry finishes", func(t *testing.T) {
+		w := givenDocs(t)
+		w.changeDoc(t.Context(), t, productID, "notes", "gil")
+		w.changeDoc(t.Context(), t, productID, "readme", "carol")
+		w.docs.failDoc = "readme"
+
+		require.Error(t, w.syncer.Sync(t.Context(), whole))
+
+		assert.Equal(t, []fga.Tuple{owns("notes", "gil"), owns("readme", "ana")}, w.stored(t, productID))
+		assert.Len(t, w.repo.Marks(), 2)
+		w.docs.failDoc = ""
+		require.NoError(t, w.syncer.Sync(t.Context(), whole))
+		assert.Equal(t, []fga.Tuple{owns("notes", "gil"), owns("readme", "carol")}, w.stored(t, productID))
+		assert.Empty(t, w.repo.Marks())
+	})
+
+	t.Run("A key changed while a reconcile holds the Product keeps its mark", func(t *testing.T) {
+		w := givenDocs(t)
+		var duringErr error
+		// The first bulk read is the sync's, the second the exclusive step's.
+		w.docs.onBulkRead = func() {
+			w.docs.onBulkRead = func() {
+				w.changeDoc(t.Context(), t, productID, "readme", "carol")
+				duringErr = w.syncer.Sync(t.Context(), readmeScope())
+			}
+		}
+
+		require.NoError(t, w.syncer.Reconcile(t.Context(), productID))
+
+		require.ErrorIs(t, duringErr, fgasync.ErrLockBusy, "no key sync runs during the exclusive step")
+		assert.Equal(t, []fgasync.Scope{readmeScope()}, w.repo.Marks())
+		assert.Contains(t, w.stored(t, productID), owns("readme", "ana"))
+		require.NoError(t, w.syncer.Sync(t.Context(), readmeScope()))
+		assert.Equal(t, []fga.Tuple{owns("notes", "bob"), owns("readme", "carol")}, w.stored(t, productID))
+		assert.Empty(t, w.repo.Marks())
+	})
+
+	t.Run("A first rebuild clears the marks it covered and keeps the one of a later write", func(t *testing.T) {
+		w := givenWorld(t)
+		w.changeDoc(t.Context(), t, productID, "notes", "bob")
+		w.changeDoc(t.Context(), t, productID, "readme", "ana")
+		w.docs.onBulkRead = func() { w.changeDoc(t.Context(), t, productID, "readme", "carol") }
+
+		require.NoError(t, w.syncer.Reconcile(t.Context(), productID))
+
+		assert.Equal(t, []fgasync.Scope{readmeScope()}, w.repo.Marks())
+		require.NoError(t, w.syncer.Sync(t.Context(), readmeScope()))
+		assert.Equal(t, []fga.Tuple{owns("notes", "bob"), owns("readme", "carol")}, w.stored(t, productID))
+		assert.Empty(t, w.repo.Marks())
+	})
+
+	t.Run("A first rebuild that fails during its write is not recorded, and its retry finishes", func(t *testing.T) {
+		w := givenWorld(t)
+		w.changeDoc(t.Context(), t, productID, "readme", "ana")
+		w.writes.onNextWrite(w.locker.Lose)
+
+		require.ErrorIs(t, w.syncer.Reconcile(t.Context(), productID), fgasynctest.ErrCommit)
+
+		assert.Contains(t, w.repo.Marks(), whole)
+		require.NoError(t, w.syncer.Reconcile(t.Context(), productID))
+		assert.Equal(t, []fga.Tuple{owns("readme", "ana")}, w.stored(t, productID))
+		assert.Empty(t, w.repo.Marks())
+	})
+}
+
 // A sync whose lock goes, such as when its Postgres session dies, may be behind
 // another sync of the same key that already wrote newer rows.
 func TestLockLoss(t *testing.T) {
@@ -425,10 +668,12 @@ func TestModel(t *testing.T) {
 	t.Run("A whole-Product sync writes each key under the model the store follows then", func(t *testing.T) {
 		w := givenWorld(t)
 		w.changeDoc(t.Context(), t, productID, "notes", "bob")
-		w.docs.setEditors(productID, "notes", "fay")
+		w.docs.setEditors("notes", "fay")
 		w.changeDoc(t.Context(), t, productID, "readme", "ana")
-		w.docs.setEditors(productID, "readme", "eve")
+		w.docs.setEditors("readme", "eve")
 		require.NoError(t, w.syncer.Sync(t.Context(), fgasync.WholeProduct(productID)))
+		// notes differs from the store, so the sync takes its lock; readme does not.
+		w.changeDoc(t.Context(), t, productID, "notes", "bob", "gil")
 		// Once the sync has written the model, a release adds editor, and another
 		// sync writes the new model and the editors.
 		w.docs.onKeys = func() {
@@ -439,7 +684,10 @@ func TestModel(t *testing.T) {
 
 		require.NoError(t, w.syncer.Sync(t.Context(), fgasync.WholeProduct(productID)))
 
-		want := []fga.Tuple{owns("notes", "bob"), edits("notes", "fay"), owns("readme", "ana"), edits("readme", "eve")}
+		want := []fga.Tuple{
+			owns("notes", "bob"), owns("notes", "gil"), edits("notes", "fay"),
+			owns("readme", "ana"), edits("readme", "eve"),
+		}
 		fga.Sort(want)
 		assert.Equal(t, want, w.stored(t, productID), "the older model must not drop the editors")
 		assert.Empty(t, w.repo.Marks())

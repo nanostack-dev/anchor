@@ -41,20 +41,29 @@ func (r ResourceParents) Keys(ctx context.Context, productID string) ([]string, 
 }
 
 func (r ResourceParents) Desired(ctx context.Context, productID, object string) ([]fga.Tuple, error) {
-	slug, rowID, ok := model.ParseResourceObject(object)
+	_, rowID, ok := model.ParseResourceObject(object)
 	if !ok {
 		return nil, nil
 	}
-	rows, err := r.tables.resources(ctx, table.Resources.ProductID.EQ(postgres.String(productID)).
-		AND(table.Resources.ID.EQ(postgres.String(rowID))))
+	byObject, err := r.desired(ctx, productID, table.Resources.ID.EQ(postgres.String(rowID)))
+	return byObject[object], err
+}
+
+func (r ResourceParents) DesiredByKey(ctx context.Context, productID string) (map[string][]fga.Tuple, error) {
+	return r.desired(ctx, productID, postgres.Bool(true))
+}
+
+// desired is the parent tuple of each resource the condition keeps, per object.
+func (r ResourceParents) desired(
+	ctx context.Context, productID string, where postgres.BoolExpression,
+) (map[string][]fga.Tuple, error) {
+	rows, err := r.tables.resources(ctx, table.Resources.ProductID.EQ(postgres.String(productID)).AND(where))
 	if err != nil {
 		return nil, err
 	}
-	var tuples []fga.Tuple
+	tuples := make(map[string][]fga.Tuple, len(rows))
 	for _, row := range rows {
-		if row.Type == slug {
-			tuples = append(tuples, resourceParentTuple(row))
-		}
+		tuples[row.object()] = []fga.Tuple{resourceParentTuple(row)}
 	}
 	return tuples, nil
 }

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/core/log"
@@ -149,35 +148,49 @@ func (s *Syncer) EnsureModel(ctx context.Context, productID string) error {
 
 // Reconcile syncs the whole Product, then deletes every tuple no source
 // claims, such as the grants of a role deleted without an event.
+//
+// The first rebuild of a store skips the sync, whose every key would differ and
+// take its lock in turn: the second step alone writes everything the tables
+// imply, in batches. It gives the same store, since it holds the Product's lock
+// exclusively: it reads the marks, then the tables, once every earlier sync has
+// ended, and no other sync writes before it commits. It then clears those
+// marks, as the sync would. Key syncs wait longer behind it, which delays no
+// decision: none reads the store before this first rebuild ends.
 func (s *Syncer) Reconcile(ctx context.Context, productID string) error {
 	exists, err := s.repo.ProductExists(ctx, productID)
 	if err != nil || !exists {
 		return err
 	}
-	if err = s.Sync(ctx, WholeProduct(productID)); err != nil {
+	reconciled, err := s.repo.Reconciled(ctx, productID)
+	if err != nil {
 		return err
+	}
+	if reconciled {
+		if err = s.Sync(ctx, WholeProduct(productID)); err != nil {
+			return err
+		}
 	}
 	engine, storeID, err := s.open(ctx, productID)
 	if err != nil {
 		return err
 	}
 	return s.exclusive(ctx, productID, func(txCtx context.Context, writes *lockedWrites) error {
+		marks, lockedErr := s.repo.Pending(txCtx, productID)
+		if lockedErr != nil {
+			return lockedErr
+		}
 		current, lockedErr := s.ensureModel(txCtx, engine, storeID, productID)
 		if lockedErr != nil {
 			return lockedErr
 		}
 		var desired []fga.Tuple
 		for _, p := range s.sources {
-			keys, keysErr := p.Keys(txCtx, productID)
-			if keysErr != nil {
-				return keysErr
+			byKey, desiredErr := desiredByKey(txCtx, p, productID)
+			if desiredErr != nil {
+				return desiredErr
 			}
-			for _, key := range keys {
-				implied, desiredErr := s.desired(txCtx, current, p, productID, key)
-				if desiredErr != nil {
-					return desiredErr
-				}
-				desired = append(desired, implied...)
+			for _, implied := range byKey {
+				desired = append(desired, current.accepted(implied)...)
 			}
 		}
 		stored, lockedErr := current.store.Read(txCtx, fga.Filter{})
@@ -194,6 +207,11 @@ func (s *Syncer) Reconcile(ctx context.Context, productID string) error {
 				slog.Int("writes", len(changes.Writes)),
 				slog.Int("deletes", len(changes.Deletes)),
 			)
+		}
+		if !reconciled {
+			if lockedErr = s.clearCovered(txCtx, marks, WholeProduct(productID)); lockedErr != nil {
+				return lockedErr
+			}
 		}
 		return s.repo.SetReconciled(txCtx, productID, s.now())
 	})
@@ -213,6 +231,13 @@ func newTarget(engine fga.Engine, storeID, modelID string, compiled compiledMode
 		relations: compiled.relations,
 		version:   source.version(),
 	}
+}
+
+// accepted keeps the tuples the model accepts: a permission deleted from the
+// catalog leaves no relation to hold it, and a parent type removed from a
+// resource type no longer takes its parent tuple.
+func (t target) accepted(tuples []fga.Tuple) []fga.Tuple {
+	return functional.Slice(tuples).Filter(t.relations.Accepts)
 }
 
 // syncKey syncs one key beside the syncs of the Product's other keys. It reads
@@ -248,12 +273,12 @@ func (s *Syncer) syncKey(ctx context.Context, p Source, scope Scope) error {
 	return s.keyLocked(ctx, scope, sync)
 }
 
-// syncAll syncs every key of the sources, each under its own key lock so no
-// write waits behind a whole Product, then clears the marks the covering scope
-// covers among those it read first. Keys come from the tables
-// and from the marks, since a deleted key is gone from the tables. Each key
-// checks the model it writes under, since another sync may write a newer one
-// meanwhile.
+// syncAll syncs every key of the sources that differs from the store, each
+// under its own key lock so no write waits behind a whole Product, then clears
+// the marks the covering scope covers among those it read first. Keys come from
+// the tables and from the marks, since a deleted key is gone from the tables.
+// Each key checks the model it writes under, since another sync may write a
+// newer one meanwhile.
 func (s *Syncer) syncAll(ctx context.Context, productID string, sources []Source, covering Scope) error {
 	engine, storeID, err := s.open(ctx, productID)
 	if err != nil {
@@ -271,8 +296,13 @@ func (s *Syncer) syncAll(ctx context.Context, productID string, sources []Source
 	}); err != nil {
 		return err
 	}
+	stored, err := current.store.Read(ctx, fga.Filter{})
+	if err != nil {
+		return err
+	}
+	snapshot := fga.NewSnapshot(stored)
 	for _, p := range sources {
-		keys, keysErr := s.keysToSync(ctx, p, productID, marks)
+		keys, keysErr := keysToSync(ctx, current, snapshot, p, productID, marks)
 		if keysErr != nil {
 			return keysErr
 		}
@@ -321,14 +351,46 @@ func (s *Syncer) syncKeyAt(
 	return current, s.keyLocked(ctx, scope, sync)
 }
 
-func (s *Syncer) keysToSync(ctx context.Context, p Source, productID string, marks []Mark) ([]string, error) {
-	keys, err := p.Keys(ctx, productID)
+// keysToSync lists the source's keys that a whole sync syncs under their lock:
+// those whose tables imply other tuples than the snapshot holds, and those only
+// a mark still names.
+//
+// A key left out was in step without its lock, and its marks may be cleared.
+// The marks were read under the Product's exclusive lock, so every sync that
+// ran before it has ended, and one that started since read every write those
+// marks stand for. A write that commits later leaves a mark, or a newer
+// revision of one, that this sync does not clear. The snapshot must be older
+// than the tables read here.
+func keysToSync(
+	ctx context.Context,
+	current target,
+	snapshot fga.Snapshot,
+	p Source,
+	productID string,
+	marks []Mark,
+) ([]string, error) {
+	existing, err := p.Keys(ctx, productID)
 	if err != nil {
 		return nil, fmt.Errorf("authz source %s: keys: %w", p.Name(), err)
 	}
-	keys = slices.Clone(keys)
+	byKey, err := desiredByKey(ctx, p, productID)
+	if err != nil {
+		return nil, err
+	}
+	var keys []string
+	exists := make(map[string]bool, len(existing))
+	for _, key := range existing {
+		exists[key] = true
+		stored, storedErr := storedTuples(ctx, snapshot, p, key)
+		if storedErr != nil {
+			return nil, storedErr
+		}
+		if !fga.Diff(stored, current.accepted(byKey[key])).IsEmpty() {
+			keys = append(keys, key)
+		}
+	}
 	for _, mark := range marks {
-		if mark.Source == p.Name() && !mark.IsEveryKey() && !slices.Contains(keys, mark.Key) {
+		if mark.Source == p.Name() && !mark.IsEveryKey() && !exists[mark.Key] {
 			keys = append(keys, mark.Key)
 		}
 	}
@@ -344,31 +406,31 @@ func (s *Syncer) syncOne(
 	p Source,
 	productID, key string,
 ) error {
-	desired, err := s.desired(ctx, current, p, productID, key)
+	desired, err := p.Desired(ctx, productID, key)
+	if err != nil {
+		return fmt.Errorf("authz source %s: desired tuples of %q: %w", p.Name(), key, err)
+	}
+	stored, err := storedTuples(ctx, current.store, p, key)
 	if err != nil {
 		return err
 	}
-	stored, err := p.Stored(ctx, current.store, key)
-	if err != nil {
-		return fmt.Errorf("authz source %s: stored tuples of %q: %w", p.Name(), key, err)
-	}
-	return writes.apply(ctx, current.store, fga.Diff(stored, desired))
+	return writes.apply(ctx, current.store, fga.Diff(stored, current.accepted(desired)))
 }
 
-// desired is what the key implies, less what the model does not accept: a
-// permission deleted from the catalog leaves no relation to hold it, and a
-// parent type removed from a resource type no longer takes its parent tuple.
-func (s *Syncer) desired(
-	ctx context.Context,
-	current target,
-	p Source,
-	productID, key string,
-) ([]fga.Tuple, error) {
-	desired, err := p.Desired(ctx, productID, key)
+func desiredByKey(ctx context.Context, p Source, productID string) (map[string][]fga.Tuple, error) {
+	byKey, err := p.DesiredByKey(ctx, productID)
 	if err != nil {
-		return nil, fmt.Errorf("authz source %s: desired tuples of %q: %w", p.Name(), key, err)
+		return nil, fmt.Errorf("authz source %s: desired tuples: %w", p.Name(), err)
 	}
-	return functional.Slice(desired).Filter(current.relations.Accepts), nil
+	return byKey, nil
+}
+
+func storedTuples(ctx context.Context, store fga.Reader, p Source, key string) ([]fga.Tuple, error) {
+	stored, err := p.Stored(ctx, store, key)
+	if err != nil {
+		return nil, fmt.Errorf("authz source %s: stored tuples of %q: %w", p.Name(), key, err)
+	}
+	return stored, nil
 }
 
 func (s *Syncer) clearCovered(ctx context.Context, marks []Mark, covering Scope) error {

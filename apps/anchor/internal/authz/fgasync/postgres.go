@@ -146,6 +146,15 @@ func (r *postgresRepository) SetModel(ctx context.Context, productID, version st
 	).Err()
 }
 
+func (r *postgresRepository) Reconciled(ctx context.Context, productID string) (bool, error) {
+	count, err := transactor.QueryCount(ctx, r.db,
+		table.AuthzStores.SELECT(postgres.COUNT(postgres.STAR)).
+			WHERE(table.AuthzStores.ProductID.EQ(postgres.String(productID)).
+				AND(table.AuthzStores.ReconciledAt.IS_NOT_NULL())),
+	).Value()
+	return count > 0, err
+}
+
 func (r *postgresRepository) SetReconciled(ctx context.Context, productID string, at time.Time) error {
 	return transactor.Exec(ctx, r.db,
 		table.AuthzStores.UPDATE(table.AuthzStores.ReconciledAt).

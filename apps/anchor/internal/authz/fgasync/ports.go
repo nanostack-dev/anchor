@@ -34,6 +34,9 @@ type Repository interface {
 	// SetModel records the model for (productID, version) in authz_models and
 	// mirrors it to authz_stores for rollbacks to pre-#401 releases.
 	SetModel(ctx context.Context, productID, version string, model RecordedModel) error
+	// Reconciled reports whether a rebuild ever filled the Product's store:
+	// until then, no decision reads it.
+	Reconciled(ctx context.Context, productID string) (bool, error)
 	SetReconciled(ctx context.Context, productID string, at time.Time) error
 	// RecordReconcileAttempt records that a rebuild of the Product's store
 	// started, whatever its outcome.

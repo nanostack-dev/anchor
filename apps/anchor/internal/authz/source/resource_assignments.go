@@ -37,7 +37,7 @@ func (ResourceAssignments) Stale(event events.Event) ([]string, error) {
 }
 
 func (r ResourceAssignments) Keys(ctx context.Context, productID string) ([]string, error) {
-	held, err := r.tables.resourceAssignments(ctx, productID, nil)
+	held, err := r.tables.resourceAssignments(ctx, productID, postgres.Bool(true))
 	if err != nil {
 		return nil, err
 	}
@@ -53,20 +53,38 @@ func (r ResourceAssignments) Keys(ctx context.Context, productID string) ([]stri
 }
 
 func (r ResourceAssignments) Desired(ctx context.Context, productID, object string) ([]fga.Tuple, error) {
-	slug, rowID, ok := model.ParseResourceObject(object)
+	_, rowID, ok := model.ParseResourceObject(object)
 	if !ok {
 		return nil, nil
 	}
-	held, err := r.tables.resourceAssignments(ctx, productID, table.ResourceRoleAssignments.ResourceID.EQ(
-		postgres.String(rowID)))
+	byObject, err := r.desired(ctx, productID, table.ResourceRoleAssignments.ResourceID.EQ(postgres.String(rowID)))
+	return byObject[object], err
+}
+
+func (r ResourceAssignments) DesiredByKey(ctx context.Context, productID string) (map[string][]fga.Tuple, error) {
+	return r.desired(ctx, productID, postgres.Bool(true))
+}
+
+// desired is what the assignments the condition keeps imply, per resource
+// object.
+func (r ResourceAssignments) desired(
+	ctx context.Context, productID string, where postgres.BoolExpression,
+) (map[string][]fga.Tuple, error) {
+	held, err := r.tables.resourceAssignments(ctx, productID, where)
 	if err != nil {
 		return nil, err
 	}
-	members := functional.Slice(held).FilterMap(
-		func(a heldAssignment) bool { return a.Type == slug },
-		func(a heldAssignment) member { return member{productUserID: a.ProductUserID, roleRowID: a.RoleID} },
-	)
-	return linkedAssignments(object, rowID, members), nil
+	byObject := functional.Slice(held).GroupBy(func(a heldAssignment) string {
+		return model.ResourceObject(a.Type, a.ResourceID)
+	})
+	tuples := make(map[string][]fga.Tuple, len(byObject))
+	for object, onResource := range byObject {
+		members := onResource.Map(func(a heldAssignment) member {
+			return member{productUserID: a.ProductUserID, roleRowID: a.RoleID}
+		})
+		tuples[object] = linkedAssignments(object, onResource[0].ResourceID, members)
+	}
+	return tuples, nil
 }
 
 func (ResourceAssignments) Stored(ctx context.Context, store fga.Reader, object string) ([]fga.Tuple, error) {
@@ -94,17 +112,13 @@ type heldAssignment struct {
 	RoleID        string `alias:"held_assignment.role_id"`
 }
 
-// resourceAssignments lists the Product's role assignments on resources, or
+// resourceAssignments lists the Product's role assignments on resources, among
 // those the condition keeps, with each resource's type slug.
 func (t Tables) resourceAssignments(
 	ctx context.Context, productID string, where postgres.BoolExpression,
 ) ([]heldAssignment, error) {
 	a := table.ResourceRoleAssignments
 	types := table.ProductResourceTypes.AS("resource_type")
-	condition := table.Resources.ProductID.EQ(postgres.String(productID))
-	if where != nil {
-		condition = condition.AND(where)
-	}
 	return transactor.Query[[]heldAssignment](ctx, t.db,
 		postgres.SELECT(
 			a.ResourceID.AS("held_assignment.resource_id"),
@@ -114,7 +128,7 @@ func (t Tables) resourceAssignments(
 		).FROM(
 			a.INNER_JOIN(table.Resources, table.Resources.ID.EQ(a.ResourceID)).
 				INNER_JOIN(types, types.ID.EQ(table.Resources.ResourceTypeID)),
-		).WHERE(condition).
+		).WHERE(table.Resources.ProductID.EQ(postgres.String(productID)).AND(where)).
 			ORDER_BY(a.ResourceID.ASC(), a.ProductUserID.ASC(), a.RoleID.ASC()),
 	).Value()
 }

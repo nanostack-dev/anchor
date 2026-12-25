@@ -185,3 +185,39 @@ func TestRelations(t *testing.T) {
 		assert.False(t, relations.Defines(doc("editor", "user:ana")))
 	})
 }
+
+func TestSnapshot(t *testing.T) {
+	t.Run("A snapshot answers every filter as the store it was read from", func(t *testing.T) {
+		store := fgatest.StoreWithModel(t, fgatest.NewEngine(t), docsModel)
+		member := fga.Tuple{Object: fga.Ref("team", "core"), Relation: "member", User: fga.Ref("user", "ana")}
+		viewer := fga.Tuple{Object: fga.Ref("doc", "a"), Relation: "viewer", User: fga.Wildcard("user")}
+		require.NoError(t, store.Apply(t.Context(), fga.Changes{Writes: []fga.Tuple{
+			ownerOf("a", "ana"), ownerOf("a", "bob"), ownerOf("ab", "ana"), viewer, member,
+		}}))
+		all, err := store.Read(t.Context(), fga.Filter{})
+		require.NoError(t, err)
+		snapshot := fga.NewSnapshot(all)
+
+		for _, tc := range []struct {
+			filter fga.Filter
+			want   int
+		}{
+			{fga.Filter{}, 5},
+			{fga.Filter{Object: "doc:a"}, 3},
+			{fga.Filter{Object: "doc:a", Relation: "owner"}, 2},
+			{fga.Filter{Object: "doc:a", Relation: "owner", User: "user:bob"}, 1},
+			{fga.Filter{Object: "doc:a", User: "user:ana"}, 1},
+			{fga.Filter{Object: "doc:", User: "user:ana"}, 2},
+			{fga.Filter{Object: "doc:", Relation: "viewer", User: "user:*"}, 1},
+			{fga.Filter{Object: "doc:missing"}, 0},
+		} {
+			fromStore, readErr := store.Read(t.Context(), tc.filter)
+			require.NoError(t, readErr)
+			fromSnapshot, readErr := snapshot.Read(t.Context(), tc.filter)
+			require.NoError(t, readErr)
+
+			assert.Len(t, fromStore, tc.want, "%+v", tc.filter)
+			assert.ElementsMatch(t, fromStore, fromSnapshot, "%+v", tc.filter)
+		}
+	})
+}
