@@ -9,7 +9,7 @@ branch, device, browser or API coverage.
 Generated from `playwright.app.config.ts` discovery. Refresh with
 `pnpm update:e2e:coverage`; CI checks this block with `pnpm check:e2e:coverage`.
 
-The managed app suite declares **72 scenarios in 17 spec files**.
+The managed app suite declares **73 scenarios in 17 spec files**.
 
 | Spec | Scenarios |
 | --- | ---: |
@@ -20,7 +20,7 @@ The managed app suite declares **72 scenarios in 17 spec files**.
 | [access/scoped-roles.e2e.ts](../features/access/scoped-roles.e2e.ts) | 5 |
 | [access/tenancy.e2e.ts](../features/access/tenancy.e2e.ts) | 7 |
 | [auth/bootstrap.e2e.ts](../features/auth/bootstrap.e2e.ts) | 1 |
-| [auth/session.e2e.ts](../features/auth/session.e2e.ts) | 4 |
+| [auth/session.e2e.ts](../features/auth/session.e2e.ts) | 5 |
 | [integrations/email.e2e.ts](../features/integrations/email.e2e.ts) | 5 |
 | [integrations/integrations.e2e.ts](../features/integrations/integrations.e2e.ts) | 5 |
 | [licensing/migrations.e2e.ts](../features/licensing/migrations.e2e.ts) | 3 |
@@ -63,7 +63,7 @@ Specs: [bootstrap](../features/auth/bootstrap.e2e.ts),
 | Route key and path | Browser actions asserted | Preparation or boundary | Spec |
 | --- | --- | --- | --- |
 | `INIT` — `/init` | First owner/tenant signup, launch, authenticated app and initialized health. | Requires the fresh disposable database; warm runs log in instead. | bootstrap |
-| `LOGIN` — `/login` | Guest route/search preservation, required/email validation, real rejected credentials, internal redirect, reload, cookie refresh, logout and external redirect containment. | API registers an isolated invited admin for the session journey. | session |
+| `LOGIN` — `/login` | Guest route/search preservation, required/email validation, real rejected credentials, internal redirect, reload, cookie refresh, logout, external redirect containment and a server address that a link cannot choose. | API registers an isolated invited admin for the session journey. | session |
 | `REGISTER` — `/register` | Invitation email locked, mismatched passwords rejected, signup, automatic login and reload persistence. | Invitation is created through the platform UI; guest context follows its copied link. | administration |
 | `INDEX` — `/` | Selected-product summary and Products navigation. | API product, selected through real header controls. Other dashboard links are not individually clicked. | products, session |
 | `PLATFORM_USERS` — `/platform/users` | Search, email sort, pagination, owner delete disabled, single and selected bulk admin deletion. | API invitations/registration create disposable admins. No user create/edit UI is claimed. | administration |

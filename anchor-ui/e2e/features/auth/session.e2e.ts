@@ -37,6 +37,30 @@ test(
 	},
 );
 
+// Covers: LOGIN
+test(
+	"a link does not choose the server that the app calls",
+	{ tag: "@auth" },
+	async ({ page }) => {
+		const other = "https://other-server.invalid";
+		const calls: string[] = [];
+		page.on("request", (request) => calls.push(request.url()));
+		const inRedirect = encodeURIComponent(`/?baseUrl=${other}`);
+		for (const search of [`baseUrl=${other}`, `redirect=${inRedirect}`]) {
+			calls.length = 0;
+			const health = page.waitForRequest(
+				(request) => new URL(request.url()).pathname === "/health",
+			);
+			await page.goto(`/login?${search}`);
+			await health;
+			await expect(
+				page.getByRole("heading", { name: "Log in to your account" }),
+			).toBeVisible();
+			expect(calls.filter((url) => url.startsWith(other))).toEqual([]);
+		}
+	},
+);
+
 test(
 	"invalid credentials produce a real authentication failure",
 	{ tag: "@auth" },
