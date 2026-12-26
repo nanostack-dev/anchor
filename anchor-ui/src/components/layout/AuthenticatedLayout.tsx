@@ -1,3 +1,4 @@
+import { getCurrentUser } from "@/client";
 import { getCurrentUserOptions } from "@/client/@tanstack/react-query.gen";
 import { AccountMenu } from "@/components/layout/AccountMenu";
 import { AppSidebar } from "@/components/layout/AppSidebar";
@@ -16,6 +17,7 @@ import { useAuth } from "@/context/auth/AuthContext";
 import { ProductProvider } from "@/context/product/ProductContext";
 import { useProduct } from "@/context/product/ProductContext";
 import { getErrorDetail } from "@/lib/api-error";
+import { isHttpQueryError, unwrapQuery } from "@/lib/http-query-error";
 import {
 	navigationScopeOf,
 	pageTitleOf,
@@ -84,12 +86,30 @@ function PageLoadingState() {
 	);
 }
 
-export function AuthenticatedLayout({ children }: { children: ReactNode }) {
-	const { data: user, isLoading } = useQuery({
-		...getCurrentUserOptions(),
-	});
+const isRefused = (error: unknown) =>
+	isHttpQueryError(error) && error.status === 401;
 
-	if (isLoading) {
+export function AuthenticatedLayout({ children }: { children: ReactNode }) {
+	const { isAuthenticated, renewSession } = useAuth();
+	const {
+		data: user,
+		isLoading,
+		error,
+	} = useQuery({
+		...getCurrentUserOptions(),
+		queryFn: async () => {
+			try {
+				return await unwrapQuery(getCurrentUser());
+			} catch (error) {
+				if (!isRefused(error) || !(await renewSession())) throw error;
+				return unwrapQuery(getCurrentUser());
+			}
+		},
+		retry: (failures, error) => !isRefused(error) && failures < 3,
+	});
+	const leavingForLogin = isRefused(error) && !isAuthenticated;
+
+	if (isLoading || leavingForLogin) {
 		return <ShellLoadingState />;
 	}
 	if (!user) {

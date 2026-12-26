@@ -1,6 +1,10 @@
 import { AuthErrorBoundary } from "@/components/auth/AuthErrorBoundary";
 import { AuthLoadingState } from "@/components/auth/AuthLoadingState";
-import { AuthProvider, useAuth } from "@/context/auth/AuthContext";
+import {
+	AuthFlowState,
+	AuthProvider,
+	useAuth,
+} from "@/context/auth/AuthContext";
 import { navigationController } from "@/lib/NavigationController";
 import { router } from "@/routeTree";
 import { useQueryClient } from "@tanstack/react-query";
@@ -16,7 +20,9 @@ function InnerApp() {
 		navigationController.setRouter(router);
 	}, []);
 
-	if (auth.authLoading) {
+	// The route guard runs once for each address, so the router starts only when
+	// the guard can know who is here.
+	if (auth.authFlowState === AuthFlowState.LOADING) {
 		return (
 			<AuthLoadingState
 				authLoading={auth.authLoading}

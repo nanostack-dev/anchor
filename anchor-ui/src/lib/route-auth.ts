@@ -1,5 +1,7 @@
 import type { AuthClaims, AuthFlowState } from "@/context/auth/AuthContext";
 import { authFlowManager } from "@/context/auth/AuthFlowManager";
+import { navigationController } from "@/lib/NavigationController";
+import { ROUTE_PATHS } from "@/routes/routePaths";
 import type { QueryClient } from "@tanstack/react-query";
 import { redirect } from "@tanstack/react-router";
 
@@ -103,6 +105,11 @@ export const routeGuard = ({
 				search: {
 					redirect: fullRedirectUrl,
 				},
+			});
+		}
+		if (requiredRoute === ROUTE_PATHS.INDEX) {
+			throw redirect({
+				href: navigationController.pathAfterSignIn(location.search?.redirect),
 			});
 		}
 		throw redirect({
