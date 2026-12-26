@@ -1,6 +1,7 @@
 import type { AuthRouteContext } from "@/lib/route-auth";
 import { indexRoute } from "@/routes";
 import { rootRoute } from "@/routes/__root";
+import { notFoundRoute } from "@/routes/not-found";
 import { organizationApiKeysRoute } from "@/routes/organizations/organization-api-keys";
 import { organizationLicenseRoute } from "@/routes/organizations/organization-license";
 import {
@@ -100,6 +101,7 @@ const routeTree = rootRoute.addChildren([
 	licenseTemplatesRoute,
 	licenseTemplateDetailRoute,
 	licenseTemplateNewRoute,
+	notFoundRoute,
 ]);
 
 const routerContext = {

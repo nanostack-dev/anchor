@@ -261,3 +261,26 @@ test(
 		await expect(page).toHaveURL(/\/login$/);
 	},
 );
+
+// Covers: LOGIN, INDEX
+test(
+	"an unknown address leads to the log-in page, then says that the page was not found",
+	{ tag: "@auth" },
+	async ({ page, session }) => {
+		await page.goto("/nothing");
+		await expect(page).toHaveURL(/\/login\?redirect=%2Fnothing$/);
+		await page.getByLabel("Email", { exact: true }).fill(session.account.email);
+		await page
+			.getByLabel("Password", { exact: true })
+			.fill(session.account.password);
+		await page.getByRole("button", { name: "Log in", exact: true }).click();
+		await expect(page).toHaveURL(/\/nothing$/);
+		await expect(
+			page.getByRole("heading", { name: "Page not found", exact: true }),
+		).toBeVisible();
+		await page.getByRole("link", { name: "Go to the Dashboard" }).click();
+		await expect(
+			page.getByRole("heading", { name: "Dashboard", exact: true }),
+		).toBeVisible();
+	},
+);

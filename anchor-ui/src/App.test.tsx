@@ -104,6 +104,16 @@ async function openApp(
 	return calls;
 }
 
+const button = (name: string) =>
+	Array.from(document.querySelectorAll("button")).find(
+		(each) => each.textContent === name,
+	);
+
+const linkTo = (href: string) =>
+	Array.from(document.querySelectorAll("main a")).find(
+		(each) => each.getAttribute("href") === href,
+	);
+
 const shows = (text: string, timeout = 5_000) =>
 	vi.waitFor(
 		async () => {
@@ -204,6 +214,39 @@ describe(
 			expect(window.location.search).toBe("?redirect=%2Fsettings%2Fapp");
 		});
 
+		it("asks a guest at an unknown address to log in", async () => {
+			await openApp("/nothing/here", { health: () => ready() });
+			await shows("Log in to your account");
+			expect(window.location.search).toBe("?redirect=%2Fnothing%2Fhere");
+		});
+
+		it("tells a signed-in person that the page was not found", async () => {
+			storeSession();
+			await openApp("/nothing/here", { health: () => ready() });
+			await shows("Page not found");
+			expect(linkTo("/")?.textContent).toBe("Go to the Dashboard");
+			expect(window.location.pathname).toBe("/nothing/here");
+		});
+
+		it("does not call a failed account request a missing page", async () => {
+			vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 200 });
+			storeSession();
+			let down = true;
+			await openApp("/nothing/here", {
+				health: () => ready(),
+				me: () =>
+					down
+						? new Response(null, { status: 503 })
+						: Response.json({ id: "user_ada", email: "ada@example.com" }),
+			});
+			await shows("Unable to load your account");
+			expect(document.body.textContent).not.toContain("Page not found");
+			expect(button("Log in again")).toBeDefined();
+			down = false;
+			await act(async () => button("Try again")?.click());
+			await shows("Page not found");
+		});
+
 		it("opens the setup page when setup is not finished", async () => {
 			storeSession();
 			await openApp("/login", { health: () => ready(false) });
@@ -223,10 +266,7 @@ describe(
 			await shows("Service unavailable");
 			expect(window.location.pathname).toBe("/settings/app");
 			down = false;
-			const retry = Array.from(document.querySelectorAll("button")).find(
-				(button) => button.textContent === "Try Again",
-			);
-			await act(async () => retry?.click());
+			await act(async () => button("Try Again")?.click());
 			await shows("App settings");
 			expect(window.location.pathname).toBe("/settings/app");
 			expect(guestPagesSeen()).toEqual([]);

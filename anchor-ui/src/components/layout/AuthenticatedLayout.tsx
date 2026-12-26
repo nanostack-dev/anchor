@@ -29,6 +29,7 @@ import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
 	Alert,
 	Button,
+	Inline,
 	Sidebar,
 	SidebarSection,
 	Skeleton,
@@ -90,11 +91,12 @@ const isRefused = (error: unknown) =>
 	isHttpQueryError(error) && error.status === 401;
 
 export function AuthenticatedLayout({ children }: { children: ReactNode }) {
-	const { isAuthenticated, renewSession } = useAuth();
+	const { isAuthenticated, logout, renewSession } = useAuth();
 	const {
 		data: user,
 		isLoading,
 		error,
+		refetch,
 	} = useQuery({
 		...getCurrentUserOptions(),
 		queryFn: async () => {
@@ -116,8 +118,21 @@ export function AuthenticatedLayout({ children }: { children: ReactNode }) {
 		return (
 			<div className="flex min-h-svh items-center justify-center p-6">
 				<div className="w-full max-w-md">
-					<Alert tone="critical" title="Unable to load your account">
-						We couldn't load your user data. Refresh the page or sign in again.
+					<Alert
+						tone="critical"
+						title="Unable to load your account"
+						action={
+							<Inline gap={2}>
+								<Button size="sm" onClick={() => void refetch()}>
+									Try again
+								</Button>
+								<Button size="sm" onClick={logout}>
+									Log in again
+								</Button>
+							</Inline>
+						}
+					>
+						Check your connection and try again, or log in again.
 					</Alert>
 				</div>
 			</div>
