@@ -16,15 +16,10 @@ import { ProductCreateDialog } from "@/components/product/ProductCreateDialog";
 import { useAuth } from "@/context/auth/AuthContext";
 import { ProductProvider } from "@/context/product/ProductContext";
 import { useProduct } from "@/context/product/ProductContext";
+import { useProductSwitch } from "@/hooks/useProductSwitch";
 import { getErrorDetail } from "@/lib/api-error";
 import { isHttpQueryError, unwrapQuery } from "@/lib/http-query-error";
-import {
-	navigationScopeOf,
-	pageTitleOf,
-	productSwitchTarget,
-	resolvePath,
-	tabbedPageOf,
-} from "@/lib/navigation";
+import { navigationScopeOf, pageTitleOf, tabbedPageOf } from "@/lib/navigation";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
 	Alert,
@@ -36,7 +31,7 @@ import {
 	Stack,
 } from "@nanostackorg/design-system";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { useRouterState } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 
 const API_DOCS_HREF = `${import.meta.env.VITE_API_BASE_URL || ""}/docs`;
@@ -154,7 +149,6 @@ function ProductShell({
 	children: ReactNode;
 }) {
 	const { logout } = useAuth();
-	const navigate = useNavigate();
 	const pathname = useRouterState({
 		select: (state) => state.location.pathname,
 	});
@@ -163,9 +157,9 @@ function ProductShell({
 		products,
 		isLoading,
 		error: productsError,
-		selectProduct,
 		refreshProducts,
 	} = useProduct();
+	const switchProduct = useProductSwitch();
 	const [creating, setCreating] = useState(false);
 	const productId = currentProduct?.id;
 	const scope = navigationScopeOf(pathname);
@@ -173,15 +167,6 @@ function ProductShell({
 	const productPage = scope === "product" && pathname !== ROUTE_PATHS.INDEX;
 	const waitingForProduct = productPage && !currentProduct && isLoading;
 	const needsProduct = productPage && !currentProduct && !isLoading;
-
-	const switchProduct = (id: string) => {
-		const product = products.find((each) => each.id === id);
-		if (!product) return;
-		selectProduct(product);
-		const target = productSwitchTarget(pathname);
-		if (target)
-			void navigate({ to: resolvePath(target, product.id), replace: false });
-	};
 
 	const page = waitingForProduct ? (
 		<PageLoadingState />
@@ -223,7 +208,10 @@ function ProductShell({
 								products={products}
 								activeProductId={productId ?? null}
 								loading={isLoading}
-								onSelectProduct={switchProduct}
+								onSelectProduct={(id) => {
+									const product = products.find((each) => each.id === id);
+									if (product) switchProduct(product);
+								}}
 								onCreateProduct={() => setCreating(true)}
 								productsHref={ROUTE_PATHS.PRODUCTS}
 							/>
@@ -257,7 +245,7 @@ function ProductShell({
 				onCreated={(product) => {
 					void refreshProducts().then(({ data }) => {
 						const created = data?.items.find((each) => each.id === product.id);
-						if (created) selectProduct(created);
+						if (created) switchProduct(created);
 					});
 				}}
 			/>
