@@ -239,8 +239,9 @@ test(
 			await expect(retry).toBeVisible({ timeout: 12_000 });
 			await expect(page).toHaveURL(/\/products\?e2e=kept$/);
 			await page.unroute("**/health");
-			await page.context().setOffline(false);
-			await retry.click();
+			// Back online, the app asks again by itself.
+			if (offline) await page.context().setOffline(false);
+			else await retry.click();
 			await expect(
 				page.getByRole("heading", { name: "Products", exact: true }),
 			).toBeVisible();
