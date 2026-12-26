@@ -6,7 +6,7 @@
 - **Impact:** 1 request failed in dev. No customer was affected. Prod had the same risk at each deploy.
 - **Cause:** OpenFGA closed at the same moment as the HTTP server began to drain. The last request found it closed.
 - **Fix:** OpenFGA now closes after every Runner has returned. A test covers the order.
-- **Still open:** No action is open. A1 to A3 ship with the fix.
+- **Still open:** No action is open. A1 to A3 shipped with anchor#473.
 
 ```mermaid
 flowchart LR
@@ -73,6 +73,7 @@ The new task already served, so the failure ended with the old task. The fix mov
 | ~06:45 | T+22s | **The dev 5xx alert fires** |
 | ~06:55 | T+9m 52s | **The alerts clear** Only the new task had served since 06:45:08Z. |
 | ~09:01 | T+2h 15m | **The routine finds the cause and writes the fix** |
+| ~09:21 | T+2h 36m | **The fix is live on dev and prod** 4d67333b. Both old tasks stopped with no error. ([link](https://github.com/nanostack-dev/anchor/pull/473)) |
 
 ## Root cause analysis: the five whys
 
@@ -139,9 +140,9 @@ flowchart TD
 
 | ID | Action | Type | Owner | Due | Status | Ticket | Fixes |
 |---|---|---|---|---|---|---|---|
-| A1 | Close OpenFGA in `Stop`, after every Runner has returned | prevent | grafana-watch routine | 2026-12-26 | done |  | R1 |
-| A2 | Test that OpenFGA answers while another Runner drains, and that Stop closes it | detect | grafana-watch routine | 2026-12-26 | done |  | R2 |
-| A3 | Add the rule to Anchor's `AGENTS.md` | process | grafana-watch routine | 2026-12-26 | done |  | R1 |
+| A1 | Close OpenFGA in `Stop`, after every Runner has returned | prevent | grafana-watch routine | 2026-12-26 | done | [anchor#473](https://github.com/nanostack-dev/anchor/pull/473) | R1 |
+| A2 | Test that OpenFGA answers while another Runner drains, and that Stop closes it | detect | grafana-watch routine | 2026-12-26 | done | [anchor#473](https://github.com/nanostack-dev/anchor/pull/473) | R2 |
+| A3 | Add the rule to Anchor's `AGENTS.md` | process | grafana-watch routine | 2026-12-26 | done | [anchor#473](https://github.com/nanostack-dev/anchor/pull/473) | R1 |
 
 ## Responders
 
@@ -156,3 +157,8 @@ One permission check on Anchor dev answered 503 during a deploy. OpenFGA now clo
 ### Customers
 
 None needed.
+
+## Supporting information
+
+- [anchor#473](https://github.com/nanostack-dev/anchor/pull/473)
+- [Atelier](http://nanostack-dev-1340p:4320/postmortems/01a2b19c-4ca5-7e37-a9b9-2cdd8195bcf0)
