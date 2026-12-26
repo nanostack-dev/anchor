@@ -1,14 +1,9 @@
-import {
-	LicenseChangeType,
-	type OrganizationLicenseChangeResponse,
-} from "@/client";
-import { StatusBadge } from "@/components/common/StatusBadge";
-import { cn } from "@/lib/utils";
+import type { OrganizationLicenseChangeResponse } from "@/client";
+import { formatDateTime } from "@/components/common/DateTime";
 import {
 	Alert,
 	Box,
 	Button,
-	Card,
 	EmptyState,
 	Inline,
 	Skeleton,
@@ -16,15 +11,13 @@ import {
 	Text,
 } from "@nanostackorg/design-system";
 import {
-	ArrowRightIcon as ArrowRight,
+	ArrowRightIcon,
 	ClockCounterClockwiseIcon as History,
-	SlidersHorizontalIcon as SlidersHorizontal,
 } from "@phosphor-icons/react";
-import dayjs from "dayjs";
+import { formatLicenseValue, licenseFieldLabel } from "./license-field-label";
 import {
-	asValueSet,
-	changeTypeLabel,
-	formatHistoryValue,
+	type LicenseFieldMove,
+	describeMoment,
 	groupHistoryByMoment,
 } from "./license-history-format";
 
@@ -43,6 +36,8 @@ export interface OrganizationLicenseHistoryViewProps {
 	 * explain what a customer was given.
 	 */
 	templateName?: (templateId: string) => string;
+	/** Names a field as the rest of the page does. */
+	fieldLabel?: (field: string) => string;
 }
 
 export function OrganizationLicenseHistoryView({
@@ -55,6 +50,7 @@ export function OrganizationLicenseHistoryView({
 	isLoadingMore = false,
 	loadMoreErrorMessage = null,
 	templateName = (templateId) => templateId,
+	fieldLabel = licenseFieldLabel,
 }: OrganizationLicenseHistoryViewProps) {
 	if (isLoading) {
 		return (
@@ -90,28 +86,27 @@ export function OrganizationLicenseHistoryView({
 				icon={<History />}
 				size="sm"
 				title="No changes yet"
-				description="Nothing has been written to this organization’s license. Instantiation and later adjustments appear here, newest first."
+				description="Changes to this organization’s license appear here, newest first."
 			/>
 		);
 	}
 
-	const moments = groupHistoryByMoment(items);
-	const hasMore = Boolean(onLoadMore);
-
 	return (
 		<Stack gap={3}>
-			<Card padding="none" aria-label="License changes">
-				<Box as="ol" className="divide-y divide-border">
-					{moments.map((group) => (
-						<HistoryMoment
-							key={group[0].id}
-							entries={group}
-							templateName={templateName}
-						/>
-					))}
-				</Box>
-			</Card>
-			{hasMore && (
+			<Box
+				as="ol"
+				className="divide-y divide-border-subtle border-border-subtle border-y"
+			>
+				{groupHistoryByMoment(items).map((entries) => (
+					<HistoryMoment
+						key={entries[0].id}
+						entries={entries}
+						templateName={templateName}
+						fieldLabel={fieldLabel}
+					/>
+				))}
+			</Box>
+			{onLoadMore && (
 				<Inline gap={3} justify="between">
 					{loadMoreErrorMessage ? (
 						<Text size="xs" tone="critical" role="alert">
@@ -131,145 +126,94 @@ export function OrganizationLicenseHistoryView({
 	);
 }
 
-const fieldGridClass =
-	"grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-6 gap-y-1.5 md:grid-cols-[fit-content(18rem)_minmax(0,1fr)]";
-const fieldRowClass =
-	"col-span-2 grid grid-cols-subgrid items-baseline wrap-anywhere";
-
 function HistoryMoment({
 	entries,
 	templateName,
+	fieldLabel,
 }: {
 	entries: OrganizationLicenseChangeResponse[];
 	templateName: (templateId: string) => string;
+	fieldLabel: (field: string) => string;
 }) {
-	const first = entries[0];
-	const isAdjustment = first.type === LicenseChangeType.ADJUSTED;
-	const when = dayjs(first.changed_at).format("D MMMM YYYY H:mm");
-	const stampsWholeSet =
-		first.type === LicenseChangeType.INSTANTIATED ||
-		first.type === LicenseChangeType.SET ||
-		first.type === LicenseChangeType.TEMPLATE_SYNCED;
+	const { changed_at: changedAt } = entries[0];
+	const { headline, moves, startingValues } = describeMoment(
+		entries,
+		templateName,
+	);
+	const starting = Object.entries(startingValues ?? {}).sort(([a], [b]) =>
+		a.localeCompare(b),
+	);
 
 	return (
 		<Box
 			as="li"
-			className={cn(
-				"flex flex-col gap-3 px-5 py-4",
-				isAdjustment && "bg-hover",
-			)}
+			className="grid grid-cols-1 gap-x-8 gap-y-1 py-3 text-sm sm:grid-cols-[11rem_minmax(0,1fr)]"
 		>
-			<Box className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-				{isAdjustment ? (
-					<Box
-						as="span"
-						className="inline-flex items-center gap-2 text-sm font-medium text-fg"
-					>
-						<SlidersHorizontal aria-hidden className="size-4 shrink-0" />
-						{entries.length} {entries.length === 1 ? "field" : "fields"}{" "}
-						customized
+			<time dateTime={changedAt} className="text-fg-muted tabular-nums">
+				{formatDateTime(changedAt)}
+			</time>
+			<Box className="flex min-w-0 flex-col gap-1.5">
+				{headline && (
+					<Box className="wrap-anywhere">
+						<Text size="sm" weight="medium">
+							{headline}
+						</Text>
 					</Box>
-				) : (
-					<StatusBadge tone={stampsWholeSet ? "info" : "neutral"}>
-						{changeTypeLabel(first)}
-					</StatusBadge>
 				)}
-				<time
-					dateTime={first.changed_at}
-					className="text-xs text-fg-muted tabular-nums"
-					title={dayjs(first.changed_at).toISOString()}
-				>
-					{when}
-				</time>
+				{moves.length > 0 && (
+					<Box as="ul" className="flex flex-col gap-1.5">
+						{moves.map((move) => (
+							<FieldMove
+								key={move.field}
+								move={move}
+								label={fieldLabel(move.field)}
+							/>
+						))}
+					</Box>
+				)}
+				{starting.length > 0 && (
+					<details>
+						<summary className="w-fit cursor-pointer rounded-xs text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-border-focus focus-visible:outline-offset-2">
+							{starting.length} starting{" "}
+							{starting.length === 1 ? "value" : "values"}
+						</summary>
+						<dl className="mt-2 grid grid-cols-1 gap-x-10 gap-y-1.5 md:grid-cols-2">
+							{starting.map(([field, value]) => (
+								<Box
+									key={field}
+									className="flex justify-between gap-4 wrap-anywhere"
+								>
+									<dt className="text-fg-muted">{fieldLabel(field)}</dt>
+									<dd className="text-right tabular-nums">
+										{formatLicenseValue(field, value)}
+									</dd>
+								</Box>
+							))}
+						</dl>
+					</details>
+				)}
 			</Box>
-
-			{stampsWholeSet ? (
-				<InstantiationBody entry={first} templateName={templateName} />
-			) : (
-				<Box as="ul" className={fieldGridClass}>
-					{entries.map((entry) => (
-						<AdjustmentRow key={entry.id} entry={entry} />
-					))}
-				</Box>
-			)}
 		</Box>
 	);
 }
 
-function InstantiationBody({
-	entry,
-	templateName,
-}: {
-	entry: OrganizationLicenseChangeResponse;
-	templateName: (templateId: string) => string;
-}) {
-	const values = asValueSet(entry.new_value);
-	const names = values
-		? Object.keys(values).sort((a, b) => a.localeCompare(b))
-		: [];
-
+function FieldMove({ move, label }: { move: LicenseFieldMove; label: string }) {
 	return (
-		<Stack gap={2}>
-			{entry.previous_template_id && (
-				<Text>
-					<Text as="span" tone="muted">
-						Moved from{" "}
-					</Text>
-					<Text as="span" weight="medium">
-						{templateName(entry.previous_template_id)}
-					</Text>
-				</Text>
+		<li className="flex flex-wrap items-center gap-x-2 wrap-anywhere">
+			<span>{label}</span>
+			<span className="text-fg-muted tabular-nums">
+				{formatLicenseValue(move.field, move.from)}
+			</span>
+			<ArrowRightIcon
+				aria-label="to"
+				className="size-3.5 shrink-0 text-fg-muted"
+			/>
+			<span className="font-medium tabular-nums">
+				{formatLicenseValue(move.field, move.to)}
+			</span>
+			{move.resetTo && (
+				<span className="text-fg-muted">follows {move.resetTo}</span>
 			)}
-			{entry.template_id && (
-				<Text>
-					<Text as="span" tone="muted">
-						Template{" "}
-					</Text>
-					<Text as="span" weight="medium">
-						{templateName(entry.template_id)}
-					</Text>
-				</Text>
-			)}
-			{names.length > 0 && (
-				<dl className={fieldGridClass}>
-					{names.map((name) => (
-						<Box key={name} className={fieldRowClass}>
-							<Text as="dt" mono tone="muted">
-								{name}
-							</Text>
-							<Text as="dd" tabular>
-								{formatHistoryValue(values?.[name])}
-							</Text>
-						</Box>
-					))}
-				</dl>
-			)}
-		</Stack>
-	);
-}
-
-function AdjustmentRow({
-	entry,
-}: {
-	entry: OrganizationLicenseChangeResponse;
-}) {
-	return (
-		<Box as="li" className={fieldRowClass}>
-			<Text as="span" mono tone="muted">
-				{entry.field ?? "—"}
-			</Text>
-			<Box
-				as="span"
-				className="inline-flex items-center gap-1.5 text-sm tabular-nums"
-			>
-				<Text as="span" tone="muted">
-					{formatHistoryValue(entry.old_value)}
-				</Text>
-				<ArrowRight aria-hidden className="size-3.5 shrink-0 text-fg-muted" />
-				<Text as="span" weight="medium">
-					{formatHistoryValue(entry.new_value)}
-				</Text>
-			</Box>
-		</Box>
+		</li>
 	);
 }

@@ -9,7 +9,7 @@ branch, device, browser or API coverage.
 Generated from `playwright.app.config.ts` discovery. Refresh with
 `pnpm update:e2e:coverage`; CI checks this block with `pnpm check:e2e:coverage`.
 
-The managed app suite declares **75 scenarios in 17 spec files**.
+The managed app suite declares **76 scenarios in 17 spec files**.
 
 | Spec | Scenarios |
 | --- | ---: |
@@ -24,7 +24,7 @@ The managed app suite declares **75 scenarios in 17 spec files**.
 | [integrations/email.e2e.ts](../features/integrations/email.e2e.ts) | 5 |
 | [integrations/integrations.e2e.ts](../features/integrations/integrations.e2e.ts) | 5 |
 | [licensing/migrations.e2e.ts](../features/licensing/migrations.e2e.ts) | 3 |
-| [licensing/organizations.e2e.ts](../features/licensing/organizations.e2e.ts) | 7 |
+| [licensing/organizations.e2e.ts](../features/licensing/organizations.e2e.ts) | 8 |
 | [licensing/schema.e2e.ts](../features/licensing/schema.e2e.ts) | 4 |
 | [licensing/templates.e2e.ts](../features/licensing/templates.e2e.ts) | 4 |
 | [platform/administration.e2e.ts](../features/platform/administration.e2e.ts) | 3 |
@@ -123,16 +123,8 @@ Specs: [schema](../features/licensing/schema.e2e.ts),
 | `PRODUCT_LICENSE_TEMPLATE_NEW` — `/products/licensing/templates/new` | Required name/all schema values, out-of-range rejection and create with every field type. | API schema prerequisite. | templates |
 | `PRODUCT_LICENSE_TEMPLATE_DETAIL` — `/products/licensing/templates/$templateId` | View/edit/cancel/save/reload, archived direct edit denied, missing-template recovery and followed value propagation preserving customer adjustments. | API organizations/adjustments prepare propagation; archival itself is API setup. | templates |
 | `ORGANIZATION_LICENSE` — `/organizations/license` | Search, Tier facet, matched/custom/unlicensed states, tier names and facet options for a template beyond the first hundred, Next/Previous pagination, selected/current-page/all-query selection, migration preview, preserve/discard adjustments and changed/unchanged/failed results. | API organizations, tiers and adjustments; deleting one reviewed customer via API triggers partial failure. | schema, organizations, migrations |
-| `ORGANIZATION_LICENSE_DETAIL` — `/organizations/license/$organizationId` | Redirect to Usage, License and Roles section links, unlicensed/missing states and return link. | API instantiated or unlicensed organization; detail actions appear in the children below. | organizations, templates, migrations, scoped roles |
+| `ORGANIZATION_LICENSE_DETAIL` — `/organizations/license/$organizationId` | Limits fullest first with every usage state; usage history opened by control and by `?field=` link, empty history, 24h/7d/30d/90d requests; edits by number, switch, choice, text, handle drag and arrow keys; client and server refusals; discard, one minimal save, Undo and Reset to the tier with persistence; leave guard Stay/Discard; changes list for tier moves, first grant, followed update, sets and resets, past fifty records by `next_cursor`, with a failed older page; `/usage` and `/values` redirects; a license without limits; unlicensed, missing and withdrawn-tier states; a tier beyond the first hundred templates. | Usage is reported through the real API. API adjustments prepare the long history, propagation and migration cases. | organizations, templates, migrations, scoped roles |
 | `ORGANIZATION_ROLES` — `/organizations/license/$organizationId/roles` | The organization's roles, read-only, marked Managed or Custom, with scope, permission count and Resource type facet; no create, edit, delete or selection controls. | API turns on Organization's `allows_custom_roles` and creates a custom role: those are the product's settings calls, not admin UI. | scoped roles |
-
-The detail route registers these child pages outside `ROUTE_PATHS`:
-
-| Child path | Browser actions asserted | API prerequisite or boundary |
-| --- | --- | --- |
-| `/organizations/license/$organizationId/usage` | Gauge/windowed values; within/at/exceeded/never states; limit selection and field query URL/reload; empty history; 24h/7d/30d/90d requests and pressed range; custom/no-limit states. | Usage is reported through the real API. Browser history/chart controls read it; the UI does not report usage. |
-| `/organizations/license/$organizationId/values` | Omission and real server rule validation/error recovery, discard, minimal-diff adjustment, persisted custom values, tier comparison (including a tier beyond the first hundred templates), unsaved navigation Stay/Discard choice and reverted-value navigation. | API schema/tier/license; some adjusted values prepare propagation/migration cases. |
-| `/organizations/license/$organizationId/changes` | Instantiation, customer adjustment, followed update and migration entries; old/new tier display; load beyond fifty records by `next_cursor`, a failed older page keeping the loaded entries, and the name of a tier beyond the first hundred templates. | API adjustments generate the long history; reading/loading history remains a browser action. |
 
 ## Provider integrations and events
 

@@ -103,13 +103,9 @@ test("selected migrations preview tiers, carry customer adjustments and report c
 	).toBe(source.id);
 	await page.goto(`/organizations/license/${customized.id}/changes`);
 	await expect(
-		page.getByText("Moved to another tier", { exact: true }),
-	).toBeVisible();
-	await expect(
-		page
-			.getByRole("listitem")
-			.filter({ hasText: "Moved to another tier" })
-			.getByText(source.name, { exact: true }),
+		page.getByText(`Moved from ${source.name} to ${target.name}`, {
+			exact: true,
+		}),
 	).toBeVisible();
 });
 
@@ -232,7 +228,7 @@ test("all matching query spans pages, excludes outsiders and can discard adjustm
 	).toBe(source.id);
 	await page.goto(`/organizations/license/${unlicensed.id}/changes`);
 	await expect(
-		page.getByText("Licensed for the first time", { exact: true }),
+		page.getByText(`Put on ${target.name}`, { exact: true }),
 	).toBeVisible();
 });
 

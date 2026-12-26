@@ -96,6 +96,21 @@ func TestLicenseRoutesAndRequests(t *testing.T) {
 			wantBody:   `{"values":{"max_flows":500,"region":"us-east-1"}}`,
 		},
 		{
+			name:  "adjust sends the fields to reset beside the values",
+			reply: stubResponse{status: http.StatusOK, body: licenseBodyV2},
+			call: func(ctx context.Context, c *anchorsdk.Client) error {
+				_, err := c.Organization(testOrgID).License().Adjust().
+					Set("max_flows", 500).
+					Reset("region").
+					Reset("sso", "seats").
+					Do(ctx)
+				return err
+			},
+			wantMethod: http.MethodPatch,
+			wantPath:   "/v1/products/prd_test/organizations/org_1/license",
+			wantBody:   `{"reset_fields":["region","sso","seats"],"values":{"max_flows":500}}`,
+		},
+		{
 			name:  "report usage as a gauge sends no window",
 			reply: stubResponse{status: http.StatusCreated, body: usageObservationBody},
 			call: func(ctx context.Context, c *anchorsdk.Client) error {

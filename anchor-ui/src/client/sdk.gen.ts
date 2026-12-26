@@ -1897,7 +1897,7 @@ export const getOrganizationLicense = <ThrowOnError extends boolean = false>(opt
 /**
  * Adjust Organization License
  *
- * Adjusts license fields for one organization without touching the template, so a bespoke enterprise arrangement does not require a new tier. Values are merged: a license field present replaces the value held, and one absent is left alone. The result is validated against the product's license schema exactly as a template write is.
+ * Adjusts license fields for one organization without touching the template, so a bespoke enterprise arrangement does not require a new tier. Values are merged: a license field present replaces the value held, and one absent is left alone. `reset_fields` gives fields back to the template in the same write. The result is validated against the product's license schema exactly as a template write is.
  */
 export const adjustOrganizationLicense = <ThrowOnError extends boolean = false>(options: Options<AdjustOrganizationLicenseData, ThrowOnError>) => (options.client ?? client).patch<AdjustOrganizationLicenseResponses, AdjustOrganizationLicenseErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, { name: 'X-Product-API-Key', type: 'apiKey' }],

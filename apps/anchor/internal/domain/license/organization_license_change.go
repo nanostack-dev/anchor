@@ -32,6 +32,11 @@ const (
 	// ChangeTemplateSynced is the license following its own template after a
 	// value update — automatic, not an operator's migrate.
 	ChangeTemplateSynced ChangeType = "TEMPLATE_SYNCED"
+	// ChangeReset is one adjusted field released back to the template.
+	// [OrganizationLicenseChange.Field] names it, TemplateID the template it
+	// follows again. OldValue equals NewValue when the field held the
+	// template's value and only stopped being adjusted.
+	ChangeReset ChangeType = "RESET"
 )
 
 // OrganizationLicenseChange is one entry in an Organization's license history.
@@ -103,6 +108,25 @@ func NewAdjustmentChanges(
 		changes = append(changes, change)
 	}
 	return changes
+}
+
+func newResetChange(
+	organizationLicense OrganizationLicense, field string, oldValue any, changedAt time.Time,
+) OrganizationLicenseChange {
+	change := OrganizationLicenseChange{
+		PlatformTenantID: organizationLicense.PlatformTenantID,
+		ProductID:        organizationLicense.ProductID,
+		OrganizationID:   organizationLicense.OrganizationID,
+		LicenseID:        organizationLicense.ID,
+		Type:             ChangeReset,
+		TemplateID:       new(organizationLicense.TemplateID),
+		Field:            new(field),
+		OldValue:         oldValue,
+		NewValue:         organizationLicense.Values[field],
+		ChangedAt:        changedAt,
+	}
+	change.GenerateID()
+	return change
 }
 
 func NewTemplateSyncChange(

@@ -354,20 +354,20 @@ test("editing a template propagates followed values while preserving a customer'
 			};
 		})
 		.toEqual({ flows: 20, seats: 9, adjusted: ["seats"] });
-	await page.goto(`/organizations/license/${organization.id}/values`);
+	await page.goto(`/organizations/license/${organization.id}`);
 	await expect(
-		page.getByRole("spinbutton", { name: "max_flows", exact: true }),
+		page.getByRole("textbox", { name: "Flows limit", exact: true }),
 	).toHaveValue("20");
 	await expect(
-		page.getByRole("spinbutton", { name: "seats", exact: true }),
+		page.getByRole("textbox", { name: "Seats", exact: true }),
 	).toHaveValue("9");
-	await expect(page.getByText("Tier grants 15", { exact: true })).toBeVisible();
-	await page
-		.getByRole("navigation", { name: "License sections", exact: true })
-		.getByRole("link", { name: "Changes", exact: true })
-		.click();
 	await expect(
-		page.getByText("Followed a template update", { exact: true }),
+		page.getByText(`${template.name} gives 15`, { exact: true }),
+	).toBeVisible();
+	await expect(
+		page.getByText(`${template.name} changed and this license followed`, {
+			exact: true,
+		}),
 	).toBeVisible();
 	const persisted = await world.api.get<LicenseTemplateResponse>(
 		`${world.productPath}/licensing/templates/${template.id}`,

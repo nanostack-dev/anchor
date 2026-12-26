@@ -24,21 +24,12 @@ interface LicenseValueFieldsProps {
 	onChange?: (name: string, value: unknown) => void;
 	errors?: Record<string, string>;
 	disabled?: boolean;
-	/**
-	 * A short note per field name, shown under its label. The organization
-	 * license form uses it to mark the fields that have come apart from the
-	 * tier, which is the thing an operator adjusting one customer needs to see
-	 * without leaving the form.
-	 */
-	notes?: Record<string, string>;
 }
 
 /**
  * One input (or, without `onChange`, one plain value) per field the product's
- * license schema declares. Shared by the template form, the template detail
- * view, and the read-only organization license view, so the three surfaces
- * that show "what a license sets" never grow their own copy of the same
- * per-type rendering decision.
+ * license schema declares. Shared by the template form and the template detail
+ * view, so neither grows its own copy of the per-type rendering decision.
  */
 export function LicenseValueFields({
 	fields,
@@ -46,7 +37,6 @@ export function LicenseValueFields({
 	onChange,
 	errors,
 	disabled,
-	notes,
 }: LicenseValueFieldsProps) {
 	const readOnly = !onChange;
 	const enumItemsByField = useMemo(
@@ -70,13 +60,10 @@ export function LicenseValueFields({
 
 	const describe = (field: LicenseFieldResponse, withRules = false) => {
 		const rules = withRules ? ruleSummary(field) : undefined;
-		return field.description || rules || notes?.[field.name] ? (
+		return field.description || rules ? (
 			<>
 				{field.description}
 				{rules ? <span className="block">{rules}</span> : null}
-				{notes?.[field.name] ? (
-					<span className="block">{notes[field.name]}</span>
-				) : null}
 			</>
 		) : undefined;
 	};

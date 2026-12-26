@@ -1,8 +1,6 @@
 import { routeGuard } from "@/lib/route-auth";
-import OrganizationLicenseChangesPage from "@/pages/organization-license-changes";
 import OrganizationLicenseDetailPage from "@/pages/organization-license-detail";
-import OrganizationLicenseUsagePage from "@/pages/organization-license-usage";
-import OrganizationLicenseValuesPage from "@/pages/organization-license-values";
+import OrganizationLicenseHeadroomPage from "@/pages/organization-license-headroom";
 import OrganizationRolesPage from "@/pages/organization-roles";
 import { rootRoute } from "@/routes/__root";
 import { ROUTE_PATHS } from "@/routes/routePaths";
@@ -15,46 +13,50 @@ export const organizationLicenseDetailRoute = createRoute({
 	beforeLoad: routeGuard,
 });
 
-export const organizationLicenseUsageRoute = createRoute({
-	getParentRoute: () => organizationLicenseDetailRoute,
-	path: "usage",
-	/**
-	 * The charted limit lives in the URL, not in component state, so a support
-	 * conversation can be handed over as one link that opens on the limit being
-	 * argued about.
-	 */
-	validateSearch: (search: Record<string, unknown>): { field?: string } => ({
-		field: typeof search.field === "string" ? search.field : undefined,
-	}),
-	component: OrganizationLicenseUsagePage,
-});
+interface LicenseSearch {
+	field?: string;
+}
 
-export const organizationLicenseChangesRoute = createRoute({
-	getParentRoute: () => organizationLicenseDetailRoute,
-	path: "changes",
-	component: OrganizationLicenseChangesPage,
-});
-
-export const organizationLicenseValuesRoute = createRoute({
-	getParentRoute: () => organizationLicenseDetailRoute,
-	path: "values",
-	component: OrganizationLicenseValuesPage,
-});
-
-export const organizationRolesRoute = createRoute({
-	getParentRoute: () => organizationLicenseDetailRoute,
-	path: "roles",
-	component: OrganizationRolesPage,
+const validateLicenseSearch = (
+	search: Record<string, unknown>,
+): LicenseSearch => ({
+	field: typeof search.field === "string" ? search.field : undefined,
 });
 
 export const organizationLicenseDetailIndexRoute = createRoute({
 	getParentRoute: () => organizationLicenseDetailRoute,
 	path: "/",
-	beforeLoad: ({ params }) => {
-		throw redirect({
-			to: organizationLicenseUsageRoute.to,
-			params,
-			replace: true,
-		});
-	},
+	/**
+	 * The limit whose usage history is open lives in the URL, so a support
+	 * conversation can be handed over as one link that opens on it.
+	 */
+	validateSearch: validateLicenseSearch,
+	component: OrganizationLicenseHeadroomPage,
+});
+
+// Usage, values and changes were three pages before they became one. Their
+// links still open the license.
+const formerSectionRoute = <TPath extends string>(path: TPath) =>
+	createRoute({
+		getParentRoute: () => organizationLicenseDetailRoute,
+		path,
+		validateSearch: validateLicenseSearch,
+		beforeLoad: ({ params, search }) => {
+			throw redirect({
+				to: ROUTE_PATHS.ORGANIZATION_LICENSE_DETAIL,
+				params: params as { organizationId: string },
+				search: { field: (search as LicenseSearch).field },
+				replace: true,
+			});
+		},
+	});
+
+export const organizationLicenseUsageRoute = formerSectionRoute("usage");
+export const organizationLicenseValuesRoute = formerSectionRoute("values");
+export const organizationLicenseChangesRoute = formerSectionRoute("changes");
+
+export const organizationRolesRoute = createRoute({
+	getParentRoute: () => organizationLicenseDetailRoute,
+	path: "roles",
+	component: OrganizationRolesPage,
 });

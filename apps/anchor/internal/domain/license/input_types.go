@@ -182,7 +182,7 @@ const (
 
 // SearchLicenseChangesFilter narrows one Organization's license history.
 type SearchLicenseChangesFilter struct {
-	Types         []ChangeType `validate:"omitempty,dive,oneof=INSTANTIATED ADJUSTED SET TEMPLATE_SYNCED"`
+	Types         []ChangeType `validate:"omitempty,dive,oneof=INSTANTIATED ADJUSTED SET TEMPLATE_SYNCED RESET"`
 	ChangedAfter  *time.Time
 	ChangedBefore *time.Time
 }
@@ -209,4 +209,7 @@ type AdjustLicenseInput struct {
 	ProductID      string `validate:"required,notblank"`
 	OrganizationID string `validate:"required,notblank"`
 	Values         TemplateValues
+	// ResetFields go back to the template's value and follow it again. A field
+	// cannot be in both Values and ResetFields.
+	ResetFields []string
 }

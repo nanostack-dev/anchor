@@ -55,17 +55,13 @@ zeroes: it is syntactically valid and has no record in the disposable database.
 
 ## Locators and readiness
 
-The breadcrumb repeats the active tab name as a link. Scope Usage, Changes and Values to
-`getByRole("navigation", { name: "License sections" })`, then query the named link. The
-header and history also both contain “Instantiated”; scope the historical event to a
-list item. Template Status exists both as a sort button in the table header and a filter
+Tier names appear in the header, on each limit and in the change list. Scope to the region
+(`Limits`, `Changes`, `Unsaved changes`) or match a whole sentence such as “Put on
+<tier>” or “Moved from <tier> to <tier>”. A number loses its thousands separators while
+it is focused, so read `toHaveValue` before the field takes focus or use values under 1,000.
+Template Status exists both as a sort button in the table header and a filter
 trigger; the latter has `aria-expanded`, so query the named button with `expanded:
 false` before opening it.
-The same source template name appears in both instantiation and a subsequent migration;
-scope it to the list item containing “Moved to another tier”. Usage-card number and
-unit spans can concatenate in text content, so numeric checks allow whitespace between
-the value and “of” while still checking the exact value and limit. Their usage bar also
-exposes a complete numeric `aria-label`.
 
 Schema field panels retain collapsed inputs during their animation. Keep controls scoped
 to the accessible field group, and verify the active panel rather than selecting an
@@ -137,15 +133,10 @@ which history is displayed.
 
 ## Migration and history regressions
 
-The customer Values page previously treated any draft key as dirty, even when its
-value equaled the saved license. Changing `max_flows` from 10 to 42 and back to 10
-hid the adjustment bar but blocked Usage navigation with a warning that “0 fields”
-had changed. The repair derives dirty state from the same actual field differences
-used by the adjustment payload, before the unconditional navigation-blocker hook.
-The regression first verifies Stay and Discard for a genuine edit, then reverts a
-new edit and requires Usage navigation without the warning. This sequence passed
-against the rebuilt local app; preserve both the genuine-edit and reverted-edit
-assertions when refactoring draft handling.
+A draft that equals the saved license is not a change. Changing `max_flows` from 10 to 42
+and back to 10 once blocked navigation with a warning that “0 fields” had changed. Dirty
+state comes from the same field differences the save sends. Keep both assertions: a real
+edit asks before leaving, a reverted one does not.
 
 “All in current page” and “All matching query” are distinct operations. The cohort test
 creates 21 customers because the organization license list shows 20 per page. It
@@ -175,9 +166,8 @@ that separates more than one history page from the normal single-page journey.
 
 Read the corresponding real page and OpenAPI declaration first. Add a focused browser
 scenario to the owning file and a `// Covers:` comment using the real route key from
-`src/routes/routePaths.ts`; the shared drift check tracks route additions. Usage,
-Changes and Values are children of ORGANIZATION_LICENSE_DETAIL and each requires an
-explicit scenario even though they share that key. Keep mutable prerequisites within the
+`src/routes/routePaths.ts`; the shared drift check tracks route additions. ORGANIZATION_LICENSE_DETAIL covers
+usage, values and changes on one page, so name in the test which of them it proves. Keep mutable prerequisites within the
 test's product. Let the fixture cascade cleanup dispose of them. Record newly reproduced
 failures and their verified solution here; distinguish product fixes, auth mistakes and
 locator mistakes before weakening an assertion.

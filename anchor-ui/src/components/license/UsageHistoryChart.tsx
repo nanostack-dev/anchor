@@ -13,14 +13,18 @@ export interface UsageHistoryChartProps {
 	productId: string;
 	organizationId: string;
 	field: string;
+	label: string;
 	limit: number;
+	lastReportedAt?: string;
 }
 
 export function UsageHistoryChart({
 	productId,
 	organizationId,
 	field,
+	label,
 	limit,
+	lastReportedAt,
 }: UsageHistoryChartProps) {
 	const [rangeValue, setRangeValue] = useState<UsageRangeValue>("7d");
 	const range =
@@ -56,8 +60,9 @@ export function UsageHistoryChart({
 
 	return (
 		<UsageHistoryChartView
-			field={field}
+			label={label}
 			limit={limit}
+			lastReportedAt={lastReportedAt}
 			rangeValue={rangeValue}
 			onRangeChange={setRangeValue}
 			points={points}
