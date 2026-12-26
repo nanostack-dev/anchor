@@ -5,13 +5,11 @@ import type {
 } from "@/client";
 import {
 	getProductEventsCatalogOptions,
-	getProductQueryKey,
 	updateProductMutation,
 } from "@/client/@tanstack/react-query.gen";
 import { zProductEventsConfigRequest } from "@/client/zod.gen";
 import { fieldErrorMessage } from "@/components/common/FormValidationError";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { storeSaved } from "@/lib/store-saved";
 import {
 	Alert,
 	Badge,
@@ -46,6 +44,7 @@ import { useForm } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { z } from "zod";
+import { storeSavedProduct } from "./storeSavedProduct";
 
 const eventsFormSchema = z.object({
 	eventsEndpointUrl: zProductEventsConfigRequest.shape.endpoint_url.unwrap(),
@@ -106,13 +105,6 @@ function getGroupIcon(name: string, type: "internal" | "integration") {
 	return <StackIcon />;
 }
 
-function withoutSigningSecret(product: ProductResponse): ProductResponse {
-	const { events } = product.config;
-	if (!events) return product;
-	const { signing_secret, ...shown } = events;
-	return { ...product, config: { ...product.config, events: shown } };
-}
-
 export function ProductEventsForm({
 	product,
 	onSaved,
@@ -155,16 +147,8 @@ export function ProductEventsForm({
 	const updateMutation = useMutation({
 		...updateProductMutation(),
 		onSuccess: async (updated) => {
-			const queryKey = getProductQueryKey({
-				path: { product_id: product.id },
-			});
-			await storeSaved<ProductResponse>(
-				queryClient,
-				queryKey,
-				withoutSigningSecret(updated),
-			);
+			await storeSavedProduct(queryClient, updated);
 			form.reset(formValues(updated, catalogQuery.data?.items));
-			void queryClient.invalidateQueries({ queryKey });
 			onSaved?.();
 			const generatedSecret = updated.config.events?.signing_secret;
 			if (generatedSecret) {

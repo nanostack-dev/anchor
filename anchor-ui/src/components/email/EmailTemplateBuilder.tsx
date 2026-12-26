@@ -1537,6 +1537,9 @@ export function EmailTemplateBuilder({
 	const toast = useToast();
 	const queryClient = useQueryClient();
 	const isPreviewInTab = !useMediaQuery("(min-width: 1280px)");
+	const [chosenSection, setChosenSection] = useState("content");
+	const section =
+		chosenSection === "preview" && !isPreviewInTab ? "content" : chosenSection;
 
 	const { data: template, isLoading: templateLoading } = useQuery(
 		getEmailTemplateOptions({
@@ -1591,6 +1594,8 @@ export function EmailTemplateBuilder({
 
 	const { mutate: saveMeta } = useMutation({
 		...updateEmailTemplateMutation(),
+		// One rename at a time, so an older one never lands after a newer one.
+		scope: { id: `email-name-${templateId}` },
 		onSuccess: async (saved) => {
 			await storeSaved<EmailTemplateResponse>(
 				queryClient,
@@ -1650,6 +1655,21 @@ export function EmailTemplateBuilder({
 		});
 		if (unsavedDraft.current === body) unsavedDraft.current = null;
 	}
+
+	const saveOnLeaving = useRef(() => {});
+	saveOnLeaving.current = () => {
+		const body = unsavedDraft.current;
+		if (!body) return;
+		queryClient.setQueryData<EmailTemplateVersionResponse>(
+			getEmailTemplateDraftQueryKey({
+				path: { product_id: productId, email_template_id: templateId },
+			}),
+			(stored) => stored && { ...stored, ...body },
+		);
+		// A reload shows the stored draft again when this save fails.
+		saveUnsavedDraft().catch(() => {});
+	};
+	useEffect(() => () => saveOnLeaving.current(), []);
 
 	function scheduleSave(s: string, h: string, v: EmailVariableSchema[]) {
 		draftEdited.current = true;
@@ -1871,7 +1891,7 @@ export function EmailTemplateBuilder({
 								placeholder="Template name"
 							/>
 						</Field>
-						<Tabs defaultValue="content">
+						<Tabs value={section} onValueChange={setChosenSection}>
 							<TabList label="Template sections">
 								<Tab value="content">Content</Tab>
 								<Tab value="variables">Variables ({variables.length})</Tab>

@@ -5,10 +5,7 @@ import {
 	zProductOrganizationApiKeysConfigRequest,
 	zProductRequest,
 } from "@/client";
-import {
-	getProductQueryKey,
-	updateProductMutation,
-} from "@/client/@tanstack/react-query.gen";
+import { updateProductMutation } from "@/client/@tanstack/react-query.gen";
 import { fieldErrorMessage } from "@/components/common/FormValidationError";
 import { getApiErrorMessage } from "@/lib/api-error";
 import {
@@ -25,6 +22,7 @@ import { useForm } from "@tanstack/react-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { z } from "zod";
+import { storeSavedProduct } from "./storeSavedProduct";
 
 /**
  * Checks a value with the rule of the API and names that rule in plain words:
@@ -59,6 +57,16 @@ const productFormSchema = z.object({
 
 type ProductFormData = z.infer<typeof productFormSchema>;
 
+function formValues(product: ProductResponse): ProductFormData {
+	return {
+		protected: product.config.protected ?? false,
+		name: product.name || "",
+		description: product.description || "",
+		organizationApiKeyPrefix:
+			product.config.organization_api_keys.prefix || "anchor",
+	};
+}
+
 interface ProductEditFormProps {
 	product: ProductResponse;
 	productId: string;
@@ -76,13 +84,7 @@ export function ProductEditForm({
 	const toast = useToast();
 
 	const form = useForm({
-		defaultValues: {
-			protected: product.config.protected ?? false,
-			name: product.name || "",
-			description: product.description || "",
-			organizationApiKeyPrefix:
-				product.config.organization_api_keys.prefix || "anchor",
-		} as ProductFormData,
+		defaultValues: formValues(product),
 		onSubmit: async ({ value }) => {
 			const result = productFormSchema.safeParse(value);
 			if (!result.success) {
@@ -98,12 +100,8 @@ export function ProductEditForm({
 
 	const updateMutation = useMutation({
 		...updateProductMutation(),
-		onSuccess: () => {
-			void queryClient.invalidateQueries({
-				queryKey: getProductQueryKey({
-					path: { product_id: productId },
-				}),
-			});
+		onSuccess: async (updated) => {
+			await storeSavedProduct(queryClient, updated);
 			toast.show({ tone: "success", title: "Product updated" });
 			onSuccess?.();
 		},
@@ -136,14 +134,14 @@ export function ProductEditForm({
 	};
 
 	React.useEffect(() => {
-		if (form.state.isDirty) return;
-		form.reset({
-			protected: product.config.protected ?? false,
-			name: product.name || "",
-			description: product.description || "",
-			organizationApiKeyPrefix:
-				product.config.organization_api_keys.prefix || "anchor",
-		});
+		const saved = formValues(product);
+		if (!form.state.isDirty) {
+			form.reset(saved);
+			return;
+		}
+		for (const name of Object.keys(saved) as (keyof ProductFormData)[])
+			if (!form.getFieldMeta(name)?.isDirty)
+				form.setFieldValue(name, saved[name], { dontUpdateMeta: true });
 	}, [product, form]);
 
 	const pending = updateMutation.isPending;

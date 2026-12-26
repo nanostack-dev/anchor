@@ -18,6 +18,7 @@ export function mockIntegrationBackend({
 	let stored: IntegrationInstanceResponse | null = created ? instance : null;
 	let listAnswer = Promise.resolve();
 	let saveAnswer = Promise.resolve();
+	let refusesNextSave = false;
 	const previous = client.getConfig();
 	client.setConfig({
 		baseUrl: window.location.origin,
@@ -44,6 +45,13 @@ export function mockIntegrationBackend({
 				const body = await request.json();
 				onSave?.(body);
 				await saveAnswer;
+				if (refusesNextSave) {
+					refusesNextSave = false;
+					return Response.json(
+						{ errors: [{ code: "INTERNAL_ERROR", message: "Not saved" }] },
+						{ status: 503 },
+					);
+				}
 				stored = withoutSecrets(stored, body);
 				return Response.json(stored);
 			}
@@ -68,6 +76,9 @@ export function mockIntegrationBackend({
 			hold((answer) => {
 				saveAnswer = answer;
 			}),
+		refuseNextSave: () => {
+			refusesNextSave = true;
+		},
 		change: (patch: Partial<IntegrationInstanceResponse>) => {
 			if (stored) stored = { ...stored, ...patch };
 		},

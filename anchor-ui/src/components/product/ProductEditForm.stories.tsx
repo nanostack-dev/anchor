@@ -221,6 +221,9 @@ export const EditsSurviveAReload: Story = {
 			canvas.getByRole("button", { name: "Reload product" }),
 		);
 		await expect(name).toHaveValue("Unsaved name");
+		await expect(canvas.getByLabelText("Description (optional)")).toHaveValue(
+			"Renamed by a colleague",
+		);
 		await expect(
 			canvas.getByRole("button", { name: "Update product" }),
 		).toBeEnabled();

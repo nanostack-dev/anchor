@@ -270,6 +270,15 @@ put the saved value back. **Clerk edits made right after a save survive a slow
 reload** holds that second read, edits the switch, then releases it. Keep the
 controlled response: at full speed the journey often passes with the defect.
 
+### An edit shown on another product
+
+A product switch opens the same page with another ID. **Back** then changes only
+the ID, so React keeps the General form mounted, with the edit of the product
+just left. Saving would have renamed the wrong product. The form is keyed on the
+product ID. **an unsaved edit stays with its product when the person goes back
+to another one** covers General and the Clerk secret. Use the browser history in
+such a test: `page.goto` reloads the app and hides the fault.
+
 ### Email builder below 1280 px
 
 The builder used to put the preview beside the editor from 768 px. On a tablet

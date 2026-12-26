@@ -1,11 +1,14 @@
 import type { ProductResponse } from "@/client";
 import { ProductProvider, useProduct } from "@/context/product/ProductContext";
+import { holdReads } from "@/lib/storybook/hold-reads";
 import { installFakeFetch } from "@/lib/storybook/install-fake-fetch";
 import { StoryQuery } from "@/lib/storybook/story-query";
 import { StoryRouter } from "@/lib/storybook/story-router";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import ProductEditPage from "./product-edit";
 
 const PRODUCT: ProductResponse = {
@@ -17,7 +20,44 @@ const PRODUCT: ProductResponse = {
 	updated_at: "2026-11-30T04:31:00Z",
 };
 
+const OTHER_PRODUCT: ProductResponse = {
+	...PRODUCT,
+	id: "prd_other",
+	name: "Lumen Billing",
+};
+
 let answers: Response[] = [];
+const saveRequest = fn();
+
+function Addresses() {
+	const navigate = useNavigate();
+	return [PRODUCT, OTHER_PRODUCT].map(({ id, name }) => (
+		<button
+			key={id}
+			type="button"
+			onClick={() =>
+				void navigate({
+					to: ROUTE_PATHS.PRODUCT_EDIT,
+					params: { productId: id },
+				})
+			}
+		>
+			Go to {name}
+		</button>
+	));
+}
+
+function LeavablePage() {
+	const [open, setOpen] = useState(true);
+	return (
+		<>
+			<button type="button" onClick={() => setOpen(!open)}>
+				{open ? "Leave the page" : "Open the page"}
+			</button>
+			{open ? <ProductEditPage /> : null}
+		</>
+	);
+}
 
 function CurrentProduct() {
 	const { currentProduct } = useProduct();
@@ -30,11 +70,17 @@ const meta = {
 	parameters: { layout: "fullscreen" },
 	beforeEach: () => {
 		let saved = PRODUCT;
+		saveRequest.mockClear();
 		return installFakeFetch(async (request) => {
 			if (new URL(request.url).pathname.endsWith("/search"))
 				return Response.json({ items: [saved], total: 1 });
-			if (request.method === "PUT")
-				saved = { ...saved, ...(await request.json()) };
+			if (request.url.endsWith(OTHER_PRODUCT.id))
+				return Response.json(OTHER_PRODUCT);
+			if (request.method === "PUT") {
+				const changes = await request.json();
+				saveRequest(changes);
+				saved = { ...saved, ...changes };
+			}
 			return answers.shift() ?? Response.json(saved);
 		});
 	},
@@ -120,5 +166,78 @@ export const RenameReachesTheShell: Story = {
 		await expect(
 			await canvas.findByText("Current product: Lumen Books"),
 		).toBeVisible();
+	},
+};
+
+/** The browser's Back button leads from one product straight to another. */
+export const AnEditStaysWithItsProduct: Story = {
+	beforeEach: () => {
+		answers = [];
+	},
+	render: () => (
+		<>
+			<Addresses />
+			<ProductEditPage />
+		</>
+	),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(await canvas.findByLabelText("Product name")).toHaveValue(
+			PRODUCT.name,
+		);
+		await userEvent.click(
+			canvas.getByRole("button", { name: `Go to ${OTHER_PRODUCT.name}` }),
+		);
+		await waitFor(() =>
+			expect(canvas.getByLabelText("Product name")).toHaveValue(
+				OTHER_PRODUCT.name,
+			),
+		);
+		await userEvent.type(canvas.getByLabelText("Product name"), " edited");
+		await userEvent.click(
+			canvas.getByRole("button", { name: `Go to ${PRODUCT.name}` }),
+		);
+		await waitFor(() =>
+			expect(
+				canvas.getByText(
+					`The name, description and configuration of ${PRODUCT.name}.`,
+				),
+			).toBeVisible(),
+		);
+		await expect(canvas.getByLabelText("Product name")).toHaveValue(
+			PRODUCT.name,
+		);
+		await expect(
+			canvas.getByRole("button", { name: "Update product" }),
+		).toBeDisabled();
+	},
+};
+
+/** Opened again right after a save, the form holds what was saved. */
+export const ASaveShowsBeforeTheReload: Story = {
+	beforeEach: () => {
+		answers = [];
+	},
+	render: () => <LeavablePage />,
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const name = await canvas.findByLabelText("Product name");
+		await userEvent.clear(name);
+		await userEvent.type(name, "Lumen Books");
+		holdReads(`/products/${PRODUCT.id}`);
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Update product" }),
+		);
+		await waitFor(() => expect(saveRequest).toHaveBeenCalledOnce());
+		await canvas.findByText("Current product: Lumen Books");
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Leave the page" }),
+		);
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Open the page" }),
+		);
+		await expect(await canvas.findByLabelText("Product name")).toHaveValue(
+			"Lumen Books",
+		);
 	},
 };

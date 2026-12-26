@@ -48,6 +48,7 @@ export default function ProductEditPage() {
 		>
 			{product ? (
 				<ProductEditForm
+					key={productId}
 					product={product}
 					productId={productId}
 					onSuccess={() => {
