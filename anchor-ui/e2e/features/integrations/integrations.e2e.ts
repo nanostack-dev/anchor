@@ -152,6 +152,63 @@ test("Clerk setup preserves its secret through pause, reset, resume and signed i
 });
 
 // Covers: PRODUCT_INTEGRATION_CLERK
+test("Clerk edits made right after a save survive a slow reload", async ({
+	page,
+	world,
+}) => {
+	const integrationsPath = `${world.productPath}/integrations`;
+	let releaseReload!: () => void;
+	const release = new Promise<void>((resolve) => {
+		releaseReload = resolve;
+	});
+	let saved = false;
+	await page.route(`**${integrationsPath}`, async (route) => {
+		if (saved && route.request().method() === "GET") await release;
+		await route.continue();
+	});
+	try {
+		await selectProduct(page, world.product);
+		await page.goto(`/platform/${world.product.id}/integration-clerk`);
+		await page
+			.getByRole("button", { name: "Create Clerk instance", exact: true })
+			.click();
+		const secret = page.getByLabel("Webhook secret", { exact: true });
+		await secret.fill(webhookSecret());
+		const enabled = page.getByRole("switch", { name: "Enabled", exact: true });
+		const reset = page.getByRole("button", { name: "Reset", exact: true });
+		const update = page.getByRole("button", {
+			name: "Update configuration",
+			exact: true,
+		});
+		saved = true;
+		const reload = page.waitForRequest(
+			(request) =>
+				request.method() === "GET" &&
+				new URL(request.url()).pathname === integrationsPath,
+		);
+		await update.click();
+		const reloadRequest = await reload;
+		await enabled.uncheck();
+		releaseReload();
+		await (await reloadRequest.response())?.finished();
+		await expect(page.getByText(/Current secret: /)).toBeVisible();
+		await expect(secret).toHaveValue("");
+		await expect(enabled).not.toBeChecked();
+		await expect(reset).toBeEnabled();
+		await update.click();
+		await expect
+			.poll(async () => (await integrations(world))[0]?.is_enabled)
+			.toBe(false);
+		await expect(reset).toBeDisabled();
+		await page.reload();
+		await expect(enabled).not.toBeChecked();
+	} finally {
+		releaseReload();
+		await page.unrouteAll({ behavior: "ignoreErrors" });
+	}
+});
+
+// Covers: PRODUCT_INTEGRATION_CLERK
 test("Clerk audit activity loads older entries beyond the first fifty", async ({
 	page,
 	world,
