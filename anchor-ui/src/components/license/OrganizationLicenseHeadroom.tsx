@@ -82,6 +82,20 @@ export function OrganizationLicenseHeadroom({
 	useEffect(() => {
 		if (refusedFields) focusFirstInvalid(formRef.current);
 	}, [refusedFields]);
+	const savedField = useRef<string>(undefined);
+	const isDirty = Object.keys(draft).length > 0;
+	useEffect(() => {
+		if (saving || isDirty || !savedField.current) return;
+		// The save button is gone, so the next Tab would start from the top.
+		if (document.activeElement === document.body) {
+			formRef.current
+				?.querySelector<HTMLElement>(
+					`[data-license-field="${CSS.escape(savedField.current)}"]`,
+				)
+				?.focus({ preventScroll: true });
+		}
+		savedField.current = undefined;
+	}, [saving, isDirty]);
 	const labels = useMemo(
 		() => licenseFieldLabels(fields.map((field) => field.name)),
 		[fields],
@@ -142,6 +156,7 @@ export function OrganizationLicenseHeadroom({
 			focusFirstInvalid(formRef.current);
 			return;
 		}
+		savedField.current = changes[0].field.name;
 		onSave(toAdjustRequest(changes), toUndoRequest(changes, adjustedFields));
 	};
 

@@ -29,7 +29,10 @@ const { LIMIT, NUMBER, BOOLEAN, ENUM, STRING } = LicenseFieldType;
 const count = { min: 1, max: 100_000_000 };
 
 const fields = [
-	field("max_flows", LIMIT, count),
+	{
+		...field("max_flows", LIMIT, count),
+		description: "Flows an organization can keep, archived ones included.",
+	},
 	field("max_members", LIMIT, count),
 	field("max_webhooks", LIMIT, count),
 	field("max_schedules", LIMIT, count),

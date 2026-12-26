@@ -28,10 +28,11 @@ export function LicenseSettingRow({
 	const isText = field.type === LicenseFieldType.STRING;
 
 	return (
-		<Box
-			as="li"
+		<li
+			tabIndex={-1}
+			data-license-field={field.name}
 			className={cn(
-				"grid min-h-16 items-center gap-x-4 gap-y-2 border-border-subtle border-b py-3",
+				"grid min-h-16 outline-hidden items-center gap-x-4 gap-y-2 border-border-subtle border-b py-3",
 				isText
 					? "grid-cols-1"
 					: isSwitch
@@ -39,10 +40,17 @@ export function LicenseSettingRow({
 						: "grid-cols-[minmax(0,1fr)_minmax(0,10rem)]",
 			)}
 		>
-			<Box className="min-w-0" title={field.description}>
+			<Box className="min-w-0">
 				<Box className="wrap-anywhere">
 					<Text weight={willBeCustom ? "semibold" : "regular"}>{label}</Text>
 				</Box>
+				{field.description && (
+					<Box className="wrap-anywhere">
+						<Text size="sm" tone="muted">
+							{field.description}
+						</Text>
+					</Box>
+				)}
 				<LicenseFieldOrigin
 					state={state}
 					tierName={tierName}
@@ -57,6 +65,6 @@ export function LicenseSettingRow({
 				disabled={disabled}
 				onChange={onChange}
 			/>
-		</Box>
+		</li>
 	);
 }

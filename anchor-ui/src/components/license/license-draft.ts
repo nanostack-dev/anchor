@@ -1,4 +1,5 @@
 import {
+	type ApiError,
 	type LicenseFieldResponse,
 	LicenseFieldType,
 	type LicenseTemplateValues,
@@ -42,11 +43,11 @@ export function sameLicenseValue(a: unknown, b: unknown): boolean {
 
 /**
  * Reads "5000", "5,000" and "5 000". A comma that does not group thousands is
- * refused, so a decimal comma never turns 1,5 into 15.
+ * refused, so a decimal comma never turns 0,125 into 125.
  */
 export function parseLicenseNumber(text: string): number | undefined {
 	const compact = text.replace(/\s/g, "");
-	if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(compact)) {
+	if (/^-?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(compact)) {
 		return Number(compact.replaceAll(",", ""));
 	}
 	return /^-?(\d+\.?\d*|\.\d+)$/.test(compact) ? Number(compact) : undefined;
@@ -98,6 +99,23 @@ function checkInput(
 	if (maxLength !== undefined && length > maxLength)
 		return `Use at most ${maxLength} characters.`;
 	return undefined;
+}
+
+/** What the API refused, by field name, in the words the controls use. */
+export function describeRefusedFields(
+	fields: LicenseFieldResponse[],
+	errors: ApiError[],
+): Record<string, string> {
+	const refused: Record<string, string> = {};
+	for (const error of errors) {
+		if (!error.field) continue;
+		const field = fields.find((candidate) => candidate.name === error.field);
+		refused[error.field] =
+			error.metadata?.rule === "pattern" && field?.rules.pattern
+				? `This doesn’t match the format the field accepts: ${field.rules.pattern}`
+				: error.message;
+	}
+	return refused;
 }
 
 export function describeLicenseField({

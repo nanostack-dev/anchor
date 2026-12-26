@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
 	type LicenseDraft,
 	describeLicenseField,
+	describeRefusedFields,
 	parseLicenseNumber,
 	toAdjustRequest,
 	toUndoRequest,
@@ -64,7 +65,7 @@ describe("license numbers", () => {
 		expect(parseLicenseNumber(text)).toBe(expected);
 	});
 
-	it.each(["", "1,5", "12,00", "1e5", "ten", "Infinity"])(
+	it.each(["", "1,5", "0,125", "12,00", "1e5", "ten", "Infinity"])(
 		"refuses %j",
 		(text) => {
 			expect(parseLicenseNumber(text)).toBeUndefined();
@@ -113,6 +114,27 @@ describe("license drafts", () => {
 		expect(toUndoRequest([sso, flows], ["max_flows"])).toEqual({
 			values: { max_flows: 5000 },
 			reset_fields: ["sso"],
+		});
+	});
+
+	it("words a refused pattern without the API's field name", () => {
+		const url = field("webhook_url", LicenseFieldType.STRING, {
+			pattern: "^https://",
+		});
+		expect(
+			describeRefusedFields(
+				[url],
+				[
+					{
+						code: "LICENSE_VALUE_INVALID",
+						message: "The value set for the license field webhook_url …",
+						field: "webhook_url",
+						metadata: { rule: "pattern" },
+					},
+				],
+			),
+		).toEqual({
+			webhook_url: "This doesn’t match the format the field accepts: ^https://",
 		});
 	});
 

@@ -107,7 +107,7 @@ export default function OrganizationLicenseDetailPage() {
 
 	// An unanswered lookup is not an absent customer. Reporting an outage as a
 	// deletion sends an operator to look for a record that is still there.
-	if (summaryQuery.error) {
+	if (summaryQuery.error && !summaryQuery.data) {
 		return (
 			<Page breadcrumb={false}>
 				<EmptyState
@@ -149,7 +149,7 @@ export default function OrganizationLicenseDetailPage() {
 		isHttpQueryError(licenseQuery.error) && licenseQuery.error.status === 404;
 
 	const licenseBody = () => {
-		if (licenseQuery.error && !licenseNotFound) {
+		if (licenseQuery.error && !licenseNotFound && !licenseQuery.data) {
 			const error = licenseQuery.error;
 			const detail = describeQueryError(error);
 

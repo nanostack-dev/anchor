@@ -28,10 +28,8 @@ interface LicenseValueFieldsProps {
 
 /**
  * One input (or, without `onChange`, one plain value) per field the product's
- * license schema declares. Shared by the template form, the template detail
- * view, and the read-only organization license view, so the three surfaces
- * that show "what a license sets" never grow their own copy of the same
- * per-type rendering decision.
+ * license schema declares. Shared by the template form and the template detail
+ * view, so neither grows its own copy of the per-type rendering decision.
  */
 export function LicenseValueFields({
 	fields,

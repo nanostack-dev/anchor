@@ -56,14 +56,12 @@ export function LicenseLimitRow({
 	const { level, summary } = measureHeadroom(usage, limit);
 
 	return (
-		<Box
-			as="li"
-			className="grid grid-cols-1 items-start gap-x-10 gap-y-2 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_13rem] sm:px-6 lg:grid-cols-[13rem_minmax(0,1fr)_13rem]"
+		<li
+			tabIndex={-1}
+			data-license-field={field.name}
+			className="grid outline-hidden grid-cols-1 items-start gap-x-10 gap-y-2 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_13rem] sm:px-6 lg:grid-cols-[13rem_minmax(0,1fr)_13rem]"
 		>
-			<Box
-				className="flex min-w-0 flex-col items-start"
-				title={field.description}
-			>
+			<Box className="flex min-w-0 flex-col items-start">
 				<Box className="wrap-anywhere">
 					<Heading level={3} size={4}>
 						{label}
@@ -77,6 +75,13 @@ export function LicenseLimitRow({
 				>
 					{summary}
 				</Text>
+				{field.description && (
+					<Box className="wrap-anywhere">
+						<Text size="sm" tone="muted">
+							{field.description}
+						</Text>
+					</Box>
+				)}
 				{history && (
 					<Box className="-ml-2.5">
 						<Button
@@ -135,6 +140,6 @@ export function LicenseLimitRow({
 					{history(limit)}
 				</Box>
 			)}
-		</Box>
+		</li>
 	);
 }

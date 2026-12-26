@@ -13,6 +13,7 @@ import { UsageHistoryChart } from "@/components/license/UsageHistoryChart";
 import {
 	type LicenseDraft,
 	describeLicenseField,
+	describeRefusedFields,
 } from "@/components/license/license-draft";
 import {
 	licenseFieldLabel,
@@ -21,12 +22,7 @@ import {
 import { useOrganizationLicenseQuery } from "@/components/license/use-organization-license";
 import { useProduct } from "@/context/product/ProductContext";
 import { allLicenseTemplatesOptions } from "@/hooks/useAllLicenseTemplates";
-import {
-	apiErrorHasCode,
-	getApiErrors,
-	getApiFieldErrors,
-	getErrorDetail,
-} from "@/lib/api-error";
+import { apiErrorHasCode, getApiErrors, getErrorDetail } from "@/lib/api-error";
 import {
 	organizationLicenseDetailIndexRoute,
 	organizationLicenseDetailRoute,
@@ -43,7 +39,7 @@ import {
 } from "@nanostackorg/design-system";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 const changedBySaving = new Set([
 	"getOrganizationLicense",
@@ -129,6 +125,11 @@ export default function OrganizationLicenseHeadroomPage() {
 		withResolver: true,
 	});
 
+	// A link followed while saving waits for the save, then goes through.
+	useEffect(() => {
+		if (blocker.status === "blocked" && changeCount === 0) blocker.proceed();
+	}, [blocker, changeCount]);
+
 	if (!license || !productId) return null;
 
 	if (schemaQuery.isLoading || templatesQuery.isLoading) {
@@ -146,9 +147,9 @@ export default function OrganizationLicenseHeadroomPage() {
 		"LICENSE_SCHEMA_NOT_FOUND",
 	);
 	const unread =
-		schemaQuery.error && !noSchema
+		schemaQuery.error && !schemaQuery.data && !noSchema
 			? { title: "Couldn’t load this license’s fields", query: schemaQuery }
-			: templatesQuery.error
+			: templatesQuery.error && !templatesQuery.data
 				? { title: "Couldn’t load the tier’s values", query: templatesQuery }
 				: undefined;
 	if (unread) {
@@ -169,19 +170,19 @@ export default function OrganizationLicenseHeadroomPage() {
 
 	const path = { product_id: productId, organization_id: organizationId };
 
+	// Undo stays on screen after the page is left, and callbacks given to
+	// `mutate` stop running then.
 	const undo = (request: OrganizationLicenseAdjustRequest) =>
-		adjust.mutate(
-			{ path, body: request },
-			{
-				onSuccess: () => {
-					outcomeToast.current = toast.show({ title: "Change undone" });
-				},
-				onError: (error) =>
-					toast.show({
-						tone: "critical",
-						title: "Couldn’t undo the change",
-						description: getErrorDetail(error),
-					}),
+		adjust.mutateAsync({ path, body: request }).then(
+			() => {
+				outcomeToast.current = toast.show({ title: "Change undone" });
+			},
+			(error: unknown) => {
+				toast.show({
+					tone: "critical",
+					title: "Couldn’t undo the change",
+					description: getErrorDetail(error),
+				});
 			},
 		);
 
@@ -199,7 +200,12 @@ export default function OrganizationLicenseHeadroomPage() {
 						tone: "success",
 						title: count === 1 ? "Change saved" : `${count} changes saved`,
 						...(undoRequest
-							? { action: { label: "Undo", onClick: () => undo(undoRequest) } }
+							? {
+									action: {
+										label: "Undo",
+										onClick: () => void undo(undoRequest),
+									},
+								}
 							: {}),
 					});
 				},
@@ -207,7 +213,7 @@ export default function OrganizationLicenseHeadroomPage() {
 		);
 	};
 
-	const fieldErrors = getApiFieldErrors(adjust.error);
+	const fieldErrors = describeRefusedFields(fields, getApiErrors(adjust.error));
 	const hasGeneralError =
 		adjust.isError &&
 		(getApiErrors(adjust.error).length === 0 ||
@@ -275,7 +281,9 @@ export default function OrganizationLicenseHeadroomPage() {
 			</OrganizationLicenseHeadroom>
 
 			<ConfirmDialog
-				open={blocker.status === "blocked"}
+				open={
+					blocker.status === "blocked" && changeCount > 0 && !adjust.isPending
+				}
 				onOpenChange={(next) => {
 					if (!next && blocker.status === "blocked") blocker.reset?.();
 				}}

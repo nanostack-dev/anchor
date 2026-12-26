@@ -124,21 +124,25 @@ func TestResetOrganizationLicenseFields(t *testing.T) {
 	t.Run("The API refuses a field that is both set and reset", func(t *testing.T) {
 		t.Parallel()
 		w := newLicensedWorld(t)
+		before := w.License().Get()
 
 		resp := w.License().ResetRaw(ct.LicenseTemplateValues{"flows": 900}, "flows")
 
 		require.Equal(t, http.StatusBadRequest, resp.StatusCode(), string(resp.Body))
 		assertFieldError(t, resp.JSON400.Errors, "LICENSE_FIELD_SET_AND_RESET", "flows", "")
+		assert.Equal(t, before, w.License().Get())
 	})
 
 	t.Run("The API refuses to reset a field the template does not set", func(t *testing.T) {
 		t.Parallel()
 		w := newLicensedWorld(t)
+		before := w.License().Get()
 
-		resp := w.License().ResetRaw(ct.LicenseTemplateValues{}, "seats")
+		resp := w.License().ResetRaw(ct.LicenseTemplateValues{"flows": 900}, "seats")
 
 		require.Equal(t, http.StatusBadRequest, resp.StatusCode(), string(resp.Body))
 		assertFieldError(t, resp.JSON400.Errors, "LICENSE_FIELD_NOT_IN_TEMPLATE", "seats", "")
+		assert.Equal(t, before, w.License().Get())
 	})
 
 	t.Run("A reset works after the template is archived", func(t *testing.T) {
@@ -152,13 +156,13 @@ func TestResetOrganizationLicenseFields(t *testing.T) {
 		assertValues(t, reset.Values, validTemplateValues())
 	})
 
-	t.Run("A reset emits the license updated event", func(t *testing.T) {
+	t.Run("One save that sets and resets emits the license updated event", func(t *testing.T) {
 		t.Parallel()
 		w := newLicensedWorld(t)
 		w.License().Adjust(ct.LicenseTemplateValues{"flows": 800})
 		sink := w.product.CaptureEvents()
 
-		w.License().Reset(ct.LicenseTemplateValues{}, "flows")
+		w.License().Reset(ct.LicenseTemplateValues{"sso": false}, "flows")
 
 		sink.WaitFor("organization.license.updated", map[string]string{
 			"organization_id": w.OrganizationID(),

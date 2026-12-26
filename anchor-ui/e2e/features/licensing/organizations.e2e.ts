@@ -268,6 +268,12 @@ test("license edits validate, survive a refused save, persist only what changed,
 	expect((await refused).status()).toBe(400);
 	await expect(webhookURL).toHaveAttribute("aria-invalid", "true");
 	await expect(webhookURL).toBeFocused();
+	await expect(
+		page.getByText(
+			"This doesn’t match the format the field accepts: ^https://.*$",
+			{ exact: true },
+		),
+	).toBeVisible();
 	await expect(webhookURL).toHaveValue("http://insecure.example.test");
 	await expect(flows).toHaveValue("25");
 	expect((await readLicense()).values).toEqual(values);
@@ -314,10 +320,25 @@ test("license edits validate, survive a refused save, persist only what changed,
 		.poll(async () => (await readLicense()).adjusted_fields)
 		.toEqual([]);
 
+	const licenseRequest = (url: URL) =>
+		url.pathname.endsWith(licensePath(world, organization));
+	await page.route(licenseRequest, (route) =>
+		route.request().method() === "GET"
+			? route.abort("failed")
+			: route.continue(),
+	);
+	const failedRefresh = page.waitForEvent(
+		"requestfailed",
+		(request) =>
+			request.method() === "GET" && licenseRequest(new URL(request.url())),
+	);
 	await flows.fill("40");
 	const raised = nextSave();
 	await flows.press("Enter");
 	expect((await raised).status()).toBe(200);
+	await failedRefresh;
+	await expect(flows).toHaveValue("40");
+	await page.unroute(licenseRequest);
 	const reset = page.getByRole("button", {
 		name: `Reset Flows to ${template.name}`,
 		exact: true,
