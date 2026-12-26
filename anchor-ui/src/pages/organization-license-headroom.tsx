@@ -258,6 +258,7 @@ export default function OrganizationLicenseHeadroomPage() {
 						field={field}
 						label={fieldLabel(field)}
 						limit={limit}
+						lastReportedAt={license.usage?.[field]?.last_reported_at}
 					/>
 				)}
 			>

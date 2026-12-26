@@ -1,4 +1,5 @@
 import { UsageGranularity } from "@/client";
+import { DateTime } from "@/components/common/DateTime";
 import {
 	Alert,
 	Box,
@@ -72,6 +73,8 @@ export interface UsageHistoryPoint {
 export interface UsageHistoryChartViewProps {
 	label: string;
 	limit: number;
+	/** Omit when nothing was ever reported. */
+	lastReportedAt?: string;
 	rangeValue: UsageRangeValue;
 	onRangeChange: (range: UsageRangeValue) => void;
 	points: UsageHistoryPoint[];
@@ -83,6 +86,7 @@ export interface UsageHistoryChartViewProps {
 export function UsageHistoryChartView({
 	label,
 	limit,
+	lastReportedAt,
 	rangeValue,
 	onRangeChange,
 	points,
@@ -99,6 +103,11 @@ export function UsageHistoryChartView({
 			<Inline gap={2} justify="between">
 				<Text size="sm" tone="muted">
 					The last value reported each {bucketNames[range.granularity]}
+					{lastReportedAt && (
+						<>
+							. Latest report <DateTime value={lastReportedAt} />
+						</>
+					)}
 				</Text>
 				<SegmentedControl
 					size="sm"

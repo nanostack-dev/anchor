@@ -179,7 +179,7 @@ test("limits show every usage state fullest first, with a linkable history for e
 		name: "Within usage history",
 		exact: true,
 	});
-	await expect(withinHistory).toBeVisible();
+	await expect(withinHistory).toContainText("Latest report");
 	for (const range of [
 		{ label: "Last 24h", granularity: "MINUTE" },
 		{ label: "Last 7 days", granularity: "HOUR" },
