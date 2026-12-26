@@ -237,6 +237,29 @@ export const NothingOverridden: Story = {
 	},
 };
 
+export const NoUsageReportedYet: Story = {
+	args: { usage: {} },
+	play: async ({ canvasElement }) => {
+		await expect(
+			within(canvasElement).getByText("No usage has been reported yet."),
+		).toBeVisible();
+	},
+};
+
+export const ARefusedFieldTakesFocus: Story = {
+	args: {
+		draft: { allowed_regions: { kind: "set", value: "nowhere" } },
+		fieldErrors: { allowed_regions: "Unknown region." },
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			canvas.getByRole("textbox", { name: "Allowed regions" }),
+		).toHaveFocus();
+		await expect(canvas.getByText("Unknown region.")).toBeVisible();
+	},
+};
+
 export const OnlyFieldsWithoutUsage: Story = {
 	args: { fields: fields.slice(5) },
 	play: async ({ canvasElement }) => {

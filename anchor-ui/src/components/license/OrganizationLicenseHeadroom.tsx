@@ -6,7 +6,13 @@ import {
 	type OrganizationLicenseAdjustRequest,
 } from "@/client";
 import { Box, Card, Heading, Stack, Text } from "@nanostackorg/design-system";
-import { type FormEvent, type ReactNode, useMemo, useRef } from "react";
+import {
+	type FormEvent,
+	type ReactNode,
+	useEffect,
+	useMemo,
+	useRef,
+} from "react";
 import { LicenseLimitRow } from "./LicenseLimitRow";
 import { LicenseSaveBar } from "./LicenseSaveBar";
 import { LicenseSettingRow } from "./LicenseSettingRow";
@@ -45,6 +51,10 @@ export interface OrganizationLicenseHeadroomProps {
 	children?: ReactNode;
 }
 
+function focusFirstInvalid(form: HTMLFormElement | null) {
+	form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+}
+
 /**
  * One organization's license, opened on what is about to run out: each limit
  * with its usage, fullest first, then the fields that have no usage.
@@ -68,6 +78,10 @@ export function OrganizationLicenseHeadroom({
 	children,
 }: OrganizationLicenseHeadroomProps) {
 	const formRef = useRef<HTMLFormElement>(null);
+	const refusedFields = Object.keys(fieldErrors ?? {}).join();
+	useEffect(() => {
+		if (refusedFields) focusFirstInvalid(formRef.current);
+	}, [refusedFields]);
 	const labels = useMemo(
 		() => licenseFieldLabels(fields.map((field) => field.name)),
 		[fields],
@@ -125,9 +139,7 @@ export function OrganizationLicenseHeadroom({
 		event.preventDefault();
 		if (changes.length === 0 || saving) return;
 		if (changes.some((change) => change.pending === "set" && change.error)) {
-			formRef.current
-				?.querySelector<HTMLElement>('[aria-invalid="true"]')
-				?.focus();
+			focusFirstInvalid(formRef.current);
 			return;
 		}
 		onSave(toAdjustRequest(changes), toUndoRequest(changes, adjustedFields));
@@ -147,7 +159,7 @@ export function OrganizationLicenseHeadroom({
 			ref={formRef}
 			onSubmit={submit}
 			noValidate
-			className="flex flex-col gap-10"
+			className="flex flex-col gap-10 [&_:is(input,button)]:scroll-mb-40"
 		>
 			{limits.length > 0 && (
 				<Box as="section" aria-labelledby="license-limits">
@@ -159,7 +171,11 @@ export function OrganizationLicenseHeadroom({
 							<Text tone="muted">
 								{pressed > 0
 									? `${pressed} of ${limits.length} ${limits.length === 1 ? "limit is" : "limits are"} used up or nearly so. Usage past a limit is recorded, not blocked.`
-									: "No limit is close to running out."}
+									: limits.some(
+												(state) => usageOf(state.field.name) !== undefined,
+											)
+										? "No limit is close to running out."
+										: "No usage has been reported yet."}
 							</Text>
 						</Stack>
 						<Card padding="none">

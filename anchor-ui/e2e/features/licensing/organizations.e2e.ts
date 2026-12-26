@@ -267,6 +267,7 @@ test("license edits validate, survive a refused save, persist only what changed,
 		.click();
 	expect((await refused).status()).toBe(400);
 	await expect(webhookURL).toHaveAttribute("aria-invalid", "true");
+	await expect(webhookURL).toBeFocused();
 	await expect(webhookURL).toHaveValue("http://insecure.example.test");
 	await expect(flows).toHaveValue("25");
 	expect((await readLicense()).values).toEqual(values);

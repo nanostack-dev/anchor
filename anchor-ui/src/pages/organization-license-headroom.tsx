@@ -61,7 +61,7 @@ export default function OrganizationLicenseHeadroomPage() {
 	const toast = useToast();
 
 	const [draft, setDraft] = useState<LicenseDraft>({});
-	const savedToast = useRef<string>(undefined);
+	const outcomeToast = useRef<string>(undefined);
 
 	const licenseQuery = useOrganizationLicenseQuery(productId, organizationId);
 	const schemaQuery = useQuery({
@@ -173,7 +173,9 @@ export default function OrganizationLicenseHeadroomPage() {
 		adjust.mutate(
 			{ path, body: request },
 			{
-				onSuccess: () => toast.show({ title: "Change undone" }),
+				onSuccess: () => {
+					outcomeToast.current = toast.show({ title: "Change undone" });
+				},
 				onError: (error) =>
 					toast.show({
 						tone: "critical",
@@ -193,7 +195,7 @@ export default function OrganizationLicenseHeadroomPage() {
 			{ path, body: request },
 			{
 				onSuccess: () => {
-					savedToast.current = toast.show({
+					outcomeToast.current = toast.show({
 						tone: "success",
 						title: count === 1 ? "Change saved" : `${count} changes saved`,
 						...(undoRequest
@@ -226,8 +228,8 @@ export default function OrganizationLicenseHeadroomPage() {
 				onDraftChange={(next) => {
 					setDraft(next);
 					// Its Undo would drop this new edit, and it covers the save bar.
-					if (savedToast.current) toast.close(savedToast.current);
-					savedToast.current = undefined;
+					if (outcomeToast.current) toast.close(outcomeToast.current);
+					outcomeToast.current = undefined;
 					if (adjust.isError) adjust.reset();
 				}}
 				saving={adjust.isPending}
