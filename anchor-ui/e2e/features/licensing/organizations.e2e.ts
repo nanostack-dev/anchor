@@ -2,6 +2,7 @@ import {
 	LicenseFieldType,
 	type LicenseTemplateResponse,
 	type OrganizationLicenseResponse,
+	type ProductResponse,
 	UsageShape,
 } from "../../../src/client";
 import { expect, test } from "../../support/fixtures";
@@ -506,6 +507,60 @@ test("leaving with unsaved license changes asks first, and opening a usage histo
 	);
 	await page.reload();
 	await expect(page.getByText("Tier withdrawn", { exact: true })).toBeVisible();
+});
+
+// Covers: ORGANIZATION_LICENSE_DETAIL
+test("switching product with unsaved license changes asks first, and staying keeps the product and the edit", async ({
+	page,
+	world,
+}, testInfo) => {
+	await declareSchema(world);
+	const template = await createTemplate(world);
+	const organization = await createOrganization(world, template);
+	const other = await world.api.post<ProductResponse>("/v1/products", {
+		name: world.name("other-product"),
+		config: { organization_api_keys: { prefix: "other" } },
+	});
+	try {
+		const licenseUrl = `/organizations/license/${organization.id}`;
+		await openLicensing(page, world, licenseUrl);
+		const flows = page.getByRole("textbox", {
+			name: "Flows limit",
+			exact: true,
+		});
+		const guard = page.getByRole("alertdialog", {
+			name: "Leave without saving?",
+			exact: true,
+		});
+		const switcher = page.getByRole("button", {
+			name: /^Switch product, current:/,
+		});
+		const switchToOther = async () => {
+			await switcher.click();
+			await page
+				.getByRole("menuitemradio")
+				.filter({ hasText: other.name })
+				.click();
+		};
+		await flows.fill("42");
+		await switchToOther();
+		await expect(guard).toContainText("1 change");
+		await captureReviewCheckpoint(page, testInfo, "license-switch-guard");
+		await guard.getByRole("button", { name: "Stay", exact: true }).click();
+		await expect(guard).toHaveCount(0);
+		await expect(page).toHaveURL(licenseUrl);
+		await expect(switcher).toHaveAccessibleName(new RegExp(world.product.name));
+		await expect(flows).toHaveValue("42");
+
+		await switchToOther();
+		await guard
+			.getByRole("button", { name: "Discard and leave", exact: true })
+			.click();
+		await expect(page).toHaveURL("/organizations");
+		await expect(switcher).toHaveAccessibleName(new RegExp(other.name));
+	} finally {
+		await world.api.remove(`/v1/products/${other.id}`);
+	}
 });
 
 // Covers: ORGANIZATION_LICENSE_DETAIL

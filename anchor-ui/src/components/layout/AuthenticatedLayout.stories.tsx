@@ -6,6 +6,7 @@ import { StoryRouter } from "@/lib/storybook/story-router";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useQuery } from "@tanstack/react-query";
+import { useBlocker } from "@tanstack/react-router";
 import { expect, screen, userEvent, within } from "storybook/test";
 import { AuthenticatedLayout } from "./AuthenticatedLayout";
 
@@ -14,6 +15,31 @@ function ProductList() {
 		searchProductsOptions({ body: { pagination: { limit: 10, offset: 0 } } }),
 	);
 	return <p>List: {data?.items.map((product) => product.name).join(", ")}</p>;
+}
+
+function UnsavedEdit() {
+	const { status, proceed, reset } = useBlocker({
+		shouldBlockFn: ({ current, next }) => current.pathname !== next.pathname,
+		enableBeforeUnload: false,
+		withResolver: true,
+	});
+	return (
+		<>
+			<label>
+				Flows limit <input />
+			</label>
+			{status === "blocked" ? (
+				<div role="alertdialog" aria-label="Leave without saving?">
+					<button type="button" onClick={reset}>
+						Stay
+					</button>
+					<button type="button" onClick={proceed}>
+						Discard and leave
+					</button>
+				</div>
+			) : null}
+		</>
+	);
 }
 
 const meta = {
@@ -119,5 +145,77 @@ export const CreateReachesTheList: Story = {
 				name: "Switch product, current: Platform, Borealis",
 			}),
 		).toBeVisible();
+	},
+};
+
+/** A page with unsaved edits is asked before the product changes under it. */
+export const SwitchAsksAboutUnsavedEdits: Story = {
+	args: { children: <UnsavedEdit /> },
+	parameters: { path: "/organizations/license/org_story" },
+	beforeEach: () => {
+		const items = [
+			{ id: "prd_story", name: "Acme" },
+			{ id: "prd_other", name: "Borealis" },
+		];
+		localStorage.setItem("selectedProductId", "prd_story");
+		const restoreFetch = installFakeFetch(async (request) => {
+			const { pathname } = new URL(request.url);
+			if (pathname === "/v1/me")
+				return Response.json({ id: "puser_story", email: "ada@example.com" });
+			if (pathname === "/v1/products") {
+				const created = { id: "prd_new", ...(await request.json()) };
+				items.push(created);
+				return Response.json(created, { status: 201 });
+			}
+			return Response.json({ items: [...items], total: items.length });
+		});
+		return () => {
+			restoreFetch();
+			localStorage.removeItem("selectedProductId");
+		};
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const openSwitcher = async (current: string) =>
+			userEvent.click(
+				await canvas.findByRole("button", {
+					name: `Switch product, current: Platform, ${current}`,
+				}),
+			);
+		const answer = async (name: string) =>
+			userEvent.click(await canvas.findByRole("button", { name }));
+		await userEvent.type(await canvas.findByLabelText("Flows limit"), "42");
+
+		await openSwitcher("Acme");
+		await userEvent.click(
+			await screen.findByRole("menuitemradio", { name: /Borealis/ }),
+		);
+		await answer("Stay");
+		await expect(canvas.getByLabelText("Flows limit")).toHaveValue("42");
+		await expect(localStorage.getItem("selectedProductId")).toBe("prd_story");
+
+		await openSwitcher("Acme");
+		await userEvent.click(
+			await screen.findByRole("menuitem", { name: "Create product" }),
+		);
+		const dialog = within(await screen.findByRole("dialog"));
+		await userEvent.type(dialog.getByLabelText("Product name"), "Cobalt");
+		await userEvent.click(
+			dialog.getByRole("button", { name: "Create product" }),
+		);
+		await answer("Stay");
+		await expect(canvas.getByLabelText("Flows limit")).toHaveValue("42");
+
+		await openSwitcher("Acme");
+		await userEvent.click(
+			await screen.findByRole("menuitemradio", { name: /Borealis/ }),
+		);
+		await answer("Discard and leave");
+		await expect(
+			await canvas.findByRole("button", {
+				name: "Switch product, current: Platform, Borealis",
+			}),
+		).toBeVisible();
+		await expect(canvas.getByLabelText("Flows limit")).toHaveValue("");
 	},
 };
