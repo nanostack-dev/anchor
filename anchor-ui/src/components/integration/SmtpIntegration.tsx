@@ -43,6 +43,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
+import { IntegrationsLoadError } from "./IntegrationsLoadError";
 import { useRouteProduct } from "./integrationProduct";
 
 import { SmtpConfigForm, type SmtpFormState } from "./SmtpConfigForm";
@@ -131,7 +132,12 @@ export default function SmtpIntegrationPage() {
 		path: { product_id: productId },
 	};
 
-	const { data: listData, isLoading } = useQuery({
+	const {
+		data: listData,
+		isLoading,
+		isLoadingError,
+		refetch,
+	} = useQuery({
 		...listIntegrationInstancesOptions(listQueryOptions),
 		enabled: !!productId,
 	});
@@ -311,29 +317,33 @@ export default function SmtpIntegrationPage() {
 			]}
 			title="SMTP email"
 			description="Send this product's transactional email through any SMTP provider: Proton Mail, SendGrid, Mailgun, AWS SES or a self-hosted relay."
-			summary={[
-				{
-					label: "Connection",
-					value: smtpInstance
-						? smtpInstance.is_enabled
-							? "Live"
-							: "Paused"
-						: "Not configured",
-				},
-				{
-					label: "Status",
-					value: smtpInstance
-						? smtpInstance.status.charAt(0).toUpperCase() +
-							smtpInstance.status.slice(1).toLowerCase()
-						: "—",
-				},
-				{
-					label: "Last updated",
-					value: smtpInstance
-						? dayjs(smtpInstance.updated_at).format("D MMMM YYYY H:mm")
-						: "Never",
-				},
-			]}
+			summary={
+				isLoadingError
+					? []
+					: [
+							{
+								label: "Connection",
+								value: smtpInstance
+									? smtpInstance.is_enabled
+										? "Live"
+										: "Paused"
+									: "Not configured",
+							},
+							{
+								label: "Status",
+								value: smtpInstance
+									? smtpInstance.status.charAt(0).toUpperCase() +
+										smtpInstance.status.slice(1).toLowerCase()
+									: "—",
+							},
+							{
+								label: "Last updated",
+								value: smtpInstance
+									? dayjs(smtpInstance.updated_at).format("D MMMM YYYY H:mm")
+									: "Never",
+							},
+						]
+			}
 		>
 			{isLoading ? (
 				<Card aria-busy="true">
@@ -345,7 +355,11 @@ export default function SmtpIntegrationPage() {
 				</Card>
 			) : null}
 
-			{!isLoading && !smtpInstance ? (
+			{isLoadingError ? (
+				<IntegrationsLoadError onRetry={() => void refetch()} />
+			) : null}
+
+			{!isLoading && !isLoadingError && !smtpInstance ? (
 				<>
 					<FormSection
 						title="Configure SMTP"

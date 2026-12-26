@@ -61,6 +61,7 @@ import {
 } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { IntegrationsLoadError } from "./IntegrationsLoadError";
 import { getWebhookUrl, useRouteProduct } from "./integrationProduct";
 
 interface IntegrationFormState {
@@ -144,7 +145,12 @@ export default function ClerkIntegrationPage() {
 		path: { product_id: productId },
 	};
 
-	const { data: listData, isLoading } = useQuery({
+	const {
+		data: listData,
+		isLoading,
+		isLoadingError,
+		refetch,
+	} = useQuery({
 		...listIntegrationInstancesOptions(listQueryOptions),
 		enabled: !!productId,
 	});
@@ -383,31 +389,38 @@ export default function ClerkIntegrationPage() {
 			]}
 			title="Clerk authentication"
 			description="Keep this product's users in step with your Clerk users."
-			summary={[
-				{
-					label: "Connection",
-					value: clerkInstance
-						? clerkInstance.is_enabled
-							? "Live"
-							: "Paused"
-						: "Not configured",
-				},
-				{
-					label: "Webhook",
-					value: clerkInstance ? "Ready" : "Not set",
-				},
-				{
-					label: "Activity",
-					value: auditData?.pages[0]?.total ?? 0,
-				},
-				{
-					label: "Last updated",
-					value: clerkInstance
-						? dayjs(clerkInstance.updated_at).format("D MMMM YYYY H:mm")
-						: "Never",
-				},
-			]}
-			auditEntries={auditEntries}
+			summary={
+				isLoadingError
+					? []
+					: [
+							{
+								label: "Connection",
+								value: clerkInstance
+									? clerkInstance.is_enabled
+										? "Live"
+										: "Paused"
+									: "Not configured",
+							},
+							{
+								label: "Webhook",
+								value: clerkInstance ? "Ready" : "Not set",
+							},
+							{
+								label: "Activity",
+								value:
+									auditError && !auditData
+										? "–"
+										: (auditData?.pages[0]?.total ?? 0),
+							},
+							{
+								label: "Last updated",
+								value: clerkInstance
+									? dayjs(clerkInstance.updated_at).format("D MMMM YYYY H:mm")
+									: "Never",
+							},
+						]
+			}
+			auditEntries={isLoadingError ? undefined : auditEntries}
 			auditIsLoading={Boolean(clerkInstance) && isAuditLoading}
 			auditErrorMessage={
 				auditError && !auditData ? "Reload the page to try again." : null
@@ -436,7 +449,11 @@ export default function ClerkIntegrationPage() {
 				</Card>
 			) : null}
 
-			{!isLoading && !clerkInstance ? (
+			{isLoadingError ? (
+				<IntegrationsLoadError onRetry={() => void refetch()} />
+			) : null}
+
+			{!isLoading && !isLoadingError && !clerkInstance ? (
 				<Card>
 					<EmptyState
 						icon={<PlugsIcon />}

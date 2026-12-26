@@ -9,7 +9,7 @@ branch, device, browser or API coverage.
 Generated from `playwright.app.config.ts` discovery. Refresh with
 `pnpm update:e2e:coverage`; CI checks this block with `pnpm check:e2e:coverage`.
 
-The managed app suite declares **86 scenarios in 17 spec files**.
+The managed app suite declares **87 scenarios in 17 spec files**.
 
 | Spec | Scenarios |
 | --- | ---: |
@@ -22,7 +22,7 @@ The managed app suite declares **86 scenarios in 17 spec files**.
 | [auth/bootstrap.e2e.ts](../features/auth/bootstrap.e2e.ts) | 1 |
 | [auth/session.e2e.ts](../features/auth/session.e2e.ts) | 11 |
 | [integrations/email.e2e.ts](../features/integrations/email.e2e.ts) | 5 |
-| [integrations/integrations.e2e.ts](../features/integrations/integrations.e2e.ts) | 5 |
+| [integrations/integrations.e2e.ts](../features/integrations/integrations.e2e.ts) | 6 |
 | [licensing/migrations.e2e.ts](../features/licensing/migrations.e2e.ts) | 3 |
 | [licensing/organizations.e2e.ts](../features/licensing/organizations.e2e.ts) | 8 |
 | [licensing/schema.e2e.ts](../features/licensing/schema.e2e.ts) | 4 |
@@ -135,8 +135,8 @@ Spec: [integrations](../features/integrations/integrations.e2e.ts).
 | `PLATFORM_INTEGRATIONS` — `/platform/integrations` | Legacy redirect to selected product integrations. | Selected API product; no separate global provider configuration. | integrations |
 | `INTEGRATION_CLERK` — `/platform/integration-clerk` | Legacy redirect to selected product Clerk setup. | Selected API product. | integrations |
 | `PRODUCT_INTEGRATIONS` — `/platform/$productId/integrations` | Redirect destination renders SMTP provider overview. | Provider actions are exercised on their dedicated routes; card navigation is not individually asserted. | integrations |
-| `PRODUCT_INTEGRATION_CLERK` — `/platform/$productId/integration-clerk` | Create/configure webhook secret, reset draft, pause/reload/resume, ingested user/activity visible, Load older activity beyond the first fifty audit entries (a failed older page keeps the loaded entries and retries) and instance delete. | API posts invalid and correctly signed Clerk webhooks; real local ingestion is asserted. API configuration updates generate the long audit log. Live vendor API reconciliation is excluded. | integrations |
-| `PRODUCT_INTEGRATION_SMTP` — `/platform/$productId/integration-smtp` | Required host, local SMTP create/connect, metadata update/reload, blank password preservation, pause/resume and delete cancel/confirm. | Owned Mailpit SMTP; local PLAIN/NONE configuration. External delivery/TLS vendors are excluded. | integrations |
+| `PRODUCT_INTEGRATION_CLERK` — `/platform/$productId/integration-clerk` | Create/configure webhook secret, reset draft, pause/reload/resume, ingested user/activity visible, Load older activity beyond the first fifty audit entries (a failed older page keeps the loaded entries and retries) and instance delete. A list that failed to load offers a retry in place of the set-up controls. | API posts invalid and correctly signed Clerk webhooks; real local ingestion is asserted. API configuration updates generate the long audit log. Live vendor API reconciliation is excluded. | integrations |
+| `PRODUCT_INTEGRATION_SMTP` — `/platform/$productId/integration-smtp` | Required host, local SMTP create/connect, metadata update/reload, blank password preservation, pause/resume and delete cancel/confirm. A list that failed to load offers a retry in place of the set-up controls. | Owned Mailpit SMTP; local PLAIN/NONE configuration. External delivery/TLS vendors are excluded. | integrations |
 | `PRODUCT_EVENTS` — `/products/events` | Categories/filter/no-results, checkbox selection, endpoint save/discard/reload, signing secret shown once and endpoint clear. | API creates an organization; the real queue delivers a signed webhook to an owned loopback receiver, whose body/signature are verified. | integrations |
 
 ## Email

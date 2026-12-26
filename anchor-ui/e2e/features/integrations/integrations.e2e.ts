@@ -394,3 +394,30 @@ test("event subscriptions filter, persist and deliver a verifiable signed webhoo
 		await receiver.close();
 	}
 });
+
+// Covers: PRODUCT_INTEGRATION_SMTP, PRODUCT_INTEGRATION_CLERK
+test("integrations that failed to load are not shown as missing", async ({
+	page,
+	world,
+}) => {
+	const list = `**${world.productPath}/integrations`;
+	await page.route(list, (route) => route.fulfill({ status: 503 }));
+	for (const [address, setUp] of [
+		["integration-smtp", "Create SMTP integration"],
+		["integration-clerk", "Create Clerk instance"],
+	]) {
+		await page.goto(`/platform/${world.product.id}/${address}`);
+		await expect(
+			page.getByText("The integrations did not load", { exact: true }),
+		).toBeVisible({ timeout: 15_000 });
+		await expect(
+			page.getByRole("button", { name: setUp, exact: true }),
+		).toHaveCount(0);
+		await expect(page.getByText("Not configured")).toHaveCount(0);
+	}
+	await page.unroute(list);
+	await page.getByRole("button", { name: "Try again", exact: true }).click();
+	await expect(
+		page.getByRole("button", { name: "Create Clerk instance", exact: true }),
+	).toBeVisible();
+});

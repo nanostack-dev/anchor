@@ -34,6 +34,7 @@ import {
 import { PlugIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { IntegrationsLoadError } from "./IntegrationsLoadError";
 import { getWebhookUrl, useRouteProduct } from "./integrationProduct";
 
 function getLiveState(instance: IntegrationInstanceResponse | null): {
@@ -91,7 +92,8 @@ export default function PlatformIntegrationsPage() {
 	const {
 		data: listData,
 		isLoading,
-		error,
+		isLoadingError,
+		refetch,
 	} = useQuery({
 		...listIntegrationInstancesOptions(listQueryOptions),
 		enabled: !!productId,
@@ -149,6 +151,16 @@ export default function PlatformIntegrationsPage() {
 		);
 	}
 
+	const description = `Provider connections for ${activeProduct?.name ?? productId}. Open a provider to configure it and follow its activity.`;
+
+	if (isLoadingError) {
+		return (
+			<Page title="Integrations" description={description}>
+				<IntegrationsLoadError onRetry={() => void refetch()} />
+			</Page>
+		);
+	}
+
 	const clerkHref = ROUTE_PATHS.PRODUCT_INTEGRATION_CLERK.replace(
 		"$productId",
 		productId,
@@ -166,22 +178,13 @@ export default function PlatformIntegrationsPage() {
 	);
 
 	return (
-		<Page
-			title="Integrations"
-			description={`Provider connections for ${activeProduct?.name ?? productId}. Open a provider to configure it and follow its activity.`}
-		>
+		<Page title="Integrations" description={description}>
 			<Card>
 				<Grid columns={{ min: 160 }} gap={6}>
 					<Stat label="Configured" value={configuredCount} />
 					<Stat label="Live" value={liveCount} />
 				</Grid>
 			</Card>
-
-			{error ? (
-				<Alert tone="critical" title="The integrations did not load">
-					Reload the page to try again.
-				</Alert>
-			) : null}
 
 			<Grid columns={{ min: 320 }}>
 				{clerkInstance ? (
