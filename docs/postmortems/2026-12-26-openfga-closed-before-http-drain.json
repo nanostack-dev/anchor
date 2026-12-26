@@ -14,7 +14,7 @@
     "impact": "1 request failed in dev. No customer was affected. Prod had the same risk at each deploy.",
     "cause": "OpenFGA closed at the same moment as the HTTP server began to drain. The last request found it closed.",
     "fix": "OpenFGA now closes after every Runner has returned. A test covers the order.",
-    "open": "No action is open. A1 to A3 ship with the fix."
+    "open": "No action is open. A1 to A3 shipped with anchor#473."
   },
   "impact": {
     "text": "One dev call to the access evaluations route answered 503 after 18.5 ms. The caller was not identified; Echopoint logged no warning or error in the two seconds around it.",
@@ -92,6 +92,14 @@
         "kind": "followup",
         "label": "The routine finds the cause and writes the fix",
         "approx": true
+      },
+      {
+        "t": "2026-12-26T09:21:30Z",
+        "kind": "followup",
+        "label": "The fix is live on dev and prod",
+        "detail": "4d67333b. Both old tasks stopped with no error.",
+        "link": "https://github.com/nanostack-dev/anchor/pull/473",
+        "approx": true
       }
     ]
   },
@@ -165,7 +173,11 @@
       "status": "done",
       "fixes": [
         "R1"
-      ]
+      ],
+      "ticket": {
+        "label": "anchor#473",
+        "url": "https://github.com/nanostack-dev/anchor/pull/473"
+      }
     },
     {
       "id": "A2",
@@ -176,7 +188,11 @@
       "status": "done",
       "fixes": [
         "R2"
-      ]
+      ],
+      "ticket": {
+        "label": "anchor#473",
+        "url": "https://github.com/nanostack-dev/anchor/pull/473"
+      }
     },
     {
       "id": "A3",
@@ -187,7 +203,11 @@
       "status": "done",
       "fixes": [
         "R1"
-      ]
+      ],
+      "ticket": {
+        "label": "anchor#473",
+        "url": "https://github.com/nanostack-dev/anchor/pull/473"
+      }
     }
   ],
   "responders": [
@@ -200,5 +220,14 @@
     "internal": "One permission check on Anchor dev answered 503 during a deploy. OpenFGA now closes last.",
     "external": "None needed."
   },
-  "links": []
+  "links": [
+    {
+      "label": "anchor#473",
+      "url": "https://github.com/nanostack-dev/anchor/pull/473"
+    },
+    {
+      "label": "Atelier",
+      "url": "http://nanostack-dev-1340p:4320/postmortems/01a2b19c-4ca5-7e37-a9b9-2cdd8195bcf0"
+    }
+  ]
 }
