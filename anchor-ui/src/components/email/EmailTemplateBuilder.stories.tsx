@@ -1,4 +1,5 @@
 import {
+	type EmailTemplateDraftUpdateRequest,
 	type EmailTemplateResponse,
 	type EmailTemplateVersionResponse,
 	EmailTemplateVersionStatus,
@@ -58,17 +59,25 @@ const worstCaseExamples = [
 	},
 ] satisfies TemplateExample[];
 
-function BuilderHarness() {
+function BuilderHarness({ leavable = false }: { leavable?: boolean }) {
 	const [queryClient] = useState(
 		() => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
 	);
+	const [open, setOpen] = useState(true);
 	return (
 		<StoryRouter>
 			<QueryClientProvider client={queryClient}>
-				<EmailTemplateBuilder
-					productId={template.product_id}
-					templateId={template.id}
-				/>
+				{leavable ? (
+					<button type="button" onClick={() => setOpen(!open)}>
+						{open ? "Leave the template" : "Open the template"}
+					</button>
+				) : null}
+				{open ? (
+					<EmailTemplateBuilder
+						productId={template.product_id}
+						templateId={template.id}
+					/>
+				) : null}
 			</QueryClientProvider>
 		</StoryRouter>
 	);
@@ -85,6 +94,7 @@ const meta = {
 		examplesRequest.mockClear();
 		releaseExamples.mockReset();
 		let examples: TemplateExample[] = parameters.initialExamples ?? [];
+		let storedDraft = draft;
 		let exampleFailures = parameters.failExamplesOnce ? 1 : 0;
 		const examplesReady = parameters.deferExamples
 			? new Promise<void>((resolve) =>
@@ -101,7 +111,9 @@ const meta = {
 					return Response.json({ items: [] });
 				if (url.pathname.endsWith("/draft")) {
 					if (request.method === "PUT") {
-						saveRequest(await request.json());
+						const changes: EmailTemplateDraftUpdateRequest =
+							await request.json();
+						saveRequest(changes);
 						if (parameters.failDraftSave)
 							return Response.json(
 								{
@@ -111,8 +123,9 @@ const meta = {
 								},
 								{ status: 503 },
 							);
+						storedDraft = { ...storedDraft, ...changes };
 					}
-					return Response.json(draft);
+					return Response.json(storedDraft);
 				}
 				if (url.pathname.endsWith("/publish")) {
 					publishRequest();
@@ -435,6 +448,35 @@ export const PublishSavesPendingEditsFirst: Story = {
 		);
 		await expect(saveRequest.mock.invocationCallOrder.at(-1)).toBeLessThan(
 			publishRequest.mock.invocationCallOrder[0],
+		);
+	},
+};
+
+/** The delayed save can finish after a person left. Coming back shows what it saved. */
+export const EditsSavedAfterLeavingAreShownOnReturn: Story = {
+	args: { leavable: true },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const subject = await canvas.findByRole("textbox", { name: "Subject" });
+		await userEvent.clear(subject);
+		await userEvent.type(subject, "Hello again");
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Leave the template" }),
+		);
+		await waitFor(
+			() =>
+				expect(saveRequest).toHaveBeenLastCalledWith(
+					expect.objectContaining({ subject: "Hello again" }),
+				),
+			{ timeout: 3000 },
+		);
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Open the template" }),
+		);
+		await waitFor(() =>
+			expect(canvas.getByRole("textbox", { name: "Subject" })).toHaveValue(
+				"Hello again",
+			),
 		);
 	},
 };

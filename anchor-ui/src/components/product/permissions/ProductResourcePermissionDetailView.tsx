@@ -8,6 +8,7 @@ import { Page } from "@/components/common/Page";
 import { useScopeTypes } from "@/components/product/resource-types/ResourceTypeSelect";
 import { typeName } from "@/components/product/resource-types/resource-type-scope";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { storeSaved } from "@/lib/store-saved";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
 	Alert,
@@ -52,16 +53,18 @@ export function ProductResourcePermissionDetailView({
 	const [description, setDescription] = useState(permission.description ?? "");
 	const updateMutation = useMutation({
 		...updateProductResourcePermissionMutation(),
-		onSuccess: () => {
+		onSuccess: async (saved) => {
+			await storeSaved<ProductResourcePermissionResponse>(
+				queryClient,
+				getProductResourcePermissionQueryKey({
+					path: { product_id: productId, permission_name: permission.name },
+				}),
+				saved,
+			);
 			void queryClient.invalidateQueries({
 				queryKey: searchProductResourcePermissionsQueryKey({
 					path: { product_id: productId },
 					body: {},
-				}),
-			});
-			void queryClient.invalidateQueries({
-				queryKey: getProductResourcePermissionQueryKey({
-					path: { product_id: productId, permission_name: permission.name },
 				}),
 			});
 			toast.show({ tone: "success", title: "Resource permission updated" });

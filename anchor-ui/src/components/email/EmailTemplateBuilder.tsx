@@ -1,5 +1,6 @@
 import {
 	type EmailTemplateDraftUpdateRequest,
+	type EmailTemplateResponse,
 	type EmailTemplateVersionResponse,
 	type EmailVariableSchema,
 	type EmailVariableSchemaItems,
@@ -7,6 +8,7 @@ import {
 	EmailVariableType,
 	IntegrationProviderType,
 	type TemplateExample,
+	type TemplateExampleListResponse,
 	publishEmailTemplate,
 } from "@/client";
 import {
@@ -27,6 +29,7 @@ import { Page } from "@/components/common/Page";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { getApiErrorMessage, getApiErrors } from "@/lib/api-error";
+import { storeSaved } from "@/lib/store-saved";
 import {
 	Alert,
 	Box,
@@ -843,13 +846,15 @@ function ExampleManager({
 	const { mutate: saveExamples } = useMutation({
 		...saveEmailTemplateExamplesMutation(),
 		onMutate: () => setSaveStatus("saving"),
-		onSuccess: () => {
+		onSuccess: async (saved) => {
 			setSaveStatus("saved");
-			queryClient.invalidateQueries({
-				queryKey: getEmailTemplateExamplesQueryKey({
+			await storeSaved<TemplateExampleListResponse>(
+				queryClient,
+				getEmailTemplateExamplesQueryKey({
 					path: { product_id: productId, email_template_id: templateId },
 				}),
-			});
+				saved,
+			);
 			setTimeout(() => setSaveStatus("idle"), 2000);
 		},
 		onError: () => setSaveStatus("error"),
@@ -1563,22 +1568,18 @@ export function EmailTemplateBuilder({
 	>("idle");
 	const [publishError, setPublishError] = useState<string | null>(null);
 
-	const initialized = useRef(false);
-	const metaInitialized = useRef(false);
+	const draftEdited = useRef(false);
+	const nameEdited = useRef(false);
 
 	useEffect(() => {
-		if (template && !metaInitialized.current) {
-			setName(template.name ?? "");
-			metaInitialized.current = true;
-		}
+		if (template && !nameEdited.current) setName(template.name ?? "");
 	}, [template]);
 
 	useEffect(() => {
-		if (draft && !initialized.current) {
+		if (draft && !draftEdited.current) {
 			setSubject(draft.subject ?? "");
 			setBodyHtml(draft.body_html ?? "");
 			setVariables(draft.variables ?? []);
-			initialized.current = true;
 		}
 	}, [draft]);
 
@@ -1588,12 +1589,14 @@ export function EmailTemplateBuilder({
 
 	const { mutate: saveMeta } = useMutation({
 		...updateEmailTemplateMutation(),
-		onSuccess: () => {
-			queryClient.invalidateQueries({
-				queryKey: getEmailTemplateQueryKey({
+		onSuccess: async (saved) => {
+			await storeSaved<EmailTemplateResponse>(
+				queryClient,
+				getEmailTemplateQueryKey({
 					path: { product_id: productId, email_template_id: templateId },
 				}),
-			});
+				saved,
+			);
 			invalidateEmailTemplates(queryClient, productId);
 		},
 		onError: (err) =>
@@ -1605,6 +1608,7 @@ export function EmailTemplateBuilder({
 	});
 
 	function handleNameChange(val: string) {
+		nameEdited.current = true;
 		setName(val);
 		if (nameTimer.current) clearTimeout(nameTimer.current);
 		nameTimer.current = setTimeout(() => {
@@ -1620,13 +1624,15 @@ export function EmailTemplateBuilder({
 		// One save at a time, so an older one never lands after a newer one.
 		scope: { id: `email-draft-${templateId}` },
 		onMutate: () => setSaveState("saving"),
-		onSuccess: () => {
+		onSuccess: async (saved) => {
 			setSaveState("saved");
-			queryClient.invalidateQueries({
-				queryKey: getEmailTemplateDraftQueryKey({
+			await storeSaved<EmailTemplateVersionResponse>(
+				queryClient,
+				getEmailTemplateDraftQueryKey({
 					path: { product_id: productId, email_template_id: templateId },
 				}),
-			});
+				saved,
+			);
 			setTimeout(() => setSaveState("idle"), 2000);
 		},
 		onError: () => setSaveState("error"),
@@ -1644,6 +1650,7 @@ export function EmailTemplateBuilder({
 	}
 
 	function scheduleSave(s: string, h: string, v: EmailVariableSchema[]) {
+		draftEdited.current = true;
 		unsavedDraft.current = { subject: s, body_html: h, variables: v };
 		if (saveTimer.current) clearTimeout(saveTimer.current);
 		saveTimer.current = setTimeout(() => {

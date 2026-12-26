@@ -1,6 +1,7 @@
 import { type ProductResourcePermissionResponse, client } from "@/client";
 import { ProductProvider } from "@/context/product/ProductContext";
 import { storyType } from "@/lib/storybook/access-backend";
+import { holdReads } from "@/lib/storybook/hold-reads";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -213,6 +214,26 @@ export const SaveReturnsToView: Story = {
 		await expect(
 			canvas.getByRole("heading", { name: "invoices:read", level: 1 }),
 		).toBeVisible();
+	},
+};
+
+/** Edit opens on the saved text even when the permission is still being read again. */
+export const ASaveShowsBeforeTheReload: Story = {
+	args: { initialPath: `${DETAIL_PATH}?edit=true` },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const descriptionField = {
+			name: /^Description\s*\(optional\)$/,
+		};
+		const description = await canvas.findByRole("textbox", descriptionField);
+		await userEvent.clear(description);
+		await userEvent.type(description, "Read customer invoices");
+		holdReads(encodeURIComponent(PERMISSION.name));
+		await userEvent.click(canvas.getByRole("button", { name: "Save changes" }));
+		await userEvent.click(await canvas.findByRole("link", { name: /^Edit/ }));
+		await expect(
+			await canvas.findByRole("textbox", descriptionField),
+		).toHaveValue("Read customer invoices");
 	},
 };
 

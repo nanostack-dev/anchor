@@ -5,6 +5,7 @@ import {
 	storyPermission,
 	storyType,
 } from "@/lib/storybook/access-backend";
+import { holdReads } from "@/lib/storybook/hold-reads";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -168,6 +169,26 @@ export const SaveReturnsToView: Story = {
 			).toBeVisible(),
 		);
 		await expect(canvas.getByText("invoices:read")).toBeVisible();
+	},
+};
+
+/** Edit opens on the saved role even when the role is still being read again. */
+export const ASaveShowsBeforeTheReload: Story = {
+	args: { initialPath: `${DETAIL_PATH}?edit=true` },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const name = await canvas.findByRole("textbox", { name: "Name" });
+		await userEvent.clear(name);
+		await userEvent.type(name, "Senior Editor");
+		await waitUntilSavable(canvasElement);
+		holdReads(`/${ROLE.id}`);
+		await userEvent.click(canvas.getByRole("button", { name: "Save changes" }));
+		await userEvent.click(
+			await canvas.findByRole("link", { name: "Edit role" }),
+		);
+		await expect(
+			await canvas.findByRole("textbox", { name: "Name" }),
+		).toHaveValue("Senior Editor");
 	},
 };
 
