@@ -402,6 +402,66 @@ test(
 	},
 );
 
+// Covers: PRODUCT_EDIT, PRODUCT_INTEGRATION_CLERK
+test(
+	"an unsaved edit stays with its product when the person goes back to another one",
+	{ tag: "@products" },
+	async ({ page, world }) => {
+		const other = await world.api.post<ProductResponse>("/v1/products", {
+			name: world.name("other-product"),
+			config: { organization_api_keys: { prefix: "other" } },
+		});
+		try {
+			for (const product of [world.product, other])
+				await world.api.post(`/v1/products/${product.id}/integrations`, {
+					provider_type: "CLERK",
+				});
+			const switcher = page.getByRole("button", {
+				name: /^Switch product, current:/,
+			});
+			const switchTo = async (product: ProductResponse) => {
+				await switcher.click();
+				await page
+					.getByRole("menuitemradio")
+					.filter({ hasText: product.name })
+					.click();
+				await expect(switcher).toHaveAccessibleName(new RegExp(product.name));
+			};
+			await selectProduct(page, world.product);
+			await page.goto(`/products/${world.product.id}/edit`);
+			const name = page.getByLabel("Product name");
+			await expect(name).toHaveValue(world.product.name);
+			await switchTo(other);
+			await expect(page).toHaveURL(`/products/${other.id}/edit`);
+			await expect(name).toHaveValue(other.name);
+			await name.fill(`${other.name}-unsaved`);
+			await page.goBack();
+			await expect(page).toHaveURL(`/products/${world.product.id}/edit`);
+			await expect(name).toHaveValue(world.product.name);
+
+			await selectProduct(page, world.product);
+			await page.goto(`/platform/${world.product.id}/integration-clerk`);
+			const secret = page.getByLabel("Webhook secret", { exact: true });
+			await expect(secret).toBeVisible();
+			await switchTo(other);
+			await expect(page).toHaveURL(`/platform/${other.id}/integrations`);
+			await page.getByRole("link", { name: /Clerk/ }).first().click();
+			await expect(page).toHaveURL(`/platform/${other.id}/integration-clerk`);
+			await secret.fill("whsec_b3RoZXI=");
+			await page.evaluate(() => history.go(-2));
+			await expect(page).toHaveURL(
+				`/platform/${world.product.id}/integration-clerk`,
+			);
+			await expect(secret).toHaveValue("");
+			await expect(
+				page.getByRole("button", { name: "Reset", exact: true }),
+			).toBeDisabled();
+		} finally {
+			await world.api.remove(`/v1/products/${other.id}`);
+		}
+	},
+);
+
 // Covers: INDEX
 test(
 	"the Dashboard does not show a number or a list that failed to load",

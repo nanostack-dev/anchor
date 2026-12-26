@@ -1,11 +1,14 @@
 import {
+	type EmailTemplateDraftUpdateRequest,
 	type EmailTemplateResponse,
+	type EmailTemplateUpdateRequest,
 	type EmailTemplateVersionResponse,
 	EmailTemplateVersionStatus,
 	EmailVariableType,
 	type TemplateExample,
 	client,
 } from "@/client";
+import { holdReads } from "@/lib/storybook/hold-reads";
 import { StoryRouter } from "@/lib/storybook/story-router";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -40,8 +43,12 @@ const draft: EmailTemplateVersionResponse = {
 };
 const saveRequest = fn();
 const publishRequest = fn();
+const renameRequest = fn();
+let renameAnswer = Promise.resolve();
 const saveExamplesRequest = fn();
 const examplesRequest = fn();
+const widthChanges = new EventTarget();
+let isWide = false;
 const releaseExamples = fn<() => void>();
 const savedExample = {
 	id: "ex_saved",
@@ -58,17 +65,25 @@ const worstCaseExamples = [
 	},
 ] satisfies TemplateExample[];
 
-function BuilderHarness() {
+function BuilderHarness({ leavable = false }: { leavable?: boolean }) {
 	const [queryClient] = useState(
 		() => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
 	);
+	const [open, setOpen] = useState(true);
 	return (
 		<StoryRouter>
 			<QueryClientProvider client={queryClient}>
-				<EmailTemplateBuilder
-					productId={template.product_id}
-					templateId={template.id}
-				/>
+				{leavable ? (
+					<button type="button" onClick={() => setOpen(!open)}>
+						{open ? "Leave the template" : "Open the template"}
+					</button>
+				) : null}
+				{open ? (
+					<EmailTemplateBuilder
+						productId={template.product_id}
+						templateId={template.id}
+					/>
+				) : null}
 			</QueryClientProvider>
 		</StoryRouter>
 	);
@@ -81,10 +96,14 @@ const meta = {
 	beforeEach: ({ parameters }) => {
 		saveRequest.mockClear();
 		publishRequest.mockClear();
+		renameRequest.mockClear();
+		renameAnswer = Promise.resolve();
 		saveExamplesRequest.mockClear();
 		examplesRequest.mockClear();
 		releaseExamples.mockReset();
 		let examples: TemplateExample[] = parameters.initialExamples ?? [];
+		let storedDraft = draft;
+		let storedTemplate = template;
 		let exampleFailures = parameters.failExamplesOnce ? 1 : 0;
 		const examplesReady = parameters.deferExamples
 			? new Promise<void>((resolve) =>
@@ -101,7 +120,9 @@ const meta = {
 					return Response.json({ items: [] });
 				if (url.pathname.endsWith("/draft")) {
 					if (request.method === "PUT") {
-						saveRequest(await request.json());
+						const changes: EmailTemplateDraftUpdateRequest =
+							await request.json();
+						saveRequest(changes);
 						if (parameters.failDraftSave)
 							return Response.json(
 								{
@@ -111,8 +132,9 @@ const meta = {
 								},
 								{ status: 503 },
 							);
+						storedDraft = { ...storedDraft, ...changes };
 					}
-					return Response.json(draft);
+					return Response.json(storedDraft);
 				}
 				if (url.pathname.endsWith("/publish")) {
 					publishRequest();
@@ -160,7 +182,13 @@ const meta = {
 							},
 							{ status: 503 },
 						);
-					return Response.json(template);
+					if (request.method !== "GET") {
+						const changes: EmailTemplateUpdateRequest = await request.json();
+						renameRequest(changes);
+						await renameAnswer;
+						storedTemplate = { ...storedTemplate, ...changes };
+					}
+					return Response.json(storedTemplate);
 				}
 				throw new Error(`Unexpected request ${request.method} ${url.pathname}`);
 			},
@@ -439,6 +467,62 @@ export const PublishSavesPendingEditsFirst: Story = {
 	},
 };
 
+/** Beside the sidebar a tablet has no room for two columns, so the preview is a tab. */
+export const ReadableOnATablet: Story = {
+	parameters: { initialExamples: [savedExample] },
+	globals: { viewport: { value: "tablet", isRotated: false } },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(window.innerWidth).toBeLessThan(1280);
+		await userEvent.click(
+			await canvas.findByRole("tab", { name: "Variables (1)" }),
+		);
+		const list = canvas.getByRole("list", { name: "Variables" });
+		const remove = within(list).getByRole("button", {
+			name: "Remove variable name",
+		});
+		await expect(
+			within(list)
+				.getByRole("textbox", { name: "Variable name 1" })
+				.getBoundingClientRect().width,
+		).toBeGreaterThan(120);
+		await expect(remove.getBoundingClientRect().right).toBeLessThanOrEqual(
+			list.getBoundingClientRect().right,
+		);
+		await userEvent.click(canvas.getByRole("tab", { name: "Preview" }));
+		await expect(await canvas.findByTitle("Email preview")).toBeVisible();
+	},
+};
+
+/** The delayed save can finish after a person left. Coming back shows what it saved. */
+export const EditsSavedAfterLeavingAreShownOnReturn: Story = {
+	args: { leavable: true },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const subject = await canvas.findByRole("textbox", { name: "Subject" });
+		await userEvent.clear(subject);
+		await userEvent.type(subject, "Hello again");
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Leave the template" }),
+		);
+		await waitFor(
+			() =>
+				expect(saveRequest).toHaveBeenLastCalledWith(
+					expect.objectContaining({ subject: "Hello again" }),
+				),
+			{ timeout: 3000 },
+		);
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Open the template" }),
+		);
+		await waitFor(() =>
+			expect(canvas.getByRole("textbox", { name: "Subject" })).toHaveValue(
+				"Hello again",
+			),
+		);
+	},
+};
+
 export const FailedSaveBlocksPublish: Story = {
 	parameters: { failDraftSave: true },
 	play: async ({ canvasElement }) => {
@@ -506,5 +590,135 @@ export const ListAroundATemplateCallIsDetected: Story = {
 		await expect(
 			await canvas.findByRole("button", { name: /^items\s*LIST/ }),
 		).toBeVisible();
+	},
+};
+
+async function leaveAndReturn(canvas: ReturnType<typeof within>) {
+	await userEvent.click(
+		canvas.getByRole("button", { name: "Leave the template" }),
+	);
+	await userEvent.click(
+		canvas.getByRole("button", { name: "Open the template" }),
+	);
+}
+
+/** Opened again before the reload, the builder holds the saved name and examples. */
+export const ASaveShowsBeforeTheReload: Story = {
+	args: { leavable: true },
+	parameters: { initialExamples: [savedExample] },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const name = await canvas.findByRole("textbox", { name: "Template name" });
+		await userEvent.clear(name);
+		await userEvent.type(name, "Goodbye email");
+		await waitFor(
+			() =>
+				expect(renameRequest).toHaveBeenLastCalledWith({
+					name: "Goodbye email",
+				}),
+			{ timeout: 3000 },
+		);
+		await userEvent.click(canvas.getByRole("tab", { name: "Examples" }));
+		const value = await canvas.findByPlaceholderText("value for .name");
+		await userEvent.clear(value);
+		await userEvent.type(value, "Ada");
+		holdReads(`/templates/${template.id}`);
+		holdReads("/examples");
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Save examples" }),
+		);
+		await expect(await canvas.findByText("Saved")).toBeVisible();
+		await leaveAndReturn(canvas);
+		await expect(
+			await canvas.findByRole("textbox", { name: "Template name" }),
+		).toHaveValue("Goodbye email");
+		await userEvent.click(canvas.getByRole("tab", { name: "Examples" }));
+		await expect(
+			await canvas.findByPlaceholderText("value for .name"),
+		).toHaveValue("Ada");
+	},
+};
+
+/** A slow rename must not land after the one that replaced it. */
+export const RenamesAreSentInOrder: Story = {
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		let answerRename = () => {};
+		renameAnswer = new Promise<void>((resolve) => {
+			answerRename = resolve;
+		});
+		const name = await canvas.findByRole("textbox", { name: "Template name" });
+		await userEvent.type(name, " one");
+		await waitFor(() => expect(renameRequest).toHaveBeenCalledOnce(), {
+			timeout: 3000,
+		});
+		await userEvent.type(name, " two");
+		await new Promise((resolve) => setTimeout(resolve, 1200));
+		await expect(renameRequest).toHaveBeenCalledOnce();
+		answerRename();
+		await waitFor(() =>
+			expect(renameRequest).toHaveBeenLastCalledWith({
+				name: "Welcome email one two",
+			}),
+		);
+		await expect(name).toHaveValue("Welcome email one two");
+	},
+};
+
+/** The preview tab goes away when the window grows to two columns. */
+export const WideningTheWindowLeavesNoEmptyEditor: Story = {
+	beforeEach: () => {
+		const original = window.matchMedia;
+		window.matchMedia = (query) => {
+			if (query !== "(min-width: 1280px)") return original(query);
+			return Object.assign(widthChanges, {
+				matches: isWide,
+				media: query,
+			}) as unknown as MediaQueryList;
+		};
+		return () => {
+			window.matchMedia = original;
+			isWide = false;
+		};
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(await canvas.findByRole("tab", { name: "Preview" }));
+		await expect(await canvas.findByTitle("Email preview")).toBeVisible();
+		isWide = true;
+		widthChanges.dispatchEvent(new Event("change"));
+		await waitFor(() =>
+			expect(canvas.queryByRole("tab", { name: "Preview" })).toBeNull(),
+		);
+		await expect(canvas.getByRole("tab", { name: "Content" })).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
+		await expect(
+			canvas.getByRole("textbox", { name: "Subject" }),
+		).toBeVisible();
+	},
+};
+
+/** Back at once, before the delayed save would have run, nothing typed is missing. */
+export const LeavingSavesTheEditAtOnce: Story = {
+	args: { leavable: true },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const subject = await canvas.findByRole("textbox", { name: "Subject" });
+		await userEvent.clear(subject);
+		await userEvent.type(subject, "Hello again");
+		await expect(saveRequest).not.toHaveBeenCalled();
+		await leaveAndReturn(canvas);
+		const reopened = await canvas.findByRole("textbox", { name: "Subject" });
+		await expect(reopened).toHaveValue("Hello again");
+		await userEvent.type(reopened, " and again");
+		await waitFor(
+			() =>
+				expect(saveRequest).toHaveBeenLastCalledWith(
+					expect.objectContaining({ subject: "Hello again and again" }),
+				),
+			{ timeout: 3000 },
+		);
 	},
 };

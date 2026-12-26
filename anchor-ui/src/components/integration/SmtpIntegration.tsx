@@ -1,5 +1,6 @@
 import {
 	type CreateIntegrationInstanceData,
+	type IntegrationInstanceResponse,
 	IntegrationProviderType,
 	type ListIntegrationInstancesData,
 	type Options,
@@ -19,6 +20,7 @@ import { Page } from "@/components/common/Page";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { IntegrationDetailPage } from "@/components/integration/IntegrationDetailPage";
 import { ProductNotFound } from "@/components/product/ProductNotFound";
+import { useFormEdits } from "@/hooks/useFormEdits";
 import { productIntegrationSmtpRoute } from "@/routes/platform/$productId.integration-smtp";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
@@ -42,11 +44,12 @@ import {
 import { TrashIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { z } from "zod";
 import { useRouteProduct } from "./integrationProduct";
 
 import { SmtpConfigForm, type SmtpFormState } from "./SmtpConfigForm";
+import { storeSavedInstance } from "./storeSavedInstance";
 
 // Field name mapping: OpenAPI snake_case → form camelCase keys
 const API_TO_FORM_KEY: Partial<Record<string, keyof SmtpFormState>> = {
@@ -114,19 +117,32 @@ const EMPTY_FORM: SmtpFormState = {
 	enabled: true,
 };
 
+function savedForm(
+	instance: IntegrationInstanceResponse | null,
+): SmtpFormState {
+	const config = instance?.public_config;
+	return {
+		...EMPTY_FORM,
+		enabled: instance?.is_enabled ?? EMPTY_FORM.enabled,
+		host: config?.host ?? EMPTY_FORM.host,
+		port: config?.port != null ? String(config.port) : EMPTY_FORM.port,
+		encryption: config?.encryption ?? EMPTY_FORM.encryption,
+		authMethod: config?.auth_method ?? EMPTY_FORM.authMethod,
+		username: config?.username ?? EMPTY_FORM.username,
+		fromAddress: config?.from_address ?? EMPTY_FORM.fromAddress,
+		fromName: config?.from_name ?? EMPTY_FORM.fromName,
+		replyTo: config?.reply_to ?? EMPTY_FORM.replyTo,
+	};
+}
+
 export default function SmtpIntegrationPage() {
 	const { productId } = productIntegrationSmtpRoute.useParams();
 	const { activeProduct, isProductsLoading } = useRouteProduct(productId);
 	const queryClient = useQueryClient();
 
-	const [form, setForm] = useState<SmtpFormState>(EMPTY_FORM);
 	const [formErrors, setFormErrors] = useState<
 		Partial<Record<keyof SmtpFormState, string>>
 	>({});
-	// Track whether the user has touched config fields — if so, include config in the update payload.
-	const configDirty = useRef(false);
-	// Guard: populate form from server only once — never reset after saves/invalidations.
-	const enabledInitialized = useRef(false);
 
 	const listQueryOptions: Options<ListIntegrationInstancesData> = {
 		path: { product_id: productId },
@@ -151,35 +167,16 @@ export default function SmtpIntegrationPage() {
 		[listData],
 	);
 
-	// Populate form on first load from server state. Password is never returned.
-	useEffect(() => {
-		if (smtpInstance && !enabledInitialized.current) {
-			const pc = smtpInstance.public_config;
-			setForm((prev) => ({
-				...prev,
-				enabled: smtpInstance.is_enabled,
-				...(pc
-					? {
-							host: pc.host ?? prev.host,
-							port: pc.port != null ? String(pc.port) : prev.port,
-							encryption: pc.encryption ?? prev.encryption,
-							authMethod: pc.auth_method ?? prev.authMethod,
-							username: pc.username ?? prev.username,
-							fromAddress: pc.from_address ?? prev.fromAddress,
-							fromName: pc.from_name ?? prev.fromName,
-							replyTo: pc.reply_to ?? prev.replyTo,
-						}
-					: {}),
-			}));
-			enabledInitialized.current = true;
-		}
-		if (!smtpInstance) {
-			setForm(EMPTY_FORM);
-			setFormErrors({});
-			enabledInitialized.current = false;
-			configDirty.current = false;
-		}
-	}, [smtpInstance]);
+	const {
+		values: form,
+		setField,
+		settle,
+		discard,
+		isEdited,
+	} = useFormEdits(savedForm(smtpInstance));
+	const isConfigEdited = (Object.keys(EMPTY_FORM) as (keyof SmtpFormState)[])
+		.filter((name) => name !== "enabled")
+		.some(isEdited);
 
 	const invalidateList = () => {
 		queryClient.invalidateQueries({
@@ -187,33 +184,27 @@ export default function SmtpIntegrationPage() {
 		});
 	};
 
+	const storeInstance = async (saved: IntegrationInstanceResponse) => {
+		await storeSavedInstance(queryClient, saved);
+		invalidateList();
+	};
+
 	const createMutation = useMutation({
 		...createIntegrationInstanceMutation(),
-		onSuccess: () => {
-			invalidateList();
-			// Reset password only after successful create so it's not re-submitted.
-			setForm((prev) => ({ ...prev, password: "" }));
-			configDirty.current = false;
-		},
+		onSuccess: storeInstance,
 	});
 
 	const updateMutation = useMutation({
 		...updateIntegrationInstanceMutation(),
-		onSuccess: () => {
-			invalidateList();
-			// Reset password after save — never keep it in memory longer than needed.
-			setForm((prev) => ({ ...prev, password: "" }));
-			configDirty.current = false;
-		},
+		onSuccess: storeInstance,
 	});
 
 	const deleteMutation = useMutation({
 		...deleteIntegrationInstanceMutation(),
 		onSuccess: () => {
 			invalidateList();
-			setForm(EMPTY_FORM);
-			enabledInitialized.current = false;
-			configDirty.current = false;
+			discard();
+			setFormErrors({});
 		},
 	});
 
@@ -221,14 +212,6 @@ export default function SmtpIntegrationPage() {
 		createMutation.isPending ||
 		updateMutation.isPending ||
 		deleteMutation.isPending;
-
-	function setFormField<K extends keyof SmtpFormState>(
-		key: K,
-		value: SmtpFormState[K],
-	) {
-		if (key !== "enabled") configDirty.current = true;
-		setForm((prev) => ({ ...prev, [key]: value }));
-	}
 
 	function validate(): boolean {
 		const schema = smtpInstance ? smtpConfigSchema : smtpConfigSchemaCreate;
@@ -269,22 +252,21 @@ export default function SmtpIntegrationPage() {
 				config: buildConfig(),
 			},
 		};
-		createMutation.mutate(opts);
+		createMutation.mutate(opts, { onSuccess: () => settle(form) });
 	}
 
 	function handleUpdate() {
 		if (!smtpInstance) return;
-		if (!configDirty.current && !validate()) return;
-		if (configDirty.current && !validate()) return;
+		if (!validate()) return;
 		const body: UpdateIntegrationInstanceData["body"] = {
 			is_enabled: form.enabled,
-			...(configDirty.current ? { config: buildConfig() } : {}),
+			...(isConfigEdited ? { config: buildConfig() } : {}),
 		};
 		const opts: Options<UpdateIntegrationInstanceData> = {
 			path: { product_id: productId, integration_instance_id: smtpInstance.id },
 			body,
 		};
-		updateMutation.mutate(opts);
+		updateMutation.mutate(opts, { onSuccess: () => settle(form) });
 	}
 
 	function handleDelete() {
@@ -372,7 +354,7 @@ export default function SmtpIntegrationPage() {
 					>
 						<SmtpConfigForm
 							form={form}
-							setField={setFormField}
+							setField={setField}
 							errors={formErrors}
 							isNew
 						/>
@@ -441,15 +423,13 @@ export default function SmtpIntegrationPage() {
 							<Switch
 								description="Pause without deleting configuration."
 								checked={form.enabled}
-								onCheckedChange={(checked) =>
-									setForm((prev) => ({ ...prev, enabled: checked }))
-								}
+								onCheckedChange={(checked) => setField("enabled", checked)}
 							/>
 						</Field>
 
 						<SmtpConfigForm
 							form={form}
-							setField={setFormField}
+							setField={setField}
 							errors={formErrors}
 							isNew={false}
 						/>

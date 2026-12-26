@@ -19,6 +19,13 @@ async function chooseOption(page: Page, name: string) {
 	await expect(page.getByRole("listbox")).toHaveCount(0);
 }
 
+// Below 1280 px the preview is a tab of its own, not a column beside the editor.
+async function showPreview(page: Page) {
+	const viewport = page.viewportSize();
+	if (viewport && viewport.width < 1280)
+		await page.getByRole("tab", { name: "Preview", exact: true }).click();
+}
+
 test("email examples wait for saved data before creation or saving", async ({
 	page,
 	world,
@@ -232,6 +239,7 @@ test("email builder saves content, variables and examples, then publishes and se
 				variables: { name: "Ada" },
 			}),
 		]);
+	await showPreview(page);
 	await expect(page.getByText("Welcome Ada", { exact: true })).toBeVisible();
 	await expect(
 		page
@@ -485,6 +493,7 @@ test("email variable schemas and example forms preserve primitive, object and li
 			items: '[{"sku":"invoice-line","amount":"7"}]',
 			tags: '["alpha","beta"]',
 		});
+	await showPreview(page);
 	const preview = page
 		.getByTitle("Email preview", { exact: true })
 		.contentFrame();

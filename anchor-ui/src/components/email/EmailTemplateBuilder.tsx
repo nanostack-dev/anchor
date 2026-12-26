@@ -1,5 +1,6 @@
 import {
 	type EmailTemplateDraftUpdateRequest,
+	type EmailTemplateResponse,
 	type EmailTemplateVersionResponse,
 	type EmailVariableSchema,
 	type EmailVariableSchemaItems,
@@ -7,6 +8,7 @@ import {
 	EmailVariableType,
 	IntegrationProviderType,
 	type TemplateExample,
+	type TemplateExampleListResponse,
 	publishEmailTemplate,
 } from "@/client";
 import {
@@ -27,6 +29,7 @@ import { Page } from "@/components/common/Page";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { getApiErrorMessage, getApiErrors } from "@/lib/api-error";
+import { storeSaved } from "@/lib/store-saved";
 import {
 	Alert,
 	Box,
@@ -420,15 +423,17 @@ function VariableEditor({
 					>
 						{variables.map((v, i) => (
 							<Box as="li" key={variableKeysRef.current[i]} className="p-3">
-								<Box className="flex items-center gap-2">
-									<Input
-										aria-label={`Variable name ${i + 1}`}
-										mono
-										size="sm"
-										placeholder="variable_name"
-										value={v.name}
-										onChange={(e) => update(i, { name: e.target.value })}
-									/>
+								<Box className="flex flex-wrap items-center gap-2">
+									<Box className="min-w-40 flex-1">
+										<Input
+											aria-label={`Variable name ${i + 1}`}
+											mono
+											size="sm"
+											placeholder="variable_name"
+											value={v.name}
+											onChange={(e) => update(i, { name: e.target.value })}
+										/>
+									</Box>
 									<TypeSelect
 										label={`Type for variable ${v.name || i + 1}`}
 										value={v.type}
@@ -843,13 +848,15 @@ function ExampleManager({
 	const { mutate: saveExamples } = useMutation({
 		...saveEmailTemplateExamplesMutation(),
 		onMutate: () => setSaveStatus("saving"),
-		onSuccess: () => {
+		onSuccess: async (saved) => {
 			setSaveStatus("saved");
-			queryClient.invalidateQueries({
-				queryKey: getEmailTemplateExamplesQueryKey({
+			await storeSaved<TemplateExampleListResponse>(
+				queryClient,
+				getEmailTemplateExamplesQueryKey({
 					path: { product_id: productId, email_template_id: templateId },
 				}),
-			});
+				saved,
+			);
 			setTimeout(() => setSaveStatus("idle"), 2000);
 		},
 		onError: () => setSaveStatus("error"),
@@ -1529,7 +1536,10 @@ export function EmailTemplateBuilder({
 }) {
 	const toast = useToast();
 	const queryClient = useQueryClient();
-	const isMobile = !useMediaQuery("(min-width: 768px)");
+	const isPreviewInTab = !useMediaQuery("(min-width: 1280px)");
+	const [chosenSection, setChosenSection] = useState("content");
+	const section =
+		chosenSection === "preview" && !isPreviewInTab ? "content" : chosenSection;
 
 	const { data: template, isLoading: templateLoading } = useQuery(
 		getEmailTemplateOptions({
@@ -1563,22 +1573,18 @@ export function EmailTemplateBuilder({
 	>("idle");
 	const [publishError, setPublishError] = useState<string | null>(null);
 
-	const initialized = useRef(false);
-	const metaInitialized = useRef(false);
+	const draftEdited = useRef(false);
+	const nameEdited = useRef(false);
 
 	useEffect(() => {
-		if (template && !metaInitialized.current) {
-			setName(template.name ?? "");
-			metaInitialized.current = true;
-		}
+		if (template && !nameEdited.current) setName(template.name ?? "");
 	}, [template]);
 
 	useEffect(() => {
-		if (draft && !initialized.current) {
+		if (draft && !draftEdited.current) {
 			setSubject(draft.subject ?? "");
 			setBodyHtml(draft.body_html ?? "");
 			setVariables(draft.variables ?? []);
-			initialized.current = true;
 		}
 	}, [draft]);
 
@@ -1588,12 +1594,16 @@ export function EmailTemplateBuilder({
 
 	const { mutate: saveMeta } = useMutation({
 		...updateEmailTemplateMutation(),
-		onSuccess: () => {
-			queryClient.invalidateQueries({
-				queryKey: getEmailTemplateQueryKey({
+		// One rename at a time, so an older one never lands after a newer one.
+		scope: { id: `email-name-${templateId}` },
+		onSuccess: async (saved) => {
+			await storeSaved<EmailTemplateResponse>(
+				queryClient,
+				getEmailTemplateQueryKey({
 					path: { product_id: productId, email_template_id: templateId },
 				}),
-			});
+				saved,
+			);
 			invalidateEmailTemplates(queryClient, productId);
 		},
 		onError: (err) =>
@@ -1605,6 +1615,7 @@ export function EmailTemplateBuilder({
 	});
 
 	function handleNameChange(val: string) {
+		nameEdited.current = true;
 		setName(val);
 		if (nameTimer.current) clearTimeout(nameTimer.current);
 		nameTimer.current = setTimeout(() => {
@@ -1620,13 +1631,15 @@ export function EmailTemplateBuilder({
 		// One save at a time, so an older one never lands after a newer one.
 		scope: { id: `email-draft-${templateId}` },
 		onMutate: () => setSaveState("saving"),
-		onSuccess: () => {
+		onSuccess: async (saved) => {
 			setSaveState("saved");
-			queryClient.invalidateQueries({
-				queryKey: getEmailTemplateDraftQueryKey({
+			await storeSaved<EmailTemplateVersionResponse>(
+				queryClient,
+				getEmailTemplateDraftQueryKey({
 					path: { product_id: productId, email_template_id: templateId },
 				}),
-			});
+				saved,
+			);
 			setTimeout(() => setSaveState("idle"), 2000);
 		},
 		onError: () => setSaveState("error"),
@@ -1643,7 +1656,23 @@ export function EmailTemplateBuilder({
 		if (unsavedDraft.current === body) unsavedDraft.current = null;
 	}
 
+	const saveOnLeaving = useRef(() => {});
+	saveOnLeaving.current = () => {
+		const body = unsavedDraft.current;
+		if (!body) return;
+		queryClient.setQueryData<EmailTemplateVersionResponse>(
+			getEmailTemplateDraftQueryKey({
+				path: { product_id: productId, email_template_id: templateId },
+			}),
+			(stored) => stored && { ...stored, ...body },
+		);
+		// A reload shows the stored draft again when this save fails.
+		saveUnsavedDraft().catch(() => {});
+	};
+	useEffect(() => () => saveOnLeaving.current(), []);
+
 	function scheduleSave(s: string, h: string, v: EmailVariableSchema[]) {
+		draftEdited.current = true;
 		unsavedDraft.current = { subject: s, body_html: h, variables: v };
 		if (saveTimer.current) clearTimeout(saveTimer.current);
 		saveTimer.current = setTimeout(() => {
@@ -1847,10 +1876,10 @@ export function EmailTemplateBuilder({
 				</Alert>
 			)}
 
-			{/* Split editor / preview on desktop, tabbed on mobile */}
+			{/* Two columns only where both stay readable beside the sidebar */}
 			<div
 				className={
-					isMobile ? "grid grid-cols-1 gap-6" : "grid grid-cols-2 gap-6"
+					isPreviewInTab ? "grid grid-cols-1 gap-6" : "grid grid-cols-2 gap-6"
 				}
 			>
 				<div className="min-w-0">
@@ -1862,12 +1891,12 @@ export function EmailTemplateBuilder({
 								placeholder="Template name"
 							/>
 						</Field>
-						<Tabs defaultValue="content">
+						<Tabs value={section} onValueChange={setChosenSection}>
 							<TabList label="Template sections">
 								<Tab value="content">Content</Tab>
 								<Tab value="variables">Variables ({variables.length})</Tab>
 								<Tab value="examples">Examples</Tab>
-								{isMobile && <Tab value="preview">Preview</Tab>}
+								{isPreviewInTab && <Tab value="preview">Preview</Tab>}
 							</TabList>
 
 							<TabPanel value="content">
@@ -1943,12 +1972,12 @@ export function EmailTemplateBuilder({
 								/>
 							</TabPanel>
 
-							{isMobile && <TabPanel value="preview">{preview}</TabPanel>}
+							{isPreviewInTab && <TabPanel value="preview">{preview}</TabPanel>}
 						</Tabs>
 					</Stack>
 				</div>
 
-				{!isMobile && (
+				{!isPreviewInTab && (
 					<Stack gap={3}>
 						<Text as="p" size="sm" tone="muted" weight="medium">
 							Live preview

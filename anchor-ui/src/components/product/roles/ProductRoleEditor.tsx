@@ -18,6 +18,7 @@ import {
 	typesOutsideScope,
 } from "@/components/product/resource-types/resource-type-scope";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { storeSaved } from "@/lib/store-saved";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
 	Alert,
@@ -146,17 +147,19 @@ export function ProductRoleEditor({
 	const errors = fieldErrors(draft);
 	const scopeName = typeName(types, draft.scope);
 
-	const finish = (role: ProductRoleResponse, verb: string) => {
+	const finish = async (role: ProductRoleResponse, verb: string) => {
+		await storeSaved<ProductRoleResponse>(
+			queryClient,
+			getProductRoleQueryKey({
+				path: { product_id: productId, role_id: role.id },
+			}),
+			role,
+		);
 		void queryClient.invalidateQueries({
 			predicate: (cached) => {
 				const [key] = cached.queryKey as [{ _id?: string }];
 				return key?._id === "searchProductRoles";
 			},
-		});
-		void queryClient.invalidateQueries({
-			queryKey: getProductRoleQueryKey({
-				path: { product_id: productId, role_id: role.id },
-			}),
 		});
 		toast.show({
 			tone: "success",

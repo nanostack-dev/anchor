@@ -259,3 +259,37 @@ performance guarantee or adding unrelated limits.
 
 
 The complete affected-first verification then passed all 57 app scenarios, including the new held-response regression, with zero skips, retries or flakes. Its report gate verified every scenario exactly once. Evidence: `.ui-craft/examples-full-verify.log` and the current `test-results/app/results.json`.
+
+### An edit erased by a late reload
+
+In the responsive review the Clerk journey found **Reset** disabled right after
+it turned **Enabled** off. The page copied the integration into form state from
+an effect that ran on every new answer. The list is read again after a save, and
+500 ms between two actions is enough for that answer to land after the edit and
+put the saved value back. **Clerk edits made right after a save survive a slow
+reload** holds that second read, edits the switch, then releases it. Keep the
+controlled response: at full speed the journey often passes with the defect.
+
+### An edit shown on another product
+
+A product switch opens the same page with another ID. **Back** then changes only
+the ID, so React keeps the General form mounted, with the edit of the product
+just left. Saving would have renamed the wrong product. The form is keyed on the
+product ID. **an unsaved edit stays with its product when the person goes back
+to another one** covers General and the Clerk secret. Use the browser history in
+such a test: `page.goto` reloads the app and hides the fault.
+
+### Email builder below 1280 px
+
+The builder used to put the preview beside the editor from 768 px. On a tablet
+the sidebar left 232 px for each column: names were 0 px wide and **Remove
+variable** sat under the preview. The preview is now a **Preview** tab below
+1280 px, so assertions on the preview call `showPreview` first. Playwright
+reported the missing width as `element is not visible` on an input it had
+resolved; look at the screenshot before you change the locator.
+
+The tablet review ran Chromium under an iPad user agent. Monaco then added a
+second textbox, took Command instead of Control as its shortcut key, and started
+a clipboard write on every click and key press. Chromium refused each write, and
+the page reported an uncaught `Canceled`. Safari itself was not tested. The
+tablet profile is now an Android tablet, which matches the browser that runs.

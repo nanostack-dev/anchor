@@ -5,7 +5,6 @@ import type {
 } from "@/client";
 import {
 	getProductEventsCatalogOptions,
-	getProductQueryKey,
 	updateProductMutation,
 } from "@/client/@tanstack/react-query.gen";
 import { zProductEventsConfigRequest } from "@/client/zod.gen";
@@ -45,6 +44,7 @@ import { useForm } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { z } from "zod";
+import { storeSavedProduct } from "./storeSavedProduct";
 
 const eventsFormSchema = z.object({
 	eventsEndpointUrl: zProductEventsConfigRequest.shape.endpoint_url.unwrap(),
@@ -146,13 +146,9 @@ export function ProductEventsForm({
 
 	const updateMutation = useMutation({
 		...updateProductMutation(),
-		onSuccess: (updated) => {
+		onSuccess: async (updated) => {
+			await storeSavedProduct(queryClient, updated);
 			form.reset(formValues(updated, catalogQuery.data?.items));
-			void queryClient.invalidateQueries({
-				queryKey: getProductQueryKey({
-					path: { product_id: product.id },
-				}),
-			});
 			onSaved?.();
 			const generatedSecret = updated.config.events?.signing_secret;
 			if (generatedSecret) {
@@ -411,7 +407,9 @@ export function ProductEventsForm({
 									<Button
 										size="sm"
 										onClick={isAllSelected ? deselectAll : selectAll}
-										disabled={totalCatalogEvents === 0}
+										disabled={
+											totalCatalogEvents === 0 || updateMutation.isPending
+										}
 									>
 										{isAllSelected ? "Deselect all" : "Select all"}
 									</Button>
@@ -495,6 +493,7 @@ export function ProductEventsForm({
 															<Button
 																variant="ghost"
 																size="sm"
+																disabled={updateMutation.isPending}
 																onClick={() => toggleGroup(group)}
 															>
 																{allGroupSelected ? "Deselect" : "Select all"}
@@ -503,6 +502,7 @@ export function ProductEventsForm({
 													</div>
 													<CheckboxGroup
 														aria-label={eventGroupLabel(group)}
+														disabled={updateMutation.isPending}
 														value={selectedInGroup}
 														onValueChange={(chosen) =>
 															setGroupSelection(group, chosen)

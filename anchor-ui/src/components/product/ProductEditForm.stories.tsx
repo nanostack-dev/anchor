@@ -4,6 +4,7 @@ import { Page } from "@/components/common/Page";
 import { StoryQuery } from "@/lib/storybook/story-query";
 import { StoryRouter } from "@/lib/storybook/story-router";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { ProductEditForm } from "./ProductEditForm";
 
@@ -187,5 +188,58 @@ export const AlignedInNarrowPage: Story = {
 				.getByRole("heading", { name: "General", level: 1 })
 				.getBoundingClientRect().left,
 		).toBeLessThan(100);
+	},
+};
+
+const RELOADED: ProductResponse = {
+	...PRODUCT,
+	description: "Renamed by a colleague",
+	updated_at: "2026-08-01T09:05:00Z",
+};
+
+function ReloadFixture({ product }: { product: ProductResponse }) {
+	const [current, setCurrent] = useState(product);
+	return (
+		<>
+			<button type="button" onClick={() => setCurrent(RELOADED)}>
+				Reload product
+			</button>
+			<ProductEditForm product={current} productId={current.id} />
+		</>
+	);
+}
+
+/** The product is read again when a person comes back to the tab. */
+export const EditsSurviveAReload: Story = {
+	render: ({ product }) => <ReloadFixture product={product} />,
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const name = canvas.getByLabelText("Product name");
+		await userEvent.clear(name);
+		await userEvent.type(name, "Unsaved name");
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Reload product" }),
+		);
+		await expect(name).toHaveValue("Unsaved name");
+		await expect(canvas.getByLabelText("Description (optional)")).toHaveValue(
+			"Renamed by a colleague",
+		);
+		await expect(
+			canvas.getByRole("button", { name: "Update product" }),
+		).toBeEnabled();
+	},
+};
+
+export const AReloadArrivesWhenNothingWasEdited: Story = {
+	render: ({ product }) => <ReloadFixture product={product} />,
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(canvas.getByLabelText("Product name"));
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Reload product" }),
+		);
+		await expect(canvas.getByLabelText("Description (optional)")).toHaveValue(
+			"Renamed by a colleague",
+		);
 	},
 };

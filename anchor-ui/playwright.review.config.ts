@@ -28,7 +28,9 @@ const profiles = [
 	},
 	{
 		name: "tablet",
-		device: devices["iPad Mini"],
+		// Chromium with an iPad's user agent is a browser nobody has: Monaco turns
+		// on its Safari clipboard code, which only fails here.
+		device: devices["Galaxy Tab S9"],
 		viewport: { width: 768, height: 1024 },
 	},
 	{

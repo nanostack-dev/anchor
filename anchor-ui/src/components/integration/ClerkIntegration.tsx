@@ -33,6 +33,7 @@ import {
 	IntegrationDetailPage,
 } from "@/components/integration/IntegrationDetailPage";
 import { ProductNotFound } from "@/components/product/ProductNotFound";
+import { useFormEdits } from "@/hooks/useFormEdits";
 import { productIntegrationClerkRoute } from "@/routes/platform/$productId.integration-clerk";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
@@ -61,8 +62,9 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import dayjs from "dayjs";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { getWebhookUrl, useRouteProduct } from "./integrationProduct";
+import { storeSavedInstance } from "./storeSavedInstance";
 
 interface IntegrationFormState {
 	webhookSecret: string;
@@ -136,7 +138,6 @@ export default function ClerkIntegrationPage() {
 	const { activeProduct, isProductsLoading } = useRouteProduct(productId);
 	const queryClient = useQueryClient();
 
-	const [form, setForm] = useState<IntegrationFormState>(EMPTY_FORM);
 	const [formErrors, setFormErrors] = useState<
 		Partial<Record<keyof IntegrationFormState, string>>
 	>({});
@@ -163,6 +164,16 @@ export default function ClerkIntegrationPage() {
 			) ?? null
 		);
 	}, [listData]);
+
+	const {
+		values: form,
+		setField,
+		settle,
+		discard,
+	} = useFormEdits<IntegrationFormState>({
+		...EMPTY_FORM,
+		enabled: clerkInstance?.is_enabled ?? EMPTY_FORM.enabled,
+	});
 
 	const auditQueryKey = searchIntegrationAuditLogsQueryKey({
 		path: {
@@ -209,18 +220,10 @@ export default function ClerkIntegrationPage() {
 		enabled: Boolean(clerkInstance),
 	});
 
-	const resetForm = useCallback(() => {
-		setForm(
-			clerkInstance
-				? { ...EMPTY_FORM, enabled: clerkInstance.is_enabled }
-				: EMPTY_FORM,
-		);
+	const resetForm = () => {
+		discard();
 		setFormErrors({});
-	}, [clerkInstance]);
-
-	useEffect(() => {
-		resetForm();
-	}, [resetForm]);
+	};
 
 	const isDirty = useMemo(() => {
 		if (!clerkInstance) {
@@ -247,14 +250,16 @@ export default function ClerkIntegrationPage() {
 
 	const createMutation = useMutation({
 		...createIntegrationInstanceMutation(),
-		onSuccess: () => {
+		onSuccess: async (created) => {
+			await storeSavedInstance(queryClient, created);
 			invalidateList();
 		},
 	});
 
 	const updateMutation = useMutation({
 		...updateIntegrationInstanceMutation(),
-		onSuccess: () => {
+		onSuccess: async (updated) => {
+			await storeSavedInstance(queryClient, updated);
 			invalidateList();
 		},
 	});
@@ -263,7 +268,7 @@ export default function ClerkIntegrationPage() {
 		...deleteIntegrationInstanceMutation(),
 		onSuccess: () => {
 			invalidateList();
-			setForm(EMPTY_FORM);
+			resetForm();
 		},
 	});
 
@@ -341,7 +346,7 @@ export default function ClerkIntegrationPage() {
 			},
 			body: updateBody,
 		};
-		updateMutation.mutate(updateOptions);
+		updateMutation.mutate(updateOptions, { onSuccess: () => settle(form) });
 	};
 
 	const handleDelete = () => {
@@ -552,9 +557,7 @@ export default function ClerkIntegrationPage() {
 							<Switch
 								description="Turn off to stop syncing Clerk events and keep these settings."
 								checked={form.enabled}
-								onCheckedChange={(checked) =>
-									setForm((prev) => ({ ...prev, enabled: checked }))
-								}
+								onCheckedChange={(checked) => setField("enabled", checked)}
 							/>
 						</Field>
 
@@ -574,10 +577,7 @@ export default function ClerkIntegrationPage() {
 								placeholder="whsec_..."
 								value={form.webhookSecret}
 								onChange={(event) =>
-									setForm((prev) => ({
-										...prev,
-										webhookSecret: event.target.value,
-									}))
+									setField("webhookSecret", event.target.value)
 								}
 							/>
 						</Field>
@@ -594,12 +594,7 @@ export default function ClerkIntegrationPage() {
 								mono
 								placeholder="sk_live_..."
 								value={form.apiKey}
-								onChange={(event) =>
-									setForm((prev) => ({
-										...prev,
-										apiKey: event.target.value,
-									}))
-								}
+								onChange={(event) => setField("apiKey", event.target.value)}
 							/>
 						</Field>
 
