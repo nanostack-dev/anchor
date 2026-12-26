@@ -217,6 +217,17 @@ func TestClerkBanSync(t *testing.T) {
 		assert.Equal(t, []string{string(integration.AuditSeverityWarning)}, w.auditSeverities(t))
 	})
 
+	t.Run("A Clerk plan without user bans completes with a warning", func(t *testing.T) {
+		t.Parallel()
+		w := newBanSyncWorld(t, fakeKey)
+		w.clerk.answer(http.StatusPaymentRequired)
+		u := w.givenSuspendedUser(t, "user_"+uuid.NewString())
+
+		require.NoError(t, w.sync.ProcessQueueJob(t.Context(), w.job(t, u.ID, time.Now(), 1)))
+
+		assert.Equal(t, []string{string(integration.AuditSeverityWarning)}, w.auditSeverities(t))
+	})
+
 	t.Run("A Clerk outage retries within a day and gives up with an error after it", func(t *testing.T) {
 		t.Parallel()
 		w := newBanSyncWorld(t, fakeKey)

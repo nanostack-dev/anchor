@@ -238,6 +238,13 @@ func (s *ClerkBanSync) sync(
 	case errors.Is(syncErr, clerk.ErrBanUserNotFound):
 		audit.Severity = domainintegration.AuditSeverityWarning
 		audit.Message = "Clerk has no user with this ID; the ban was not changed"
+	case errors.Is(syncErr, clerk.ErrBanNotInPlan):
+		// The Product's configuration, not a failed job: Anchor still refuses a
+		// suspended user, who can only keep signing in to Clerk itself.
+		logger.WarnContext(ctx, "clerk ban sync: the product's Clerk plan has no user bans",
+			log.Err(syncErr), slog.Bool("banned", banned))
+		audit.Severity = domainintegration.AuditSeverityWarning
+		audit.Message = "The Clerk plan does not include user bans; the ban was not changed in Clerk"
 	case errors.As(syncErr, &rejected):
 		audit.Severity = domainintegration.AuditSeverityError
 		audit.Message = "Clerk refused the ban change: " + strconv.Itoa(rejected.StatusCode)

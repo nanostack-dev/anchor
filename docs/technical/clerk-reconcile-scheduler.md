@@ -93,6 +93,7 @@ the attempts run in. The integration worker runs it.
 | No Clerk integration, no API key, or a user without an external ID | Completes; nothing to sync. |
 | Clerk answers 2xx | Completes with a `BAN_SYNC` success audit entry. |
 | Clerk answers 404 | Completes with a `BAN_SYNC` warning: Clerk has no such user. |
+| Clerk answers 402 | Completes with a `BAN_SYNC` warning: the plan of the product's Clerk instance has no user bans. Anchor still refuses the suspended user; Clerk still signs them in. |
 | Clerk answers 429, 5xx, or the call fails | Retries with the worker's backoff (1 s up to 5 min) for a day after the enqueue, then completes with a `BAN_SYNC` error entry. |
 | Clerk answers another 4xx (a revoked key) | Completes with a `BAN_SYNC` error entry. |
 
