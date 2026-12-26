@@ -11,6 +11,7 @@ import {
 	listIntegrationInstancesOptions,
 	listIntegrationInstancesQueryKey,
 } from "@/client/@tanstack/react-query.gen";
+import { LoadError } from "@/components/common/LoadError";
 import { Page } from "@/components/common/Page";
 import { StatusBadge, type StatusTone } from "@/components/common/StatusBadge";
 import { ProductNotFound } from "@/components/product/ProductNotFound";
@@ -34,7 +35,6 @@ import {
 import { PlugIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { IntegrationsLoadError } from "./IntegrationsLoadError";
 import { getWebhookUrl, useRouteProduct } from "./integrationProduct";
 
 function getLiveState(instance: IntegrationInstanceResponse | null): {
@@ -93,6 +93,7 @@ export default function PlatformIntegrationsPage() {
 		data: listData,
 		isLoading,
 		isLoadingError,
+		error: listError,
 		refetch,
 	} = useQuery({
 		...listIntegrationInstancesOptions(listQueryOptions),
@@ -156,7 +157,11 @@ export default function PlatformIntegrationsPage() {
 	if (isLoadingError) {
 		return (
 			<Page title="Integrations" description={description}>
-				<IntegrationsLoadError onRetry={() => void refetch()} />
+				<LoadError
+					title="The integrations did not load"
+					error={listError}
+					onRetry={() => void refetch()}
+				/>
 			</Page>
 		);
 	}

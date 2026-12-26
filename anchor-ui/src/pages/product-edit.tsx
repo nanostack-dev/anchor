@@ -1,17 +1,14 @@
 import { getProduct } from "@/client";
 import { getProductOptions } from "@/client/@tanstack/react-query.gen";
+import { LoadError } from "@/components/common/LoadError";
 import { Page } from "@/components/common/Page";
 import { ProductEditForm } from "@/components/product/ProductEditForm";
 import { ProductNotFound } from "@/components/product/ProductNotFound";
 import { useProduct } from "@/context/product/ProductContext";
-import {
-	describeQueryError,
-	isHttpQueryError,
-	unwrapQuery,
-} from "@/lib/http-query-error";
+import { isHttpQueryError, unwrapQuery } from "@/lib/http-query-error";
 import { productEditRoute } from "@/routes/products/$productId.edit";
 import { productsRoute } from "@/routes/products/products";
-import { Alert, Button, Skeleton, Stack } from "@nanostackorg/design-system";
+import { Skeleton, Stack } from "@nanostackorg/design-system";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
@@ -62,17 +59,11 @@ export default function ProductEditPage() {
 			) : isMissing(error) ? (
 				<ProductNotFound />
 			) : error ? (
-				<Alert
-					tone="critical"
+				<LoadError
 					title="The product did not load"
-					action={
-						<Button size="sm" onClick={() => void refetch()}>
-							Try again
-						</Button>
-					}
-				>
-					{describeQueryError(error)}
-				</Alert>
+					error={error}
+					onRetry={() => void refetch()}
+				/>
 			) : (
 				<Stack gap={4} aria-busy="true">
 					<Skeleton height="lg" />

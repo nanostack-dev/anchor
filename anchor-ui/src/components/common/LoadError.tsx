@@ -1,18 +1,25 @@
+import { getApiErrorMessage } from "@/lib/api-error";
+import { isHttpQueryError } from "@/lib/http-query-error";
 import { Alert, Button } from "@nanostackorg/design-system";
 
-/** In place of the set-up controls: a list that did not load does not say that nothing is set up. */
-export function IntegrationsLoadError({ onRetry }: { onRetry: () => void }) {
+/** In place of what did not load: a failed list is not an empty one. */
+export function LoadError({
+	title,
+	error,
+	onRetry,
+}: { title: string; error?: unknown; onRetry: () => void }) {
 	return (
 		<Alert
 			tone="critical"
-			title="The integrations did not load"
+			title={title}
 			action={
 				<Button size="sm" onClick={onRetry}>
 					Try again
 				</Button>
 			}
 		>
-			Check your connection and try again.
+			{getApiErrorMessage(isHttpQueryError(error) ? error.body : error) ??
+				"Check your connection and try again."}
 		</Alert>
 	);
 }

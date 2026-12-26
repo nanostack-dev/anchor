@@ -1,10 +1,4 @@
-import { getLicenseSchema } from "@/client";
-import { getLicenseSchemaQueryKey } from "@/client/@tanstack/react-query.gen";
-import {
-	describeQueryError,
-	isHttpQueryError,
-	unwrapQuery,
-} from "@/lib/http-query-error";
+import { describeQueryError } from "@/lib/http-query-error";
 import {
 	Alert,
 	Box,
@@ -25,9 +19,9 @@ import {
 	PlusIcon as Plus,
 	ScrollIcon as ScrollText,
 } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
 import { LicenseSchemaFormDialog } from "./LicenseSchemaFormDialog";
 import { FIELD_TYPE_LABELS, summarizeRules } from "./license-field-format";
+import { useLicenseSchemaQuery } from "./use-license-schema";
 
 interface LicenseSchemaPanelProps {
 	productId: string;
@@ -38,19 +32,9 @@ export function LicenseSchemaPanel({ productId }: LicenseSchemaPanelProps) {
 		data: schema,
 		isLoading,
 		error,
+		failed,
 		refetch,
-	} = useQuery({
-		queryKey: getLicenseSchemaQueryKey({ path: { product_id: productId } }),
-		// A raw (non-throwing) SDK call rather than getLicenseSchemaOptions():
-		// that helper's throwOnError mode discards the HTTP status once the
-		// body doesn't parse as an ApiErrorResponse, which is exactly what
-		// happens on some deployments' 404s (an empty or plain-text body from
-		// an earlier middleware layer, not the handler's own structured
-		// error). Matching on status here is reliable either way.
-		queryFn: () =>
-			unwrapQuery(getLicenseSchema({ path: { product_id: productId } })),
-		retry: false,
-	});
+	} = useLicenseSchemaQuery(productId);
 
 	if (isLoading) {
 		return (
@@ -62,12 +46,7 @@ export function LicenseSchemaPanel({ productId }: LicenseSchemaPanelProps) {
 		);
 	}
 
-	// This route documents exactly one 404 case — no schema declared yet —
-	// so any 404 here is treated as that, whether or not its body happened to
-	// parse into the specific LICENSE_SCHEMA_NOT_FOUND shape.
-	const notDeclared = isHttpQueryError(error) && error.status === 404;
-
-	if (error && !notDeclared) {
+	if (failed) {
 		const detail = describeQueryError(error);
 
 		return (

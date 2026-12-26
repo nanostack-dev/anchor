@@ -25,6 +25,7 @@ import {
 	zClerkIntegrationConfig,
 	zIntegrationInstanceUpdateRequest,
 } from "@/client/zod.gen";
+import { LoadError } from "@/components/common/LoadError";
 import { Page } from "@/components/common/Page";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import {
@@ -61,7 +62,6 @@ import {
 } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { IntegrationsLoadError } from "./IntegrationsLoadError";
 import { getWebhookUrl, useRouteProduct } from "./integrationProduct";
 
 interface IntegrationFormState {
@@ -149,6 +149,7 @@ export default function ClerkIntegrationPage() {
 		data: listData,
 		isLoading,
 		isLoadingError,
+		error: listError,
 		refetch,
 	} = useQuery({
 		...listIntegrationInstancesOptions(listQueryOptions),
@@ -450,7 +451,11 @@ export default function ClerkIntegrationPage() {
 			) : null}
 
 			{isLoadingError ? (
-				<IntegrationsLoadError onRetry={() => void refetch()} />
+				<LoadError
+					title="The integrations did not load"
+					error={listError}
+					onRetry={() => void refetch()}
+				/>
 			) : null}
 
 			{!isLoading && !isLoadingError && !clerkInstance ? (

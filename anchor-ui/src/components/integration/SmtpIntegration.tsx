@@ -14,6 +14,7 @@ import {
 	listIntegrationInstancesQueryKey,
 	updateIntegrationInstanceMutation,
 } from "@/client/@tanstack/react-query.gen";
+import { LoadError } from "@/components/common/LoadError";
 import { Page } from "@/components/common/Page";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { IntegrationDetailPage } from "@/components/integration/IntegrationDetailPage";
@@ -43,7 +44,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
-import { IntegrationsLoadError } from "./IntegrationsLoadError";
 import { useRouteProduct } from "./integrationProduct";
 
 import { SmtpConfigForm, type SmtpFormState } from "./SmtpConfigForm";
@@ -136,6 +136,7 @@ export default function SmtpIntegrationPage() {
 		data: listData,
 		isLoading,
 		isLoadingError,
+		error: listError,
 		refetch,
 	} = useQuery({
 		...listIntegrationInstancesOptions(listQueryOptions),
@@ -356,7 +357,11 @@ export default function SmtpIntegrationPage() {
 			) : null}
 
 			{isLoadingError ? (
-				<IntegrationsLoadError onRetry={() => void refetch()} />
+				<LoadError
+					title="The integrations did not load"
+					error={listError}
+					onRetry={() => void refetch()}
+				/>
 			) : null}
 
 			{!isLoading && !isLoadingError && !smtpInstance ? (
