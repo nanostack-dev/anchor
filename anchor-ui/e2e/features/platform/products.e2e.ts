@@ -322,3 +322,27 @@ test(
 		);
 	},
 );
+
+// Covers: PRODUCT_EDIT
+test(
+	"a changed product name reaches the switcher without a reload",
+	{ tag: "@products" },
+	async ({ page, world }) => {
+		await selectProduct(page, world.product);
+		await page.goto(`/products/${world.product.id}/edit`);
+		const name = world.name("renamed");
+		await page.getByLabel("Product name").fill(name);
+		await page
+			.getByRole("button", { name: "Update product", exact: true })
+			.click();
+		await expect(
+			page.getByRole("region", { name: "Notifications" }),
+		).toContainText("Product updated");
+		await expect(
+			page.getByRole("button", {
+				name: `Switch product, current: Platform, ${name}`,
+				exact: true,
+			}),
+		).toBeVisible();
+	},
+);

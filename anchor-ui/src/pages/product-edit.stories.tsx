@@ -1,4 +1,5 @@
 import type { ProductResponse } from "@/client";
+import { ProductProvider, useProduct } from "@/context/product/ProductContext";
 import { installFakeFetch } from "@/lib/storybook/install-fake-fetch";
 import { StoryQuery } from "@/lib/storybook/story-query";
 import { StoryRouter } from "@/lib/storybook/story-router";
@@ -18,14 +19,25 @@ const PRODUCT: ProductResponse = {
 
 let answers: Response[] = [];
 
+function CurrentProduct() {
+	const { currentProduct } = useProduct();
+	return <p>Current product: {currentProduct?.name}</p>;
+}
+
 const meta = {
 	title: "Product/ProductEditPage",
 	component: ProductEditPage,
 	parameters: { layout: "fullscreen" },
-	beforeEach: () =>
-		installFakeFetch(
-			async () => answers.shift() ?? Response.json(PRODUCT, { status: 200 }),
-		),
+	beforeEach: () => {
+		let saved = PRODUCT;
+		return installFakeFetch(async (request) => {
+			if (new URL(request.url).pathname.endsWith("/search"))
+				return Response.json({ items: [saved], total: 1 });
+			if (request.method === "PUT")
+				saved = { ...saved, ...(await request.json()) };
+			return answers.shift() ?? Response.json(saved);
+		});
+	},
 	decorators: [
 		(Story) => (
 			<StoryQuery>
@@ -33,7 +45,10 @@ const meta = {
 					routePath={ROUTE_PATHS.PRODUCT_EDIT}
 					initialPath="/products/prd_story/edit"
 				>
-					<Story />
+					<ProductProvider>
+						<CurrentProduct />
+						<Story />
+					</ProductProvider>
 				</StoryRouter>
 			</StoryQuery>
 		),
@@ -85,5 +100,25 @@ export const FailedToLoad: Story = {
 		await expect(await canvas.findByLabelText("Product name")).toHaveValue(
 			"Lumen Docs",
 		);
+	},
+};
+
+/** The shell shows the new name at once, without a reload. */
+export const RenameReachesTheShell: Story = {
+	beforeEach: () => {
+		answers = [];
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByText("Current product: Lumen Docs");
+		const name = await canvas.findByLabelText("Product name");
+		await userEvent.clear(name);
+		await userEvent.type(name, "Lumen Books");
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Update product" }),
+		);
+		await expect(
+			await canvas.findByText("Current product: Lumen Books"),
+		).toBeVisible();
 	},
 };

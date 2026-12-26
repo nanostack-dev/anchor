@@ -1,7 +1,7 @@
 import type { Options, ProductResponse, SearchProductsData } from "@/client";
 import { SortDirection } from "@/client";
 import { searchProductsOptions } from "@/client/@tanstack/react-query.gen";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type React from "react";
 import {
 	createContext,
@@ -17,6 +17,7 @@ interface ProductContextType {
 	isLoading: boolean;
 	error: Error | null;
 	selectProduct: (product: ProductResponse) => void;
+	/** Call it after a product is created, renamed or deleted: it reloads every list of products on screen. */
 	refreshProducts: () => Promise<{ data?: { items: ProductResponse[] } }>;
 }
 
@@ -27,6 +28,7 @@ const SELECTED_PRODUCT_KEY = "selectedProductId";
 export const ProductProvider: React.FC<{ children: React.ReactNode }> = ({
 	children,
 }) => {
+	const queryClient = useQueryClient();
 	const [currentProduct, setCurrentProduct] = useState<ProductResponse | null>(
 		null,
 	);
@@ -42,14 +44,15 @@ export const ProductProvider: React.FC<{ children: React.ReactNode }> = ({
 		},
 	};
 
-	const {
-		data: productData,
-		isLoading,
-		error,
-		refetch: refreshProducts,
-	} = useQuery({
-		...searchProductsOptions(searchProductsOptionsParams),
-	});
+	const productsOptions = searchProductsOptions(searchProductsOptionsParams);
+	const { data: productData, isLoading, error } = useQuery(productsOptions);
+
+	const refreshProducts = async () => {
+		await queryClient.invalidateQueries({
+			queryKey: [{ _id: "searchProducts" }],
+		});
+		return { data: queryClient.getQueryData(productsOptions.queryKey) };
+	};
 
 	const products = productData?.items ?? [];
 

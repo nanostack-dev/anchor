@@ -1,20 +1,30 @@
 import { client } from "@/client";
+import { searchProductsOptions } from "@/client/@tanstack/react-query.gen";
+import { installFakeFetch } from "@/lib/storybook/install-fake-fetch";
 import { StoryQuery } from "@/lib/storybook/story-query";
 import { StoryRouter } from "@/lib/storybook/story-router";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { useQuery } from "@tanstack/react-query";
+import { expect, screen, userEvent, within } from "storybook/test";
 import { AuthenticatedLayout } from "./AuthenticatedLayout";
+
+function ProductList() {
+	const { data } = useQuery(
+		searchProductsOptions({ body: { pagination: { limit: 10, offset: 0 } } }),
+	);
+	return <p>List: {data?.items.map((product) => product.name).join(", ")}</p>;
+}
 
 const meta = {
 	title: "Layout/AuthenticatedLayout",
 	component: AuthenticatedLayout,
-	parameters: { layout: "fullscreen" },
+	parameters: { layout: "fullscreen", path: ROUTE_PATHS.PRODUCT_ROLES },
 	args: { children: <p>Roles of the product</p> },
 	decorators: [
-		(Story) => (
+		(Story, { parameters }) => (
 			<StoryQuery>
-				<StoryRouter initialPath={ROUTE_PATHS.PRODUCT_ROLES}>
+				<StoryRouter initialPath={parameters.path}>
 					<Story />
 				</StoryRouter>
 			</StoryQuery>
@@ -66,5 +76,48 @@ export const ProductsFailedToLoad: Story = {
 		).not.toBeInTheDocument();
 		await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
 		await expect(await canvas.findByText("Roles of the product")).toBeVisible();
+	},
+};
+
+/** A product created from the switcher also reaches the list on the page. */
+export const CreateReachesTheList: Story = {
+	args: { children: <ProductList /> },
+	parameters: { path: ROUTE_PATHS.PRODUCTS },
+	beforeEach: () => {
+		const items = [{ id: "prd_story", name: "Acme" }];
+		return installFakeFetch(async (request) => {
+			const { pathname } = new URL(request.url);
+			if (pathname === "/v1/me")
+				return Response.json({ id: "puser_story", email: "ada@example.com" });
+			if (pathname === "/v1/products") {
+				const created = { id: "prd_new", ...(await request.json()) };
+				items.push(created);
+				return Response.json(created, { status: 201 });
+			}
+			return Response.json({ items: [...items], total: items.length });
+		});
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(await canvas.findByText("List: Acme")).toBeVisible();
+		await userEvent.click(
+			canvas.getByRole("button", {
+				name: "Switch product, current: Platform, Acme",
+			}),
+		);
+		await userEvent.click(
+			await screen.findByRole("menuitem", { name: "Create product" }),
+		);
+		const dialog = within(await screen.findByRole("dialog"));
+		await userEvent.type(dialog.getByLabelText("Product name"), "Borealis");
+		await userEvent.click(
+			dialog.getByRole("button", { name: "Create product" }),
+		);
+		await expect(await canvas.findByText("List: Acme, Borealis")).toBeVisible();
+		await expect(
+			await canvas.findByRole("button", {
+				name: "Switch product, current: Platform, Borealis",
+			}),
+		).toBeVisible();
 	},
 };

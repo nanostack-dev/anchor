@@ -3,6 +3,7 @@ import { getProductOptions } from "@/client/@tanstack/react-query.gen";
 import { Page } from "@/components/common/Page";
 import { ProductEditForm } from "@/components/product/ProductEditForm";
 import { ProductNotFound } from "@/components/product/ProductNotFound";
+import { useProduct } from "@/context/product/ProductContext";
 import {
 	describeQueryError,
 	isHttpQueryError,
@@ -21,6 +22,7 @@ const isMissing = (error: unknown) =>
 export default function ProductEditPage() {
 	const { productId } = productEditRoute.useParams();
 	const navigate = useNavigate();
+	const { refreshProducts } = useProduct();
 
 	const path = { product_id: productId };
 	const {
@@ -51,7 +53,10 @@ export default function ProductEditPage() {
 				<ProductEditForm
 					product={product}
 					productId={productId}
-					onSuccess={handleBack}
+					onSuccess={() => {
+						void refreshProducts();
+						handleBack();
+					}}
 					onCancel={handleBack}
 				/>
 			) : isMissing(error) ? (
