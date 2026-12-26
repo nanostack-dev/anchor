@@ -1,7 +1,7 @@
 import type { AuthClaims, AuthFlowState } from "@/context/auth/AuthContext";
 import { authFlowManager } from "@/context/auth/AuthFlowManager";
 import { navigationController } from "@/lib/NavigationController";
-import { ROUTE_PATHS } from "@/routes/routePaths";
+import { ROUTE_PATHS, guestPageOf } from "@/routes/routePaths";
 import type { QueryClient } from "@tanstack/react-query";
 import { redirect } from "@tanstack/react-router";
 
@@ -88,10 +88,7 @@ export const routeGuard = ({
 
 		// Preserve redirect URL when redirecting to login from protected routes
 		const shouldPreserveRedirect =
-			requiredRoute === "/login" &&
-			currentPath !== "/login" &&
-			currentPath !== "/register" &&
-			currentPath !== "/init";
+			requiredRoute === ROUTE_PATHS.LOGIN && !guestPageOf(currentPath);
 
 		if (shouldPreserveRedirect) {
 			// Construct the full URL to redirect back to after authentication

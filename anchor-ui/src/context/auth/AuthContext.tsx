@@ -300,7 +300,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
 	const {
 		data: healthData,
-		isLoading: tenantLoading,
+		// Pending, not loading: a check that waits, as in a hidden tab, has no answer
+		// yet, and "no answer" must not read as "the setup is not finished".
+		isPending: tenantLoading,
 		error: healthError,
 		errorUpdatedAt: healthErrorAt,
 		refetch: refetchHealth,

@@ -1,4 +1,4 @@
-import { ROUTE_PATHS } from "@/routes/routePaths";
+import { ROUTE_PATHS, guestPageOf } from "@/routes/routePaths";
 import type { AnyRouter } from "@tanstack/react-router";
 
 const isSearchParamValue = (
@@ -182,7 +182,7 @@ export class NavigationController {
 	}
 
 	private isAuthPage(path: string): boolean {
-		return path === "/login" || path === "/register" || path === "/init";
+		return guestPageOf(path) !== undefined;
 	}
 
 	private isInternalRoute(path: string): boolean {

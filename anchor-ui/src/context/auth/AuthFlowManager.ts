@@ -1,4 +1,4 @@
-import { ROUTE_PATHS } from "@/routes/routePaths";
+import { ROUTE_PATHS, guestPageOf } from "@/routes/routePaths";
 import { AuthFlowState } from "./AuthContext";
 
 export class AuthFlowManager {
@@ -40,6 +40,7 @@ export class AuthFlowManager {
 		currentPath: string,
 		authState: AuthFlowState,
 	): string | null {
+		const guestPage = guestPageOf(currentPath);
 		switch (authState) {
 			case AuthFlowState.LOADING:
 				// During loading, don't redirect - let the current page handle loading state
@@ -51,7 +52,7 @@ export class AuthFlowManager {
 
 			case AuthFlowState.TENANT_NOT_INITIALIZED:
 				// User should be on /init page
-				if (currentPath !== ROUTE_PATHS.INIT) {
+				if (guestPage !== ROUTE_PATHS.INIT) {
 					return ROUTE_PATHS.INIT;
 				}
 				return null;
@@ -59,8 +60,8 @@ export class AuthFlowManager {
 			case AuthFlowState.UNAUTHENTICATED:
 				// User should be on login or register pages
 				if (
-					currentPath !== ROUTE_PATHS.LOGIN &&
-					currentPath !== ROUTE_PATHS.REGISTER
+					guestPage !== ROUTE_PATHS.LOGIN &&
+					guestPage !== ROUTE_PATHS.REGISTER
 				) {
 					return ROUTE_PATHS.LOGIN;
 				}
@@ -68,14 +69,7 @@ export class AuthFlowManager {
 
 			case AuthFlowState.AUTHENTICATED:
 				// Authenticated users should not be on auth pages
-				if (
-					currentPath === ROUTE_PATHS.LOGIN ||
-					currentPath === ROUTE_PATHS.REGISTER ||
-					currentPath === ROUTE_PATHS.INIT
-				) {
-					return ROUTE_PATHS.INDEX;
-				}
-				return null;
+				return guestPage ? ROUTE_PATHS.INDEX : null;
 
 			default:
 				return null;

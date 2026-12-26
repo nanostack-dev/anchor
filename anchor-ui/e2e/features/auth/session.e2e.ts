@@ -191,7 +191,7 @@ test(
 		const guestHeadings = page.getByRole("heading", {
 			name: /^(Log in to your account|Create an account|Welcome to Anchor)$/,
 		});
-		for (const address of ["/login", "/register", "/init"]) {
+		for (const address of ["/login", "/register", "/init", "/LOGIN/"]) {
 			let answerHealth = () => {};
 			const held = new Promise<void>((resolve) => {
 				answerHealth = resolve;
@@ -226,17 +226,26 @@ test(
 	{ tag: "@auth" },
 	async ({ page, session }) => {
 		await login(page, session.account);
-		await page.route("**/health", (route) => route.fulfill({ status: 503 }));
-		await page.goto("/products?e2e=kept");
-		const retry = page.getByRole("button", { name: "Try Again", exact: true });
-		await expect(retry).toBeVisible({ timeout: 15_000 });
-		await expect(page).toHaveURL(/\/products\?e2e=kept$/);
-		await page.unroute("**/health");
-		await retry.click();
-		await expect(
-			page.getByRole("heading", { name: "Products", exact: true }),
-		).toBeVisible();
-		await expect(page).toHaveURL(/\/products\?e2e=kept$/);
+		for (const offline of [false, true]) {
+			await page.route("**/health", async (route) => {
+				await page.context().setOffline(offline);
+				await route.fulfill({ status: 503 });
+			});
+			await page.goto("/products?e2e=kept");
+			const retry = page.getByRole("button", {
+				name: "Try Again",
+				exact: true,
+			});
+			await expect(retry).toBeVisible({ timeout: 12_000 });
+			await expect(page).toHaveURL(/\/products\?e2e=kept$/);
+			await page.unroute("**/health");
+			await page.context().setOffline(false);
+			await retry.click();
+			await expect(
+				page.getByRole("heading", { name: "Products", exact: true }),
+			).toBeVisible();
+			await expect(page).toHaveURL(/\/products\?e2e=kept$/);
+		}
 	},
 );
 

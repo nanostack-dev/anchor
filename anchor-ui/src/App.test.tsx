@@ -1,8 +1,13 @@
 import { client } from "@/client/client.gen";
 import { AppDesignSystemProvider } from "@/components/layout/theme/AppDesignSystemProvider";
 import { ThemeSettingProvider } from "@/components/layout/theme/ThemeSetting";
+import { createQueryClient } from "@/lib/query-client";
 import { router } from "@/routeTree";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+	QueryClientProvider,
+	focusManager,
+	onlineManager,
+} from "@tanstack/react-query";
 import { act } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -94,7 +99,7 @@ async function openApp(
 		created.render(
 			<ThemeSettingProvider persist={false} defaultTheme="light">
 				<AppDesignSystemProvider>
-					<QueryClientProvider client={new QueryClient()}>
+					<QueryClientProvider client={createQueryClient()}>
 						<App />
 					</QueryClientProvider>
 				</AppDesignSystemProvider>
@@ -160,6 +165,8 @@ afterEach(async () => {
 	await act(async () => root?.unmount());
 	root = undefined;
 	document.body.replaceChildren();
+	focusManager.setFocused(undefined);
+	onlineManager.setOnline(true);
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
@@ -171,7 +178,7 @@ describe(
 		timeout: 20_000,
 	},
 	() => {
-		it.each(["/login", "/register", "/init"])(
+		it.each(["/login", "/register", "/init", "/login/", "/LOGIN", "/init/"])(
 			"opens the Dashboard for a signed-in person at %s",
 			async (address) => {
 				storeSession();
@@ -206,6 +213,16 @@ describe(
 				expect(window.location.pathname + window.location.search).toBe(path);
 			});
 			expect(guestPagesSeen()).toEqual([]);
+		});
+
+		it.each([
+			["/login/?redirect=%2Fproducts", "Log in to your account"],
+			["/Register/?invitationCode=code_1", "Create an account"],
+		])("opens the page for guests at %s", async (address, heading) => {
+			await openApp(address, { health: () => ready() });
+			await shows(heading);
+			expect(guestPagesSeen()).toEqual([heading]);
+			expect(address.endsWith(window.location.search)).toBe(true);
 		});
 
 		it("opens the log-in page for a guest and keeps the address", async () => {
@@ -266,6 +283,42 @@ describe(
 			await shows("Service unavailable");
 			expect(window.location.pathname).toBe("/settings/app");
 			down = false;
+			await act(async () => button("Try Again")?.click());
+			await shows("App settings");
+			expect(window.location.pathname).toBe("/settings/app");
+			expect(guestPagesSeen()).toEqual([]);
+		});
+
+		it("waits for a platform check that pauses in a hidden tab", async () => {
+			vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 200 });
+			focusManager.setFocused(false);
+			storeSession();
+			let down = true;
+			await openApp("/settings/app", {
+				health: () =>
+					down ? Promise.resolve(new Response(null, { status: 503 })) : ready(),
+			});
+			await act(() => vi.advanceTimersByTimeAsync(20_000));
+			await shows("Checking platform setup…");
+			down = false;
+			await act(async () => focusManager.setFocused(true));
+			await shows("App settings");
+			expect(window.location.pathname).toBe("/settings/app");
+			expect(guestPagesSeen()).toEqual([]);
+		});
+
+		it("keeps the address when the browser is offline, then goes on", async () => {
+			vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 200 });
+			onlineManager.setOnline(false);
+			storeSession();
+			let down = true;
+			await openApp("/settings/app", {
+				health: () =>
+					down ? Promise.reject(new TypeError("Failed to fetch")) : ready(),
+			});
+			await shows("Service unavailable");
+			down = false;
+			onlineManager.setOnline(true);
 			await act(async () => button("Try Again")?.click());
 			await shows("App settings");
 			expect(window.location.pathname).toBe("/settings/app");

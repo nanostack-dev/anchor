@@ -50,3 +50,11 @@ export const ROUTE_PATHS = {
 	SETTINGS_USER: "/settings/user",
 	SETTINGS_APP: "/settings/app",
 } as const;
+
+const GUEST_PAGES = [ROUTE_PATHS.LOGIN, ROUTE_PATHS.REGISTER, ROUTE_PATHS.INIT];
+
+/** The page for guests at this address. The router also opens it for "/login/" and "/LOGIN". */
+export const guestPageOf = (pathname: string) => {
+	const page = pathname.toLowerCase().replace(/\/+$/, "");
+	return GUEST_PAGES.find((guestPage) => guestPage === page);
+};
