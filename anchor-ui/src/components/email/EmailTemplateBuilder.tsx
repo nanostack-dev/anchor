@@ -423,15 +423,17 @@ function VariableEditor({
 					>
 						{variables.map((v, i) => (
 							<Box as="li" key={variableKeysRef.current[i]} className="p-3">
-								<Box className="flex items-center gap-2">
-									<Input
-										aria-label={`Variable name ${i + 1}`}
-										mono
-										size="sm"
-										placeholder="variable_name"
-										value={v.name}
-										onChange={(e) => update(i, { name: e.target.value })}
-									/>
+								<Box className="flex flex-wrap items-center gap-2">
+									<Box className="min-w-40 flex-1">
+										<Input
+											aria-label={`Variable name ${i + 1}`}
+											mono
+											size="sm"
+											placeholder="variable_name"
+											value={v.name}
+											onChange={(e) => update(i, { name: e.target.value })}
+										/>
+									</Box>
 									<TypeSelect
 										label={`Type for variable ${v.name || i + 1}`}
 										value={v.type}
@@ -1534,7 +1536,7 @@ export function EmailTemplateBuilder({
 }) {
 	const toast = useToast();
 	const queryClient = useQueryClient();
-	const isMobile = !useMediaQuery("(min-width: 768px)");
+	const isPreviewInTab = !useMediaQuery("(min-width: 1280px)");
 
 	const { data: template, isLoading: templateLoading } = useQuery(
 		getEmailTemplateOptions({
@@ -1854,10 +1856,10 @@ export function EmailTemplateBuilder({
 				</Alert>
 			)}
 
-			{/* Split editor / preview on desktop, tabbed on mobile */}
+			{/* Two columns only where both stay readable beside the sidebar */}
 			<div
 				className={
-					isMobile ? "grid grid-cols-1 gap-6" : "grid grid-cols-2 gap-6"
+					isPreviewInTab ? "grid grid-cols-1 gap-6" : "grid grid-cols-2 gap-6"
 				}
 			>
 				<div className="min-w-0">
@@ -1874,7 +1876,7 @@ export function EmailTemplateBuilder({
 								<Tab value="content">Content</Tab>
 								<Tab value="variables">Variables ({variables.length})</Tab>
 								<Tab value="examples">Examples</Tab>
-								{isMobile && <Tab value="preview">Preview</Tab>}
+								{isPreviewInTab && <Tab value="preview">Preview</Tab>}
 							</TabList>
 
 							<TabPanel value="content">
@@ -1950,12 +1952,12 @@ export function EmailTemplateBuilder({
 								/>
 							</TabPanel>
 
-							{isMobile && <TabPanel value="preview">{preview}</TabPanel>}
+							{isPreviewInTab && <TabPanel value="preview">{preview}</TabPanel>}
 						</Tabs>
 					</Stack>
 				</div>
 
-				{!isMobile && (
+				{!isPreviewInTab && (
 					<Stack gap={3}>
 						<Text as="p" size="sm" tone="muted" weight="medium">
 							Live preview

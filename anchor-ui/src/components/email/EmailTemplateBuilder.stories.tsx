@@ -452,6 +452,33 @@ export const PublishSavesPendingEditsFirst: Story = {
 	},
 };
 
+/** Beside the sidebar a tablet has no room for two columns, so the preview is a tab. */
+export const ReadableOnATablet: Story = {
+	parameters: { initialExamples: [savedExample] },
+	globals: { viewport: { value: "tablet", isRotated: false } },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(window.innerWidth).toBeLessThan(1280);
+		await userEvent.click(
+			await canvas.findByRole("tab", { name: "Variables (1)" }),
+		);
+		const list = canvas.getByRole("list", { name: "Variables" });
+		const remove = within(list).getByRole("button", {
+			name: "Remove variable name",
+		});
+		await expect(
+			within(list)
+				.getByRole("textbox", { name: "Variable name 1" })
+				.getBoundingClientRect().width,
+		).toBeGreaterThan(120);
+		await expect(remove.getBoundingClientRect().right).toBeLessThanOrEqual(
+			list.getBoundingClientRect().right,
+		);
+		await userEvent.click(canvas.getByRole("tab", { name: "Preview" }));
+		await expect(await canvas.findByTitle("Email preview")).toBeVisible();
+	},
+};
+
 /** The delayed save can finish after a person left. Coming back shows what it saved. */
 export const EditsSavedAfterLeavingAreShownOnReturn: Story = {
 	args: { leavable: true },
