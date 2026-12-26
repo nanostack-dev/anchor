@@ -11,6 +11,7 @@ import {
 import { zProductEventsConfigRequest } from "@/client/zod.gen";
 import { fieldErrorMessage } from "@/components/common/FormValidationError";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { storeSaved } from "@/lib/store-saved";
 import {
 	Alert,
 	Badge,
@@ -105,6 +106,13 @@ function getGroupIcon(name: string, type: "internal" | "integration") {
 	return <StackIcon />;
 }
 
+function withoutSigningSecret(product: ProductResponse): ProductResponse {
+	const { events } = product.config;
+	if (!events) return product;
+	const { signing_secret, ...shown } = events;
+	return { ...product, config: { ...product.config, events: shown } };
+}
+
 export function ProductEventsForm({
 	product,
 	onSaved,
@@ -146,13 +154,17 @@ export function ProductEventsForm({
 
 	const updateMutation = useMutation({
 		...updateProductMutation(),
-		onSuccess: (updated) => {
-			form.reset(formValues(updated, catalogQuery.data?.items));
-			void queryClient.invalidateQueries({
-				queryKey: getProductQueryKey({
-					path: { product_id: product.id },
-				}),
+		onSuccess: async (updated) => {
+			const queryKey = getProductQueryKey({
+				path: { product_id: product.id },
 			});
+			await storeSaved<ProductResponse>(
+				queryClient,
+				queryKey,
+				withoutSigningSecret(updated),
+			);
+			form.reset(formValues(updated, catalogQuery.data?.items));
+			void queryClient.invalidateQueries({ queryKey });
 			onSaved?.();
 			const generatedSecret = updated.config.events?.signing_secret;
 			if (generatedSecret) {
@@ -411,7 +423,9 @@ export function ProductEventsForm({
 									<Button
 										size="sm"
 										onClick={isAllSelected ? deselectAll : selectAll}
-										disabled={totalCatalogEvents === 0}
+										disabled={
+											totalCatalogEvents === 0 || updateMutation.isPending
+										}
 									>
 										{isAllSelected ? "Deselect all" : "Select all"}
 									</Button>
@@ -495,6 +509,7 @@ export function ProductEventsForm({
 															<Button
 																variant="ghost"
 																size="sm"
+																disabled={updateMutation.isPending}
 																onClick={() => toggleGroup(group)}
 															>
 																{allGroupSelected ? "Deselect" : "Select all"}
@@ -503,6 +518,7 @@ export function ProductEventsForm({
 													</div>
 													<CheckboxGroup
 														aria-label={eventGroupLabel(group)}
+														disabled={updateMutation.isPending}
 														value={selectedInGroup}
 														onValueChange={(chosen) =>
 															setGroupSelection(group, chosen)

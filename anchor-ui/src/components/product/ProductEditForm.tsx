@@ -136,6 +136,7 @@ export function ProductEditForm({
 	};
 
 	React.useEffect(() => {
+		if (form.state.isDirty) return;
 		form.reset({
 			protected: product.config.protected ?? false,
 			name: product.name || "",
