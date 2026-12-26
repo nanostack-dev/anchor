@@ -6,11 +6,9 @@ import {
 	SortDirection,
 	searchOrganizationLicenses,
 } from "@/client";
-import {
-	getLicenseSchemaOptions,
-	searchOrganizationLicensesOptions,
-} from "@/client/@tanstack/react-query.gen";
+import { searchOrganizationLicensesOptions } from "@/client/@tanstack/react-query.gen";
 import { DateTime } from "@/components/common/DateTime";
+import { LoadError } from "@/components/common/LoadError";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { AnchorDataTable } from "@/components/common/datatable/AnchorDataTable";
 import { allLicenseTemplatesOptions } from "@/hooks/useAllLicenseTemplates";
@@ -37,6 +35,7 @@ import {
 	SlidersHorizontalIcon as SlidersHorizontal,
 } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
+import { useLicenseSchemaQuery } from "./use-license-schema";
 
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
@@ -98,10 +97,7 @@ export function OrganizationLicenseDatatable({
 	const [migrationCount, setMigrationCount] = useState(0);
 	const [resolvingSelection, setResolvingSelection] = useState(false);
 
-	const schemaQuery = useQuery({
-		...getLicenseSchemaOptions({ path: { product_id: productId } }),
-		retry: false,
-	});
+	const schemaQuery = useLicenseSchemaQuery(productId);
 	const schema = schemaQuery.data;
 
 	const templatesQuery = useQuery(allLicenseTemplatesOptions(productId));
@@ -340,6 +336,16 @@ export function OrganizationLicenseDatatable({
 		],
 		[templatesById],
 	);
+
+	if (schemaQuery.failed) {
+		return (
+			<LoadError
+				title="The license schema did not load"
+				error={schemaQuery.error}
+				onRetry={() => void schemaQuery.refetch()}
+			/>
+		);
+	}
 
 	if (!schemaQuery.isLoading && !schema) {
 		return (

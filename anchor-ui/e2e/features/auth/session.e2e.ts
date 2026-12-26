@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { Route } from "playwright/test";
 import type {
 	AuthTokenResponse,
 	PlatformInvitationResponse,
@@ -6,7 +7,7 @@ import type {
 import { createAPI } from "../../support/api";
 import { expect, test, unique } from "../../support/fixtures";
 import { runtime } from "../../support/runtime";
-import { revealAccountButton } from "../../support/ui";
+import { login, revealAccountButton } from "../../support/ui";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 test.describe.configure({ mode: "parallel" });
@@ -176,3 +177,120 @@ for (const [name, address] of [
 		},
 	);
 }
+
+// Covers: LOGIN, REGISTER, INIT, INDEX
+test(
+	"a signed-in person who opens a page for guests lands on the Dashboard",
+	{ tag: "@auth" },
+	async ({ page, session }) => {
+		await login(page, session.account);
+		const dashboard = page.getByRole("heading", {
+			name: "Dashboard",
+			exact: true,
+		});
+		const guestHeadings = page.getByRole("heading", {
+			name: /^(Log in to your account|Create an account|Welcome to Anchor)$/,
+		});
+		for (const address of ["/login", "/register", "/init", "/LOGIN/"]) {
+			let answerHealth = () => {};
+			const held = new Promise<void>((resolve) => {
+				answerHealth = resolve;
+			});
+			await page.route("**/health", async (route) => {
+				await held;
+				await route.continue();
+			});
+			await page.goto(address);
+			await expect(page.getByText("Checking platform setup…")).toBeVisible();
+			await expect(guestHeadings).toHaveCount(0);
+			answerHealth();
+			await expect(dashboard).toBeVisible();
+			await expect(page).toHaveURL("http://127.0.0.1:3015/");
+			await expect(guestHeadings).toHaveCount(0);
+			await page.unroute("**/health");
+		}
+
+		await page.goto("/login?redirect=%2Fproducts%3Fe2e%3Dkept");
+		await expect(page).toHaveURL(/\/products\?e2e=kept$/);
+		await page.goto(
+			`/login?redirect=${encodeURIComponent("https://example.invalid/page")}`,
+		);
+		await expect(dashboard).toBeVisible();
+		await expect(page).toHaveURL("http://127.0.0.1:3015/");
+	},
+);
+
+// Covers: PRODUCTS
+test(
+	"a failed platform check offers a retry and keeps the address",
+	{ tag: "@auth" },
+	async ({ page, session }) => {
+		await login(page, session.account);
+		for (const offline of [false, true]) {
+			await page.route("**/health", async (route) => {
+				await page.context().setOffline(offline);
+				await route.fulfill({ status: 503 });
+			});
+			await page.goto("/products?e2e=kept");
+			const retry = page.getByRole("button", {
+				name: "Try Again",
+				exact: true,
+			});
+			await expect(retry).toBeVisible({ timeout: 12_000 });
+			await expect(page).toHaveURL(/\/products\?e2e=kept$/);
+			await page.unroute("**/health");
+			// Back online, the app asks again by itself.
+			if (offline) await page.context().setOffline(false);
+			else await retry.click();
+			await expect(
+				page.getByRole("heading", { name: "Products", exact: true }),
+			).toBeVisible();
+			await expect(page).toHaveURL(/\/products\?e2e=kept$/);
+		}
+	},
+);
+
+// Covers: LOGIN
+test(
+	"a session that the server ended leads to the log-in page and back",
+	{ tag: "@auth" },
+	async ({ page, session }) => {
+		await login(page, session.account);
+		const refuse = (route: Route) =>
+			route.fulfill({ status: 401, json: { errors: [] } });
+		await page.route("**/v1/me", refuse);
+		await page.route("**/v1/auth/refresh", refuse);
+		await page.goto("/products?e2e=ended");
+		await expect(page).toHaveURL(
+			/\/login\?redirect=%2Fproducts%3Fe2e%3Dended$/,
+		);
+		await page.goto("/login");
+		await expect(
+			page.getByRole("heading", { name: "Log in to your account" }),
+		).toBeVisible();
+		await expect(page).toHaveURL(/\/login$/);
+	},
+);
+
+// Covers: LOGIN, INDEX
+test(
+	"an unknown address leads to the log-in page, then says that the page was not found",
+	{ tag: "@auth" },
+	async ({ page, session }) => {
+		await page.goto("/nothing");
+		await expect(page).toHaveURL(/\/login\?redirect=%2Fnothing$/);
+		await page.getByLabel("Email", { exact: true }).fill(session.account.email);
+		await page
+			.getByLabel("Password", { exact: true })
+			.fill(session.account.password);
+		await page.getByRole("button", { name: "Log in", exact: true }).click();
+		await expect(page).toHaveURL(/\/nothing$/);
+		await expect(
+			page.getByRole("heading", { name: "Page not found", exact: true }),
+		).toBeVisible();
+		await page.getByRole("link", { name: "Go to the Dashboard" }).click();
+		await expect(
+			page.getByRole("heading", { name: "Dashboard", exact: true }),
+		).toBeVisible();
+	},
+);

@@ -1,21 +1,14 @@
-import { getLicenseSchemaOptions } from "@/client/@tanstack/react-query.gen";
 import { Page } from "@/components/common/Page";
 import { LicenseTemplateDatatable } from "@/components/license/LicenseTemplateDatatable";
+import { useLicenseSchemaQuery } from "@/components/license/use-license-schema";
 import { useProduct } from "@/context/product/ProductContext";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { ButtonLink, EmptyState } from "@nanostackorg/design-system";
 import { PlusIcon } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
 
 export default function LicenseTemplatesPage() {
 	const { currentProduct } = useProduct();
-	const schemaQuery = useQuery({
-		...getLicenseSchemaOptions({
-			path: { product_id: currentProduct?.id ?? "" },
-		}),
-		enabled: !!currentProduct,
-		retry: false,
-	});
+	const schemaQuery = useLicenseSchemaQuery(currentProduct?.id);
 
 	return (
 		<Page

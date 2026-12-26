@@ -293,3 +293,142 @@ test(
 		}
 	},
 );
+
+// Covers: PRODUCT_EDIT
+test(
+	"a product that does not exist and a product that failed to load are told apart",
+	{ tag: "@products" },
+	async ({ page, world }) => {
+		await page.goto("/products/WRONG/edit");
+		await expect(
+			page.getByText("Product not found", { exact: true }),
+		).toBeVisible();
+		await page.getByRole("link", { name: "All products", exact: true }).click();
+		await expect(page).toHaveURL(/\/products$/);
+
+		const product = `**${world.productPath}`;
+		await page.route(product, (route) => route.fulfill({ status: 503 }));
+		await page.goto(`/products/${world.product.id}/edit`);
+		await expect(
+			page.getByText("The product did not load", { exact: true }),
+		).toBeVisible({ timeout: 15_000 });
+		await expect(
+			page.getByText("Product not found", { exact: true }),
+		).toHaveCount(0);
+		await page.unroute(product);
+		await page.getByRole("button", { name: "Try again", exact: true }).click();
+		await expect(page.getByLabel("Product name")).toHaveValue(
+			world.product.name,
+		);
+	},
+);
+
+// Covers: PRODUCT_EDIT
+test(
+	"a changed product name reaches the switcher without a reload",
+	{ tag: "@products" },
+	async ({ page, world }) => {
+		await selectProduct(page, world.product);
+		await page.goto(`/products/${world.product.id}/edit`);
+		const name = world.name("renamed");
+		await page.getByLabel("Product name").fill(name);
+		await page
+			.getByRole("button", { name: "Update product", exact: true })
+			.click();
+		await expect(
+			page.getByRole("region", { name: "Notifications" }),
+		).toContainText("Product updated");
+		await expect(
+			page.getByRole("button", {
+				name: `Switch product, current: Platform, ${name}`,
+				exact: true,
+			}),
+		).toBeVisible();
+	},
+);
+
+// Covers: PRODUCTS, ORGANIZATIONS, SETTINGS_USER, SETTINGS_APP
+test(
+	"a menu of the top bar closes when its link opens a page",
+	{ tag: "@products" },
+	async ({ page, world }) => {
+		await selectProduct(page, world.product);
+		await page.goto("/organizations");
+		const menu = page.getByRole("menu");
+		await page
+			.getByRole("button", { name: /^Switch product, current:/ })
+			.click();
+		await page
+			.getByRole("menuitem", { name: "All products", exact: true })
+			.click();
+		await expect(
+			page.getByRole("heading", { name: "Products", exact: true }),
+		).toBeVisible();
+		await expect(menu).toHaveCount(0);
+		for (const name of ["Account settings", "App settings"]) {
+			await page
+				.getByRole("button", { name: "Open account menu", exact: true })
+				.click();
+			await page.getByRole("menuitem", { name, exact: true }).click();
+			await expect(
+				page.getByRole("heading", { name, exact: true }),
+			).toBeVisible();
+			await expect(menu).toHaveCount(0);
+		}
+	},
+);
+
+// Covers: PRODUCT_EDIT
+test(
+	"a refused organization key prefix says which characters are allowed",
+	{ tag: "@products" },
+	async ({ page, world }) => {
+		await page.goto(`/products/${world.product.id}/edit`);
+		const prefix = page.getByLabel("Organization API key prefix");
+		await prefix.fill("Bad Prefix");
+		await expect(
+			page.getByText(
+				/^Use 2 to 32 lowercase letters, digits and underscores\./,
+			),
+		).toBeVisible();
+		await expect(page.getByText("Invalid input")).toHaveCount(0);
+		const save = page.getByRole("button", {
+			name: "Update product",
+			exact: true,
+		});
+		await expect(save).toBeDisabled();
+		await prefix.fill("good_prefix2");
+		await expect(save).toBeEnabled();
+	},
+);
+
+// Covers: INDEX
+test(
+	"the Dashboard does not show a number or a list that failed to load",
+	{ tag: "@products" },
+	async ({ page, world }) => {
+		await selectProduct(page, world.product);
+		const failing = [
+			`**${world.productPath}/organizations/search`,
+			"**/v1/platform-users/search",
+		];
+		for (const address of failing)
+			await page.route(address, (route) => route.fulfill({ status: 503 }));
+		await page.goto("/");
+		const organizations = page.getByRole("link", {
+			name: "Organizations: view all",
+			exact: true,
+		});
+		await expect(organizations).toContainText("Did not load", {
+			timeout: 15_000,
+		});
+		await expect(organizations).not.toContainText("0");
+		await expect(
+			page.getByText("The platform users did not load", { exact: true }),
+		).toBeVisible();
+		await expect(page.getByText("No platform users yet.")).toHaveCount(0);
+		for (const address of failing) await page.unroute(address);
+		await page.getByRole("button", { name: "Try again", exact: true }).click();
+		await expect(organizations).toContainText("0");
+	},
+);

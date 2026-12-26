@@ -1,4 +1,5 @@
 import { searchProductOrganizationsOptions } from "@/client/@tanstack/react-query.gen";
+import { LoadError } from "@/components/common/LoadError";
 import { useProduct } from "@/context/product/ProductContext";
 import { Field, Select } from "@nanostackorg/design-system";
 import { useQuery } from "@tanstack/react-query";
@@ -14,7 +15,7 @@ export function OrganizationPicker({
 	onValueChange,
 }: OrganizationPickerProps) {
 	const { currentProduct } = useProduct();
-	const { data, isLoading } = useQuery({
+	const { data, isLoading, isLoadingError, error, refetch } = useQuery({
 		...searchProductOrganizationsOptions({
 			path: { product_id: currentProduct?.id as string },
 			body: { pagination: { limit: 100, offset: 0 } },
@@ -22,6 +23,16 @@ export function OrganizationPicker({
 		enabled: !!currentProduct?.id,
 	});
 	const organizations = data?.items ?? [];
+
+	if (isLoadingError) {
+		return (
+			<LoadError
+				title="The organizations did not load"
+				error={error}
+				onRetry={() => void refetch()}
+			/>
+		);
+	}
 
 	return (
 		<div className="max-w-sm">

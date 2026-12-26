@@ -62,6 +62,11 @@ interface AuthContextType {
 
 	login: (token: string, user: AuthClaims) => void;
 	logout: () => void;
+	/**
+	 * Asks for a new token after the server refused the current one. Signs out
+	 * when the session has ended, and resolves to false when there is no new token.
+	 */
+	renewSession: () => Promise<boolean>;
 
 	authFlowState: AuthFlowState;
 
@@ -82,6 +87,7 @@ const AuthContext = createContext<AuthContextType>({
 
 	login: () => {},
 	logout: () => {},
+	renewSession: async () => false,
 
 	authFlowState: AuthFlowState.LOADING,
 
@@ -89,6 +95,7 @@ const AuthContext = createContext<AuthContextType>({
 });
 
 const AUTH_STATE_KEY = "anchor_auth_state";
+const HEALTH_TIMEOUT_MS = 15_000;
 
 interface AuthState {
 	user: AuthClaims | null;
@@ -115,7 +122,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 	const [user, setUser] = useState<AuthClaims | null>(null);
 	const [token, setToken] = useState<string | null>(null);
 	const [authLoading, setAuthLoading] = useState(true);
-	const [authError, setAuthError] = useState<AuthError | null>(null);
+	const [sessionError, setAuthError] = useState<AuthError | null>(null);
 	const [shouldBootstrapRefresh, setShouldBootstrapRefresh] = useState(false);
 
 	// Refs for tracking state changes and preventing infinite loops
@@ -293,8 +300,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
 	const {
 		data: healthData,
-		isLoading: tenantLoading,
+		// Pending, not loading: a check that waits, as in a hidden tab, has no answer
+		// yet, and "no answer" must not read as "the setup is not finished".
+		isPending: tenantLoading,
 		error: healthError,
+		errorUpdatedAt: healthErrorAt,
 		refetch: refetchHealth,
 	} = useQuery<HealthResponse>({
 		queryKey: ["health"],
@@ -304,6 +314,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
 			const response = await fetch(healthUrl, {
 				credentials: "include",
+				signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
 			});
 
 			if (!response.ok) {
@@ -317,7 +328,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 			return response.json() as Promise<HealthResponse>;
 		},
 		retry: (failureCount, error: HealthQueryError) => {
-			return failureCount < 3 && error?.status !== 401;
+			return (
+				failureCount < 3 &&
+				error?.status !== 401 &&
+				error?.name !== "TimeoutError"
+			);
 		},
 		retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
 	});
@@ -353,48 +368,52 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 		triggerBootstrapRefresh,
 	]);
 
+	const { mutateAsync: requestNewToken } = refresh;
+	const renewSession = useCallback(async () => {
+		try {
+			await requestNewToken();
+			return true;
+		} catch (err) {
+			console.error("Error during refresh:", err);
+
+			if (!isSessionEnded(err)) {
+				setAuthError({
+					type: "token",
+					message:
+						"Failed to refresh your session. Retrying later may recover automatically.",
+					retryable: true,
+					timestamp: Date.now(),
+				});
+				return false;
+			}
+
+			tokenRef.current = null;
+			clearAuthState();
+			// The route guard on /login reads this state, so it must be rendered first.
+			flushSync(() => {
+				setToken(null);
+				setUser(null);
+				setShouldBootstrapRefresh(false);
+				setAuthError({
+					type: "auth",
+					message: "Session expired. Please sign in again.",
+					retryable: false,
+					timestamp: Date.now(),
+				});
+			});
+			navigationController.redirectToRoute(ROUTE_PATHS.LOGIN, true);
+			return false;
+		}
+	}, [clearAuthState, requestNewToken]);
+
 	// Tab refocus or network reconnect: refresh if expired
 	useEffect(() => {
-		const checkAndRefreshToken = async () => {
+		const checkAndRefreshToken = () => {
 			if (!token || refresh.isPending) return;
 
-			try {
-				const claims = jwtDecode<AuthClaims>(token);
-				const isExpired = dayjs.unix(claims.exp || 0).isBefore(dayjs());
-
-				if (isExpired) {
-					await refresh.mutateAsync();
-				}
-			} catch (err) {
-				console.error("Error during refresh:", err);
-
-				if (!isSessionEnded(err)) {
-					setAuthError({
-						type: "token",
-						message:
-							"Failed to refresh your session. Retrying later may recover automatically.",
-						retryable: true,
-						timestamp: Date.now(),
-					});
-					return;
-				}
-
-				tokenRef.current = null;
-				clearAuthState();
-				// The route guard on /login reads this state, so it must be rendered first.
-				flushSync(() => {
-					setToken(null);
-					setUser(null);
-					setShouldBootstrapRefresh(false);
-					setAuthError({
-						type: "auth",
-						message: "Session expired. Please sign in again.",
-						retryable: false,
-						timestamp: Date.now(),
-					});
-				});
-				navigationController.redirectToRoute(ROUTE_PATHS.LOGIN, true);
-			}
+			const claims = jwtDecode<AuthClaims>(token);
+			const isExpired = dayjs.unix(claims.exp || 0).isBefore(dayjs());
+			if (isExpired) void renewSession();
 		};
 
 		const handleVisibilityChange = () => {
@@ -414,7 +433,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 			window.removeEventListener("visibilitychange", handleVisibilityChange);
 			window.removeEventListener("online", handleOnline);
 		};
-	}, [clearAuthState, refresh.isPending, refresh.mutateAsync, token]);
+	}, [refresh.isPending, renewSession, token]);
 
 	const login = (token: string, claims: AuthClaims) => {
 		tokenRef.current = token;
@@ -462,31 +481,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 	};
 
 	useEffect(() => {
-		if (healthData) {
-			setAuthError((currentError) => {
-				if (currentError?.type === "tenantservice") {
-					return null;
-				}
-
-				return currentError;
-			});
-		}
-	}, [healthData]);
-
-	useEffect(() => {
 		if (healthError && !tenantLoading) {
 			setAuthLoading(false);
 			setShouldBootstrapRefresh(false);
-			const error = healthError as HealthQueryError;
-			const authError: AuthError = {
-				type: "tenantservice",
-				message: error?.message || "Failed to check tenantservice status",
-				retryable: true,
-				timestamp: Date.now(),
-			};
-			setAuthError(authError);
 		}
 	}, [healthError, tenantLoading]);
+
+	// Read from the query, not stored: a render between the failure and a stored
+	// error would tell the route guard that the setup is not finished. A later
+	// check that fails changes nothing, because the first answer still holds.
+	const authError: AuthError | null =
+		healthError && !healthData && !tenantLoading
+			? {
+					type: "tenantservice",
+					message:
+						healthError.message || "Failed to check tenantservice status",
+					retryable: true,
+					timestamp: healthErrorAt,
+				}
+			: sessionError;
 
 	const isAuthenticated = !!user && !!token;
 	const isTenantInitialized = healthData?.tenant_initialized || false;
@@ -515,6 +528,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
 				login,
 				logout,
+				renewSession,
 
 				authFlowState,
 

@@ -1,5 +1,6 @@
 import { AuthenticatedLayout } from "@/components/layout/AuthenticatedLayout";
 import type { AuthRouteContext } from "@/lib/route-auth";
+import { guestPageOf } from "@/routes/routePaths";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import {
 	Outlet,
@@ -24,11 +25,7 @@ function DevTools() {
 function __root() {
 	const location = useLocation();
 
-	if (
-		location.pathname === "/login" ||
-		location.pathname === "/register" ||
-		location.pathname === "/init"
-	) {
+	if (guestPageOf(location.pathname)) {
 		return (
 			<>
 				<Outlet />

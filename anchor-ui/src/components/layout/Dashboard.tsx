@@ -14,7 +14,9 @@ import { platformRoleLabel } from "@/components/platform/PlatformUserDatatable";
 import { useProduct } from "@/context/product/ProductContext";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
+	Alert,
 	Avatar,
+	Button,
 	Card,
 	EmptyState,
 	Link as FieldLink,
@@ -36,32 +38,41 @@ const RECENT = {
 	sort_direction: SortDirection.DESC,
 } as const;
 
-const formatCount = (value?: number) => (value ?? 0).toLocaleString();
 const formatDate = (value?: string) =>
 	value ? dayjs(value).format("MMM D") : "";
 
 type StatItem = {
 	to: string;
 	label: string;
-	value?: number;
+	query: CountQuery;
+};
+
+type CountQuery = {
+	data?: { total?: number };
 	isLoading: boolean;
+	isLoadingError: boolean;
 };
 
 function StatLink({ stat }: { stat: StatItem }) {
-	const { to, label, value, isLoading } = stat;
+	const { to, label, query } = stat;
+	const count = query.data?.total;
 	return (
 		<Link
 			to={to}
 			aria-label={`${label}: view all`}
 			className="-m-2 block rounded-md p-2 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-border-focus"
 		>
-			{isLoading ? (
+			{query.isLoading ? (
 				<Stack gap={2}>
 					<Skeleton width="1/4" />
 					<Skeleton height="lg" width="1/2" />
 				</Stack>
 			) : (
-				<Stat label={label} value={formatCount(value)} />
+				<Stat
+					label={label}
+					value={count === undefined ? "–" : count.toLocaleString()}
+					description={query.isLoadingError ? "Did not load" : undefined}
+				/>
 			)}
 		</Link>
 	);
@@ -92,6 +103,7 @@ function ResourceList({
 	title,
 	viewAllTo,
 	isLoading,
+	failedText,
 	isEmpty,
 	emptyText,
 	children,
@@ -99,6 +111,8 @@ function ResourceList({
 	title: string;
 	viewAllTo: string;
 	isLoading: boolean;
+	/** Set when the list did not load: a failed list is not an empty one. */
+	failedText?: string;
 	isEmpty: boolean;
 	emptyText: string;
 	children: React.ReactNode;
@@ -125,6 +139,8 @@ function ResourceList({
 						</li>
 					))}
 				</ul>
+			) : failedText ? (
+				<EmptyState size="sm" title={failedText} />
 			) : isEmpty ? (
 				<EmptyState size="sm" title={emptyText} />
 			) : (
@@ -135,7 +151,11 @@ function ResourceList({
 }
 
 export default function DashboardPage() {
-	const { currentProduct } = useProduct();
+	const {
+		currentProduct,
+		error: productsError,
+		refreshProducts,
+	} = useProduct();
 	const { data: user } = useQuery({ ...getCurrentUserOptions() });
 
 	const products = useQuery({ ...searchProductsOptions({ body: ONE }) });
@@ -180,20 +200,17 @@ export default function DashboardPage() {
 		{
 			to: ROUTE_PATHS.PRODUCTS,
 			label: "Products",
-			value: products.data?.total,
-			isLoading: products.isLoading,
+			query: products,
 		},
 		{
 			to: ROUTE_PATHS.PLATFORM_USERS,
 			label: "Platform users",
-			value: platformUsers.data?.total,
-			isLoading: platformUsers.isLoading,
+			query: platformUsers,
 		},
 		{
 			to: ROUTE_PATHS.PLATFORM_INVITATIONS,
 			label: "Invitations",
-			value: invitations.data?.total,
-			isLoading: invitations.isLoading,
+			query: invitations,
 		},
 	];
 
@@ -201,25 +218,39 @@ export default function DashboardPage() {
 		{
 			to: ROUTE_PATHS.PRODUCT_USERS,
 			label: "Users",
-			value: productUsers.data?.total,
-			isLoading: productUsers.isLoading,
+			query: productUsers,
 		},
 		{
 			to: ROUTE_PATHS.PRODUCT_API_KEYS,
 			label: "API keys",
-			value: productApiKeys.data?.total,
-			isLoading: productApiKeys.isLoading,
+			query: productApiKeys,
 		},
 		{
 			to: ROUTE_PATHS.ORGANIZATIONS,
 			label: "Organizations",
-			value: productOrgs.data?.total,
-			isLoading: productOrgs.isLoading,
+			query: productOrgs,
 		},
 	];
 
 	const recentProductItems = recentProducts.data?.items ?? [];
 	const recentUserItems = recentUsers.data?.items ?? [];
+
+	const failedQueries = [
+		products,
+		platformUsers,
+		invitations,
+		recentProducts,
+		recentUsers,
+		productUsers,
+		productApiKeys,
+		productOrgs,
+	].filter((query) => query.isLoadingError);
+	const noProductList = Boolean(productsError) && !currentProduct;
+
+	const loadFailedParts = () => {
+		if (noProductList) void refreshProducts();
+		for (const query of failedQueries) void query.refetch();
+	};
 
 	return (
 		<Page breadcrumb={false}>
@@ -232,6 +263,20 @@ export default function DashboardPage() {
 							: "An overview of your workspace."
 					}
 				/>
+
+				{failedQueries.length > 0 || noProductList ? (
+					<Alert
+						tone="critical"
+						title="Part of the Dashboard did not load"
+						action={
+							<Button size="sm" onClick={loadFailedParts}>
+								Try again
+							</Button>
+						}
+					>
+						Check your connection and try again.
+					</Alert>
+				) : null}
 
 				<section className="flex flex-col gap-4">
 					<SectionLabel>Platform</SectionLabel>
@@ -246,6 +291,8 @@ export default function DashboardPage() {
 					</SectionLabel>
 					{currentProduct ? (
 						<StatRow stats={productStats} />
+					) : noProductList ? (
+						<EmptyState title="The products did not load" />
 					) : (
 						<EmptyState
 							title="No product selected"
@@ -261,6 +308,11 @@ export default function DashboardPage() {
 							title="Products"
 							viewAllTo={ROUTE_PATHS.PRODUCTS}
 							isLoading={recentProducts.isLoading}
+							failedText={
+								recentProducts.isLoadingError
+									? "The products did not load"
+									: undefined
+							}
 							isEmpty={recentProductItems.length === 0}
 							emptyText="No products yet."
 						>
@@ -288,6 +340,11 @@ export default function DashboardPage() {
 							title="Platform users"
 							viewAllTo={ROUTE_PATHS.PLATFORM_USERS}
 							isLoading={recentUsers.isLoading}
+							failedText={
+								recentUsers.isLoadingError
+									? "The platform users did not load"
+									: undefined
+							}
 							isEmpty={recentUserItems.length === 0}
 							emptyText="No platform users yet."
 						>

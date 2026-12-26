@@ -11,8 +11,10 @@ import {
 	listIntegrationInstancesOptions,
 	listIntegrationInstancesQueryKey,
 } from "@/client/@tanstack/react-query.gen";
+import { LoadError } from "@/components/common/LoadError";
 import { Page } from "@/components/common/Page";
 import { StatusBadge, type StatusTone } from "@/components/common/StatusBadge";
+import { ProductNotFound } from "@/components/product/ProductNotFound";
 import { productIntegrationsRoute } from "@/routes/platform/$productId.integrations";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
@@ -23,7 +25,6 @@ import {
 	CopyButton,
 	DescriptionItem,
 	DescriptionList,
-	EmptyState,
 	Grid,
 	Inline,
 	Skeleton,
@@ -91,7 +92,9 @@ export default function PlatformIntegrationsPage() {
 	const {
 		data: listData,
 		isLoading,
-		error,
+		isLoadingError,
+		error: listError,
+		refetch,
 	} = useQuery({
 		...listIntegrationInstancesOptions(listQueryOptions),
 		enabled: !!productId,
@@ -144,9 +147,20 @@ export default function PlatformIntegrationsPage() {
 				title="Integrations"
 				description="Connect identity and email providers to a product."
 			>
-				<EmptyState
-					title="Product not found"
-					description="The product does not exist or you no longer have access to it."
+				<ProductNotFound />
+			</Page>
+		);
+	}
+
+	const description = `Provider connections for ${activeProduct?.name ?? productId}. Open a provider to configure it and follow its activity.`;
+
+	if (isLoadingError) {
+		return (
+			<Page title="Integrations" description={description}>
+				<LoadError
+					title="The integrations did not load"
+					error={listError}
+					onRetry={() => void refetch()}
 				/>
 			</Page>
 		);
@@ -169,22 +183,13 @@ export default function PlatformIntegrationsPage() {
 	);
 
 	return (
-		<Page
-			title="Integrations"
-			description={`Provider connections for ${activeProduct?.name ?? productId}. Open a provider to configure it and follow its activity.`}
-		>
+		<Page title="Integrations" description={description}>
 			<Card>
 				<Grid columns={{ min: 160 }} gap={6}>
 					<Stat label="Configured" value={configuredCount} />
 					<Stat label="Live" value={liveCount} />
 				</Grid>
 			</Card>
-
-			{error ? (
-				<Alert tone="critical" title="The integrations did not load">
-					Reload the page to try again.
-				</Alert>
-			) : null}
 
 			<Grid columns={{ min: 320 }}>
 				{clerkInstance ? (

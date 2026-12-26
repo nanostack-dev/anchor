@@ -1,5 +1,6 @@
 import type { ProductPermissionResponse } from "@/client";
 import { client } from "@/client/client.gen";
+import { installFakeFetch } from "@/lib/storybook/install-fake-fetch";
 import { StoryQuery } from "@/lib/storybook/story-query";
 import { StoryRouter } from "@/lib/storybook/story-router";
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -88,6 +89,29 @@ const meta = {
 export default meta;
 
 type Story = StoryObj<typeof meta>;
+
+/** Permissions that did not load are not the same as none configured. */
+export const FailedToLoad: Story = {
+	beforeEach: () => {
+		let failed = false;
+		return installFakeFetch(async () => {
+			if (failed) return Response.json({ items: PERMISSIONS });
+			failed = true;
+			return new Response(null, { status: 503 });
+		});
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			await canvas.findByText("The permissions did not load"),
+		).toBeVisible();
+		await expect(canvas.queryByText("No permissions configured")).toBeNull();
+		await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
+		await expect(
+			await canvas.findByRole("checkbox", { name: /organization:read/ }),
+		).toBeVisible();
+	},
+};
 
 /** The view switch beside the search keeps its full labels. */
 export const ViewSwitchIsNotClipped: Story = {

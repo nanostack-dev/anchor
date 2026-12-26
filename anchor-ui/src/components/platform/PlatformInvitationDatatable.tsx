@@ -10,6 +10,7 @@ import {
 	searchPlatformInvitationsQueryKey,
 } from "@/client/@tanstack/react-query.gen";
 import { generateInvitationLink } from "@/components/platform/invitationUtils";
+import { copyText } from "@/lib/clipboard";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
 import {
 	IconButton,
@@ -116,25 +117,21 @@ export function PlatformInvitationDatatable({
 						>
 							<MenuItem
 								icon={<CopyIcon />}
-								onClick={() => {
+								onClick={async () => {
 									const link = generateInvitationLink(
 										invitation.tenant_id,
 										invitation.email,
 										invitation.code,
 									);
-									navigator.clipboard.writeText(link).then(
-										() =>
-											toast.show({
-												tone: "success",
-												title: "Invitation link copied",
-											}),
-										() =>
-											toast.show({
-												tone: "critical",
-												title: "The invitation link was not copied",
-												description:
-													"The browser blocked the clipboard. Try again.",
-											}),
+									toast.show(
+										(await copyText(link))
+											? { tone: "success", title: "Invitation link copied" }
+											: {
+													tone: "critical",
+													title: "The invitation link was not copied",
+													description:
+														"The browser blocked the clipboard. Allow it for this site and try again.",
+												},
 									);
 								}}
 							>

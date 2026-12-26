@@ -1,3 +1,4 @@
+import { MenuPageLink } from "@/components/layout/MenuPageLink";
 import {
 	IconButton,
 	Menu,
@@ -13,6 +14,7 @@ import {
 	SlidersHorizontalIcon,
 	UserCircleIcon,
 } from "@phosphor-icons/react";
+import { useState } from "react";
 
 export function AccountMenu({
 	email,
@@ -27,8 +29,12 @@ export function AccountMenu({
 	apiDocsHref: string;
 	onSignOut: () => void;
 }) {
+	const [open, setOpen] = useState(false);
+	const closeMenu = () => setOpen(false);
 	return (
 		<Menu
+			open={open}
+			onOpenChange={setOpen}
 			align="end"
 			trigger={
 				<IconButton
@@ -40,12 +46,20 @@ export function AccountMenu({
 			}
 		>
 			<MenuGroup label={email}>
-				<MenuLinkItem href={settingsHref} icon={<GearSixIcon />}>
+				<MenuPageLink
+					href={settingsHref}
+					icon={<GearSixIcon />}
+					closeMenu={closeMenu}
+				>
 					Account settings
-				</MenuLinkItem>
-				<MenuLinkItem href={appSettingsHref} icon={<SlidersHorizontalIcon />}>
+				</MenuPageLink>
+				<MenuPageLink
+					href={appSettingsHref}
+					icon={<SlidersHorizontalIcon />}
+					closeMenu={closeMenu}
+				>
 					App settings
-				</MenuLinkItem>
+				</MenuPageLink>
 				<MenuLinkItem href={apiDocsHref} icon={<BookOpenIcon />}>
 					API documentation
 				</MenuLinkItem>

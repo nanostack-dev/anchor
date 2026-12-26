@@ -9,27 +9,27 @@ branch, device, browser or API coverage.
 Generated from `playwright.app.config.ts` discovery. Refresh with
 `pnpm update:e2e:coverage`; CI checks this block with `pnpm check:e2e:coverage`.
 
-The managed app suite declares **76 scenarios in 17 spec files**.
+The managed app suite declares **87 scenarios in 17 spec files**.
 
 | Spec | Scenarios |
 | --- | ---: |
 | [access/access-explainer.e2e.ts](../features/access/access-explainer.e2e.ts) | 3 |
 | [access/permissions.e2e.ts](../features/access/permissions.e2e.ts) | 5 |
 | [access/resource-types.e2e.ts](../features/access/resource-types.e2e.ts) | 3 |
-| [access/roles.e2e.ts](../features/access/roles.e2e.ts) | 6 |
+| [access/roles.e2e.ts](../features/access/roles.e2e.ts) | 7 |
 | [access/scoped-roles.e2e.ts](../features/access/scoped-roles.e2e.ts) | 5 |
 | [access/tenancy.e2e.ts](../features/access/tenancy.e2e.ts) | 7 |
 | [auth/bootstrap.e2e.ts](../features/auth/bootstrap.e2e.ts) | 1 |
-| [auth/session.e2e.ts](../features/auth/session.e2e.ts) | 7 |
+| [auth/session.e2e.ts](../features/auth/session.e2e.ts) | 11 |
 | [integrations/email.e2e.ts](../features/integrations/email.e2e.ts) | 5 |
-| [integrations/integrations.e2e.ts](../features/integrations/integrations.e2e.ts) | 5 |
+| [integrations/integrations.e2e.ts](../features/integrations/integrations.e2e.ts) | 6 |
 | [licensing/migrations.e2e.ts](../features/licensing/migrations.e2e.ts) | 3 |
 | [licensing/organizations.e2e.ts](../features/licensing/organizations.e2e.ts) | 8 |
 | [licensing/schema.e2e.ts](../features/licensing/schema.e2e.ts) | 4 |
 | [licensing/templates.e2e.ts](../features/licensing/templates.e2e.ts) | 4 |
 | [platform/administration.e2e.ts](../features/platform/administration.e2e.ts) | 3 |
 | [platform/api-keys.e2e.ts](../features/platform/api-keys.e2e.ts) | 4 |
-| [platform/products.e2e.ts](../features/platform/products.e2e.ts) | 3 |
+| [platform/products.e2e.ts](../features/platform/products.e2e.ts) | 8 |
 <!-- e2e-coverage:end -->
 
 Count refresh and checks use Playwright's full JSON discovery inventory without
@@ -63,13 +63,13 @@ Specs: [bootstrap](../features/auth/bootstrap.e2e.ts),
 | Route key and path | Browser actions asserted | Preparation or boundary | Spec |
 | --- | --- | --- | --- |
 | `INIT` — `/init` | First owner/tenant signup, launch, authenticated app and initialized health. | Requires the fresh disposable database; warm runs log in instead. | bootstrap |
-| `LOGIN` — `/login` | Guest route/search preservation, required/email validation, real rejected credentials, internal redirect, reload, cookie refresh, logout, external redirect containment and a server address that a link cannot choose. | API registers an isolated invited admin for the session journey. | session |
+| `LOGIN` — `/login` | Guest route/search preservation, required/email validation, real rejected credentials, internal redirect, reload, cookie refresh, logout, external redirect containment and a server address that a link cannot choose. A signed-in person who opens `/login`, `/register` or `/init` lands on the Dashboard or the return address, without the guest page on the way; a failed platform check offers a retry and goes on by itself when an offline browser is online again; a session that the server ended leads back to `/login`. An address that no route takes asks a guest to log in, then says "Page not found" with a link to the Dashboard. | API registers an isolated invited admin for the session journey. The held or failed platform check and the ended session are injected responses. | session |
 | `REGISTER` — `/register` | Invitation email locked, mismatched passwords rejected, signup, automatic login and reload persistence. | Invitation is created through the platform UI; guest context follows its copied link. | administration |
-| `INDEX` — `/` | Selected-product summary and Products navigation. | API product, selected through real header controls. Other dashboard links are not individually clicked. | products, session |
+| `INDEX` — `/` | Selected-product summary and Products navigation. A number or a list that failed to load says so and loads again on request. | API product, selected through real header controls. Other dashboard links are not individually clicked. | products, session |
 | `PLATFORM_USERS` — `/platform/users` | Search, email sort, pagination, owner delete disabled, single and selected bulk admin deletion. | API invitations/registration create disposable admins. No user create/edit UI is claimed. | administration |
 | `PLATFORM_INVITATIONS` — `/platform/users/invitations` | Email validation, create, copy signup link, search, email sort, pagination and single/bulk deletion. | Twelve API invitations prepare list behavior; browser-created invitation drives signup. | administration |
-| `PRODUCTS` — `/products` | Create validation/cancel/reset, search, Name facet/clear recovery, name sorting, pagination, selection/reload and single/bulk deletion that leaves outsiders. | API products prepare the list; the lifecycle creates its product through the UI. | products |
-| `PRODUCT_EDIT` — `/products/$productId/edit` | Name/description, Config tab, organization-key prefix, protection, reload and unprotect before deletion. | API checks persisted state; protected delete control must remain disabled. | products |
+| `PRODUCTS` — `/products` | Create validation/cancel/reset, search, Name facet/clear recovery, name sorting, pagination, selection/reload and single/bulk deletion that leaves outsiders. The switcher and the account menu close when their link opens a page. | API products prepare the list; the lifecycle creates its product through the UI. | products |
+| `PRODUCT_EDIT` — `/products/$productId/edit` | Name/description, Config tab, organization-key prefix, protection, reload and unprotect before deletion. A product that does not exist and a product that failed to load have different messages, each with a way on. A new name reaches the product switcher without a reload, and a refused key prefix names the allowed characters. | API checks persisted state; protected delete control must remain disabled. | products |
 | `SETTINGS_USER` — `/settings/user` | Heading and “Settings are coming soon”. | Implemented placeholder; no settings save controls exist. | products |
 | `SETTINGS_APP` — `/settings/app` | Heading and “Settings are coming soon”. | Implemented placeholder; no settings save controls exist. | products |
 
@@ -93,7 +93,7 @@ Specs: [management keys](../features/platform/api-keys.e2e.ts),
 | `PRODUCT_RESOURCE_PERMISSION_NEW` — `/products/resources/new-permission` | Resource type chosen first with no preset, `{slug}:` name prefill, create and the detail it opens; opened from an empty scope, the type and prefix are preset. | Outside `/permissions/` because a permission may be named `new`. | permissions, scoped roles |
 | `PRODUCT_RESOURCE_PERMISSION_DETAIL` — `/products/resources/permissions/$permissionName` | View, immutable name, description edit/cancel/save/reload and missing-resource recovery. | API checks persisted description and committed deletion. | permissions, roles |
 | `PRODUCT_RESOURCE_TYPES` — `/products/resources/types` | Read-only tree with the locked Organization, self-nesting badge and per-type role/permission counts; edit mode with `+` handle and keyboard naming (Enter keeps, Escape drops, `N` adds, arrows move, Enter renames), parent and nesting changes, delete confirmation, disabled delete with reasons, discard, publish and reload; the custom roles switch of Organization and of a product's own type published with the draft; a refused publish keeps the draft and names the blocking role; Check access (DR-F5) stays disabled until an Organization, a member, a permission and a resource are chosen by search, answers Allowed with the granting roles, an Organization's custom role included, and the resource chain, or Denied with the plain-language reason, and lights the chain's types and the granting type on the canvas. | API publishes the starting tree and scoped permissions and roles; API checks the published tree. The explainer's API registers the resources, the member and the folder role assignment, and for the custom-role case turns on the project switch, creates the custom role and assigns it on the project; the 503 and error states are story-only. | resource types, access explainer |
-| `PRODUCT_ROLES` — `/products/resources/roles` | Create link, Name facet, sorting, pagination, search, single/bulk delete, assigned-role error and mixed bulk outcomes; Resource type column, permission count, Resource type facet in the URL, and the filter opened from the canvas. | API permissions/membership prepare grants and an assigned role. Failed deletion retains its row. | roles, scoped roles |
+| `PRODUCT_ROLES` — `/products/resources/roles` | Create link, Name facet, sorting, pagination, search, single/bulk delete, assigned-role error and mixed bulk outcomes; Resource type column, permission count, Resource type facet in the URL, and the filter opened from the canvas. Copy ID says whether the browser copied it. | API permissions/membership prepare grants and an assigned role. Failed deletion retains its row. | roles, scoped roles |
 | `PRODUCT_ROLE_NEW` — `/products/resources/roles/new` | One page: Scope (Create role disabled until a type is chosen), Details, Permissions grouped by type from the scope down with types above left out, group Select all, Summary, create; an empty scope explains itself and links to a pre-scoped permission; a role with no permission. | API publishes the tree and scoped permissions. | roles, scoped roles |
 | `PRODUCT_ROLE_DETAIL` — `/products/resources/roles/$roleId` | View with scope and key, edit/cancel with the scope fixed and the same filtered permissions, renamed role and grant replacement, reload and missing-role recovery. | API checks persisted name/grants/scope; permission deletion must leave `permissions: []`. | roles, permissions, scoped roles |
 
@@ -135,8 +135,8 @@ Spec: [integrations](../features/integrations/integrations.e2e.ts).
 | `PLATFORM_INTEGRATIONS` — `/platform/integrations` | Legacy redirect to selected product integrations. | Selected API product; no separate global provider configuration. | integrations |
 | `INTEGRATION_CLERK` — `/platform/integration-clerk` | Legacy redirect to selected product Clerk setup. | Selected API product. | integrations |
 | `PRODUCT_INTEGRATIONS` — `/platform/$productId/integrations` | Redirect destination renders SMTP provider overview. | Provider actions are exercised on their dedicated routes; card navigation is not individually asserted. | integrations |
-| `PRODUCT_INTEGRATION_CLERK` — `/platform/$productId/integration-clerk` | Create/configure webhook secret, reset draft, pause/reload/resume, ingested user/activity visible, Load older activity beyond the first fifty audit entries (a failed older page keeps the loaded entries and retries) and instance delete. | API posts invalid and correctly signed Clerk webhooks; real local ingestion is asserted. API configuration updates generate the long audit log. Live vendor API reconciliation is excluded. | integrations |
-| `PRODUCT_INTEGRATION_SMTP` — `/platform/$productId/integration-smtp` | Required host, local SMTP create/connect, metadata update/reload, blank password preservation, pause/resume and delete cancel/confirm. | Owned Mailpit SMTP; local PLAIN/NONE configuration. External delivery/TLS vendors are excluded. | integrations |
+| `PRODUCT_INTEGRATION_CLERK` — `/platform/$productId/integration-clerk` | Create/configure webhook secret, reset draft, pause/reload/resume, ingested user/activity visible, Load older activity beyond the first fifty audit entries (a failed older page keeps the loaded entries and retries) and instance delete. A list that failed to load offers a retry in place of the set-up controls. | API posts invalid and correctly signed Clerk webhooks; real local ingestion is asserted. API configuration updates generate the long audit log. Live vendor API reconciliation is excluded. | integrations |
+| `PRODUCT_INTEGRATION_SMTP` — `/platform/$productId/integration-smtp` | Required host, local SMTP create/connect, metadata update/reload, blank password preservation, pause/resume and delete cancel/confirm. A list that failed to load offers a retry in place of the set-up controls. | Owned Mailpit SMTP; local PLAIN/NONE configuration. External delivery/TLS vendors are excluded. | integrations |
 | `PRODUCT_EVENTS` — `/products/events` | Categories/filter/no-results, checkbox selection, endpoint save/discard/reload, signing secret shown once and endpoint clear. | API creates an organization; the real queue delivers a signed webhook to an owned loopback receiver, whose body/signature are verified. | integrations |
 
 ## Email
@@ -145,7 +145,7 @@ Spec: [email](../features/integrations/email.e2e.ts).
 
 | Route key and path | Browser actions asserted | Preparation or boundary | Spec |
 | --- | --- | --- | --- |
-| `EMAIL_TEMPLATES` — `/products/email/templates` | Empty list, Create template navigation, page size/Next/Previous pagination, single/bulk deletion leaving the unselected template. | API templates prepare pagination/deletion cases; builder lifecycle begins with UI creation. | email |
+| `EMAIL_TEMPLATES` — `/products/email/templates` | Empty list, Create template navigation, page size/Next/Previous pagination, single deletion after Cancel and a second confirmation, bulk deletion leaving the unselected template. | API templates prepare pagination/deletion cases; builder lifecycle begins with UI creation. | email |
 | `EMAIL_TEMPLATE_BUILDER` — `/products/email/templates/$templateId` | Name/subject/Monaco HTML autosave and Copy HTML; inferred STRING variable/required flag; NUMBER/BOOL/OBJECT/LIST schema editing, nested object/list fields and field/variable removal; form/raw examples, list rows, remove/save/reload; delayed initial Examples response blocks creation/save until saved values load, then preserves saved and new examples together; rendered iframe/subject, manual Refresh preview; publish/reload; Send test. All editor assets must stay on app origin. | API configures SMTP, prepares the independent typed-variable template and checks persisted drafts/examples. Mailpit receives the real addressed/rendered message; rendered preview verifies number/boolean/nested-value coercion. | email |
 | `EMAIL_SENDS` — `/products/email/sends` | Recipient/subject/SENT record, Sent/Failed status filters sent to the search, Failed no-results, Clear all recovery and page size/Next/Previous pagination with the server total. | UI test-send creates a real record; API sends prepare the smallest eleven-record pagination boundary through real local SMTP. Mailpit independently confirms delivery in the send journey. Read-only delivery history. | email |
 

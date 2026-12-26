@@ -1,4 +1,4 @@
-import { ROUTE_PATHS } from "@/routes/routePaths";
+import { ROUTE_PATHS, guestPageOf } from "@/routes/routePaths";
 import type { AnyRouter } from "@tanstack/react-router";
 
 const isSearchParamValue = (
@@ -108,7 +108,7 @@ export class NavigationController {
 	}
 
 	handleSuccessfulAuth(redirectUrl?: string): void {
-		const fallbackTarget = this.determinePostAuthRoute(redirectUrl);
+		const fallbackTarget = this.pathAfterSignIn(redirectUrl);
 
 		if (!this.router) {
 			console.error("NavigationController: Router not initialized");
@@ -162,7 +162,8 @@ export class NavigationController {
 		return true;
 	}
 
-	private determinePostAuthRoute(redirectUrl?: string): string {
+	/** The return address when it is a page of this app, the home page otherwise. */
+	pathAfterSignIn(redirectUrl?: unknown): string {
 		if (!redirectUrl) {
 			return this.DEFAULT_HOME_ROUTE;
 		}
@@ -181,7 +182,7 @@ export class NavigationController {
 	}
 
 	private isAuthPage(path: string): boolean {
-		return path === "/login" || path === "/register" || path === "/init";
+		return guestPageOf(path) !== undefined;
 	}
 
 	private isInternalRoute(path: string): boolean {

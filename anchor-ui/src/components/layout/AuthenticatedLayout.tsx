@@ -1,3 +1,4 @@
+import { getCurrentUser } from "@/client";
 import { getCurrentUserOptions } from "@/client/@tanstack/react-query.gen";
 import { AccountMenu } from "@/components/layout/AccountMenu";
 import { AppSidebar } from "@/components/layout/AppSidebar";
@@ -16,6 +17,7 @@ import { useAuth } from "@/context/auth/AuthContext";
 import { ProductProvider } from "@/context/product/ProductContext";
 import { useProduct } from "@/context/product/ProductContext";
 import { getErrorDetail } from "@/lib/api-error";
+import { isHttpQueryError, unwrapQuery } from "@/lib/http-query-error";
 import {
 	navigationScopeOf,
 	pageTitleOf,
@@ -27,6 +29,7 @@ import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
 	Alert,
 	Button,
+	Inline,
 	Sidebar,
 	SidebarSection,
 	Skeleton,
@@ -84,20 +87,52 @@ function PageLoadingState() {
 	);
 }
 
-export function AuthenticatedLayout({ children }: { children: ReactNode }) {
-	const { data: user, isLoading } = useQuery({
-		...getCurrentUserOptions(),
-	});
+const isRefused = (error: unknown) =>
+	isHttpQueryError(error) && error.status === 401;
 
-	if (isLoading) {
+export function AuthenticatedLayout({ children }: { children: ReactNode }) {
+	const { isAuthenticated, logout, renewSession } = useAuth();
+	const {
+		data: user,
+		isLoading,
+		error,
+		refetch,
+	} = useQuery({
+		...getCurrentUserOptions(),
+		queryFn: async () => {
+			try {
+				return await unwrapQuery(getCurrentUser());
+			} catch (error) {
+				if (!isRefused(error) || !(await renewSession())) throw error;
+				return unwrapQuery(getCurrentUser());
+			}
+		},
+		retry: (failures, error) => !isRefused(error) && failures < 3,
+	});
+	const leavingForLogin = isRefused(error) && !isAuthenticated;
+
+	if (isLoading || leavingForLogin) {
 		return <ShellLoadingState />;
 	}
 	if (!user) {
 		return (
 			<div className="flex min-h-svh items-center justify-center p-6">
 				<div className="w-full max-w-md">
-					<Alert tone="critical" title="Unable to load your account">
-						We couldn't load your user data. Refresh the page or sign in again.
+					<Alert
+						tone="critical"
+						title="Unable to load your account"
+						action={
+							<Inline gap={2}>
+								<Button size="sm" onClick={() => void refetch()}>
+									Try again
+								</Button>
+								<Button size="sm" onClick={logout}>
+									Log in again
+								</Button>
+							</Inline>
+						}
+					>
+						Check your connection and try again, or log in again.
 					</Alert>
 				</div>
 			</div>

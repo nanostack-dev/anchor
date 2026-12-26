@@ -4,10 +4,8 @@ import {
 	LicenseTemplateStatus,
 	SortDirection,
 } from "@/client";
-import {
-	getLicenseSchemaOptions,
-	searchLicenseTemplatesOptions,
-} from "@/client/@tanstack/react-query.gen";
+import { searchLicenseTemplatesOptions } from "@/client/@tanstack/react-query.gen";
+import { LoadError } from "@/components/common/LoadError";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { AnchorDataTable } from "@/components/common/datatable/AnchorDataTable";
 import { ROUTE_PATHS } from "@/routes/routePaths";
@@ -34,6 +32,7 @@ import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
 import { useMemo, useState } from "react";
 import { createdAtColumn } from "../common/datatable/dateColumns";
+import { useLicenseSchemaQuery } from "./use-license-schema";
 
 const columnHelper = createColumnHelper<LicenseTemplateResponse>();
 
@@ -64,10 +63,7 @@ export function LicenseTemplateDatatable({
 	const debouncedSearch = useDebounce(fullTextSearch, 300);
 	const [statusFilter, setStatusFilter] = useState<string[]>([]);
 
-	const schemaQuery = useQuery({
-		...getLicenseSchemaOptions({ path: { product_id: productId } }),
-		retry: false,
-	});
+	const schemaQuery = useLicenseSchemaQuery(productId);
 	const schema = schemaQuery.data;
 
 	const searchBody = useMemo(
@@ -189,6 +185,16 @@ export function LicenseTemplateDatatable({
 		],
 		[],
 	);
+
+	if (schemaQuery.failed) {
+		return (
+			<LoadError
+				title="The license schema did not load"
+				error={schemaQuery.error}
+				onRetry={() => void schemaQuery.refetch()}
+			/>
+		);
+	}
 
 	if (!schemaQuery.isLoading && !schema) {
 		return (

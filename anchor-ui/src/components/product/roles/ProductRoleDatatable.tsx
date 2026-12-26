@@ -3,6 +3,7 @@ import type { ProductRoleResponse, ProductRoleSearchRequest } from "@/client";
 import { searchProductRolesOptions } from "@/client/@tanstack/react-query.gen";
 import { typeName } from "@/components/product/resource-types/resource-type-scope";
 import { useNameAndTypeFilters } from "@/components/product/resource-types/useNameAndTypeFilters";
+import { copyText } from "@/lib/clipboard";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
 import {
@@ -149,9 +150,17 @@ export function ProductRoleDatatable({
 							</MenuLinkItem>
 							<MenuItem
 								icon={<CopyIcon />}
-								onClick={() => {
-									void navigator.clipboard.writeText(row.original.id);
-									toast.show({ tone: "success", title: "ID copied" });
+								onClick={async () => {
+									toast.show(
+										(await copyText(row.original.id))
+											? { tone: "success", title: "ID copied" }
+											: {
+													tone: "critical",
+													title: "The ID was not copied",
+													description:
+														"The browser blocked the clipboard. Allow it for this site and try again.",
+												},
+									);
 								}}
 							>
 								Copy ID

@@ -14,9 +14,11 @@ import {
 	listIntegrationInstancesQueryKey,
 	updateIntegrationInstanceMutation,
 } from "@/client/@tanstack/react-query.gen";
+import { LoadError } from "@/components/common/LoadError";
 import { Page } from "@/components/common/Page";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { IntegrationDetailPage } from "@/components/integration/IntegrationDetailPage";
+import { ProductNotFound } from "@/components/product/ProductNotFound";
 import { productIntegrationSmtpRoute } from "@/routes/platform/$productId.integration-smtp";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
@@ -28,7 +30,6 @@ import {
 	CopyButton,
 	DescriptionItem,
 	DescriptionList,
-	EmptyState,
 	Field,
 	FormActions,
 	FormSection,
@@ -131,7 +132,13 @@ export default function SmtpIntegrationPage() {
 		path: { product_id: productId },
 	};
 
-	const { data: listData, isLoading } = useQuery({
+	const {
+		data: listData,
+		isLoading,
+		isLoadingError,
+		error: listError,
+		refetch,
+	} = useQuery({
 		...listIntegrationInstancesOptions(listQueryOptions),
 		enabled: !!productId,
 	});
@@ -293,10 +300,7 @@ export default function SmtpIntegrationPage() {
 				title="SMTP email"
 				description="Send a product's transactional email through your SMTP provider."
 			>
-				<EmptyState
-					title="Product not found"
-					description="The product does not exist or you no longer have access to it."
-				/>
+				<ProductNotFound />
 			</Page>
 		);
 	}
@@ -314,29 +318,33 @@ export default function SmtpIntegrationPage() {
 			]}
 			title="SMTP email"
 			description="Send this product's transactional email through any SMTP provider: Proton Mail, SendGrid, Mailgun, AWS SES or a self-hosted relay."
-			summary={[
-				{
-					label: "Connection",
-					value: smtpInstance
-						? smtpInstance.is_enabled
-							? "Live"
-							: "Paused"
-						: "Not configured",
-				},
-				{
-					label: "Status",
-					value: smtpInstance
-						? smtpInstance.status.charAt(0).toUpperCase() +
-							smtpInstance.status.slice(1).toLowerCase()
-						: "—",
-				},
-				{
-					label: "Last updated",
-					value: smtpInstance
-						? dayjs(smtpInstance.updated_at).format("D MMMM YYYY H:mm")
-						: "Never",
-				},
-			]}
+			summary={
+				isLoadingError
+					? []
+					: [
+							{
+								label: "Connection",
+								value: smtpInstance
+									? smtpInstance.is_enabled
+										? "Live"
+										: "Paused"
+									: "Not configured",
+							},
+							{
+								label: "Status",
+								value: smtpInstance
+									? smtpInstance.status.charAt(0).toUpperCase() +
+										smtpInstance.status.slice(1).toLowerCase()
+									: "—",
+							},
+							{
+								label: "Last updated",
+								value: smtpInstance
+									? dayjs(smtpInstance.updated_at).format("D MMMM YYYY H:mm")
+									: "Never",
+							},
+						]
+			}
 		>
 			{isLoading ? (
 				<Card aria-busy="true">
@@ -348,7 +356,15 @@ export default function SmtpIntegrationPage() {
 				</Card>
 			) : null}
 
-			{!isLoading && !smtpInstance ? (
+			{isLoadingError ? (
+				<LoadError
+					title="The integrations did not load"
+					error={listError}
+					onRetry={() => void refetch()}
+				/>
+			) : null}
+
+			{!isLoading && !isLoadingError && !smtpInstance ? (
 				<>
 					<FormSection
 						title="Configure SMTP"

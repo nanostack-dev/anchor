@@ -5,8 +5,9 @@ import "./styles.css";
 import { AppDesignSystemProvider } from "@/components/layout/theme/AppDesignSystemProvider";
 import { ThemeSettingProvider } from "@/components/layout/theme/ThemeSetting";
 import { ThemeShortcut } from "@/components/layout/theme/ThemeShortcut";
+import { createQueryClient } from "@/lib/query-client";
 import type { router } from "@/routeTree";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import App from "./App";
 import { client } from "./client/client.gen";
 
@@ -27,7 +28,7 @@ declare module "@tanstack/react-router" {
 	}
 }
 
-const queryClient = new QueryClient();
+const queryClient = createQueryClient();
 
 const rootElement = document.getElementById("app");
 if (rootElement && !rootElement.innerHTML) {

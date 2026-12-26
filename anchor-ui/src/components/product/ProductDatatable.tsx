@@ -5,10 +5,7 @@ import type {
 	ProductSearchRequest,
 	SearchProductsData,
 } from "@/client";
-import {
-	searchProductsOptions,
-	searchProductsQueryKey,
-} from "@/client/@tanstack/react-query.gen";
+import { searchProductsOptions } from "@/client/@tanstack/react-query.gen";
 import { useProduct } from "@/context/product/ProductContext";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
 import {
@@ -23,11 +20,7 @@ import {
 	PencilSimpleIcon,
 	TrashIcon,
 } from "@phosphor-icons/react";
-import {
-	keepPreviousData,
-	useQuery,
-	useQueryClient,
-} from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useDebounce } from "@uidotdev/usehooks";
@@ -53,7 +46,6 @@ export function ProductDatatable({
 	createOpen,
 	onCreateOpenChange,
 }: ProductDatatableProps) {
-	const queryClient = useQueryClient();
 	const navigate = useNavigate();
 	const { refreshProducts } = useProduct();
 	const [pendingDelete, setPendingDelete] = useState<ProductResponse | null>(
@@ -176,12 +168,7 @@ export function ProductDatatable({
 			<ProductCreateDialog
 				open={createOpen}
 				onOpenChange={onCreateOpenChange}
-				onCreated={async () => {
-					await queryClient.invalidateQueries({
-						queryKey: searchProductsQueryKey(searchProductsOptionsParams),
-					});
-					refreshProducts();
-				}}
+				onCreated={() => void refreshProducts()}
 			/>
 			<AnchorDataTable
 				columns={columns}
@@ -249,12 +236,9 @@ export function ProductDatatable({
 					onOpenChange={(open) => {
 						if (!open) setPendingDelete(null);
 					}}
-					onDeleted={async () => {
+					onDeleted={() => {
 						setPendingDelete(null);
-						await queryClient.invalidateQueries({
-							queryKey: searchProductsQueryKey(searchProductsOptionsParams),
-						});
-						refreshProducts();
+						void refreshProducts();
 					}}
 				/>
 			) : null}

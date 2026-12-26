@@ -25,12 +25,14 @@ import {
 	zClerkIntegrationConfig,
 	zIntegrationInstanceUpdateRequest,
 } from "@/client/zod.gen";
+import { LoadError } from "@/components/common/LoadError";
 import { Page } from "@/components/common/Page";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import {
 	type IntegrationAuditEntry,
 	IntegrationDetailPage,
 } from "@/components/integration/IntegrationDetailPage";
+import { ProductNotFound } from "@/components/product/ProductNotFound";
 import { productIntegrationClerkRoute } from "@/routes/platform/$productId.integration-clerk";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
@@ -143,7 +145,13 @@ export default function ClerkIntegrationPage() {
 		path: { product_id: productId },
 	};
 
-	const { data: listData, isLoading } = useQuery({
+	const {
+		data: listData,
+		isLoading,
+		isLoadingError,
+		error: listError,
+		refetch,
+	} = useQuery({
 		...listIntegrationInstancesOptions(listQueryOptions),
 		enabled: !!productId,
 	});
@@ -359,10 +367,7 @@ export default function ClerkIntegrationPage() {
 				title="Clerk authentication"
 				description="Sync a product's users from Clerk identity events."
 			>
-				<EmptyState
-					title="Product not found"
-					description="The product does not exist or you no longer have access to it."
-				/>
+				<ProductNotFound />
 			</Page>
 		);
 	}
@@ -385,31 +390,38 @@ export default function ClerkIntegrationPage() {
 			]}
 			title="Clerk authentication"
 			description="Keep this product's users in step with your Clerk users."
-			summary={[
-				{
-					label: "Connection",
-					value: clerkInstance
-						? clerkInstance.is_enabled
-							? "Live"
-							: "Paused"
-						: "Not configured",
-				},
-				{
-					label: "Webhook",
-					value: clerkInstance ? "Ready" : "Not set",
-				},
-				{
-					label: "Activity",
-					value: auditData?.pages[0]?.total ?? 0,
-				},
-				{
-					label: "Last updated",
-					value: clerkInstance
-						? dayjs(clerkInstance.updated_at).format("D MMMM YYYY H:mm")
-						: "Never",
-				},
-			]}
-			auditEntries={auditEntries}
+			summary={
+				isLoadingError
+					? []
+					: [
+							{
+								label: "Connection",
+								value: clerkInstance
+									? clerkInstance.is_enabled
+										? "Live"
+										: "Paused"
+									: "Not configured",
+							},
+							{
+								label: "Webhook",
+								value: clerkInstance ? "Ready" : "Not set",
+							},
+							{
+								label: "Activity",
+								value:
+									auditError && !auditData
+										? "–"
+										: (auditData?.pages[0]?.total ?? 0),
+							},
+							{
+								label: "Last updated",
+								value: clerkInstance
+									? dayjs(clerkInstance.updated_at).format("D MMMM YYYY H:mm")
+									: "Never",
+							},
+						]
+			}
+			auditEntries={isLoadingError ? undefined : auditEntries}
 			auditIsLoading={Boolean(clerkInstance) && isAuditLoading}
 			auditErrorMessage={
 				auditError && !auditData ? "Reload the page to try again." : null
@@ -438,7 +450,15 @@ export default function ClerkIntegrationPage() {
 				</Card>
 			) : null}
 
-			{!isLoading && !clerkInstance ? (
+			{isLoadingError ? (
+				<LoadError
+					title="The integrations did not load"
+					error={listError}
+					onRetry={() => void refetch()}
+				/>
+			) : null}
+
+			{!isLoading && !isLoadingError && !clerkInstance ? (
 				<Card>
 					<EmptyState
 						icon={<PlugsIcon />}

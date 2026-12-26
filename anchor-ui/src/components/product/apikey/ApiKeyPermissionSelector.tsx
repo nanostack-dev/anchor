@@ -1,5 +1,6 @@
 import { SortDirection } from "@/client";
 import { searchProductPermissionsOptions } from "@/client/@tanstack/react-query.gen";
+import { LoadError } from "@/components/common/LoadError";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
 	Badge,
@@ -43,7 +44,7 @@ export function ApiKeyPermissionSelector({
 	const [searchTerm, setSearchTerm] = useState("");
 	const [filter, setFilter] = useState<"all" | "selected">("all");
 
-	const { data, isLoading } = useQuery({
+	const { data, isLoading, isLoadingError, error, refetch } = useQuery({
 		...searchProductPermissionsOptions({
 			path: { product_id: productId },
 			body: {
@@ -96,6 +97,16 @@ export function ApiKeyPermissionSelector({
 			<div aria-busy="true">
 				<Skeleton shape="rect" height="xl" />
 			</div>
+		);
+	}
+
+	if (isLoadingError) {
+		return (
+			<LoadError
+				title="The permissions did not load"
+				error={error}
+				onRetry={() => void refetch()}
+			/>
 		);
 	}
 
