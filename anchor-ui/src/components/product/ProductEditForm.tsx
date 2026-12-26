@@ -26,29 +26,36 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { z } from "zod";
 
-const productFormSchema = zProductRequest
-	.pick({ name: true, description: true })
-	.extend({
-		protected: zProductConfigRequest.shape.protected,
-		organizationApiKeyPrefix:
-			zProductOrganizationApiKeysConfigRequest.shape.prefix,
-	})
-	.superRefine((value, ctx) => {
-		if (!value.name?.trim()) {
-			ctx.addIssue({
-				code: z.ZodIssueCode.custom,
-				message: "Product name is required",
-				path: ["name"],
-			});
-		}
-		if (!value.organizationApiKeyPrefix?.trim()) {
-			ctx.addIssue({
-				code: z.ZodIssueCode.custom,
-				message: "Organization API key prefix is required",
-				path: ["organizationApiKeyPrefix"],
-			});
-		}
+/**
+ * Checks a value with the rule of the API and names that rule in plain words:
+ * the generated schemas carry no messages, only "Invalid input".
+ */
+function text(apiRule: z.ZodType, rule: string, missing?: string) {
+	return z.string().superRefine((value, ctx) => {
+		if (missing && !value.trim())
+			ctx.addIssue({ code: z.ZodIssueCode.custom, message: missing });
+		else if (!apiRule.safeParse(value).success)
+			ctx.addIssue({ code: z.ZodIssueCode.custom, message: rule });
 	});
+}
+
+const productFormSchema = z.object({
+	name: text(
+		zProductRequest.shape.name,
+		"Use 2 to 100 characters.",
+		"Product name is required",
+	),
+	description: text(
+		zProductRequest.shape.description,
+		"Use at most 1,000 characters.",
+	),
+	protected: zProductConfigRequest.shape.protected,
+	organizationApiKeyPrefix: text(
+		zProductOrganizationApiKeysConfigRequest.shape.prefix,
+		"Use 2 to 32 lowercase letters, digits and underscores. Start with a letter, and end with a letter or a digit.",
+		"Organization API key prefix is required",
+	),
+});
 
 type ProductFormData = z.infer<typeof productFormSchema>;
 

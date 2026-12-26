@@ -377,3 +377,27 @@ test(
 		}
 	},
 );
+
+// Covers: PRODUCT_EDIT
+test(
+	"a refused organization key prefix says which characters are allowed",
+	{ tag: "@products" },
+	async ({ page, world }) => {
+		await page.goto(`/products/${world.product.id}/edit`);
+		const prefix = page.getByLabel("Organization API key prefix");
+		await prefix.fill("Bad Prefix");
+		await expect(
+			page.getByText(
+				/^Use 2 to 32 lowercase letters, digits and underscores\./,
+			),
+		).toBeVisible();
+		await expect(page.getByText("Invalid input")).toHaveCount(0);
+		const save = page.getByRole("button", {
+			name: "Update product",
+			exact: true,
+		});
+		await expect(save).toBeDisabled();
+		await prefix.fill("good_prefix2");
+		await expect(save).toBeEnabled();
+	},
+);

@@ -59,6 +59,50 @@ export const Protected: Story = {
 	},
 };
 
+/** A refused value names the rule in plain words, one message at a time. */
+export const RefusedValues: Story = {
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const save = canvas.getByRole("button", { name: "Update product" });
+		const prefixRule =
+			"Use 2 to 32 lowercase letters, digits and underscores. Start with a letter, and end with a letter or a digit.";
+		for (const [label, value, message] of [
+			["Organization API key prefix", "Bad Prefix", prefixRule],
+			["Organization API key prefix", "_acme", prefixRule],
+			["Organization API key prefix", "acme_", prefixRule],
+			["Organization API key prefix", "a", prefixRule],
+			["Organization API key prefix", "a".repeat(33), prefixRule],
+			[
+				"Organization API key prefix",
+				"",
+				"Organization API key prefix is required",
+			],
+			["Product name", "x", "Use 2 to 100 characters."],
+			["Product name", "", "Product name is required"],
+		]) {
+			const input = canvas.getByLabelText(label);
+			const before = (input as HTMLInputElement).value;
+			await userEvent.clear(input);
+			if (value) await userEvent.type(input, value);
+			await waitFor(() =>
+				expect(input).toHaveAccessibleDescription(
+					expect.stringMatching(
+						new RegExp(`${message.replaceAll(".", "\\.")}$`),
+					),
+				),
+			);
+			await expect(canvas.getByText(message, { exact: true })).toBeVisible();
+			await expect(save).toBeDisabled();
+			await userEvent.clear(input);
+			await userEvent.type(input, before);
+		}
+		const prefix = canvas.getByLabelText("Organization API key prefix");
+		await userEvent.clear(prefix);
+		await userEvent.type(prefix, "acme_2");
+		await waitFor(() => expect(save).toBeEnabled());
+	},
+};
+
 async function toggleAndSave(canvasElement: HTMLElement, value: boolean) {
 	const canvas = within(canvasElement);
 	const toggle = canvas.getByRole("switch", { name: "Protected product" });
