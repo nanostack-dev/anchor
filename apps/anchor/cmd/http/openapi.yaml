@@ -4588,6 +4588,18 @@ components:
             against the schema exactly as a template write is. Every field an
             adjustment moves is recorded in `adjusted_fields`, which pins it:
             a later template update no longer overwrites it.
+        reset_fields:
+          type: array
+          items:
+            type: string
+          description: >-
+            License fields to give back to the template. Each takes the
+            template's current value and leaves `adjusted_fields`, so later
+            template updates reach it again. Applied together with `values`:
+            either every change is saved or none is. A field named here and
+            in `values` is refused with `LICENSE_FIELD_SET_AND_RESET`, and one
+            the template does not set with `LICENSE_FIELD_NOT_IN_TEMPLATE`.
+            Send an empty `values` to only reset.
 
     OrganizationLicenseResponse:
       type: object
@@ -4784,8 +4796,12 @@ components:
         template's values were updated — an automatic propagation, not an
         operator's migrate: `template_id` names the template followed, and
         `old_value` and `new_value` carry the whole set of values on either
-        side. Adjusted fields keep their values through it.
-      enum: [INSTANTIATED, ADJUSTED, SET, TEMPLATE_SYNCED]
+        side. Adjusted fields keep their values through it. `RESET` is one
+        adjusted field given back to the template: `field` names it,
+        `template_id` the template it follows again, and `old_value` and
+        `new_value` are that field's values on either side, equal when the
+        field already held the template's value.
+      enum: [INSTANTIATED, ADJUSTED, SET, TEMPLATE_SYNCED, RESET]
       x-go-type: license.ChangeType
       x-go-type-import:
         path: anchor/internal/domain/license
@@ -4822,7 +4838,7 @@ components:
           - $ref: '#/components/schemas/ksuid'
           description: >-
             The template stamped onto the organization. Present when `type` is
-            `INSTANTIATED`, `SET` or `TEMPLATE_SYNCED`, absent otherwise.
+            `INSTANTIATED`, `SET`, `TEMPLATE_SYNCED` or `RESET`, absent otherwise.
         previous_template_id:
           allOf:
           - $ref: '#/components/schemas/ksuid'
@@ -4834,12 +4850,12 @@ components:
         field:
           type: string
           description: >-
-            The license field that moved. Present when `type` is `ADJUSTED`,
-            absent otherwise.
+            The license field that changed. Present when `type` is `ADJUSTED`
+            or `RESET`, absent otherwise.
         old_value:
           description: >-
             The value held before the change: that license field's value for
-            an adjustment, and the whole set held before for a
+            an adjustment or a reset, and the whole set held before for a
             `TEMPLATE_SYNCED` entry or a `SET` entry that moved an existing
             license. Absent when `type` is `INSTANTIATED`, when an adjustment
             set a license field the license did not carry, and when a `SET`
@@ -4847,7 +4863,7 @@ components:
         new_value:
           description: >-
             The value held after the change: that license field's value for an
-            adjustment, and the whole set of values for an instantiation, a
+            adjustment or a reset, and the whole set of values for an instantiation, a
             `SET` entry, or a `TEMPLATE_SYNCED` entry.
         changed_at:
           type: string
@@ -10264,7 +10280,8 @@ paths:
         Adjusts license fields for one organization without touching the
         template, so a bespoke enterprise arrangement does not require a new
         tier. Values are merged: a license field present replaces the value
-        held, and one absent is left alone. The result is validated against the
+        held, and one absent is left alone. `reset_fields` gives fields back
+        to the template in the same write. The result is validated against the
         product's license schema exactly as a template write is.
       operationId: adjustOrganizationLicense
       tags:

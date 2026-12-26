@@ -15,11 +15,13 @@ const historyPageSize = 50;
 interface OrganizationLicenseHistoryProps {
 	productId: string;
 	organizationId: string;
+	fieldLabel?: (field: string) => string;
 }
 
 export function OrganizationLicenseHistory({
 	productId,
 	organizationId,
+	fieldLabel,
 }: OrganizationLicenseHistoryProps) {
 	const templatesQuery = useQuery(allLicenseTemplatesOptions(productId));
 	const templateName = useCallback(
@@ -75,6 +77,7 @@ export function OrganizationLicenseHistory({
 		<OrganizationLicenseHistoryView
 			items={historyQuery.data?.pages.flatMap((page) => page.items) ?? []}
 			templateName={templateName}
+			fieldLabel={fieldLabel}
 			total={historyQuery.data?.pages[0]?.total ?? 0}
 			isLoading={historyQuery.isLoading}
 			onRetry={() => void historyQuery.refetch()}

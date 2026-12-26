@@ -113,6 +113,7 @@ export const CustomizedLicenseWithoutBadge: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(await canvas.findByText("Enterprise")).toBeVisible();
+		await expect(canvas.getByText(/since 16 August 2026/)).toBeVisible();
 		await expect(canvas.getByRole("heading", { name: "Acme" })).toBeVisible();
 		await expect(canvas.queryByText("Adjusted")).not.toBeInTheDocument();
 	},

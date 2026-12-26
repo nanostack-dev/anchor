@@ -2809,7 +2809,7 @@ export const getOrganizationLicenseOptions = (options: Options<GetOrganizationLi
 /**
  * Adjust Organization License
  *
- * Adjusts license fields for one organization without touching the template, so a bespoke enterprise arrangement does not require a new tier. Values are merged: a license field present replaces the value held, and one absent is left alone. The result is validated against the product's license schema exactly as a template write is.
+ * Adjusts license fields for one organization without touching the template, so a bespoke enterprise arrangement does not require a new tier. Values are merged: a license field present replaces the value held, and one absent is left alone. `reset_fields` gives fields back to the template in the same write. The result is validated against the product's license schema exactly as a template write is.
  */
 export const adjustOrganizationLicenseMutation = (options?: Partial<Options<AdjustOrganizationLicenseData>>): UseMutationOptions<AdjustOrganizationLicenseResponse, AdjustOrganizationLicenseError, Options<AdjustOrganizationLicenseData>> => {
     const mutationOptions: UseMutationOptions<AdjustOrganizationLicenseResponse, AdjustOrganizationLicenseError, Options<AdjustOrganizationLicenseData>> = {

@@ -1278,7 +1278,7 @@ type ClientInterface interface {
 
 	// AdjustOrganizationLicenseWithBody Adjust Organization License
 	//
-	// Adjusts license fields for one organization without touching the template, so a bespoke enterprise arrangement does not require a new tier. Values are merged: a license field present replaces the value held, and one absent is left alone. The result is validated against the product's license schema exactly as a template write is.
+	// Adjusts license fields for one organization without touching the template, so a bespoke enterprise arrangement does not require a new tier. Values are merged: a license field present replaces the value held, and one absent is left alone. `reset_fields` gives fields back to the template in the same write. The result is validated against the product's license schema exactly as a template write is.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1287,7 +1287,7 @@ type ClientInterface interface {
 
 	// AdjustOrganizationLicense Adjust Organization License
 	//
-	// Adjusts license fields for one organization without touching the template, so a bespoke enterprise arrangement does not require a new tier. Values are merged: a license field present replaces the value held, and one absent is left alone. The result is validated against the product's license schema exactly as a template write is.
+	// Adjusts license fields for one organization without touching the template, so a bespoke enterprise arrangement does not require a new tier. Values are merged: a license field present replaces the value held, and one absent is left alone. `reset_fields` gives fields back to the template in the same write. The result is validated against the product's license schema exactly as a template write is.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -4608,7 +4608,7 @@ func (c *Client) GetOrganizationLicense(ctx context.Context, productId ProductId
 
 // AdjustOrganizationLicenseWithBody Adjust Organization License
 //
-// Adjusts license fields for one organization without touching the template, so a bespoke enterprise arrangement does not require a new tier. Values are merged: a license field present replaces the value held, and one absent is left alone. The result is validated against the product's license schema exactly as a template write is.
+// Adjusts license fields for one organization without touching the template, so a bespoke enterprise arrangement does not require a new tier. Values are merged: a license field present replaces the value held, and one absent is left alone. `reset_fields` gives fields back to the template in the same write. The result is validated against the product's license schema exactly as a template write is.
 //
 // Takes any type of body and a specified content type.
 //
@@ -4627,7 +4627,7 @@ func (c *Client) AdjustOrganizationLicenseWithBody(ctx context.Context, productI
 
 // AdjustOrganizationLicense Adjust Organization License
 //
-// Adjusts license fields for one organization without touching the template, so a bespoke enterprise arrangement does not require a new tier. Values are merged: a license field present replaces the value held, and one absent is left alone. The result is validated against the product's license schema exactly as a template write is.
+// Adjusts license fields for one organization without touching the template, so a bespoke enterprise arrangement does not require a new tier. Values are merged: a license field present replaces the value held, and one absent is left alone. `reset_fields` gives fields back to the template in the same write. The result is validated against the product's license schema exactly as a template write is.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -14548,7 +14548,7 @@ type ClientWithResponsesInterface interface {
 
 	// AdjustOrganizationLicenseWithBodyWithResponse Adjust Organization License
 	//
-	// Adjusts license fields for one organization without touching the template, so a bespoke enterprise arrangement does not require a new tier. Values are merged: a license field present replaces the value held, and one absent is left alone. The result is validated against the product's license schema exactly as a template write is.
+	// Adjusts license fields for one organization without touching the template, so a bespoke enterprise arrangement does not require a new tier. Values are merged: a license field present replaces the value held, and one absent is left alone. `reset_fields` gives fields back to the template in the same write. The result is validated against the product's license schema exactly as a template write is.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -14557,7 +14557,7 @@ type ClientWithResponsesInterface interface {
 
 	// AdjustOrganizationLicenseWithResponse Adjust Organization License
 	//
-	// Adjusts license fields for one organization without touching the template, so a bespoke enterprise arrangement does not require a new tier. Values are merged: a license field present replaces the value held, and one absent is left alone. The result is validated against the product's license schema exactly as a template write is.
+	// Adjusts license fields for one organization without touching the template, so a bespoke enterprise arrangement does not require a new tier. Values are merged: a license field present replaces the value held, and one absent is left alone. `reset_fields` gives fields back to the template in the same write. The result is validated against the product's license schema exactly as a template write is.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27047,7 +27047,7 @@ func (c *ClientWithResponses) GetOrganizationLicenseWithResponse(ctx context.Con
 
 // AdjustOrganizationLicenseWithBodyWithResponse Adjust Organization License
 //
-// Adjusts license fields for one organization without touching the template, so a bespoke enterprise arrangement does not require a new tier. Values are merged: a license field present replaces the value held, and one absent is left alone. The result is validated against the product's license schema exactly as a template write is.
+// Adjusts license fields for one organization without touching the template, so a bespoke enterprise arrangement does not require a new tier. Values are merged: a license field present replaces the value held, and one absent is left alone. `reset_fields` gives fields back to the template in the same write. The result is validated against the product's license schema exactly as a template write is.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -27062,7 +27062,7 @@ func (c *ClientWithResponses) AdjustOrganizationLicenseWithBodyWithResponse(ctx 
 
 // AdjustOrganizationLicenseWithResponse Adjust Organization License
 //
-// Adjusts license fields for one organization without touching the template, so a bespoke enterprise arrangement does not require a new tier. Values are merged: a license field present replaces the value held, and one absent is left alone. The result is validated against the product's license schema exactly as a template write is.
+// Adjusts license fields for one organization without touching the template, so a bespoke enterprise arrangement does not require a new tier. Values are merged: a license field present replaces the value held, and one absent is left alone. `reset_fields` gives fields back to the template in the same write. The result is validated against the product's license schema exactly as a template write is.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

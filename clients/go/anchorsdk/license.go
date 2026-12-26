@@ -283,6 +283,20 @@ func (b *LicenseAdjustBuilder) Values(m map[string]any) *LicenseAdjustBuilder {
 	return b
 }
 
+// Reset gives fields back to the template: each takes the template's current
+// value and follows it again. A field cannot be both set and reset.
+func (b *LicenseAdjustBuilder) Reset(keys ...string) *LicenseAdjustBuilder {
+	if len(keys) == 0 {
+		return b
+	}
+	fields := keys
+	if b.req.ResetFields != nil {
+		fields = slices.Concat(*b.req.ResetFields, keys)
+	}
+	b.req.ResetFields = &fields
+	return b
+}
+
 // Do applies the adjustment and returns the license as it now stands.
 func (b *LicenseAdjustBuilder) Do(ctx context.Context) (*nanoclient.OrganizationLicenseResponse, error) {
 	const op = "License.Adjust"

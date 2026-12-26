@@ -33,7 +33,7 @@ const meta = {
 	parameters: { layout: "padded" },
 	decorators: [sizedCanvas],
 	args: {
-		field: "api_calls",
+		label: "API calls",
 		limit: 800,
 		rangeValue: "7d" as UsageRangeValue,
 		onRangeChange: () => {},
@@ -55,7 +55,7 @@ export const CrossesTheLimit: Story = {
 			canvas.getByRole("group", { name: "Time range" }),
 		).toBeVisible();
 		const chart = await canvas.findByRole("application", {
-			name: "Reported api_calls usage",
+			name: "API calls usage",
 		});
 		await waitFor(() => {
 			expect(chart.getBoundingClientRect().width).toBeGreaterThan(200);
@@ -108,7 +108,7 @@ function RangeHarness() {
 	const [rangeValue, setRangeValue] = useState<UsageRangeValue>("7d");
 	return (
 		<UsageHistoryChartView
-			field="api_calls"
+			label="API calls"
 			limit={800}
 			rangeValue={rangeValue}
 			onRangeChange={setRangeValue}

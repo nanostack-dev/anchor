@@ -4,7 +4,6 @@ import {
 	Box,
 	Button,
 	EmptyState,
-	Heading,
 	Inline,
 	SegmentedControl,
 	Skeleton,
@@ -53,6 +52,12 @@ export const usageRanges = [
 
 export type UsageRangeValue = (typeof usageRanges)[number]["value"];
 
+const bucketNames: Record<UsageGranularity, string> = {
+	[UsageGranularity.MINUTE]: "minute",
+	[UsageGranularity.HOUR]: "hour",
+	[UsageGranularity.DAY]: "day",
+};
+
 const bucketTickFormats: Record<UsageGranularity, string> = {
 	[UsageGranularity.MINUTE]: "HH:mm",
 	[UsageGranularity.HOUR]: "ddd HH:mm",
@@ -65,7 +70,7 @@ export interface UsageHistoryPoint {
 }
 
 export interface UsageHistoryChartViewProps {
-	field: string;
+	label: string;
 	limit: number;
 	rangeValue: UsageRangeValue;
 	onRangeChange: (range: UsageRangeValue) => void;
@@ -76,7 +81,7 @@ export interface UsageHistoryChartViewProps {
 }
 
 export function UsageHistoryChartView({
-	field,
+	label,
 	limit,
 	rangeValue,
 	onRangeChange,
@@ -91,19 +96,10 @@ export function UsageHistoryChartView({
 
 	return (
 		<Stack gap={3}>
-			<Inline gap={2} justify="between" align="start">
-				<Stack gap={0.5}>
-					<Heading level={3}>
-						History for{" "}
-						<Text as="span" mono>
-							{field}
-						</Text>
-					</Heading>
-					<Text size="sm" tone="muted">
-						Each point is the last value reported in its bucket, never a sum or
-						an average.
-					</Text>
-				</Stack>
+			<Inline gap={2} justify="between">
+				<Text size="sm" tone="muted">
+					The last value reported each {bucketNames[range.granularity]}
+				</Text>
 				<SegmentedControl
 					size="sm"
 					label="Time range"
@@ -138,16 +134,7 @@ export function UsageHistoryChartView({
 					icon={<ChartSpline />}
 					size="sm"
 					title="Nothing reported in this range"
-					description={
-						<>
-							No usage was reported against{" "}
-							<Text as="span" mono>
-								{field}
-							</Text>{" "}
-							in the last {range.label}. Try a longer range, or check that the
-							product is reporting this field.
-						</>
-					}
+					description="Try a longer range, or check that your product reports this limit’s usage."
 				/>
 			) : (
 				<Box className="h-72 w-full text-xs [&_.recharts-cartesian-axis-tick_text]:fill-fg-muted [&_.recharts-cartesian-grid_line]:stroke-border-subtle [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-surface]:outline-hidden">
@@ -155,7 +142,7 @@ export function UsageHistoryChartView({
 						<LineChart
 							data={points}
 							margin={{ left: 4, right: 12, top: 8 }}
-							aria-label={`Reported ${field} usage`}
+							aria-label={`${label} usage`}
 						>
 							<CartesianGrid vertical={false} />
 							<XAxis
@@ -202,7 +189,7 @@ export function UsageHistoryChartView({
 												)}
 											</div>
 											<div className="flex items-center justify-between gap-3">
-												<span className="text-fg-muted">{field}</span>
+												<span className="text-fg-muted">{label}</span>
 												<span className="font-medium tabular-nums">
 													{formatExactNumber(Number(payload[0]?.value))}
 												</span>

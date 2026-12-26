@@ -78,13 +78,14 @@ export const InstantiatedFromATemplate: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 
-		await expect(canvas.getByText("Instantiated")).toBeVisible();
 		await expect(
-			canvas.getByText(instantiated.template_id ?? ""),
+			canvas.getByText(`Put on ${instantiated.template_id}`),
 		).toBeVisible();
-		await expect(canvas.getByText("flows")).toBeVisible();
+		await expect(canvas.getByText("500")).not.toBeVisible();
+		await userEvent.click(canvas.getByText("4 starting values"));
+		await expect(canvas.getByText("Flows")).toBeVisible();
 		await expect(canvas.getByText("500")).toBeVisible();
-		await expect(canvas.getByText("Yes")).toBeVisible();
+		await expect(canvas.getByText("On")).toBeVisible();
 	},
 };
 
@@ -93,10 +94,9 @@ export const OneFieldMoved: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 
-		await expect(canvas.queryByText("Adjusted")).not.toBeInTheDocument();
-		await expect(canvas.getByText("1 field customized")).toBeVisible();
-		await expect(canvas.getAllByText("flows").length).toBeGreaterThan(0);
-		await expect(canvas.getByText("800")).toBeVisible();
+		await expect(canvas.getAllByRole("listitem")[0]).toHaveTextContent(
+			/Flows500800$/,
+		);
 	},
 };
 
@@ -118,12 +118,12 @@ export const ATemplateUpdateKeepsAdjustments: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await expect(canvas.getByText("Followed a template update")).toBeVisible();
-		await expect(canvas.getByText("Pro")).toBeVisible();
-		await expect(canvas.getByText("flows")).toBeVisible();
-		await expect(canvas.getByText("800")).toBeVisible();
-		await expect(canvas.getByText("Yes")).toBeVisible();
+		await expect(
+			canvas.getByText("Pro changed and this license followed"),
+		).toBeVisible();
+		await expect(canvas.getByText("On")).toBeVisible();
 		await expect(canvas.getByText("priority")).toBeVisible();
+		await expect(canvas.queryByText("Flows")).not.toBeInTheDocument();
 	},
 };
 
@@ -135,11 +135,35 @@ export const SeveralFieldsOneMoment: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 
-		await expect(canvas.queryByText("Adjusted")).not.toBeInTheDocument();
-		await expect(canvas.getByText("2 fields customized")).toBeVisible();
-		await expect(canvas.getAllByText("flows").length).toBeGreaterThan(0);
-		await expect(canvas.getAllByText("sso").length).toBeGreaterThan(0);
-		await expect(canvas.getByText("No")).toBeVisible();
+		const save = canvas.getAllByRole("listitem")[0];
+		await expect(within(save).getByText("Flows")).toBeVisible();
+		await expect(within(save).getByText("SSO")).toBeVisible();
+		await expect(within(save).getByText("Off")).toBeVisible();
+	},
+};
+
+export const AFieldGivenBackToItsTier: Story = {
+	args: {
+		total: 1,
+		templateName: (id: string) => ({ ltpl_pro: "Pro" })[id] ?? id,
+		items: [
+			{
+				...base,
+				id: "lchg_reset",
+				type: LicenseChangeType.RESET,
+				template_id: "ltpl_pro",
+				field: "max_flows",
+				old_value: 5000,
+				new_value: 2000,
+				changed_at: "2026-08-16T10:30:00Z",
+			},
+		],
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(canvas.getByText("5,000")).toBeVisible();
+		await expect(canvas.getByText("2,000")).toBeVisible();
+		await expect(canvas.getByText("follows Pro")).toBeVisible();
 	},
 };
 
@@ -200,9 +224,9 @@ export const AMigrationNamesBothTiers: Story = {
 
 		// A tier move reads as one stamped moment, and names where it came from
 		// as well as where it went — by name, never by identifier.
-		await expect(canvas.getByText("Moved to another tier")).toBeVisible();
-		await expect(canvas.getByText("Early Access")).toBeVisible();
-		await expect(canvas.getByText("Pro")).toBeVisible();
+		await expect(
+			canvas.getByText("Moved from Early Access to Pro"),
+		).toBeVisible();
 		await expect(canvas.queryByText(/ltpl_/)).toBeNull();
 	},
 };
@@ -229,9 +253,8 @@ export const AGrantNamesOnlyWhereItLanded: Story = {
 
 		// Granted through the same route a move uses, but with no
 		// previous_template_id there is nowhere to say it came from.
-		await expect(canvas.getByText("Licensed for the first time")).toBeVisible();
-		await expect(canvas.queryByText("Moved from")).toBeNull();
-		await expect(canvas.getByText("Pro")).toBeVisible();
+		await expect(canvas.getByText("Put on Pro")).toBeVisible();
+		await expect(canvas.queryByText(/Moved from/)).toBeNull();
 	},
 };
 
@@ -245,7 +268,7 @@ export const OlderChangesFailedToLoad: Story = {
 	play: async ({ args, canvasElement }) => {
 		const canvas = within(canvasElement);
 
-		await expect(canvas.getByText("1 field customized")).toBeVisible();
+		await expect(canvas.getByText("800")).toBeVisible();
 		await expect(canvas.getByRole("alert")).toHaveTextContent(
 			"Couldn’t load older changes. Try again.",
 		);

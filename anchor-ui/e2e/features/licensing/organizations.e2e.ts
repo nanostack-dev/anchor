@@ -8,6 +8,7 @@ import { expect, test } from "../../support/fixtures";
 import { captureReviewCheckpoint } from "../../support/review";
 import {
 	adjustLicense,
+	chooseOption,
 	createOrganization,
 	createTemplate,
 	declareSchema,
@@ -58,13 +59,10 @@ test("organization license search distinguishes matched, customized and unlicens
 		page.getByRole("heading", { name: unlicensed.name, exact: true }),
 	).toBeVisible();
 	await expect(
-		page.getByText(
-			"This organization has not been instantiated onto a license template.",
-			{ exact: false },
-		),
+		page.getByText("This organization is not on a tier yet.", { exact: false }),
 	).toBeVisible();
 	await expect(
-		page.getByRole("navigation", { name: "License sections", exact: true }),
+		page.getByRole("region", { name: "Limits", exact: true }),
 	).toHaveCount(0);
 	await page.goto("/organizations/license/missing-organization");
 	await expect(
@@ -86,10 +84,10 @@ test("organization license search distinguishes matched, customized and unlicens
 });
 
 // Covers: ORGANIZATION_LICENSE_DETAIL
-test("usage shows all limit states, gauge and windowed reports, empty history and each retained time range", async ({
+test("limits show every usage state fullest first, with a linkable history for each retained time range", async ({
 	page,
 	world,
-}) => {
+}, testInfo) => {
 	await declareSchema(world, [
 		{
 			name: "within",
@@ -132,47 +130,56 @@ test("usage shows all limit states, gauge and windowed reports, empty history an
 		to: new Date(Date.now() + 60_000).toISOString(),
 	});
 	await openLicensing(page, world, `/organizations/license/${organization.id}`);
-	await expect(page).toHaveURL(
-		new RegExp(`/organizations/license/${organization.id}/usage$`),
-	);
+	const limits = page.getByRole("region", { name: "Limits", exact: true });
+	await expect(limits.getByRole("heading", { level: 3 })).toHaveText([
+		"Exceeded",
+		"At",
+		"Within",
+		"Never",
+	]);
+	await expect(limits).toContainText("2 of 4 limits are used up or nearly so.");
 	await expect(
-		page
-			.getByRole("navigation", { name: "License sections", exact: true })
-			.getByRole("link", { name: "Usage", exact: true }),
-	).toHaveAttribute("aria-current", "page");
-	await expect(
-		page.getByRole("button", { name: /^within Within limit/ }),
-	).toContainText(/5\s*of 10/);
-	await expect(
-		page.getByRole("button", { name: /^at At limit/ }),
-	).toContainText(/10\s*of 10/);
-	await expect(
-		page.getByRole("button", { name: /^exceeded Exceeded/ }),
-	).toContainText(/12\s*of 10/);
-	await expect(
-		page.getByRole("button", { name: /^never Never reported/ }),
-	).toContainText("limit 10");
-	await expect(
-		page.getByRole("img", { name: "12 of 10 used", exact: true }),
-	).toBeVisible();
-	await page.getByRole("button", { name: /^never Never reported/ }).click();
-	await expect(
-		page.getByRole("heading", { name: "History for never", exact: true }),
+		limits.getByText("12 used, 2 over", { exact: true }),
 	).toBeVisible();
 	await expect(
-		page.getByText("Nothing reported in this range", { exact: true }),
+		limits.getByText("10 used, none left", { exact: true }),
+	).toBeVisible();
+	await expect(
+		limits.getByText("5 used, 5 left", { exact: true }),
+	).toBeVisible();
+	await expect(
+		limits.getByText("No usage reported", { exact: true }),
+	).toBeVisible();
+	await captureReviewCheckpoint(page, testInfo, "license-every-usage-state");
+	await page
+		.getByRole("button", { name: "Usage history for Never", exact: true })
+		.click();
+	const neverHistory = page.getByRole("region", {
+		name: "Never usage history",
+		exact: true,
+	});
+	await expect(
+		neverHistory.getByText("Nothing reported in this range", { exact: true }),
 	).toBeVisible();
 	await expect(page).toHaveURL(
 		(url) => url.searchParams.get("field") === "never",
 	);
 	await page.reload();
 	await expect(
-		page.getByRole("heading", { name: "History for never", exact: true }),
+		neverHistory.getByText("Nothing reported in this range", { exact: true }),
 	).toBeVisible();
-	await expect(
-		page.getByText("Nothing reported in this range", { exact: true }),
-	).toBeVisible();
-	await page.getByRole("button", { name: /^within Within limit/ }).click();
+	await page.goto(
+		`/organizations/license/${organization.id}/usage?field=within`,
+	);
+	await expect(page).toHaveURL(
+		new RegExp(`/organizations/license/${organization.id}/?\\?field=within$`),
+	);
+	await expect(neverHistory).toHaveCount(0);
+	const withinHistory = page.getByRole("region", {
+		name: "Within usage history",
+		exact: true,
+	});
+	await expect(withinHistory).toBeVisible();
 	for (const range of [
 		{ label: "Last 24h", granularity: "MINUTE" },
 		{ label: "Last 7 days", granularity: "HOUR" },
@@ -200,108 +207,160 @@ test("usage shows all limit states, gauge and windowed reports, empty history an
 				.getByRole("group", { name: "Time range", exact: true })
 				.getByRole("button", { name: range.label, exact: true }),
 		).toHaveAttribute("aria-pressed", "true");
-		await expect(
-			page.getByRole("heading", { name: "History for within", exact: true }),
-		).toBeVisible();
+		await expect(withinHistory).toBeVisible();
 	}
+	await captureReviewCheckpoint(page, testInfo, "license-usage-history");
 });
 
 // Covers: ORGANIZATION_LICENSE, ORGANIZATION_LICENSE_DETAIL
-test("customer value adjustments validate omissions and server rules, discard drafts, persist a minimal diff and update history", async ({
+test("license edits validate, survive a refused save, persist only what changed, can be undone and reset to the tier", async ({
 	page,
 	world,
-}) => {
+}, testInfo) => {
 	await declareSchema(world);
 	const template = await createTemplate(world);
 	const organization = await createOrganization(world, template);
-	await openLicensing(
-		page,
-		world,
-		`/organizations/license/${organization.id}/values`,
-	);
-	await expect(
-		page
-			.getByRole("navigation", { name: "License sections", exact: true })
-			.getByRole("link", { name: "Values", exact: true }),
-	).toHaveAttribute("aria-current", "page");
-	const flows = page.getByRole("spinbutton", {
-		name: "max_flows",
+	const readLicense = () =>
+		world.api.get<OrganizationLicenseResponse>(
+			licensePath(world, organization),
+		);
+	const nextSave = () =>
+		page.waitForResponse(
+			(response) =>
+				response.request().method() === "PATCH" &&
+				response.url().endsWith(`/organizations/${organization.id}/license`),
+		);
+	await openLicensing(page, world, `/organizations/license/${organization.id}`);
+	const flows = page.getByRole("textbox", { name: "Flows limit", exact: true });
+	const unsaved = page.getByRole("region", {
+		name: "Unsaved changes",
 		exact: true,
 	});
-	await flows.fill("25");
-	await expect(
-		page.getByText("1 field changed", { exact: true }),
-	).toBeVisible();
-	await page.getByRole("button", { name: "Discard", exact: true }).click();
 	await expect(flows).toHaveValue("10");
-	await flows.fill("");
-	await page
-		.getByRole("button", { name: "Adjust this customer", exact: true })
-		.click();
-	await expect(flows).toHaveAttribute("aria-invalid", "true");
-	await expect(
-		page.getByText("This field must keep a value.", { exact: true }),
-	).toBeVisible();
-	await flows.fill("1001");
-	const rejectedAdjustment = page.waitForResponse(
-		(response) =>
-			response.request().method() === "PATCH" &&
-			response.url().endsWith(`/organizations/${organization.id}/license`),
-	);
-	await page
-		.getByRole("button", { name: "Adjust this customer", exact: true })
-		.click();
-	expect((await rejectedAdjustment).status()).toBe(400);
-	await expect(flows).toHaveAttribute("aria-invalid", "true");
-	await expect(flows).toHaveValue("1001");
-	expect(
-		(
-			await world.api.get<OrganizationLicenseResponse>(
-				licensePath(world, organization),
-			)
-		).values,
-	).toEqual(values);
+	await expect(unsaved).toHaveCount(0);
+
 	await flows.fill("25");
-	const adjustment = page.waitForRequest(
-		(request) =>
-			request.method() === "PATCH" &&
-			request.url().endsWith(`/organizations/${organization.id}/license`),
-	);
-	await page
-		.getByRole("button", { name: "Adjust this customer", exact: true })
+	await expect(unsaved).toContainText("Flows");
+	await unsaved.getByRole("button", { name: "Discard", exact: true }).click();
+	await expect(flows).toHaveValue("10");
+	await expect(unsaved).toHaveCount(0);
+
+	await flows.fill("1001");
+	await expect(
+		page.getByText("Enter a number from 0 to 1,000.", { exact: true }),
+	).toBeVisible();
+	await unsaved
+		.getByRole("button", { name: "Save 1 change", exact: true })
 		.click();
-	expect((await adjustment).postDataJSON()).toEqual({
-		values: { max_flows: 25 },
+	await expect(flows).toBeFocused();
+	expect((await readLicense()).values).toEqual(values);
+
+	await flows.fill("25");
+	const webhookURL = page.getByRole("textbox", {
+		name: "Webhook URL",
+		exact: true,
 	});
-	await expect(
-		page.getByRole("button", { name: "Adjust this customer", exact: true }),
-	).toHaveCount(0);
-	await expect(page.getByText("Tier grants 10", { exact: true })).toBeVisible();
-	const license = await world.api.get<OrganizationLicenseResponse>(
-		licensePath(world, organization),
-	);
-	expect(license.values).toEqual({ ...values, max_flows: 25 });
-	expect(license.adjusted_fields).toEqual(["max_flows"]);
-	await page
-		.getByRole("navigation", { name: "License sections", exact: true })
-		.getByRole("link", { name: "Changes", exact: true })
+	await webhookURL.fill("http://insecure.example.test");
+	const refused = nextSave();
+	await unsaved
+		.getByRole("button", { name: "Save 2 changes", exact: true })
 		.click();
-	await expect(
-		page.getByText("1 field customized", { exact: true }),
-	).toBeVisible();
-	await expect(
-		page
-			.getByRole("listitem")
-			.filter({ hasText: "Instantiated" })
-			.getByText("Instantiated", { exact: true }),
-	).toBeVisible();
-	await page
-		.getByRole("navigation", { name: "License sections", exact: true })
-		.getByRole("link", { name: "Usage", exact: true })
-		.click();
-	await expect(page.getByRole("button", { name: /^max_flows/ })).toContainText(
-		"Custom limit",
+	expect((await refused).status()).toBe(400);
+	await expect(webhookURL).toHaveAttribute("aria-invalid", "true");
+	await expect(webhookURL).toHaveValue("http://insecure.example.test");
+	await expect(flows).toHaveValue("25");
+	expect((await readLicense()).values).toEqual(values);
+	await captureReviewCheckpoint(page, testInfo, "license-save-refused");
+
+	await webhookURL.fill("https://example.test");
+	await page.getByRole("switch", { name: "SSO", exact: true }).click();
+	await chooseOption(
+		page,
+		page.getByRole("combobox", { name: "Tier", exact: true }),
+		"pro",
 	);
+	await captureReviewCheckpoint(page, testInfo, "license-unsaved-changes");
+	const saved = nextSave();
+	await unsaved
+		.getByRole("button", { name: "Save 3 changes", exact: true })
+		.click();
+	expect((await saved).request().postDataJSON()).toEqual({
+		values: { max_flows: 25, sso: true, tier: "pro" },
+	});
+	await expect(unsaved).toHaveCount(0);
+	await expect(
+		page.getByText("3 changes saved", { exact: true }),
+	).toBeVisible();
+	const custom = await readLicense();
+	expect(custom.values).toEqual({
+		...values,
+		max_flows: 25,
+		sso: true,
+		tier: "pro",
+	});
+	expect([...custom.adjusted_fields].sort()).toEqual([
+		"max_flows",
+		"sso",
+		"tier",
+	]);
+	await captureReviewCheckpoint(page, testInfo, "license-saved");
+
+	const undone = nextSave();
+	await page.getByRole("button", { name: "Undo", exact: true }).click();
+	expect((await undone).status()).toBe(200);
+	await expect(flows).toHaveValue("10");
+	await expect
+		.poll(async () => (await readLicense()).adjusted_fields)
+		.toEqual([]);
+
+	await flows.fill("40");
+	const raised = nextSave();
+	await flows.press("Enter");
+	expect((await raised).status()).toBe(200);
+	const reset = page.getByRole("button", {
+		name: `Reset Flows to ${template.name}`,
+		exact: true,
+	});
+	await reset.click();
+	await expect(flows).toHaveValue("10");
+	await expect(unsaved).toContainText(`follows ${template.name}`);
+	await captureReviewCheckpoint(page, testInfo, "license-reset-to-tier");
+	const released = nextSave();
+	await unsaved
+		.getByRole("button", { name: "Save 1 change", exact: true })
+		.click();
+	expect((await released).request().postDataJSON()).toEqual({
+		values: {},
+		reset_fields: ["max_flows"],
+	});
+	await expect(reset).toHaveCount(0);
+	const following = await readLicense();
+	expect(following.values).toEqual(values);
+	expect(following.adjusted_fields).toEqual([]);
+
+	const changes = page.getByRole("region", { name: "Changes", exact: true });
+	await expect(
+		changes.getByRole("listitem").filter({ hasText: "Flows" }).first(),
+	).toContainText(`follows ${template.name}`);
+	await expect(
+		changes.getByText(`Put on ${template.name}`, { exact: true }),
+	).toBeVisible();
+
+	await world.api.put(
+		`${world.productPath}/licensing/templates/${template.id}`,
+		{
+			name: template.name,
+			description: template.description,
+			values: { ...values, max_flows: 60 },
+		},
+	);
+	await expect
+		.poll(async () => (await readLicense()).values.max_flows)
+		.toBe(60);
+	await page.reload();
+	await expect(flows).toHaveValue("60");
+
+	await adjustLicense(world, organization, { max_flows: 25 });
 	await page
 		.getByRole("navigation", { name: "Breadcrumb", exact: true })
 		.getByRole("link", { name: "Licenses", exact: true })
@@ -310,76 +369,114 @@ test("customer value adjustments validate omissions and server rules, discard dr
 		page.getByRole("row").filter({ hasText: organization.name }),
 	).toContainText("1 custom field");
 	await page.goto(`/organizations/license/${organization.id}/values`);
+	await expect(page).toHaveURL(
+		new RegExp(`/organizations/license/${organization.id}/?$`),
+	);
 	await expect(flows).toHaveValue("25");
 });
 
 // Covers: ORGANIZATION_LICENSE_DETAIL
-test("unsaved customer adjustments require a choice before tab navigation and leaving discards the edit", async ({
+test("a limit's handle can be dragged and moved with the keyboard before saving", async ({
 	page,
 	world,
-}) => {
+}, testInfo) => {
+	await declareSchema(world);
+	const organization = await createOrganization(
+		world,
+		await createTemplate(world, "tier", { max_flows: 100 }),
+	);
+	await openLicensing(page, world, `/organizations/license/${organization.id}`);
+	const handle = page.getByRole("slider", {
+		name: "Flows limit slider",
+		exact: true,
+	});
+	const flows = page.getByRole("textbox", { name: "Flows limit", exact: true });
+	await expect(flows).toHaveValue("100");
+	await handle.focus();
+	await page.keyboard.press("ArrowRight");
+	await expect(flows).not.toHaveValue("100");
+	await page.keyboard.press("ArrowLeft");
+	await expect(flows).toHaveValue("100");
+	await expect(
+		page.getByRole("region", { name: "Unsaved changes", exact: true }),
+	).toHaveCount(0);
+
+	const box = await handle.boundingBox();
+	if (!box) throw new Error("The limit handle is not on the page");
+	const scale = Number(await handle.getAttribute("max"));
+	const y = box.y + box.height / 2;
+	await page.mouse.move(box.x + 8 + (box.width - 16) * (100 / scale), y);
+	await page.mouse.down();
+	await page.mouse.move(box.x + box.width * 0.85, y, { steps: 6 });
+	await captureReviewCheckpoint(page, testInfo, "license-limit-dragged");
+	await page.mouse.up();
+	const dragged = Number(await flows.inputValue());
+	expect(dragged).toBeGreaterThan(100);
+	const saved = page.waitForResponse(
+		(response) => response.request().method() === "PATCH",
+	);
+	await page
+		.getByRole("button", { name: "Save 1 change", exact: true })
+		.click();
+	expect((await saved).status()).toBe(200);
+	expect(
+		(
+			await world.api.get<OrganizationLicenseResponse>(
+				licensePath(world, organization),
+			)
+		).values.max_flows,
+	).toBe(dragged);
+});
+
+// Covers: ORGANIZATION_LICENSE_DETAIL
+test("leaving with unsaved license changes asks first, and opening a usage history does not", async ({
+	page,
+	world,
+}, testInfo) => {
 	await declareSchema(world);
 	const template = await createTemplate(world);
 	const organization = await createOrganization(world, template);
-	await openLicensing(
-		page,
-		world,
-		`/organizations/license/${organization.id}/values`,
-	);
-	await page
-		.getByRole("spinbutton", { name: "max_flows", exact: true })
-		.fill("42");
-	await page
-		.getByRole("navigation", { name: "License sections", exact: true })
-		.getByRole("link", { name: "Usage", exact: true })
-		.click();
+	await openLicensing(page, world, `/organizations/license/${organization.id}`);
+	const flows = page.getByRole("textbox", { name: "Flows limit", exact: true });
+	const roles = page
+		.getByRole("navigation", { name: "Organization sections", exact: true })
+		.getByRole("link", { name: "Roles", exact: true });
 	const guard = page.getByRole("alertdialog", {
-		name: "Leave without adjusting?",
+		name: "Leave without saving?",
 		exact: true,
 	});
-	await expect(guard).toContainText("1 field");
-	await guard.getByRole("button", { name: "Stay", exact: true }).click();
-	await expect(
-		page.getByRole("spinbutton", { name: "max_flows", exact: true }),
-	).toHaveValue("42");
+	await flows.fill("42");
 	await page
-		.getByRole("navigation", { name: "License sections", exact: true })
-		.getByRole("link", { name: "Changes", exact: true })
+		.getByRole("button", { name: "Usage history for Flows", exact: true })
 		.click();
+	await expect(
+		page.getByRole("region", { name: "Flows usage history", exact: true }),
+	).toBeVisible();
+	await expect(guard).toHaveCount(0);
+	await expect(flows).toHaveValue("42");
+	await roles.click();
+	await expect(guard).toContainText("1 change");
+	await captureReviewCheckpoint(page, testInfo, "license-leave-guard");
+	await guard.getByRole("button", { name: "Stay", exact: true }).click();
+	await expect(flows).toHaveValue("42");
+	await roles.click();
 	await guard
 		.getByRole("button", { name: "Discard and leave", exact: true })
 		.click();
-	await expect(
-		page
-			.getByRole("navigation", { name: "License sections", exact: true })
-			.getByRole("link", { name: "Changes", exact: true }),
-	).toHaveAttribute("aria-current", "page");
+	await expect(roles).toHaveAttribute("aria-current", "page");
 	await page
-		.getByRole("navigation", { name: "License sections", exact: true })
-		.getByRole("link", { name: "Values", exact: true })
+		.getByRole("navigation", { name: "Organization sections", exact: true })
+		.getByRole("link", { name: "License", exact: true })
 		.click();
+	await expect(flows).toHaveValue("10");
+	await flows.fill("42");
+	await flows.fill("10");
 	await expect(
-		page.getByRole("spinbutton", { name: "max_flows", exact: true }),
-	).toHaveValue("10");
-	await page
-		.getByRole("spinbutton", { name: "max_flows", exact: true })
-		.fill("42");
-	await page
-		.getByRole("spinbutton", { name: "max_flows", exact: true })
-		.fill("10");
-	await expect(
-		page.getByRole("button", { name: "Adjust this customer", exact: true }),
+		page.getByRole("region", { name: "Unsaved changes", exact: true }),
 	).toHaveCount(0);
-	await page
-		.getByRole("navigation", { name: "License sections", exact: true })
-		.getByRole("link", { name: "Usage", exact: true })
-		.click();
+	await roles.click();
 	await expect(guard).toHaveCount(0);
-	await expect(
-		page
-			.getByRole("navigation", { name: "License sections", exact: true })
-			.getByRole("link", { name: "Usage", exact: true }),
-	).toHaveAttribute("aria-current", "page");
+	await expect(roles).toHaveAttribute("aria-current", "page");
 	await world.api.post(
 		`${world.productPath}/licensing/templates/${template.id}/archive`,
 		{},
@@ -395,10 +492,8 @@ test("license changes can load history beyond the initial fifty records", async 
 	world,
 }, testInfo) => {
 	await declareSchema(world);
-	const organization = await createOrganization(
-		world,
-		await createTemplate(world),
-	);
+	const template = await createTemplate(world);
+	const organization = await createOrganization(world, template);
 	for (let index = 0; index < 51; index += 1)
 		await adjustLicense(world, organization, { max_flows: index + 20 });
 	await openLicensing(
@@ -406,20 +501,19 @@ test("license changes can load history beyond the initial fifty records", async 
 		world,
 		`/organizations/license/${organization.id}/changes`,
 	);
+	const changes = page.getByRole("region", { name: "Changes", exact: true });
+	const firstChange = changes.getByText(`Put on ${template.name}`, {
+		exact: true,
+	});
 	await expect(
 		page.getByText("Showing 50 of 52", { exact: true }),
 	).toBeVisible();
-	await expect(
-		page
-			.getByRole("listitem")
-			.filter({ hasText: "Instantiated" })
-			.getByText("Instantiated", { exact: true }),
-	).toHaveCount(0);
+	await expect(firstChange).toHaveCount(0);
 	await page
 		.getByRole("button", { name: "Load older changes", exact: true })
 		.scrollIntoViewIfNeeded();
 	await captureReviewCheckpoint(page, testInfo, "history-first-page");
-	const loadedChanges = await page.getByRole("listitem").count();
+	const loadedChanges = await changes.getByRole("listitem").count();
 	const historySearch = `**${licensePath(world, organization)}/history/search`;
 	await page.route(historySearch, (route) =>
 		route.request().postDataJSON()?.pagination?.cursor
@@ -432,26 +526,17 @@ test("license changes can load history beyond the initial fifty records", async 
 	await expect(
 		page.getByText("Couldn’t load older changes. Try again.", { exact: true }),
 	).toBeVisible();
-	await expect(page.getByRole("listitem")).toHaveCount(loadedChanges);
+	await expect(changes.getByRole("listitem")).toHaveCount(loadedChanges);
 	await captureReviewCheckpoint(page, testInfo, "history-older-failed");
 	await page.unroute(historySearch);
 	await page
 		.getByRole("button", { name: "Load older changes", exact: true })
 		.click();
-	await expect(
-		page
-			.getByRole("listitem")
-			.filter({ hasText: "Instantiated" })
-			.getByText("Instantiated", { exact: true }),
-	).toBeVisible();
+	await expect(firstChange).toBeVisible();
 	await expect(
 		page.getByRole("button", { name: "Load older changes", exact: true }),
 	).toHaveCount(0);
-	await page
-		.getByRole("listitem")
-		.filter({ hasText: "Instantiated" })
-		.getByText("Instantiated", { exact: true })
-		.scrollIntoViewIfNeeded();
+	await firstChange.scrollIntoViewIfNeeded();
 	await captureReviewCheckpoint(page, testInfo, "history-all-loaded");
 });
 
@@ -515,26 +600,23 @@ test("organization licenses name a tier listed after the first hundred templates
 		page.getByRole("heading", { name: customized.name, exact: true }),
 	).toBeVisible();
 	await expect(page.getByText(lastTier.name, { exact: true })).toBeVisible();
-	await page
-		.getByRole("navigation", { name: "License sections", exact: true })
-		.getByRole("link", { name: "Values", exact: true })
-		.click();
 	await expect(
-		page.getByRole("spinbutton", { name: "max_flows", exact: true }),
+		page.getByRole("textbox", { name: "Flows limit", exact: true }),
 	).toHaveValue("25");
-	await expect(page.getByText("Tier grants 10", { exact: true })).toBeVisible();
-	await captureReviewCheckpoint(page, testInfo, "license-values-last-tier");
-	await page
-		.getByRole("navigation", { name: "License sections", exact: true })
-		.getByRole("link", { name: "Changes", exact: true })
-		.click();
 	await expect(
-		page.getByRole("listitem").filter({ hasText: "Instantiated" }),
-	).toContainText(lastTier.name);
+		page.getByRole("button", {
+			name: `Reset Flows to ${lastTier.name}`,
+			exact: true,
+		}),
+	).toBeVisible();
+	await captureReviewCheckpoint(page, testInfo, "license-last-tier");
+	await expect(
+		page.getByText(`Put on ${lastTier.name}`, { exact: true }),
+	).toBeVisible();
 });
 
 // Covers: ORGANIZATION_LICENSE_DETAIL
-test("a license with only metadata fields has an explicit no-usage state and editable values", async ({
+test("a license without limits shows its values and no usage", async ({
 	page,
 	world,
 }) => {
@@ -546,22 +628,13 @@ test("a license with only metadata fields has an explicit no-usage state and edi
 		{ name: world.name("metadata-tier"), values: { seats: 5 } },
 	);
 	const organization = await createOrganization(world, template);
-	await openLicensing(
-		page,
-		world,
-		`/organizations/license/${organization.id}/usage`,
-	);
+	await openLicensing(page, world, `/organizations/license/${organization.id}`);
 	await expect(
-		page.getByText(
-			"This product’s license schema declares no limit fields, so there is no usage to measure.",
-			{ exact: true },
-		),
-	).toBeVisible();
-	await page
-		.getByRole("navigation", { name: "License sections", exact: true })
-		.getByRole("link", { name: "Values", exact: true })
-		.click();
-	await expect(
-		page.getByRole("spinbutton", { name: "seats", exact: true }),
+		page
+			.getByRole("region", { name: "License values", exact: true })
+			.getByRole("textbox", { name: "Seats", exact: true }),
 	).toHaveValue("5");
+	await expect(
+		page.getByRole("region", { name: "Limits", exact: true }),
+	).toHaveCount(0);
 });

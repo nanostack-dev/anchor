@@ -2799,6 +2799,10 @@ export type OrganizationLicenseAdjustRequest = {
      * Merged into the license, not substituted for it. A license field present replaces the value held. A license field absent keeps its value, which is the opposite of a template write — a template is authored whole, a license is adjusted one field at a time. No license field can be removed this way, because every field the schema declares must stay set. The merged result is validated against the schema exactly as a template write is. Every field an adjustment moves is recorded in `adjusted_fields`, which pins it: a later template update no longer overwrites it.
      */
     values: LicenseTemplateValues;
+    /**
+     * License fields to give back to the template. Each takes the template's current value and leaves `adjusted_fields`, so later template updates reach it again. Applied together with `values`: either every change is saved or none is. A field named here and in `values` is refused with `LICENSE_FIELD_SET_AND_RESET`, and one the template does not set with `LICENSE_FIELD_NOT_IN_TEMPLATE`. Send an empty `values` to only reset.
+     */
+    reset_fields?: Array<string>;
 };
 
 /**
@@ -2906,13 +2910,14 @@ export type OrganizationLicenseDiffResponse = {
 };
 
 /**
- * What happened to an organization's license. `INSTANTIATED` is a template being stamped onto the organization through the single-organization license route: `template_id` names it and `new_value` carries the whole set of values copied. `ADJUSTED` is one license field moved for this organization alone: `field` names it, and `old_value` and `new_value` are that field's values on either side of the change. `SET` is the organization's license set through the batch migrate route — moved from another template, or granted its first, whichever it held before the run: `template_id` names the template it now holds, `previous_template_id` the one it came from (absent for a first license), and `old_value` and `new_value` carry the whole set of values on either side (`old_value` absent to match). `TEMPLATE_SYNCED` is the license following its own template after that template's values were updated — an automatic propagation, not an operator's migrate: `template_id` names the template followed, and `old_value` and `new_value` carry the whole set of values on either side. Adjusted fields keep their values through it.
+ * What happened to an organization's license. `INSTANTIATED` is a template being stamped onto the organization through the single-organization license route: `template_id` names it and `new_value` carries the whole set of values copied. `ADJUSTED` is one license field moved for this organization alone: `field` names it, and `old_value` and `new_value` are that field's values on either side of the change. `SET` is the organization's license set through the batch migrate route — moved from another template, or granted its first, whichever it held before the run: `template_id` names the template it now holds, `previous_template_id` the one it came from (absent for a first license), and `old_value` and `new_value` carry the whole set of values on either side (`old_value` absent to match). `TEMPLATE_SYNCED` is the license following its own template after that template's values were updated — an automatic propagation, not an operator's migrate: `template_id` names the template followed, and `old_value` and `new_value` carry the whole set of values on either side. Adjusted fields keep their values through it. `RESET` is one adjusted field given back to the template: `field` names it, `template_id` the template it follows again, and `old_value` and `new_value` are that field's values on either side, equal when the field already held the template's value.
  */
 export enum LicenseChangeType {
     INSTANTIATED = 'INSTANTIATED',
     ADJUSTED = 'ADJUSTED',
     SET = 'SET',
-    TEMPLATE_SYNCED = 'TEMPLATE_SYNCED'
+    TEMPLATE_SYNCED = 'TEMPLATE_SYNCED',
+    RESET = 'RESET'
 }
 
 /**
@@ -2928,7 +2933,7 @@ export type OrganizationLicenseChangeResponse = {
     license_id: Ksuid;
     type: LicenseChangeType;
     /**
-     * The template stamped onto the organization. Present when `type` is `INSTANTIATED`, `SET` or `TEMPLATE_SYNCED`, absent otherwise.
+     * The template stamped onto the organization. Present when `type` is `INSTANTIATED`, `SET`, `TEMPLATE_SYNCED` or `RESET`, absent otherwise.
      */
     template_id?: Ksuid;
     /**
@@ -2936,15 +2941,15 @@ export type OrganizationLicenseChangeResponse = {
      */
     previous_template_id?: Ksuid;
     /**
-     * The license field that moved. Present when `type` is `ADJUSTED`, absent otherwise.
+     * The license field that changed. Present when `type` is `ADJUSTED` or `RESET`, absent otherwise.
      */
     field?: string;
     /**
-     * The value held before the change: that license field's value for an adjustment, and the whole set held before for a `TEMPLATE_SYNCED` entry or a `SET` entry that moved an existing license. Absent when `type` is `INSTANTIATED`, when an adjustment set a license field the license did not carry, and when a `SET` entry granted a first license.
+     * The value held before the change: that license field's value for an adjustment or a reset, and the whole set held before for a `TEMPLATE_SYNCED` entry or a `SET` entry that moved an existing license. Absent when `type` is `INSTANTIATED`, when an adjustment set a license field the license did not carry, and when a `SET` entry granted a first license.
      */
     old_value?: unknown;
     /**
-     * The value held after the change: that license field's value for an adjustment, and the whole set of values for an instantiation, a `SET` entry, or a `TEMPLATE_SYNCED` entry.
+     * The value held after the change: that license field's value for an adjustment or a reset, and the whole set of values for an instantiation, a `SET` entry, or a `TEMPLATE_SYNCED` entry.
      */
     new_value?: unknown;
     /**

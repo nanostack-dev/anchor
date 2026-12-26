@@ -2,14 +2,7 @@ import {
 	LicenseChangeType,
 	type OrganizationLicenseChangeResponse,
 } from "@/client";
-
-export function formatHistoryValue(value: unknown): string {
-	if (value === null || value === undefined) return "—";
-	if (typeof value === "boolean") return value ? "Yes" : "No";
-	if (typeof value === "number") return String(value);
-	if (typeof value === "string") return value;
-	return JSON.stringify(value);
-}
+import { sameLicenseValue } from "./license-draft";
 
 export function asValueSet(value: unknown): Record<string, unknown> | null {
 	if (value === null || value === undefined || typeof value !== "object") {
@@ -19,32 +12,7 @@ export function asValueSet(value: unknown): Record<string, unknown> | null {
 	return value as Record<string, unknown>;
 }
 
-/**
- * A `SET` entry covers both a tier move and a first license granted through
- * the migrate route, so the label needs `previous_template_id` alongside
- * `type` to tell which happened — `type` alone no longer says.
- */
-export function changeTypeLabel(
-	entry: Pick<
-		OrganizationLicenseChangeResponse,
-		"type" | "previous_template_id"
-	>,
-): string {
-	switch (entry.type) {
-		case LicenseChangeType.INSTANTIATED:
-			return "Instantiated";
-		case LicenseChangeType.ADJUSTED:
-			return "Adjusted";
-		case LicenseChangeType.SET:
-			return entry.previous_template_id
-				? "Moved to another tier"
-				: "Licensed for the first time";
-		case LicenseChangeType.TEMPLATE_SYNCED:
-			return "Followed a template update";
-	}
-}
-
-/** Consecutive entries that share a timestamp are one adjustment. */
+/** Consecutive entries that share a timestamp are one save. */
 export function groupHistoryByMoment(
 	items: OrganizationLicenseChangeResponse[],
 ): OrganizationLicenseChangeResponse[][] {
@@ -58,4 +26,89 @@ export function groupHistoryByMoment(
 		groups.push([item]);
 	}
 	return groups;
+}
+
+export interface LicenseFieldMove {
+	field: string;
+	from: unknown;
+	to: unknown;
+	/** The tier the field was given back to, or null when it was set. */
+	resetTo: string | null;
+}
+
+export interface LicenseMoment {
+	/** What happened to the whole license, or null when fields were edited. */
+	headline: string | null;
+	moves: LicenseFieldMove[];
+	/** The whole set the license started with, when nothing came before it. */
+	startingValues: Record<string, unknown> | null;
+}
+
+/** The fields two whole sets disagree on, by name. */
+function movedFields(from: unknown, to: unknown): LicenseFieldMove[] {
+	const before = asValueSet(from) ?? {};
+	const after = asValueSet(to) ?? {};
+	return [...new Set([...Object.keys(before), ...Object.keys(after)])]
+		.sort((a, b) => a.localeCompare(b))
+		.filter((field) => !sameLicenseValue(before[field], after[field]))
+		.map((field) => ({
+			field,
+			from: before[field],
+			to: after[field],
+			resetTo: null,
+		}));
+}
+
+export function describeMoment(
+	entries: OrganizationLicenseChangeResponse[],
+	templateName: (templateId: string) => string,
+): LicenseMoment {
+	const first = entries[0];
+	const tier = first.template_id ? templateName(first.template_id) : "its tier";
+
+	switch (first.type) {
+		case LicenseChangeType.INSTANTIATED:
+			return {
+				headline: `Put on ${tier}`,
+				moves: [],
+				startingValues: asValueSet(first.new_value),
+			};
+		case LicenseChangeType.SET:
+			return first.previous_template_id
+				? {
+						headline:
+							first.previous_template_id === first.template_id
+								? `Put back on ${tier}`
+								: `Moved from ${templateName(first.previous_template_id)} to ${tier}`,
+						moves: movedFields(first.old_value, first.new_value),
+						startingValues: null,
+					}
+				: {
+						headline: `Put on ${tier}`,
+						moves: [],
+						startingValues: asValueSet(first.new_value),
+					};
+		case LicenseChangeType.TEMPLATE_SYNCED:
+			return {
+				headline: `${tier} changed and this license followed`,
+				moves: movedFields(first.old_value, first.new_value),
+				startingValues: null,
+			};
+		default:
+			return {
+				headline: null,
+				moves: entries.map((entry) => ({
+					field: entry.field ?? "",
+					from: entry.old_value,
+					to: entry.new_value,
+					resetTo:
+						entry.type !== LicenseChangeType.RESET
+							? null
+							: entry.template_id
+								? templateName(entry.template_id)
+								: "the tier",
+				})),
+				startingValues: null,
+			};
+	}
 }

@@ -1655,7 +1655,8 @@ export const zProductOrganizationRequest = z.object({
  * An adjustment to one organization's license. Use it for a bespoke arrangement that does not deserve a new tier.
  */
 export const zOrganizationLicenseAdjustRequest = z.object({
-    values: zLicenseTemplateValues
+    values: zLicenseTemplateValues,
+    reset_fields: z.array(z.string()).optional()
 });
 
 /**
@@ -1739,13 +1740,14 @@ export const zOrganizationLicenseDiffResponse = z.object({
 });
 
 /**
- * What happened to an organization's license. `INSTANTIATED` is a template being stamped onto the organization through the single-organization license route: `template_id` names it and `new_value` carries the whole set of values copied. `ADJUSTED` is one license field moved for this organization alone: `field` names it, and `old_value` and `new_value` are that field's values on either side of the change. `SET` is the organization's license set through the batch migrate route — moved from another template, or granted its first, whichever it held before the run: `template_id` names the template it now holds, `previous_template_id` the one it came from (absent for a first license), and `old_value` and `new_value` carry the whole set of values on either side (`old_value` absent to match). `TEMPLATE_SYNCED` is the license following its own template after that template's values were updated — an automatic propagation, not an operator's migrate: `template_id` names the template followed, and `old_value` and `new_value` carry the whole set of values on either side. Adjusted fields keep their values through it.
+ * What happened to an organization's license. `INSTANTIATED` is a template being stamped onto the organization through the single-organization license route: `template_id` names it and `new_value` carries the whole set of values copied. `ADJUSTED` is one license field moved for this organization alone: `field` names it, and `old_value` and `new_value` are that field's values on either side of the change. `SET` is the organization's license set through the batch migrate route — moved from another template, or granted its first, whichever it held before the run: `template_id` names the template it now holds, `previous_template_id` the one it came from (absent for a first license), and `old_value` and `new_value` carry the whole set of values on either side (`old_value` absent to match). `TEMPLATE_SYNCED` is the license following its own template after that template's values were updated — an automatic propagation, not an operator's migrate: `template_id` names the template followed, and `old_value` and `new_value` carry the whole set of values on either side. Adjusted fields keep their values through it. `RESET` is one adjusted field given back to the template: `field` names it, `template_id` the template it follows again, and `old_value` and `new_value` are that field's values on either side, equal when the field already held the template's value.
  */
 export const zLicenseChangeType = z.enum([
     'INSTANTIATED',
     'ADJUSTED',
     'SET',
-    'TEMPLATE_SYNCED'
+    'TEMPLATE_SYNCED',
+    'RESET'
 ]);
 
 /**

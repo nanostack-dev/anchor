@@ -1,8 +1,7 @@
 import { searchOrganizationLicensesOptions } from "@/client/@tanstack/react-query.gen";
+import { formatDate } from "@/components/common/DateTime";
 import { Page } from "@/components/common/Page";
 import { StatusBadge } from "@/components/common/StatusBadge";
-import { OrganizationLicenseIdentity } from "@/components/license/OrganizationLicenseIdentity";
-import { OrganizationLicenseTabs } from "@/components/license/OrganizationLicenseTabs";
 import { useOrganizationLicenseQuery } from "@/components/license/use-organization-license";
 import { useProduct } from "@/context/product/ProductContext";
 import { allLicenseTemplatesOptions } from "@/hooks/useAllLicenseTemplates";
@@ -21,6 +20,7 @@ import {
 	Tab,
 	TabList,
 	Tabs,
+	Text,
 } from "@nanostackorg/design-system";
 import {
 	ArrowLeftIcon as ArrowLeft,
@@ -34,10 +34,6 @@ import { Outlet, useLocation } from "@tanstack/react-router";
  * One organization's license, on its own route rather than in a dialog: it is
  * the kind of thing an operator links a colleague to, reloads while a customer
  * is on the phone, and reads at full width.
- *
- * Identity and provenance stay here, above the tabs. Everything a tab shows is
- * a different question about the same license, and none of them answers "which
- * customer am I looking at, and on which tier".
  */
 export default function OrganizationLicenseDetailPage() {
 	const { organizationId } = organizationLicenseDetailRoute.useParams();
@@ -178,29 +174,18 @@ export default function OrganizationLicenseDetailPage() {
 				<EmptyState
 					icon={<BadgeCheck />}
 					title="No license"
-					description="This organization has not been instantiated onto a license template. Instantiate it through the API: an organization's license cannot be edited here."
+					description="This organization is not on a tier yet. Your product puts it on one through the API; its limits can then be changed here."
 				/>
 			);
 		}
 
-		return (
-			<>
-				<OrganizationLicenseIdentity
-					templateName={
-						templatesQuery.data?.items?.find(
-							(item) => item.id === license.template_id,
-						)?.name ?? license.template_id
-					}
-					instantiatedAt={license.instantiated_at}
-				/>
-
-				<Stack gap={6}>
-					<OrganizationLicenseTabs organizationId={organizationId} />
-					<Outlet />
-				</Stack>
-			</>
-		);
+		return <Outlet />;
 	};
+
+	const license = licenseQuery.data;
+	const tierName =
+		templatesQuery.data?.items?.find((item) => item.id === license?.template_id)
+			?.name ?? license?.template_id;
 
 	const sectionHref = (path: string) =>
 		path.replace("$organizationId", encodeURIComponent(organizationId));
@@ -212,7 +197,16 @@ export default function OrganizationLicenseDetailPage() {
 			description={
 				onRoles
 					? "The roles this organization's members may hold: the roles your product manages and its own custom roles."
-					: "What this organization is allowed, how much of each limit it has used, and every change ever made to its license."
+					: license && (
+							<>
+								On{" "}
+								<Text as="span" weight="semibold">
+									{tierName}
+								</Text>{" "}
+								since {formatDate(license.instantiated_at)}. Changes here apply
+								to this organization only.
+							</>
+						)
 			}
 			meta={
 				!summary.license || template?.status === "ARCHIVED" ? (

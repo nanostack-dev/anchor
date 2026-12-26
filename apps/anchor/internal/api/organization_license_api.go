@@ -106,6 +106,7 @@ func (s *AnchorAPI) AdjustOrganizationLicense(
 			ProductID:      request.ProductId,
 			OrganizationID: request.OrganizationId,
 			Values:         request.Body.Values,
+			ResetFields:    ptr.DerefOr(request.Body.ResetFields, nil),
 		},
 	)
 	if err != nil {

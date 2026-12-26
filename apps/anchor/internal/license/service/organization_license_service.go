@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"log/slog"
+	"net/http"
 	"time"
 
 	"github.com/nanostack-dev/nanostack-framework/db/search"
@@ -39,6 +40,22 @@ var (
 		"This organization already has a license; adjust it instead",
 	)
 )
+
+func errLicenseFieldNotInTemplate(name string) *fault.Error {
+	return fault.NewWithDetails([]fault.Detail{{
+		Code:    "LICENSE_FIELD_NOT_IN_TEMPLATE",
+		Message: "The license field " + name + " is not set by this license's template, so it cannot be reset",
+		Field:   name,
+	}}, http.StatusBadRequest)
+}
+
+func errLicenseFieldSetAndReset(name string) *fault.Error {
+	return fault.NewWithDetails([]fault.Detail{{
+		Code:    "LICENSE_FIELD_SET_AND_RESET",
+		Message: "The license field " + name + " is both set and reset; send it in one of them",
+		Field:   name,
+	}}, http.StatusBadRequest)
+}
 
 // OrganizationLicenseService owns one Organization's license: its own copy of a
 // [license.Template]'s values. See
@@ -286,6 +303,11 @@ func (s *organizationLicenseService) AdjustValues(
 	if err := validate.ValidateStruct(in); err != nil {
 		return license.OrganizationLicense{}, err
 	}
+	for _, name := range in.ResetFields {
+		if _, isSet := in.Values[name]; isSet {
+			return license.OrganizationLicense{}, errLicenseFieldSetAndReset(name)
+		}
+	}
 
 	// One clock for the request. The update row uses the database clock; mixing
 	// the two can order a later change before the one it followed.
@@ -311,21 +333,25 @@ func (s *organizationLicenseService) AdjustValues(
 		// Merged, not replaced. The merged set is validated whole, so a license
 		// that has fallen behind a tightened schema is corrected rather than re-saved.
 		previous := existing.Values
-		adjusted := existing.AdjustedValues(in.Values)
-		if err := s.schemas.ValidateValues(txCtx, in.TenantID, in.ProductID, adjusted); err != nil {
+		existing.Values = existing.AdjustedValues(in.Values)
+		changes := license.NewAdjustmentChanges(*existing, previous, changedAt)
+		existing.RecordAdjustedFields(functional.Slice(changes).Map(
+			func(c license.OrganizationLicenseChange) string { return *c.Field },
+		))
+
+		resets, resetErr := s.resetFields(txCtx, existing, in.ResetFields, changedAt)
+		if resetErr != nil {
+			return resetErr
+		}
+		changes = append(changes, resets...)
+
+		if err := s.schemas.ValidateValues(txCtx, in.TenantID, in.ProductID, existing.Values); err != nil {
 			return err
 		}
-		existing.Values = adjusted
-
-		changes := license.NewAdjustmentChanges(*existing, previous, changedAt)
 		if len(changes) == 0 {
 			updated = *existing
 			return nil
 		}
-
-		existing.RecordAdjustedFields(functional.Slice(changes).Map(
-			func(c license.OrganizationLicenseChange) string { return *c.Field },
-		))
 
 		var updateErr error
 		updated, updateErr = s.licenseRepo.Update(txCtx, in.TenantID, *existing)
@@ -346,6 +372,33 @@ func (s *organizationLicenseService) AdjustValues(
 	}
 
 	return updated, nil
+}
+
+// resetFields runs under the licensing write lock its caller holds, so the
+// template it reads cannot change before the license is written.
+func (s *organizationLicenseService) resetFields(
+	ctx context.Context, held *license.OrganizationLicense, fieldNames []string, changedAt time.Time,
+) ([]license.OrganizationLicenseChange, error) {
+	if len(fieldNames) == 0 {
+		return nil, nil
+	}
+	template, err := s.templates.GetTemplate(ctx, license.GetTemplateInput{
+		TenantID:   held.PlatformTenantID,
+		ProductID:  held.ProductID,
+		TemplateID: held.TemplateID,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if template == nil {
+		return nil, ErrLicenseTemplateNotFound
+	}
+	for _, name := range fieldNames {
+		if _, isSet := template.Values[name]; !isSet {
+			return nil, errLicenseFieldNotInTemplate(name)
+		}
+	}
+	return held.ResetFields(template.Values, fieldNames, changedAt), nil
 }
 
 func (s *organizationLicenseService) Search(
