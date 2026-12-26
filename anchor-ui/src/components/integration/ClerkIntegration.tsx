@@ -31,6 +31,7 @@ import {
 	type IntegrationAuditEntry,
 	IntegrationDetailPage,
 } from "@/components/integration/IntegrationDetailPage";
+import { ProductNotFound } from "@/components/product/ProductNotFound";
 import { productIntegrationClerkRoute } from "@/routes/platform/$productId.integration-clerk";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
@@ -359,10 +360,7 @@ export default function ClerkIntegrationPage() {
 				title="Clerk authentication"
 				description="Sync a product's users from Clerk identity events."
 			>
-				<EmptyState
-					title="Product not found"
-					description="The product does not exist or you no longer have access to it."
-				/>
+				<ProductNotFound />
 			</Page>
 		);
 	}

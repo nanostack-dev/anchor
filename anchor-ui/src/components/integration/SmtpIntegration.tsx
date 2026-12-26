@@ -17,6 +17,7 @@ import {
 import { Page } from "@/components/common/Page";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { IntegrationDetailPage } from "@/components/integration/IntegrationDetailPage";
+import { ProductNotFound } from "@/components/product/ProductNotFound";
 import { productIntegrationSmtpRoute } from "@/routes/platform/$productId.integration-smtp";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
@@ -28,7 +29,6 @@ import {
 	CopyButton,
 	DescriptionItem,
 	DescriptionList,
-	EmptyState,
 	Field,
 	FormActions,
 	FormSection,
@@ -293,10 +293,7 @@ export default function SmtpIntegrationPage() {
 				title="SMTP email"
 				description="Send a product's transactional email through your SMTP provider."
 			>
-				<EmptyState
-					title="Product not found"
-					description="The product does not exist or you no longer have access to it."
-				/>
+				<ProductNotFound />
 			</Page>
 		);
 	}

@@ -13,6 +13,7 @@ import {
 } from "@/client/@tanstack/react-query.gen";
 import { Page } from "@/components/common/Page";
 import { StatusBadge, type StatusTone } from "@/components/common/StatusBadge";
+import { ProductNotFound } from "@/components/product/ProductNotFound";
 import { productIntegrationsRoute } from "@/routes/platform/$productId.integrations";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
@@ -23,7 +24,6 @@ import {
 	CopyButton,
 	DescriptionItem,
 	DescriptionList,
-	EmptyState,
 	Grid,
 	Inline,
 	Skeleton,
@@ -144,10 +144,7 @@ export default function PlatformIntegrationsPage() {
 				title="Integrations"
 				description="Connect identity and email providers to a product."
 			>
-				<EmptyState
-					title="Product not found"
-					description="The product does not exist or you no longer have access to it."
-				/>
+				<ProductNotFound />
 			</Page>
 		);
 	}

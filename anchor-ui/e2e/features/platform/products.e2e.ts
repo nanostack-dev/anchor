@@ -293,3 +293,32 @@ test(
 		}
 	},
 );
+
+// Covers: PRODUCT_EDIT
+test(
+	"a product that does not exist and a product that failed to load are told apart",
+	{ tag: "@products" },
+	async ({ page, world }) => {
+		await page.goto("/products/WRONG/edit");
+		await expect(
+			page.getByText("Product not found", { exact: true }),
+		).toBeVisible();
+		await page.getByRole("link", { name: "All products", exact: true }).click();
+		await expect(page).toHaveURL(/\/products$/);
+
+		const product = `**${world.productPath}`;
+		await page.route(product, (route) => route.fulfill({ status: 503 }));
+		await page.goto(`/products/${world.product.id}/edit`);
+		await expect(
+			page.getByText("The product did not load", { exact: true }),
+		).toBeVisible({ timeout: 15_000 });
+		await expect(
+			page.getByText("Product not found", { exact: true }),
+		).toHaveCount(0);
+		await page.unroute(product);
+		await page.getByRole("button", { name: "Try again", exact: true }).click();
+		await expect(page.getByLabel("Product name")).toHaveValue(
+			world.product.name,
+		);
+	},
+);
