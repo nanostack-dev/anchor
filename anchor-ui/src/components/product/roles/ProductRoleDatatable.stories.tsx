@@ -12,7 +12,14 @@ import {
 import { StoryQuery } from "@/lib/storybook/story-query";
 import { StoryRouter } from "@/lib/storybook/story-router";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import {
+	expect,
+	screen,
+	spyOn,
+	userEvent,
+	waitFor,
+	within,
+} from "storybook/test";
 
 import { ProductRoleDatatable } from "./ProductRoleDatatable";
 
@@ -105,6 +112,39 @@ export const RowActions: Story = {
 			).toBeNull(),
 		);
 		await expect(await screen.findByText("Role deleted")).toBeVisible();
+	},
+};
+
+async function copyRoleId(canvasElement: HTMLElement) {
+	await userEvent.click(
+		await within(canvasElement).findByRole("button", {
+			name: "Actions for project-admin",
+		}),
+	);
+	await userEvent.click(
+		await screen.findByRole("menuitem", { name: "Copy ID" }),
+	);
+}
+
+/** The notice says "copied" only for an ID that the browser copied. */
+export const CopyId: Story = {
+	play: async ({ canvasElement }) => {
+		const writeText = spyOn(navigator.clipboard, "writeText");
+		writeText.mockRejectedValueOnce(
+			new DOMException("Refused", "NotAllowedError"),
+		);
+		await copyRoleId(canvasElement);
+		await expect(
+			await screen.findByText("The ID was not copied"),
+		).toBeVisible();
+		await expect(screen.queryByText("ID copied")).toBeNull();
+
+		writeText.mockResolvedValueOnce();
+		await copyRoleId(canvasElement);
+		await expect(await screen.findByText("ID copied")).toBeVisible();
+		await expect(writeText).toHaveBeenLastCalledWith(
+			DOCUMENT_ROLES.find((role) => role.name === "project-admin")?.id,
+		);
 	},
 };
 

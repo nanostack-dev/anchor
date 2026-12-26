@@ -366,3 +366,29 @@ test("access.missing-details: missing role and permission show recovery links", 
 			.getByRole("link", { name: "Resource permissions", exact: true }),
 	).toBeVisible();
 });
+
+// Covers: PRODUCT_ROLES
+test("access.role-copy-id: the notice says whether the browser copied the ID", async ({
+	page,
+	world,
+}) => {
+	const saved = await role(world);
+	await selectProduct(page, world.product);
+	await page.goto(paths.roles);
+	const notices = page.getByRole("region", { name: "Notifications" });
+	await page.evaluate(() => {
+		navigator.clipboard.writeText = () =>
+			Promise.reject(new DOMException("Refused", "NotAllowedError"));
+	});
+	await rowAction(page, saved.name, "Copy ID");
+	await expect(notices).toContainText("The ID was not copied");
+	await expect(notices).not.toContainText("ID copied");
+
+	await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+	await page.reload();
+	await rowAction(page, saved.name, "Copy ID");
+	await expect(notices).toContainText("ID copied");
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+		saved.id,
+	);
+});
