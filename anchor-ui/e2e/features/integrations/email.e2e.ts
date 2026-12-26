@@ -672,6 +672,27 @@ test("email template list deletes one row and only the selected rows in bulk", a
 	await page
 		.getByRole("menuitem", { name: "Delete template", exact: true })
 		.click();
+	const confirmation = page.getByRole("alertdialog", {
+		name: `Delete ${templates[0].name}?`,
+		exact: true,
+	});
+	await confirmation
+		.getByRole("button", { name: "Cancel", exact: true })
+		.click();
+	await expect(confirmation).toHaveCount(0);
+	await expect(first).toBeVisible();
+	await first
+		.getByRole("button", {
+			name: `Actions for ${templates[0].name}`,
+			exact: true,
+		})
+		.click();
+	await page
+		.getByRole("menuitem", { name: "Delete template", exact: true })
+		.click();
+	await confirmation
+		.getByRole("button", { name: "Delete template", exact: true })
+		.click();
 	await expect(first).toHaveCount(0);
 	for (const template of templates.slice(1, 3)) {
 		await page

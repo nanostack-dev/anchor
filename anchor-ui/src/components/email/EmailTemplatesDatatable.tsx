@@ -4,14 +4,10 @@ import type {
 	Options,
 	SearchEmailTemplatesData,
 } from "@/client";
-import {
-	deleteEmailTemplateMutation,
-	searchEmailTemplatesOptions,
-} from "@/client/@tanstack/react-query.gen";
+import { searchEmailTemplatesOptions } from "@/client/@tanstack/react-query.gen";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { AnchorDataTable } from "@/components/common/datatable/AnchorDataTable";
 import { useProduct } from "@/context/product/ProductContext";
-import { getApiErrorMessage } from "@/lib/api-error";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
 	EmptyState,
@@ -22,32 +18,24 @@ import {
 	MenuLinkItem,
 	MenuSeparator,
 	Text,
-	useToast,
 } from "@nanostackorg/design-system";
 import {
 	DotsThreeIcon,
 	PencilSimpleIcon,
 	TrashIcon,
 } from "@phosphor-icons/react";
-import {
-	keepPreviousData,
-	useMutation,
-	useQuery,
-	useQueryClient,
-} from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { createColumnHelper } from "@tanstack/react-table";
 import dayjs from "dayjs";
 import { useMemo, useState } from "react";
-import { invalidateEmailTemplates } from "./invalidateEmailTemplates";
+import { DeleteEmailTemplateDialog } from "./DeleteEmailTemplateDialog";
 
 const columnHelper = createColumnHelper<EmailTemplateResponse>();
 
 export function EmailTemplatesDatatable() {
 	const { currentProduct } = useProduct();
-	const queryClient = useQueryClient();
-	const toast = useToast();
 	const navigate = useNavigate();
 	const productId = currentProduct?.id ?? "";
 
@@ -56,6 +44,8 @@ export function EmailTemplatesDatatable() {
 		pageSize: 20,
 	});
 	const [sorting, setSorting] = useState<SortingState>([]);
+	const [pendingDelete, setPendingDelete] =
+		useState<EmailTemplateResponse | null>(null);
 
 	const queryOptions = useMemo((): Options<SearchEmailTemplatesData> => {
 		return {
@@ -75,20 +65,6 @@ export function EmailTemplatesDatatable() {
 		...searchEmailTemplatesOptions(queryOptions),
 		placeholderData: keepPreviousData,
 		enabled: !!currentProduct,
-	});
-
-	const { mutate: deleteTemplate } = useMutation({
-		...deleteEmailTemplateMutation(),
-		onSuccess: () => {
-			if (currentProduct)
-				void invalidateEmailTemplates(queryClient, currentProduct.id);
-		},
-		onError: (err) =>
-			toast.show({
-				tone: "critical",
-				title: "The template was not deleted",
-				description: getApiErrorMessage(err) ?? "Try again.",
-			}),
 	});
 
 	const columns = useMemo(
@@ -170,15 +146,7 @@ export function EmailTemplatesDatatable() {
 						<MenuItem
 							tone="critical"
 							icon={<TrashIcon />}
-							onClick={() => {
-								if (!currentProduct) return;
-								deleteTemplate({
-									path: {
-										product_id: currentProduct.id,
-										email_template_id: info.row.original.id,
-									},
-								});
-							}}
+							onClick={() => setPendingDelete(info.row.original)}
 						>
 							Delete template
 						</MenuItem>
@@ -186,7 +154,7 @@ export function EmailTemplatesDatatable() {
 				),
 			}),
 		],
-		[currentProduct, deleteTemplate],
+		[],
 	);
 
 	if (!currentProduct) {
@@ -199,50 +167,63 @@ export function EmailTemplatesDatatable() {
 	}
 
 	return (
-		<AnchorDataTable
-			columns={columns}
-			data={data?.items ?? []}
-			onRowClick={(template) => {
-				void navigate({
-					to: ROUTE_PATHS.EMAIL_TEMPLATE_BUILDER,
-					params: { templateId: template.id },
-				});
-			}}
-			loading={isLoading || isFetching}
-			resourceName="templates"
-			empty={{
-				description:
-					"Templates are the transactional emails this product sends, such as invitations and password resets. Create one from the page header to write its subject, body and variables.",
-			}}
-			error={error}
-			onRetry={() => {
-				void refetch();
-			}}
-			total={data?.total ?? 0}
-			pagination={pagination}
-			onPaginationChange={setPagination}
-			sorting={sorting}
-			onSortingChange={setSorting}
-			getRowId={(row) => row.id}
-			getRowLabel={(row) => row.name}
-			selectionScope={productId}
-			bulkActions={[
-				{
-					id: "delete",
-					label: "Delete selected",
-					description: "This permanently deletes the selected email templates.",
-					destructive: true,
-					removesRows: true,
-					run: (row) =>
-						deleteEmailTemplate({
-							path: { product_id: productId, email_template_id: row.id },
-							throwOnError: true,
-						}),
-				},
-			]}
-			onBulkActionComplete={async () => {
-				await refetch({ throwOnError: true });
-			}}
-		/>
+		<>
+			<AnchorDataTable
+				columns={columns}
+				data={data?.items ?? []}
+				onRowClick={(template) => {
+					void navigate({
+						to: ROUTE_PATHS.EMAIL_TEMPLATE_BUILDER,
+						params: { templateId: template.id },
+					});
+				}}
+				loading={isLoading || isFetching}
+				resourceName="templates"
+				empty={{
+					description:
+						"Templates are the transactional emails this product sends, such as invitations and password resets. Create one from the page header to write its subject, body and variables.",
+				}}
+				error={error}
+				onRetry={() => {
+					void refetch();
+				}}
+				total={data?.total ?? 0}
+				pagination={pagination}
+				onPaginationChange={setPagination}
+				sorting={sorting}
+				onSortingChange={setSorting}
+				getRowId={(row) => row.id}
+				getRowLabel={(row) => row.name}
+				selectionScope={productId}
+				bulkActions={[
+					{
+						id: "delete",
+						label: "Delete selected",
+						description:
+							"This permanently deletes the selected email templates.",
+						destructive: true,
+						removesRows: true,
+						run: (row) =>
+							deleteEmailTemplate({
+								path: { product_id: productId, email_template_id: row.id },
+								throwOnError: true,
+							}),
+					},
+				]}
+				onBulkActionComplete={async () => {
+					await refetch({ throwOnError: true });
+				}}
+			/>
+			{pendingDelete ? (
+				<DeleteEmailTemplateDialog
+					productId={productId}
+					template={pendingDelete}
+					open
+					onOpenChange={(open) => {
+						if (!open) setPendingDelete(null);
+					}}
+				/>
+			) : null}
+		</>
 	);
 }

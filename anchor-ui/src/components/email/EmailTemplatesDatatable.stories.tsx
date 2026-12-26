@@ -4,7 +4,7 @@ import { installFakeFetch } from "@/lib/storybook/install-fake-fetch";
 import { StoryQuery } from "@/lib/storybook/story-query";
 import { StoryRouter } from "@/lib/storybook/story-router";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { EmailTemplatesDatatable } from "./EmailTemplatesDatatable";
 
@@ -48,17 +48,21 @@ const TEMPLATES = [
 	),
 ];
 
+const deletions = fn();
+
 const meta = {
 	title: "Email/EmailTemplatesDatatable",
 	component: EmailTemplatesDatatable,
 	parameters: { layout: "padded" },
 	beforeEach: () => {
 		localStorage.removeItem("selectedProductId");
+		deletions.mockClear();
 		return installFakeFetch(async (request) => {
 			const path = new URL(request.url).pathname;
 			if (path === "/v1/products/search")
 				return Response.json({ items: [PRODUCT], total: 1, count: 1 });
-			if (request.method === "DELETE")
+			if (request.method === "DELETE") {
+				deletions();
 				return Response.json(
 					{
 						errors: [
@@ -67,6 +71,7 @@ const meta = {
 					},
 					{ status: 409 },
 				);
+			}
 			return Response.json({
 				items: TEMPLATES,
 				total: TEMPLATES.length,
@@ -91,32 +96,49 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+async function askToDelete(canvasElement: HTMLElement) {
+	const row = await within(canvasElement).findByRole(
+		"row",
+		{ name: /Welcome email/ },
+		{ timeout: 5000 },
+	);
+	await userEvent.click(within(row).getByRole("button", { name: /actions/i }));
+	await userEvent.click(
+		await screen.findByRole("menuitem", { name: "Delete template" }),
+	);
+	return within(
+		await screen.findByRole("alertdialog", { name: "Delete Welcome email?" }),
+	);
+}
+
+/** One wrong click deletes nothing: the row menu asks first. */
+export const DeleteAsksFirst: Story = {
+	play: async ({ canvasElement }) => {
+		const dialog = await askToDelete(canvasElement);
+		await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		await expect(deletions).not.toHaveBeenCalled();
+		await expect(
+			within(canvasElement).getByText("Welcome email"),
+		).toBeVisible();
+	},
+};
+
 /** A template that could not be deleted stays in the list, and the admin is told why. */
 export const FailedDeleteIsReported: Story = {
 	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		const row = await canvas.findByRole(
-			"row",
-			{ name: /Welcome email/ },
-			{ timeout: 5000 },
-		);
+		const dialog = await askToDelete(canvasElement);
 		await userEvent.click(
-			within(row).getByRole("button", { name: /actions/i }),
+			dialog.getByRole("button", { name: "Delete template" }),
 		);
-		await userEvent.click(
-			await screen.findByRole("menuitem", { name: "Delete template" }),
-		);
-
 		await expect(
-			await screen.findByText(
-				"The template was not deleted",
-				{},
-				{ timeout: 5000 },
-			),
+			await dialog.findByText("The template is still in use."),
 		).toBeVisible();
+		await expect(deletions).toHaveBeenCalledOnce();
+		await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 		await expect(
-			screen.getByText("The template is still in use."),
+			within(canvasElement).getByText("Welcome email"),
 		).toBeVisible();
-		await expect(canvas.getByText("Welcome email")).toBeVisible();
 	},
 };
