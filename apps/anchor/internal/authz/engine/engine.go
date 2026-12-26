@@ -86,7 +86,8 @@ func (p *provider) Get() (Engine, error) {
 
 // New builds the engine provider on Anchor's Postgres. Its Run starts
 // OpenFGA once the App runs, after Anchor's own migrations, which create the
-// openfga schema, and retries until it is up; OpenFGA stops with the App.
+// openfga schema, and retries until it is up; its Stop closes OpenFGA after
+// every Runner returned.
 func New(pg nanopg.Config, db *sql.DB, logger *slog.Logger) Provider {
 	return &provider{
 		db: db, uri: datastoreURI(pg),
@@ -94,10 +95,17 @@ func New(pg nanopg.Config, db *sql.DB, logger *slog.Logger) Provider {
 	}
 }
 
-// Run starts OpenFGA, retrying until it is up, and keeps it until ctx ends.
+// Run starts OpenFGA, retrying until it is up. It leaves OpenFGA open when ctx
+// ends: the App cancels every Runner at once, and the HTTP server still answers
+// its last requests, which check permissions here.
 func (p *provider) Run(ctx context.Context) error {
 	p.startWithRetry(ctx)
 	<-ctx.Done()
+	return nil
+}
+
+// Stop closes OpenFGA. The App calls it once every Runner has returned.
+func (p *provider) Stop(context.Context) error {
 	if current := p.ready.Load(); current != nil {
 		current.server.Close()
 		current.datastore.Close()

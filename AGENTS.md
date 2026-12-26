@@ -24,7 +24,8 @@ Work in an isolated worktree from `origin/main`.
 - Before replacing a list or consumer, pin the old behaviour with a parity matrix of tests.
 - Migrations expand then contract: never drop or rename a column the running version reads.
 - Each CT builds its own fixtures with unique values and scopes every read; never mutate the shared tenant.
-- A delivery the address guard refuses completes its job with a warning: it is the Product's configuration, not a failed job.
+- A delivery the address guard refuses, or a call the Product's provider plan does not include (402), completes its job with a warning: it is the Product's configuration, not a failed job.
+- A component other Runners use closes in `Stop`, after every Runner returned; its `Run` only starts it and waits, because the App cancels all Runners at once ([postmortem](docs/postmortems/2026-12-26-openfga-closed-before-http-drain.md)).
 - An SMTP integration is re-verified hourly; a dead credential logs smtp integration verification failed ([postmortem](docs/postmortems/2026-12-15-prod-ses-smtp-credentials-rejected.md)).
 - A fix covers every failure of its class, not just the one seen.
 - On a CI failure, reproduce with the CI command; never weaken assertions, skip or retry to get green.
