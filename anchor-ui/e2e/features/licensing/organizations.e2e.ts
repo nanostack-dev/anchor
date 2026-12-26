@@ -556,7 +556,7 @@ test("switching product with unsaved license changes asks first, and staying kee
 		await guard
 			.getByRole("button", { name: "Discard and leave", exact: true })
 			.click();
-		await expect(page).toHaveURL("/organizations");
+		await expect(page).toHaveURL("/organizations/license");
 		await expect(switcher).toHaveAccessibleName(new RegExp(other.name));
 	} finally {
 		await world.api.remove(`/v1/products/${other.id}`);
