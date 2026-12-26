@@ -9,7 +9,7 @@ branch, device, browser or API coverage.
 Generated from `playwright.app.config.ts` discovery. Refresh with
 `pnpm update:e2e:coverage`; CI checks this block with `pnpm check:e2e:coverage`.
 
-The managed app suite declares **90 scenarios in 17 spec files**.
+The managed app suite declares **91 scenarios in 17 spec files**.
 
 | Spec | Scenarios |
 | --- | ---: |
@@ -21,7 +21,7 @@ The managed app suite declares **90 scenarios in 17 spec files**.
 | [access/tenancy.e2e.ts](../features/access/tenancy.e2e.ts) | 7 |
 | [auth/bootstrap.e2e.ts](../features/auth/bootstrap.e2e.ts) | 1 |
 | [auth/session.e2e.ts](../features/auth/session.e2e.ts) | 11 |
-| [integrations/email.e2e.ts](../features/integrations/email.e2e.ts) | 5 |
+| [integrations/email.e2e.ts](../features/integrations/email.e2e.ts) | 6 |
 | [integrations/integrations.e2e.ts](../features/integrations/integrations.e2e.ts) | 7 |
 | [licensing/migrations.e2e.ts](../features/licensing/migrations.e2e.ts) | 3 |
 | [licensing/organizations.e2e.ts](../features/licensing/organizations.e2e.ts) | 9 |
@@ -146,7 +146,7 @@ Spec: [email](../features/integrations/email.e2e.ts).
 | Route key and path | Browser actions asserted | Preparation or boundary | Spec |
 | --- | --- | --- | --- |
 | `EMAIL_TEMPLATES` — `/products/email/templates` | Empty list, Create template navigation, page size/Next/Previous pagination, single deletion after Cancel and a second confirmation, bulk deletion leaving the unselected template. | API templates prepare pagination/deletion cases; builder lifecycle begins with UI creation. | email |
-| `EMAIL_TEMPLATE_BUILDER` — `/products/email/templates/$templateId` | Name/subject/Monaco HTML autosave and Copy HTML; inferred STRING variable/required flag; NUMBER/BOOL/OBJECT/LIST schema editing, nested object/list fields and field/variable removal; form/raw examples, list rows, remove/save/reload; delayed initial Examples response blocks creation/save until saved values load, then preserves saved and new examples together; rendered iframe/subject, manual Refresh preview; publish/reload; Send test. All editor assets must stay on app origin. | API configures SMTP, prepares the independent typed-variable template and checks persisted drafts/examples. Mailpit receives the real addressed/rendered message; rendered preview verifies number/boolean/nested-value coercion. | email |
+| `EMAIL_TEMPLATE_BUILDER` — `/products/email/templates/$templateId` | Name/subject/Monaco HTML autosave and Copy HTML; inferred STRING variable/required flag; NUMBER/BOOL/OBJECT/LIST schema editing, nested object/list fields and field/variable removal; form/raw examples, list rows, remove/save/reload; delayed initial Examples response blocks creation/save until saved values load, then preserves saved and new examples together; a template or draft read answering 500 opens no editor, saves nothing and can be read again, while a deleted template is not found; rendered iframe/subject, manual Refresh preview; publish/reload; Send test. All editor assets must stay on app origin. | API configures SMTP, prepares the independent typed-variable template and checks persisted drafts/examples. Mailpit receives the real addressed/rendered message; rendered preview verifies number/boolean/nested-value coercion. | email |
 | `EMAIL_SENDS` — `/products/email/sends` | Recipient/subject/SENT record, Sent/Failed status filters sent to the search, Failed no-results, Clear all recovery and page size/Next/Previous pagination with the server total. | UI test-send creates a real record; API sends prepare the smallest eleven-record pagination boundary through real local SMTP. Mailpit independently confirms delivery in the send journey. Read-only delivery history. | email |
 
 ## Remaining behavior boundaries

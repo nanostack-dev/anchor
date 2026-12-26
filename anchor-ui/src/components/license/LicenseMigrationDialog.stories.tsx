@@ -150,3 +150,31 @@ export const TierLabelKeepsItsIdentifierInTheRequest: Story = {
 		await expect(page.getByText("Acme Studio")).toBeVisible();
 	},
 };
+
+/** The connection is lost while the request is out, so no answer names the problem. */
+export const LostConnectionIsReported: Story = {
+	beforeEach: () => {
+		client.setConfig({
+			fetch: () => Promise.reject(new TypeError("Failed to fetch")),
+		});
+	},
+	play: async ({ canvasElement }) => {
+		const page = within(canvasElement.ownerDocument.body);
+		const dialog = within(
+			await page.findByRole("dialog", { name: "Move 1 organization" }),
+		);
+		await userEvent.click(
+			dialog.getByRole("combobox", { name: "Move to tier" }),
+		);
+		await userEvent.click(await page.findByRole("option", { name: "Growth" }));
+		await userEvent.click(
+			dialog.getByRole("button", { name: "Move 1 organization" }),
+		);
+		await expect(await dialog.findByRole("alert")).toHaveTextContent(
+			"The request did not finish. Try again.",
+		);
+		await expect(
+			dialog.getByRole("button", { name: "Move 1 organization" }),
+		).toBeEnabled();
+	},
+};

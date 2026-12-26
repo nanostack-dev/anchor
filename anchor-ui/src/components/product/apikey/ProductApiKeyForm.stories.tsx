@@ -12,6 +12,7 @@ import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { ProductApiKeyForm } from "./ProductApiKeyForm";
 
 const updateRequest = fn();
+let refusedReads: Response[] = [];
 
 function EditTwice() {
 	const [open, setOpen] = useState(true);
@@ -47,6 +48,7 @@ const meta = {
 	],
 	beforeEach: () => {
 		updateRequest.mockClear();
+		refusedReads = [];
 		let apiKey: ProductApiKeyResponse = {
 			id: "pkey_story",
 			product_id: "prd_story",
@@ -69,7 +71,7 @@ const meta = {
 					updateRequest(body);
 					apiKey = { ...apiKey, ...body };
 				}
-				return Response.json(apiKey);
+				return refusedReads.shift() ?? Response.json(apiKey);
 			},
 		});
 		return () => client.setConfig(previous);
@@ -108,5 +110,36 @@ export const SecondEditStartsFromTheSavedKey: Story = {
 		await expect(
 			canvas.getByRole("textbox", { name: /^Description/ }),
 		).toHaveValue("");
+	},
+};
+
+/** A key that could not be read is not a missing one, and can be read again. */
+export const FailedToLoad: Story = {
+	beforeEach: () => {
+		refusedReads = [new Response(null, { status: 500 })];
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			await canvas.findByText("The API key did not load"),
+		).toBeVisible();
+		await expect(canvas.queryByText("API key not found")).toBeNull();
+		await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
+		await expect(
+			await canvas.findByRole("textbox", { name: "Name" }),
+		).toHaveValue("billing-sync");
+	},
+};
+
+export const Missing: Story = {
+	beforeEach: () => {
+		refusedReads = [new Response(null, { status: 404 })];
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(await canvas.findByText("API key not found")).toBeVisible();
+		await expect(
+			canvas.queryByRole("button", { name: "Try again" }),
+		).toBeNull();
 	},
 };

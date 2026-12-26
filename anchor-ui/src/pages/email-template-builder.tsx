@@ -25,6 +25,7 @@ export default function EmailTemplateBuilderPage({
 
 	return (
 		<EmailTemplateBuilder
+			key={templateId}
 			productId={currentProduct.id}
 			templateId={templateId}
 		/>

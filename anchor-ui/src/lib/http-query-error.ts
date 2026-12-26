@@ -34,6 +34,15 @@ export function isHttpQueryError(error: unknown): error is HttpQueryError {
 	return error instanceof HttpQueryError;
 }
 
+/**
+ * Whether a read of one record says that it is not there. The API answers 404 to
+ * an unknown ID and 400 to an address that is no ID at all. Read with
+ * `unwrapQuery`: any other error has no status, so it never counts as missing.
+ */
+export function isMissingRecord(error: unknown): boolean {
+	return isHttpQueryError(error) && [400, 404].includes(error.status);
+}
+
 /** What went wrong with a query, as a sentence for an error surface. */
 export function describeQueryError(error: unknown): string {
 	return isHttpQueryError(error)

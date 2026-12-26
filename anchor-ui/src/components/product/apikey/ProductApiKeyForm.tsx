@@ -1,15 +1,18 @@
-import type {
-	CreatedProductApiKeyResponse,
-	ProductApiKeyCreateRequest,
-	ProductApiKeyUpdateRequest,
+import {
+	type CreatedProductApiKeyResponse,
+	type ProductApiKeyCreateRequest,
+	type ProductApiKeyUpdateRequest,
+	getProductApiKey,
 } from "@/client";
 import {
 	createProductApiKeyMutation,
 	getProductApiKeyOptions,
 	updateProductApiKeyMutation,
 } from "@/client/@tanstack/react-query.gen";
+import { LoadError } from "@/components/common/LoadError";
 import { Page } from "@/components/common/Page";
-import { apiErrorHasCode, getApiErrorMessage } from "@/lib/api-error";
+import { getApiErrorMessage } from "@/lib/api-error";
+import { isMissingRecord, unwrapQuery } from "@/lib/http-query-error";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import {
 	Alert,
@@ -63,16 +66,14 @@ export function ProductApiKeyForm({
 	const toast = useToast();
 	const isEditMode = mode === "edit";
 
+	const path = { product_id: productId, api_key_id: apiKeyId ?? "" };
 	const {
 		data: existingApiKey,
-		isLoading: isLoadingExisting,
-		isError: existingError,
+		error: loadError,
+		refetch,
 	} = useQuery({
-		retry: (failureCount, error) =>
-			failureCount < 3 && !apiErrorHasCode(error, "PRODUCT_API_KEY_NOT_FOUND"),
-		...getProductApiKeyOptions({
-			path: { product_id: productId, api_key_id: apiKeyId ?? "" },
-		}),
+		...getProductApiKeyOptions({ path }),
+		queryFn: ({ signal }) => unwrapQuery(getProductApiKey({ path, signal })),
 		enabled: isEditMode && Boolean(apiKeyId),
 		// The form is filled once, from the first answer: a cached key would fill
 		// it with values from before the last edit.
@@ -189,28 +190,31 @@ export function ProductApiKeyForm({
 		}
 	};
 
-	if (isEditMode && isLoadingExisting) {
+	if (isEditMode && !existingApiKey) {
 		return (
 			<Page title="Edit API key" narrow>
-				<div aria-busy="true">
-					<Stack gap={4}>
-						<Skeleton shape="text" width="1/2" />
-						<Skeleton shape="rect" height="xl" />
-					</Stack>
-				</div>
-			</Page>
-		);
-	}
-
-	if (isEditMode && (existingError || !existingApiKey)) {
-		return (
-			<Page title="Edit API key" narrow>
-				<EmptyState
-					icon={<WarningCircleIcon />}
-					title="API key not found"
-					description="This API key could not be found."
-					actions={<Button onClick={goBackToList}>Back to API keys</Button>}
-				/>
+				{isMissingRecord(loadError) ? (
+					<EmptyState
+						icon={<WarningCircleIcon />}
+						headingLevel={2}
+						title="API key not found"
+						description="This API key could not be found."
+						actions={<Button onClick={goBackToList}>Back to API keys</Button>}
+					/>
+				) : loadError ? (
+					<LoadError
+						title="The API key did not load"
+						error={loadError}
+						onRetry={() => void refetch()}
+					/>
+				) : (
+					<div aria-busy="true">
+						<Stack gap={4}>
+							<Skeleton shape="text" width="1/2" />
+							<Skeleton shape="rect" height="xl" />
+						</Stack>
+					</div>
+				)}
 			</Page>
 		);
 	}

@@ -5,16 +5,12 @@ import { Page } from "@/components/common/Page";
 import { ProductEditForm } from "@/components/product/ProductEditForm";
 import { ProductNotFound } from "@/components/product/ProductNotFound";
 import { useProduct } from "@/context/product/ProductContext";
-import { isHttpQueryError, unwrapQuery } from "@/lib/http-query-error";
+import { isMissingRecord, unwrapQuery } from "@/lib/http-query-error";
 import { productEditRoute } from "@/routes/products/$productId.edit";
 import { productsRoute } from "@/routes/products/products";
 import { Skeleton, Stack } from "@nanostackorg/design-system";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-
-/** The API answers 404 to an unknown ID and 400 to an address that is no ID at all. */
-const isMissing = (error: unknown) =>
-	isHttpQueryError(error) && [400, 404].includes(error.status);
 
 export default function ProductEditPage() {
 	const { productId } = productEditRoute.useParams();
@@ -29,7 +25,7 @@ export default function ProductEditPage() {
 	} = useQuery({
 		...getProductOptions({ path }),
 		queryFn: ({ signal }) => unwrapQuery(getProduct({ path, signal })),
-		retry: (failures, error) => !isMissing(error) && failures < 3,
+		retry: (failures, error) => !isMissingRecord(error) && failures < 3,
 	});
 
 	const handleBack = () => {
@@ -57,7 +53,7 @@ export default function ProductEditPage() {
 					}}
 					onCancel={handleBack}
 				/>
-			) : isMissing(error) ? (
+			) : isMissingRecord(error) ? (
 				<ProductNotFound />
 			) : error ? (
 				<LoadError

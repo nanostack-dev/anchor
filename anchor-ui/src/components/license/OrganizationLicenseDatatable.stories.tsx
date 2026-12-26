@@ -150,61 +150,69 @@ const customers: OrganizationLicenseSummaryResponse[] = Array.from(
 );
 const migrationRequest = fn();
 
+function mockCustomers({ failTiersOnce = false } = {}) {
+	let tiersFail = failTiersOnce;
+	migrationRequest.mockClear();
+	const previous = client.getConfig();
+	client.setConfig({
+		baseUrl: window.location.origin,
+		fetch: async (request) => {
+			if (!(request instanceof Request)) throw new Error("Expected Request");
+			const path = new URL(request.url).pathname;
+			if (path.endsWith("/licensing/schema"))
+				return Response.json({ fields: [] });
+			if (path.endsWith("/licensing/templates/search")) {
+				if (tiersFail) {
+					tiersFail = false;
+					return new Response(null, { status: 503 });
+				}
+				return Response.json({
+					items: [
+						{
+							...timestamps,
+							id: "ltpl_enterprise",
+							product_id: path.split("/")[3],
+							name: "Enterprise",
+							status: "ACTIVE",
+							values: {},
+						},
+					],
+				});
+			}
+			const body = await request.json();
+			if (path.endsWith("/organization-licenses/migrate")) {
+				migrationRequest(body);
+				return Response.json({
+					template_id: body.template_id,
+					migrated_at: timestamps.created_at,
+					count: 1,
+					changed: 0,
+					unchanged: 1,
+					failed: 0,
+					results: [],
+				});
+			}
+			const sorted =
+				body.sort_direction === SortDirection.DESC
+					? [...customers].reverse()
+					: customers;
+			const { offset, limit } = body.pagination;
+			return Response.json({
+				items: sorted.slice(offset, offset + limit),
+				total: customers.length,
+			});
+		},
+	});
+	return () => client.setConfig(previous);
+}
+
 /**
  * A tick names an organization, not a place in the page: paging or sorting
  * drops it, so a run never reaches an organization the operator did not see
  * ticked, and the dialog names each one before the run.
  */
 export const SelectionNamesOrganizationsAcrossPages: Story = {
-	beforeEach: () => {
-		migrationRequest.mockClear();
-		const previous = client.getConfig();
-		client.setConfig({
-			baseUrl: window.location.origin,
-			fetch: async (request) => {
-				if (!(request instanceof Request)) throw new Error("Expected Request");
-				const path = new URL(request.url).pathname;
-				if (path.endsWith("/licensing/schema"))
-					return Response.json({ fields: [] });
-				if (path.endsWith("/licensing/templates/search"))
-					return Response.json({
-						items: [
-							{
-								...timestamps,
-								id: "ltpl_enterprise",
-								product_id: path.split("/")[3],
-								name: "Enterprise",
-								status: "ACTIVE",
-								values: {},
-							},
-						],
-					});
-				const body = await request.json();
-				if (path.endsWith("/organization-licenses/migrate")) {
-					migrationRequest(body);
-					return Response.json({
-						template_id: body.template_id,
-						migrated_at: timestamps.created_at,
-						count: 1,
-						changed: 0,
-						unchanged: 1,
-						failed: 0,
-						results: [],
-					});
-				}
-				const sorted =
-					body.sort_direction === SortDirection.DESC
-						? [...customers].reverse()
-						: customers;
-				const { offset, limit } = body.pagination;
-				return Response.json({
-					items: sorted.slice(offset, offset + limit),
-					total: customers.length,
-				});
-			},
-		});
-		return () => client.setConfig(previous);
-	},
+	beforeEach: () => mockCustomers(),
 	render: () => (
 		<StoryRouter>
 			<StoryQuery>
@@ -263,5 +271,27 @@ export const SelectionNamesOrganizationsAcrossPages: Story = {
 		);
 		await userEvent.click(await screen.findByRole("button", { name: "Done" }));
 		await expect(ticked()).toHaveLength(0);
+	},
+};
+
+/** Without the tiers there is nothing to move onto, and the reason is on the page. */
+export const FailedTiersCanBeReadAgain: Story = {
+	...SelectionNamesOrganizationsAcrossPages,
+	beforeEach: () => mockCustomers({ failTiersOnce: true }),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			await canvas.findByText("The tiers did not load"),
+		).toBeVisible();
+		await expect(
+			canvas.getByRole("button", { name: /to another tier/ }),
+		).toBeDisabled();
+		await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
+		await waitFor(() =>
+			expect(
+				canvas.getByRole("button", { name: /to another tier/ }),
+			).toBeEnabled(),
+		);
+		await expect(canvas.queryByText("The tiers did not load")).toBeNull();
 	},
 };

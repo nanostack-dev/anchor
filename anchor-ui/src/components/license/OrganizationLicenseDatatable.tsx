@@ -364,6 +364,13 @@ export function OrganizationLicenseDatatable({
 
 	return (
 		<>
+			{templatesQuery.isLoadingError && (
+				<LoadError
+					title="The tiers did not load"
+					error={templatesQuery.error}
+					onRetry={() => void templatesQuery.refetch()}
+				/>
+			)}
 			<AnchorDataTable
 				columns={columns}
 				data={items}
@@ -407,7 +414,7 @@ export function OrganizationLicenseDatatable({
 				<Button
 					leading={<ArrowRightLeft />}
 					size="sm"
-					disabled={resolvingSelection || templatesQuery.isLoading || !schema}
+					disabled={resolvingSelection || !templatesQuery.data || !schema}
 					onClick={() => {
 						if (selection.length > 0) {
 							setMigrateOpen(true);

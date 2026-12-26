@@ -314,7 +314,15 @@ export function LicenseMigrationDialog({
 						<CarriedAdjustments groups={carried} tierName={target.name} />
 					)}
 
-					<FormAlert message={getApiErrorMessage(migrate.error)} />
+					<FormAlert
+						title="The move did not finish"
+						message={
+							migrate.isError
+								? (getApiErrorMessage(migrate.error) ??
+									"The request did not finish. Try again.")
+								: null
+						}
+					/>
 				</Stack>
 			)}
 		</Dialog>

@@ -1,6 +1,7 @@
 import { type ProductResourcePermissionResponse, client } from "@/client";
 import { ProductProvider } from "@/context/product/ProductContext";
 import { storyType } from "@/lib/storybook/access-backend";
+import { failReads } from "@/lib/storybook/fail-reads";
 import { holdReads } from "@/lib/storybook/hold-reads";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -37,7 +38,10 @@ function PermissionRouteHarness({
 	listTypes?: string[];
 }) {
 	const [queryClient] = useState(
-		() => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+		() =>
+			new QueryClient({
+				defaultOptions: { queries: { retry: false, retryDelay: 0 } },
+			}),
 	);
 	const [router] = useState(() => {
 		const root = createRootRoute({
@@ -250,5 +254,22 @@ export const FailedSaveKeepsDraft: Story = {
 		await userEvent.click(canvas.getByRole("button", { name: "Save changes" }));
 		await expect(await canvas.findByRole("alert")).toBeVisible();
 		await expect(description).toHaveValue("Unsent draft");
+	},
+};
+
+/** The permission is read again when the person comes back to the tab. */
+export const AFailedReloadKeepsTheEdit: Story = {
+	args: { initialPath: `${DETAIL_PATH}?edit=true` },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const description = await canvas.findByRole("textbox", {
+			name: /^Description/,
+		});
+		await userEvent.clear(description);
+		await userEvent.type(description, "Not saved yet");
+		await failReads("/invoices%3Aread")();
+		await expect(
+			canvas.getByRole("textbox", { name: /^Description/ }),
+		).toHaveValue("Not saved yet");
 	},
 };

@@ -9,6 +9,8 @@ import {
 	IntegrationProviderType,
 	type TemplateExample,
 	type TemplateExampleListResponse,
+	getEmailTemplate,
+	getEmailTemplateDraft,
 	publishEmailTemplate,
 } from "@/client";
 import {
@@ -25,10 +27,12 @@ import {
 	updateEmailTemplateDraftMutation,
 	updateEmailTemplateMutation,
 } from "@/client/@tanstack/react-query.gen";
+import { LoadError } from "@/components/common/LoadError";
 import { Page } from "@/components/common/Page";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { getApiErrorMessage, getApiErrors } from "@/lib/api-error";
+import { isMissingRecord, unwrapQuery } from "@/lib/http-query-error";
 import { storeSaved } from "@/lib/store-saved";
 import {
 	Alert,
@@ -1149,13 +1153,13 @@ function TestSendDialog({
 	templateId,
 	variables,
 	activeVarValues,
-	hasEmailIntegration,
+	lacksEmailIntegration,
 }: {
 	productId: string;
 	templateId: string;
 	variables: EmailVariableSchema[];
 	activeVarValues: Record<string, string>;
-	hasEmailIntegration: boolean;
+	lacksEmailIntegration: boolean;
 }) {
 	const [open, setOpen] = useState(false);
 	const [toAddress, setToAddress] = useState("");
@@ -1221,8 +1225,8 @@ function TestSendDialog({
 		<Button
 			variant="outline"
 			size="sm"
-			aria-disabled={!hasEmailIntegration || undefined}
-			onClick={() => hasEmailIntegration && setOpen(true)}
+			aria-disabled={lacksEmailIntegration || undefined}
+			onClick={() => !lacksEmailIntegration && setOpen(true)}
 		>
 			Send test
 		</Button>
@@ -1230,15 +1234,15 @@ function TestSendDialog({
 
 	return (
 		<>
-			{hasEmailIntegration ? (
-				trigger
-			) : (
+			{lacksEmailIntegration ? (
 				<Tooltip
 					side="bottom"
 					content="No active SMTP integration. Go to Integrations → SMTP email to configure one."
 				>
 					{trigger}
 				</Tooltip>
+			) : (
+				trigger
 			)}
 			<Dialog
 				open={open}
@@ -1541,25 +1545,30 @@ export function EmailTemplateBuilder({
 	const section =
 		chosenSection === "preview" && !isPreviewInTab ? "content" : chosenSection;
 
-	const { data: template, isLoading: templateLoading } = useQuery(
-		getEmailTemplateOptions({
-			path: { product_id: productId, email_template_id: templateId },
-		}),
-	);
+	const path = { product_id: productId, email_template_id: templateId };
+	const templateQuery = useQuery({
+		...getEmailTemplateOptions({ path }),
+		queryFn: ({ signal }) => unwrapQuery(getEmailTemplate({ path, signal })),
+	});
+	const template = templateQuery.data;
 
-	const { data: draft, isLoading: draftLoading } = useQuery(
-		getEmailTemplateDraftOptions({
-			path: { product_id: productId, email_template_id: templateId },
-		}),
-	);
+	const draftQuery = useQuery({
+		...getEmailTemplateDraftOptions({ path }),
+		queryFn: ({ signal }) =>
+			unwrapQuery(getEmailTemplateDraft({ path, signal })),
+	});
+	const draft = draftQuery.data;
 
 	const { data: integrations } = useQuery(
 		listIntegrationInstancesOptions({ path: { product_id: productId } }),
 	);
 
-	const hasEmailIntegration = (integrations?.items ?? []).some(
-		(i) => i.provider_type === IntegrationProviderType.SMTP && i.is_enabled,
-	);
+	// Unknown until the list loads: only a loaded list can say that none is there.
+	const lacksEmailIntegration =
+		integrations !== undefined &&
+		!integrations.items.some(
+			(i) => i.provider_type === IntegrationProviderType.SMTP && i.is_enabled,
+		);
 
 	const [name, setName] = useState("");
 	const [subject, setSubject] = useState("");
@@ -1596,6 +1605,8 @@ export function EmailTemplateBuilder({
 		...updateEmailTemplateMutation(),
 		// One rename at a time, so an older one never lands after a newer one.
 		scope: { id: `email-name-${templateId}` },
+		// Offline it waits for the network: nobody presses a button to send it again.
+		networkMode: "online",
 		onSuccess: async (saved) => {
 			await storeSaved<EmailTemplateResponse>(
 				queryClient,
@@ -1630,6 +1641,8 @@ export function EmailTemplateBuilder({
 		...updateEmailTemplateDraftMutation(),
 		// One save at a time, so an older one never lands after a newer one.
 		scope: { id: `email-draft-${templateId}` },
+		// Offline it waits for the network: nobody presses a button to send it again.
+		networkMode: "online",
 		onMutate: () => setSaveState("saving"),
 		onSuccess: async (saved) => {
 			setSaveState("saved");
@@ -1719,23 +1732,37 @@ export function EmailTemplateBuilder({
 	const detectedSchemas = detectVariableSchemas(subject, bodyHtml);
 	const detectedVarNames = detectedSchemas.map((s) => s.name);
 
-	if (templateLoading || draftLoading) {
-		return (
-			<Page title="Email template">
-				<Stack gap={3} aria-busy="true">
-					<Skeleton width="1/2" />
-					<Skeleton height="xl" />
-				</Stack>
-			</Page>
-		);
-	}
-
-	if (!template) {
+	if (!template && isMissingRecord(templateQuery.error)) {
 		return (
 			<Page title="Email template">
 				<Alert tone="critical" title="Template not found">
 					This email template does not exist or was deleted.
 				</Alert>
+			</Page>
+		);
+	}
+
+	// The editor saves by itself. Without the stored draft it would start empty
+	// and replace that draft with the first letter typed.
+	if (!template || !draft) {
+		const unread = [templateQuery, draftQuery].filter((query) => !query.data);
+		const failed = unread.find((query) => query.error);
+		return (
+			<Page title="Email template">
+				{failed ? (
+					<LoadError
+						title="The email template did not load"
+						error={failed.error}
+						onRetry={() => {
+							for (const query of unread) void query.refetch();
+						}}
+					/>
+				) : (
+					<Stack gap={3} aria-busy="true">
+						<Skeleton width="1/2" />
+						<Skeleton height="xl" />
+					</Stack>
+				)}
 			</Page>
 		);
 	}
@@ -1818,7 +1845,7 @@ export function EmailTemplateBuilder({
 			productId={productId}
 			templateId={templateId}
 			variables={variables}
-			draftVersion={draft ?? null}
+			draftVersion={draft}
 			activeVarValues={activeVarValues}
 		/>
 	);
@@ -1852,7 +1879,7 @@ export function EmailTemplateBuilder({
 						templateId={templateId}
 						variables={variables}
 						activeVarValues={activeVarValues}
-						hasEmailIntegration={hasEmailIntegration}
+						lacksEmailIntegration={lacksEmailIntegration}
 					/>
 					<Button
 						variant="solid"

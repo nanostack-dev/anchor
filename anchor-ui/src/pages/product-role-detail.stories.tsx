@@ -5,6 +5,7 @@ import {
 	storyPermission,
 	storyType,
 } from "@/lib/storybook/access-backend";
+import { failReads } from "@/lib/storybook/fail-reads";
 import { holdReads } from "@/lib/storybook/hold-reads";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -45,7 +46,10 @@ const DETAIL_PATH = "/products/resources/roles/role_test";
 
 function RoleRouteHarness({ initialPath }: { initialPath: string }) {
 	const [queryClient] = useState(
-		() => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+		() =>
+			new QueryClient({
+				defaultOptions: { queries: { retry: false, retryDelay: 0 } },
+			}),
 	);
 	const [router] = useState(() => {
 		const root = createRootRoute({
@@ -214,5 +218,21 @@ export const FailedSaveKeepsDraft: Story = {
 				"Unsent Editor",
 			),
 		).toBeVisible();
+	},
+};
+
+/** The role is read again when the person comes back to the tab. */
+export const AFailedReloadKeepsTheEdit: Story = {
+	args: { initialPath: `${DETAIL_PATH}?edit=true` },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.type(
+			await canvas.findByRole("textbox", { name: "Name" }),
+			" in chief",
+		);
+		await failReads(`/${ROLE.id}`)();
+		await expect(canvas.getByRole("textbox", { name: "Name" })).toHaveValue(
+			"Editor in chief",
+		);
 	},
 };

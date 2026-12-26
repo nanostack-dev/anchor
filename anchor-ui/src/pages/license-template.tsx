@@ -70,7 +70,9 @@ export default function LicenseTemplatePage({
 				<Skeleton shape="rect" height="xl" />
 			</Page>
 		);
-	const error = templateQuery.error ?? schemaQuery.error;
+	const error =
+		(!templateQuery.data && templateQuery.error) ||
+		(!schemaQuery.data && schemaQuery.error);
 	if (error) {
 		const notFound = isHttpQueryError(error) && error.status === 404;
 		return (
@@ -78,7 +80,7 @@ export default function LicenseTemplatePage({
 				<EmptyState
 					title={
 						notFound
-							? templateQuery.error
+							? error === templateQuery.error
 								? "Template not found"
 								: "No license schema declared yet"
 							: "Couldn’t load this template"

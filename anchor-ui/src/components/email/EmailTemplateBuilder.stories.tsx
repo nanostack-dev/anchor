@@ -105,6 +105,14 @@ const meta = {
 		let storedDraft = draft;
 		let storedTemplate = template;
 		let exampleFailures = parameters.failExamplesOnce ? 1 : 0;
+		const failFirstRead: { draft?: number; template?: number } = {
+			...parameters.failFirstRead,
+		};
+		const refusedRead = (record: "draft" | "template") => {
+			const status = failFirstRead[record];
+			delete failFirstRead[record];
+			return status && new Response(null, { status });
+		};
 		const examplesReady = parameters.deferExamples
 			? new Promise<void>((resolve) =>
 					releaseExamples.mockImplementation(resolve),
@@ -117,7 +125,9 @@ const meta = {
 				if (!(request instanceof Request)) throw new Error("Expected Request");
 				const url = new URL(request.url);
 				if (url.pathname.endsWith("/integrations"))
-					return Response.json({ items: [] });
+					return parameters.failIntegrations
+						? new Response(null, { status: 503 })
+						: Response.json({ items: [] });
 				if (url.pathname.endsWith("/draft")) {
 					if (request.method === "PUT") {
 						const changes: EmailTemplateDraftUpdateRequest =
@@ -133,8 +143,9 @@ const meta = {
 								{ status: 503 },
 							);
 						storedDraft = { ...storedDraft, ...changes };
+						return Response.json(storedDraft);
 					}
-					return Response.json(storedDraft);
+					return refusedRead("draft") || Response.json(storedDraft);
 				}
 				if (url.pathname.endsWith("/publish")) {
 					publishRequest();
@@ -187,8 +198,9 @@ const meta = {
 						renameRequest(changes);
 						await renameAnswer;
 						storedTemplate = { ...storedTemplate, ...changes };
+						return Response.json(storedTemplate);
 					}
-					return Response.json(storedTemplate);
+					return refusedRead("template") || Response.json(storedTemplate);
 				}
 				throw new Error(`Unexpected request ${request.method} ${url.pathname}`);
 			},
@@ -720,5 +732,72 @@ export const LeavingSavesTheEditAtOnce: Story = {
 				),
 			{ timeout: 3000 },
 		);
+	},
+};
+
+/** Without its draft the editor would be empty, and the first letter typed would save it empty. */
+export const FailedDraftOpensNoEditor: Story = {
+	parameters: { failFirstRead: { draft: 500 } },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			await canvas.findByText("The email template did not load"),
+		).toBeVisible();
+		await expect(canvas.queryByRole("textbox")).toBeNull();
+		await expect(canvas.queryByRole("button", { name: "Publish" })).toBeNull();
+		await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
+		const subject = await canvas.findByRole("textbox", { name: "Subject" });
+		await expect(subject).toHaveValue(draft.subject);
+		await expect(saveRequest).not.toHaveBeenCalled();
+		await userEvent.type(subject, "!");
+		await waitFor(() => expect(saveRequest).toHaveBeenCalled(), {
+			timeout: 3000,
+		});
+		await expect(saveRequest).toHaveBeenCalledWith({
+			subject: `${draft.subject}!`,
+			body_html: draft.body_html,
+			variables: draft.variables,
+		});
+	},
+};
+
+/** A template that could not be read is not a deleted one, and can be read again. */
+export const FailedTemplateIsNotADeletedOne: Story = {
+	parameters: { failFirstRead: { template: 500 } },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			await canvas.findByText("The email template did not load"),
+		).toBeVisible();
+		await expect(canvas.queryByText("Template not found")).toBeNull();
+		await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
+		await expect(
+			await canvas.findByRole("textbox", { name: "Template name" }),
+		).toHaveValue(template.name);
+	},
+};
+
+export const MissingTemplate: Story = {
+	parameters: { failFirstRead: { template: 404, draft: 404 } },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(await canvas.findByText("Template not found")).toBeVisible();
+		await expect(
+			canvas.queryByRole("button", { name: "Try again" }),
+		).toBeNull();
+	},
+};
+
+/** A list of integrations that did not load does not say that there is no SMTP integration. */
+export const FailedIntegrationsLeaveTheTestSendOpen: Story = {
+	parameters: { failIntegrations: true },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			await canvas.findByRole("button", { name: "Send test" }),
+		);
+		await expect(
+			await screen.findByRole("dialog", { name: "Send test email" }),
+		).toBeVisible();
 	},
 };
