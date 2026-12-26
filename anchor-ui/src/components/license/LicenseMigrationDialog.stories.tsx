@@ -151,8 +151,13 @@ export const TierLabelKeepsItsIdentifierInTheRequest: Story = {
 	},
 };
 
-/** The connection is lost while the request is out, so no answer names the problem. */
+/**
+ * The connection is lost while the request is out, so no answer names the
+ * problem. On a phone the form is taller than the dialog, and the message still
+ * shows.
+ */
 export const LostConnectionIsReported: Story = {
+	globals: { viewport: { value: "mobile1", isRotated: false } },
 	beforeEach: () => {
 		client.setConfig({
 			fetch: () => Promise.reject(new TypeError("Failed to fetch")),
@@ -170,11 +175,16 @@ export const LostConnectionIsReported: Story = {
 		await userEvent.click(
 			dialog.getByRole("button", { name: "Move 1 organization" }),
 		);
-		await expect(await dialog.findByRole("alert")).toHaveTextContent(
-			"The request did not finish. Try again.",
+		const alert = await dialog.findByRole("alert");
+		await expect(alert).toHaveTextContent(
+			"The move did not finishThe request did not finish. Try again.",
 		);
-		await expect(
-			dialog.getByRole("button", { name: "Move 1 organization" }),
-		).toBeEnabled();
+		const move = dialog.getByRole("button", { name: "Move 1 organization" });
+		await expect(move).toBeEnabled();
+		await waitFor(() =>
+			expect(alert.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+				move.getBoundingClientRect().top,
+			),
+		);
 	},
 };
