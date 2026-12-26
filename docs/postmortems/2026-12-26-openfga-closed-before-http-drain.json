@@ -1,0 +1,204 @@
+{
+  "title": "A permission check answered 503 because OpenFGA closed before the HTTP server had drained",
+  "short": "OpenFGA closed before drain",
+  "service": "anchor",
+  "date": "2026-12-26",
+  "severity": "SEV4",
+  "status": "in review",
+  "authors": [
+    "Nanostack routine (grafana-watch)"
+  ],
+  "summary": "On 2026-12-26 at 06:45:08Z one permission check on Anchor dev answered 503 during a deploy. The App cancels all of its Runners at the same time. The OpenFGA Runner closed its server and datastore at once, while the HTTP server still held a request that needed them. OpenFGA now closes in the App's Stop phase, after every Runner has returned. Prod runs the same code, and no such 503 was found there in the logs kept since 2026-12-01.",
+  "tldr": {
+    "happened": "On 2026-12-26 at 06:45:08Z, one permission check on Anchor dev answered 503 during a deploy.",
+    "impact": "1 request failed in dev. No customer was affected. Prod had the same risk at each deploy.",
+    "cause": "OpenFGA closed at the same moment as the HTTP server began to drain. The last request found it closed.",
+    "fix": "OpenFGA now closes after every Runner has returned. A test covers the order.",
+    "open": "No action is open. A1 to A3 ship with the fix."
+  },
+  "impact": {
+    "text": "One dev call to the access evaluations route answered 503 after 18.5 ms. The caller was not identified; Echopoint logged no warning or error in the two seconds around it.",
+    "numbers": [
+      {
+        "value": "1",
+        "label": "request answered 503, in dev"
+      },
+      {
+        "value": "142",
+        "label": "OpenFGA starts in the logs since 2026-12-01 (72 prod, 70 dev), with this one failure found"
+      },
+      {
+        "value": "0",
+        "label": "customer requests"
+      }
+    ]
+  },
+  "trigger": "A routine rollout of Anchor dev stopped the old task while a permission check was in flight.",
+  "detection": "The `5xx server errors` and `Log error` alerts for dev fired within minutes. The routine read them at its next scan.",
+  "resolution": "The new task already served, so the failure ended with the old task. The fix moves the close of OpenFGA to the Stop phase.",
+  "timeline": {
+    "events": [
+      {
+        "t": "2026-10-28T00:00:00Z",
+        "approx": true,
+        "kind": "change",
+        "label": "OpenFGA starts to run inside Anchor",
+        "detail": "Its Runner closes the server when its context ends.",
+        "link": "https://github.com/nanostack-dev/anchor/pull/275"
+      },
+      {
+        "t": "2026-12-26T06:44:27Z",
+        "kind": "note",
+        "label": "Deploy Router starts the dev rollout",
+        "detail": "Run 51910963177."
+      },
+      {
+        "t": "2026-12-26T06:44:58.293Z",
+        "kind": "note",
+        "label": "The old task starts to drain"
+      },
+      {
+        "t": "2026-12-26T06:45:08.294Z",
+        "kind": "trigger",
+        "label": "The App cancels every Runner",
+        "detail": "The HTTP server logs `http server draining`; OpenFGA closes at the same moment."
+      },
+      {
+        "t": "2026-12-26T06:45:08.309Z",
+        "kind": "note",
+        "label": "One permission check answers 503",
+        "detail": "`permission store unavailable: batch check: rpc error: code = Code(4000) desc = Internal Server Error`"
+      },
+      {
+        "t": "2026-12-26T06:45:08.317Z",
+        "kind": "note",
+        "label": "The old task is stopped"
+      },
+      {
+        "t": "2026-12-26T06:45:30Z",
+        "kind": "detect",
+        "label": "The dev 5xx alert fires",
+        "approx": true
+      },
+      {
+        "t": "2026-12-26T06:55:00Z",
+        "kind": "resolve",
+        "label": "The alerts clear",
+        "detail": "Only the new task had served since 06:45:08Z.",
+        "approx": true
+      },
+      {
+        "t": "2026-12-26T09:01:00Z",
+        "kind": "followup",
+        "label": "The routine finds the cause and writes the fix",
+        "approx": true
+      }
+    ]
+  },
+  "whys": {
+    "problem": "A permission check answered 503 during a normal deploy",
+    "because": [
+      {
+        "text": "OpenFGA was closed while the HTTP server still answered requests",
+        "evidence": "The 503 came 15 ms after `http server draining` and 8 ms before `nano: stopped`",
+        "because": [
+          {
+            "text": "OpenFGA closed as soon as its own Runner was cancelled",
+            "evidence": "`Run` in `apps/anchor/internal/authz/engine/engine.go` closed the server after `<-ctx.Done()`",
+            "because": [
+              {
+                "text": "The App cancels all Runners at once and gives them no order",
+                "evidence": "`core/nano` in nanostack-framework v0.23.0-beta.11",
+                "because": [
+                  {
+                    "id": "R1",
+                    "root": true,
+                    "text": "A resource that other Runners use closed in `Run`, and not in `Stop`, which runs after every Runner returned"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "lens": "impact",
+        "text": "The fault stayed in dev and prod for two months before it was seen",
+        "because": [
+          {
+            "text": "It needs a permission check in the few milliseconds between the cancel and the exit",
+            "evidence": "142 starts in the logs, one failure found",
+            "because": [
+              {
+                "id": "R2",
+                "root": true,
+                "text": "No test stopped the App while another Runner still used OpenFGA"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "contributing": [
+    "OpenFGA was a separate Runner so that a slow OpenFGA start never blocks Anchor. That part is right and stays."
+  ],
+  "lessons": {
+    "well": [
+      "The alert, the error text and the lifecycle lines were enough to find the cause without a reproduction.",
+      "A search of Anchor found no other Runner that closes a shared resource."
+    ],
+    "wrong": [
+      "The rule for where a shared resource closes was not written down."
+    ],
+    "lucky": [
+      "The one request that failed was in dev. Prod had 72 of the 142 starts."
+    ]
+  },
+  "actions": [
+    {
+      "id": "A1",
+      "what": "Close OpenFGA in `Stop`, after every Runner has returned",
+      "type": "prevent",
+      "owner": "grafana-watch routine",
+      "due": "2026-12-26",
+      "status": "done",
+      "fixes": [
+        "R1"
+      ]
+    },
+    {
+      "id": "A2",
+      "what": "Test that OpenFGA answers while another Runner drains, and that Stop closes it",
+      "type": "detect",
+      "owner": "grafana-watch routine",
+      "due": "2026-12-26",
+      "status": "done",
+      "fixes": [
+        "R2"
+      ]
+    },
+    {
+      "id": "A3",
+      "what": "Add the rule to Anchor's `AGENTS.md`",
+      "type": "process",
+      "owner": "grafana-watch routine",
+      "due": "2026-12-26",
+      "status": "done",
+      "fixes": [
+        "R1"
+      ]
+    }
+  ],
+  "responders": [
+    {
+      "role": "Investigator",
+      "name": "Nanostack routine (grafana-watch)"
+    }
+  ],
+  "messaging": {
+    "internal": "One permission check on Anchor dev answered 503 during a deploy. OpenFGA now closes last.",
+    "external": "None needed."
+  },
+  "links": []
+}
