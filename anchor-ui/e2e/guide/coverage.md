@@ -9,7 +9,7 @@ branch, device, browser or API coverage.
 Generated from `playwright.app.config.ts` discovery. Refresh with
 `pnpm update:e2e:coverage`; CI checks this block with `pnpm check:e2e:coverage`.
 
-The managed app suite declares **82 scenarios in 17 spec files**.
+The managed app suite declares **83 scenarios in 17 spec files**.
 
 | Spec | Scenarios |
 | --- | ---: |
@@ -29,7 +29,7 @@ The managed app suite declares **82 scenarios in 17 spec files**.
 | [licensing/templates.e2e.ts](../features/licensing/templates.e2e.ts) | 4 |
 | [platform/administration.e2e.ts](../features/platform/administration.e2e.ts) | 3 |
 | [platform/api-keys.e2e.ts](../features/platform/api-keys.e2e.ts) | 4 |
-| [platform/products.e2e.ts](../features/platform/products.e2e.ts) | 5 |
+| [platform/products.e2e.ts](../features/platform/products.e2e.ts) | 6 |
 <!-- e2e-coverage:end -->
 
 Count refresh and checks use Playwright's full JSON discovery inventory without
@@ -68,7 +68,7 @@ Specs: [bootstrap](../features/auth/bootstrap.e2e.ts),
 | `INDEX` — `/` | Selected-product summary and Products navigation. | API product, selected through real header controls. Other dashboard links are not individually clicked. | products, session |
 | `PLATFORM_USERS` — `/platform/users` | Search, email sort, pagination, owner delete disabled, single and selected bulk admin deletion. | API invitations/registration create disposable admins. No user create/edit UI is claimed. | administration |
 | `PLATFORM_INVITATIONS` — `/platform/users/invitations` | Email validation, create, copy signup link, search, email sort, pagination and single/bulk deletion. | Twelve API invitations prepare list behavior; browser-created invitation drives signup. | administration |
-| `PRODUCTS` — `/products` | Create validation/cancel/reset, search, Name facet/clear recovery, name sorting, pagination, selection/reload and single/bulk deletion that leaves outsiders. | API products prepare the list; the lifecycle creates its product through the UI. | products |
+| `PRODUCTS` — `/products` | Create validation/cancel/reset, search, Name facet/clear recovery, name sorting, pagination, selection/reload and single/bulk deletion that leaves outsiders. The switcher and the account menu close when their link opens a page. | API products prepare the list; the lifecycle creates its product through the UI. | products |
 | `PRODUCT_EDIT` — `/products/$productId/edit` | Name/description, Config tab, organization-key prefix, protection, reload and unprotect before deletion. A product that does not exist and a product that failed to load have different messages, each with a way on. A new name reaches the product switcher without a reload. | API checks persisted state; protected delete control must remain disabled. | products |
 | `SETTINGS_USER` — `/settings/user` | Heading and “Settings are coming soon”. | Implemented placeholder; no settings save controls exist. | products |
 | `SETTINGS_APP` — `/settings/app` | Heading and “Settings are coming soon”. | Implemented placeholder; no settings save controls exist. | products |

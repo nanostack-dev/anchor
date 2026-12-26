@@ -61,6 +61,7 @@ Anchor works around these until the design system covers them; each is a request
 
 - No stepper: role create and edit are one page of `FormSection`s instead of a wizard.
 - No multi-value listbox or multi-select `Combobox`: `FacetedFilter` is a `Popover` of checkboxes with a search field past eight options (a `Menu` of radio items for one value), without custom values.
+- `MenuLinkItem` leaves its menu open. A row's menu goes away with its page; a menu of the top bar stays mounted, so its links are `MenuPageLink` (`src/components/layout/MenuPageLink.tsx`), which closes it.
 - No chart kit: usage charts stay Recharts coloured with `var(--ns-color-data-N)`. No character counter: limits go in the field description.
 - `Select`'s popup, not its listbox, scrolls, and a long `Menu` popup cannot take focus, so both fail axe `scrollable-region-focusable` past about fifteen options; long choices use `Combobox` (`ResourceTypeSelect`).
 - `Combobox`: its "Show options" button takes the field label as its name, `onInputValueChange` drops the reason (typing or picking), so `SearchPicker` ignores the echo of its own selection, and an open list hides focusable siblings (`aria-hidden-focus`).

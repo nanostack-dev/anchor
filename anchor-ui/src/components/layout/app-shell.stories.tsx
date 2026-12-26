@@ -116,6 +116,8 @@ function ShellHarness({
 			{ path: ROUTE_PATHS.PRODUCT_ROLES, section: "Roles" },
 			{ path: ROUTE_PATHS.PRODUCT_ROLE_DETAIL, section: "Role" },
 			{ path: ROUTE_PATHS.PRODUCTS, section: "Products" },
+			{ path: ROUTE_PATHS.SETTINGS_USER, section: "Account settings" },
+			{ path: ROUTE_PATHS.SETTINGS_APP, section: "App settings" },
 		].map(({ path, section }) =>
 			createRoute({
 				getParentRoute: () => root,
@@ -266,6 +268,44 @@ export const DetailPageSwitchLandsOnTheList: Story = {
 		await expect(
 			await canvas.findByRole("heading", { name: "Roles for Anchor" }),
 		).toBeVisible();
+	},
+};
+
+/** A link in a menu of the top bar opens its page and closes the menu, by mouse and by keyboard. */
+export const MenuLinksCloseTheirMenu: Story = {
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		for (const [menuName, link, section] of [
+			[/^Switch product/, "All products", "Products"],
+			["Open account menu", "Account settings", "Account settings"],
+			["Open account menu", "App settings", "App settings"],
+		] as const) {
+			await userEvent.click(
+				await canvas.findByRole("button", { name: menuName }),
+			);
+			await userEvent.click(
+				await screen.findByRole("menuitem", { name: link }),
+			);
+			await expect(
+				await canvas.findByRole("heading", {
+					name: `${section} for Echopoint`,
+				}),
+			).toBeVisible();
+			await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+		}
+
+		canvas.getByRole("button", { name: /^Switch product/ }).focus();
+		await userEvent.keyboard("{Enter}");
+		const allProducts = await screen.findByRole("menuitem", {
+			name: "All products",
+		});
+		await userEvent.keyboard("{End}");
+		await waitFor(() => expect(allProducts).toHaveFocus());
+		await userEvent.keyboard("{Enter}");
+		await expect(
+			await canvas.findByRole("heading", { name: "Products for Echopoint" }),
+		).toBeVisible();
+		await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
 	},
 };
 

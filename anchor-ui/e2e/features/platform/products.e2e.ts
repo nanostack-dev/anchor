@@ -346,3 +346,34 @@ test(
 		).toBeVisible();
 	},
 );
+
+// Covers: PRODUCTS, ORGANIZATIONS, SETTINGS_USER, SETTINGS_APP
+test(
+	"a menu of the top bar closes when its link opens a page",
+	{ tag: "@products" },
+	async ({ page, world }) => {
+		await selectProduct(page, world.product);
+		await page.goto("/organizations");
+		const menu = page.getByRole("menu");
+		await page
+			.getByRole("button", { name: /^Switch product, current:/ })
+			.click();
+		await page
+			.getByRole("menuitem", { name: "All products", exact: true })
+			.click();
+		await expect(
+			page.getByRole("heading", { name: "Products", exact: true }),
+		).toBeVisible();
+		await expect(menu).toHaveCount(0);
+		for (const name of ["Account settings", "App settings"]) {
+			await page
+				.getByRole("button", { name: "Open account menu", exact: true })
+				.click();
+			await page.getByRole("menuitem", { name, exact: true }).click();
+			await expect(
+				page.getByRole("heading", { name, exact: true }),
+			).toBeVisible();
+			await expect(menu).toHaveCount(0);
+		}
+	},
+);

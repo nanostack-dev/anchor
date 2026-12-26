@@ -1,9 +1,9 @@
 import { AnchorLogo } from "@/components/brand/AnchorLogo";
+import { MenuPageLink } from "@/components/layout/MenuPageLink";
 import { cn } from "@/lib/utils";
 import {
 	Menu,
 	MenuItem,
-	MenuLinkItem,
 	MenuRadioGroup,
 	MenuRadioItem,
 	MenuSeparator,
@@ -163,9 +163,13 @@ function SwitcherMenu({
 				</MenuItem>
 			) : null}
 			<MenuSeparator />
-			<MenuLinkItem href={productsHref} icon={<SquaresFourIcon />}>
+			<MenuPageLink
+				href={productsHref}
+				icon={<SquaresFourIcon />}
+				closeMenu={close}
+			>
 				All products
-			</MenuLinkItem>
+			</MenuPageLink>
 		</>
 	);
 }
