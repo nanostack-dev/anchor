@@ -390,9 +390,6 @@ test("access.organization-roles: an organization's roles are read-only and marke
 		.getByRole("link", { name: "License", exact: true })
 		.click();
 	await expect(
-		page.getByText(
-			"This organization has not been instantiated onto a license template.",
-			{ exact: false },
-		),
+		page.getByText("This organization is not on a tier yet.", { exact: false }),
 	).toBeVisible();
 });
