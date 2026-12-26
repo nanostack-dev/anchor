@@ -401,3 +401,34 @@ test(
 		await expect(save).toBeEnabled();
 	},
 );
+
+// Covers: INDEX
+test(
+	"the Dashboard does not show a number or a list that failed to load",
+	{ tag: "@products" },
+	async ({ page, world }) => {
+		await selectProduct(page, world.product);
+		const failing = [
+			`**${world.productPath}/organizations/search`,
+			"**/v1/platform-users/search",
+		];
+		for (const address of failing)
+			await page.route(address, (route) => route.fulfill({ status: 503 }));
+		await page.goto("/");
+		const organizations = page.getByRole("link", {
+			name: "Organizations: view all",
+			exact: true,
+		});
+		await expect(organizations).toContainText("Did not load", {
+			timeout: 15_000,
+		});
+		await expect(organizations).not.toContainText("0");
+		await expect(
+			page.getByText("The platform users did not load", { exact: true }),
+		).toBeVisible();
+		await expect(page.getByText("No platform users yet.")).toHaveCount(0);
+		for (const address of failing) await page.unroute(address);
+		await page.getByRole("button", { name: "Try again", exact: true }).click();
+		await expect(organizations).toContainText("0");
+	},
+);

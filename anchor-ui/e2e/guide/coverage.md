@@ -9,7 +9,7 @@ branch, device, browser or API coverage.
 Generated from `playwright.app.config.ts` discovery. Refresh with
 `pnpm update:e2e:coverage`; CI checks this block with `pnpm check:e2e:coverage`.
 
-The managed app suite declares **85 scenarios in 17 spec files**.
+The managed app suite declares **86 scenarios in 17 spec files**.
 
 | Spec | Scenarios |
 | --- | ---: |
@@ -29,7 +29,7 @@ The managed app suite declares **85 scenarios in 17 spec files**.
 | [licensing/templates.e2e.ts](../features/licensing/templates.e2e.ts) | 4 |
 | [platform/administration.e2e.ts](../features/platform/administration.e2e.ts) | 3 |
 | [platform/api-keys.e2e.ts](../features/platform/api-keys.e2e.ts) | 4 |
-| [platform/products.e2e.ts](../features/platform/products.e2e.ts) | 7 |
+| [platform/products.e2e.ts](../features/platform/products.e2e.ts) | 8 |
 <!-- e2e-coverage:end -->
 
 Count refresh and checks use Playwright's full JSON discovery inventory without
@@ -65,7 +65,7 @@ Specs: [bootstrap](../features/auth/bootstrap.e2e.ts),
 | `INIT` — `/init` | First owner/tenant signup, launch, authenticated app and initialized health. | Requires the fresh disposable database; warm runs log in instead. | bootstrap |
 | `LOGIN` — `/login` | Guest route/search preservation, required/email validation, real rejected credentials, internal redirect, reload, cookie refresh, logout, external redirect containment and a server address that a link cannot choose. A signed-in person who opens `/login`, `/register` or `/init` lands on the Dashboard or the return address, without the guest page on the way; a failed platform check offers a retry; a session that the server ended leads back to `/login`. An address that no route takes asks a guest to log in, then says "Page not found" with a link to the Dashboard. | API registers an isolated invited admin for the session journey. The held or failed platform check and the ended session are injected responses. | session |
 | `REGISTER` — `/register` | Invitation email locked, mismatched passwords rejected, signup, automatic login and reload persistence. | Invitation is created through the platform UI; guest context follows its copied link. | administration |
-| `INDEX` — `/` | Selected-product summary and Products navigation. | API product, selected through real header controls. Other dashboard links are not individually clicked. | products, session |
+| `INDEX` — `/` | Selected-product summary and Products navigation. A number or a list that failed to load says so and loads again on request. | API product, selected through real header controls. Other dashboard links are not individually clicked. | products, session |
 | `PLATFORM_USERS` — `/platform/users` | Search, email sort, pagination, owner delete disabled, single and selected bulk admin deletion. | API invitations/registration create disposable admins. No user create/edit UI is claimed. | administration |
 | `PLATFORM_INVITATIONS` — `/platform/users/invitations` | Email validation, create, copy signup link, search, email sort, pagination and single/bulk deletion. | Twelve API invitations prepare list behavior; browser-created invitation drives signup. | administration |
 | `PRODUCTS` — `/products` | Create validation/cancel/reset, search, Name facet/clear recovery, name sorting, pagination, selection/reload and single/bulk deletion that leaves outsiders. The switcher and the account menu close when their link opens a page. | API products prepare the list; the lifecycle creates its product through the UI. | products |
