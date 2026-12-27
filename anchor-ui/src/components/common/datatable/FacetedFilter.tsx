@@ -32,7 +32,7 @@ interface FacetedFilterProps extends RequestedOptions {
 	multi?: boolean;
 }
 
-/** Above this many options the filter offers a search box. */
+/** Above this many options the filter offers a search box. Requested options always have one. */
 const SEARCH_THRESHOLD = 8;
 
 /** More checkboxes than this are slow to draw and to read: the search box finds the rest. */
@@ -93,6 +93,9 @@ export function FacetedFilter({
 		);
 	}
 
+	// A person types at once, before requested options say how many there are.
+	const hasSearch =
+		onOpenChange !== undefined || options.length > SEARCH_THRESHOLD;
 	const query = search.trim().toLowerCase();
 	const matching = query
 		? options.filter(
@@ -123,7 +126,7 @@ export function FacetedFilter({
 			}}
 		>
 			<Stack gap={3}>
-				{!loading && !failure && options.length > SEARCH_THRESHOLD && (
+				{!failure && hasSearch && (
 					<Input
 						size="sm"
 						leading={<MagnifyingGlassIcon />}

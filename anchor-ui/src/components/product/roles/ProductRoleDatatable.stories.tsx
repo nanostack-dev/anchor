@@ -1,3 +1,4 @@
+import { client } from "@/client/client.gen";
 import {
 	type AccessBackend,
 	DOCUMENT_ROLES,
@@ -209,6 +210,39 @@ export const ASecondName: Story = {
 		await expect(
 			canvas.getByRole("button", { name: "Name: role-002, role-130" }),
 		).toBeVisible();
+	},
+};
+
+/** The search box is there before the names, so a person can type as soon as the filter opens. */
+export const TypingBeforeTheNames: Story = {
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByText("5 total");
+		const { fetch: answer } = client.getConfig();
+		let release = () => {};
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		client.setConfig({
+			fetch: async (...request) => {
+				await held;
+				return (answer ?? fetch)(...request);
+			},
+		});
+		const names = await openNameFilter(canvasElement);
+		await expect(names.getByText("Loading options…")).toBeVisible();
+		await waitFor(() =>
+			expect(
+				names.getByRole("textbox", { name: "Search name options" }),
+			).toHaveFocus(),
+		);
+		await userEvent.keyboard("project");
+		release();
+		await names.findByRole("checkbox", { name: "project-admin" });
+		await expect(names.getAllByRole("checkbox")).toHaveLength(1);
+		await expect(
+			names.getByRole("textbox", { name: "Search name options" }),
+		).toHaveValue("project");
 	},
 };
 
