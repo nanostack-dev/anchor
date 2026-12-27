@@ -570,6 +570,31 @@ export const FilterWithManyOptions: Story = {
 	},
 };
 
+/** Many long choices stay inside the toolbar: the button is cut, and its name still says them all. */
+export const FilterWithLongChoices: Story = {
+	args: {
+		filters: [
+			{
+				key: "email",
+				label: "Email",
+				type: "select",
+				value: Array.from(
+					{ length: 6 },
+					(_, index) => `a.very.long.local.part.${index}@customer.example.com`,
+				),
+				options: [],
+			},
+		],
+		onFiltersChange: fn(),
+	},
+	play: async ({ canvasElement }) => {
+		const filter = within(canvasElement).getByRole("button", {
+			name: /^Email: .*part\.0@.*part\.5@customer\.example\.com$/,
+		});
+		await expect(filter.getBoundingClientRect().width).toBeLessThanOrEqual(400);
+	},
+};
+
 export const ColumnsMenuShowsHeaders: Story = {
 	play: async ({ canvasElement }) => {
 		await userEvent.click(

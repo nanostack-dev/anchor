@@ -73,9 +73,11 @@ export function FacetedFilter({
 
 	const trigger = (
 		<Button variant="outline" size="sm" trailing={<CaretDownIcon />}>
-			{selected.length > 0
-				? `${label}: ${selected.map(labelOf).join(", ")}`
-				: label}
+			<span className="block max-w-[min(20rem,60vw)] truncate">
+				{selected.length > 0
+					? `${label}: ${selected.map(labelOf).join(", ")}`
+					: label}
+			</span>
 		</Button>
 	);
 
@@ -147,7 +149,10 @@ export function FacetedFilter({
 						leading={<MagnifyingGlassIcon />}
 						aria-label={`Search ${noun} options`}
 						placeholder={
-							serverSearch ? `Search by ${serverSearch.by}` : "Search..."
+							serverSearch
+								? serverSearch.by.charAt(0).toUpperCase() +
+									serverSearch.by.slice(1)
+								: "Search..."
 						}
 						value={search}
 						onValueChange={changeSearch}
