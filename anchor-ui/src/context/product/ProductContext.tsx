@@ -1,6 +1,5 @@
-import type { Options, ProductResponse, SearchProductsData } from "@/client";
-import { SortDirection } from "@/client";
-import { searchProductsOptions } from "@/client/@tanstack/react-query.gen";
+import type { ProductResponse } from "@/client";
+import { allProductsOptions } from "@/hooks/useAllProducts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type React from "react";
 import {
@@ -33,25 +32,13 @@ export const ProductProvider: React.FC<{ children: React.ReactNode }> = ({
 		null,
 	);
 
-	const searchProductsOptionsParams: Options<SearchProductsData> = {
-		body: {
-			pagination: {
-				limit: 100,
-				offset: 0,
-			},
-			sort_by: "name",
-			sort_direction: SortDirection.ASC,
-		},
-	};
-
-	const productsOptions = searchProductsOptions(searchProductsOptionsParams);
-	const { data: productData, isLoading, error } = useQuery(productsOptions);
+	const { data: productData, isLoading, error } = useQuery(allProductsOptions);
 
 	const refreshProducts = async () => {
 		await queryClient.invalidateQueries({
 			queryKey: [{ _id: "searchProducts" }],
 		});
-		return { data: queryClient.getQueryData(productsOptions.queryKey) };
+		return { data: queryClient.getQueryData(allProductsOptions.queryKey) };
 	};
 
 	const products = productData?.items ?? [];

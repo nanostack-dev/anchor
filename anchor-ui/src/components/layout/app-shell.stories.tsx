@@ -1,12 +1,9 @@
 import type { ProductResponse } from "@/client";
-import {
-	getCurrentUserQueryKey,
-	searchProductsQueryKey,
-} from "@/client/@tanstack/react-query.gen";
+import { getCurrentUserQueryKey } from "@/client/@tanstack/react-query.gen";
 import { client } from "@/client/client.gen";
-import { SortDirection } from "@/client/types.gen";
 import { AuthenticatedLayout } from "@/components/layout/AuthenticatedLayout";
 import { useProduct } from "@/context/product/ProductContext";
+import { allProductsQueryKey } from "@/hooks/useAllProducts";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { Heading, Stack, Text } from "@nanostackorg/design-system";
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -90,16 +87,7 @@ function ShellHarness({
 			email: "admin@example.com",
 			role: "ADMIN",
 		});
-		queryClient.setQueryData(
-			searchProductsQueryKey({
-				body: {
-					pagination: { limit: 100, offset: 0 },
-					sort_by: "name",
-					sort_direction: SortDirection.ASC,
-				},
-			}),
-			{ items: availableProducts, total: availableProducts.length },
-		);
+		queryClient.setQueryData(allProductsQueryKey, { items: availableProducts });
 		return queryClient;
 	});
 	const [router] = useState(() => {
@@ -202,6 +190,34 @@ export const WorstCase: Story = {
 				}),
 			).toBeVisible();
 		await expect(menu.scrollWidth).toBeLessThanOrEqual(menu.clientWidth + 1);
+	},
+};
+
+/** Every product stays within reach of the switcher, and so do the links below them. */
+export const ManyProducts: Story = {
+	args: {
+		availableProducts: Array.from({ length: 150 }, (_, index) => ({
+			...products[1],
+			id: `prd_${index}`,
+			name: `Product ${index + 1}`,
+		})),
+	},
+	play: async ({ canvasElement }) => {
+		await userEvent.click(switcher(canvasElement));
+		const menu = await screen.findByRole("menu");
+		await expect(menu.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+			window.innerHeight,
+		);
+		const last = within(menu).getByRole("menuitemradio", {
+			name: /^Product 150$/,
+		});
+		last.scrollIntoView();
+		await userEvent.click(last);
+		await waitFor(() =>
+			expect(switcher(canvasElement)).toHaveAccessibleName(
+				"Switch product, current: Platform, Product 150",
+			),
+		);
 	},
 };
 
