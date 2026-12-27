@@ -26,8 +26,7 @@ export function OrganizationLicenseHistory({
 	const templatesQuery = useQuery(allLicenseTemplatesOptions(productId));
 	const templateName = useCallback(
 		(templateId: string) =>
-			templatesQuery.data?.items?.find((item) => item.id === templateId)
-				?.name ?? templateId,
+			templatesQuery.data?.items?.find((item) => item.id === templateId)?.name,
 		[templatesQuery.data],
 	);
 

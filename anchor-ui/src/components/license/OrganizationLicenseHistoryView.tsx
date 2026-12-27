@@ -35,7 +35,7 @@ export interface OrganizationLicenseHistoryViewProps {
 	 * entry naming `ltpl_3I11xG...` says nothing on a page whose job is to
 	 * explain what a customer was given.
 	 */
-	templateName?: (templateId: string) => string;
+	templateName?: (templateId: string) => string | undefined;
 	/** Names a field as the rest of the page does. */
 	fieldLabel?: (field: string) => string;
 }
@@ -49,7 +49,7 @@ export function OrganizationLicenseHistoryView({
 	onLoadMore,
 	isLoadingMore = false,
 	loadMoreErrorMessage = null,
-	templateName = (templateId) => templateId,
+	templateName = () => undefined,
 	fieldLabel = licenseFieldLabel,
 }: OrganizationLicenseHistoryViewProps) {
 	if (isLoading) {
@@ -132,7 +132,7 @@ function HistoryMoment({
 	fieldLabel,
 }: {
 	entries: OrganizationLicenseChangeResponse[];
-	templateName: (templateId: string) => string;
+	templateName: (templateId: string) => string | undefined;
 	fieldLabel: (field: string) => string;
 }) {
 	const { changed_at: changedAt } = entries[0];

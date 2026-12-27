@@ -245,8 +245,7 @@ export function OrganizationLicenseDatatable({
 					return (
 						<Inline gap={2} wrap={false}>
 							<Box as="span" className="whitespace-nowrap font-medium">
-								{template?.name ??
-									(tiersLoaded ? row.original.license.template_id : "—")}
+								{template?.name ?? (tiersLoaded ? "Unknown tier" : "—")}
 							</Box>
 							{template?.status === "ARCHIVED" && (
 								<StatusBadge tone="warning">Archived</StatusBadge>

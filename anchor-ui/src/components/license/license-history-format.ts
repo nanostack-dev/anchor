@@ -59,17 +59,24 @@ function movedFields(from: unknown, to: unknown): LicenseFieldMove[] {
 		}));
 }
 
+function describeTierMove(from: string | undefined, to: string | undefined) {
+	if (!from && !to) return "Moved to another tier";
+	return `Moved from ${from ?? "another tier"} to ${to ?? "another tier"}`;
+}
+
 export function describeMoment(
 	entries: OrganizationLicenseChangeResponse[],
-	templateName: (templateId: string) => string,
+	templateName: (templateId: string) => string | undefined,
 ): LicenseMoment {
 	const first = entries[0];
-	const tier = first.template_id ? templateName(first.template_id) : "its tier";
+	const nameOf = (templateId: string | undefined) =>
+		templateId ? templateName(templateId) : undefined;
+	const tier = nameOf(first.template_id);
 
 	switch (first.type) {
 		case LicenseChangeType.INSTANTIATED:
 			return {
-				headline: `Put on ${tier}`,
+				headline: `Put on ${tier ?? "a tier"}`,
 				moves: [],
 				startingValues: asValueSet(first.new_value),
 			};
@@ -78,19 +85,19 @@ export function describeMoment(
 				? {
 						headline:
 							first.previous_template_id === first.template_id
-								? `Put back on ${tier}`
-								: `Moved from ${templateName(first.previous_template_id)} to ${tier}`,
+								? `Put back on ${tier ?? "its tier"}`
+								: describeTierMove(nameOf(first.previous_template_id), tier),
 						moves: movedFields(first.old_value, first.new_value),
 						startingValues: null,
 					}
 				: {
-						headline: `Put on ${tier}`,
+						headline: `Put on ${tier ?? "a tier"}`,
 						moves: [],
 						startingValues: asValueSet(first.new_value),
 					};
 		case LicenseChangeType.TEMPLATE_SYNCED:
 			return {
-				headline: `${tier} changed and this license followed`,
+				headline: `${tier ?? "The tier"} changed and this license followed`,
 				moves: movedFields(first.old_value, first.new_value),
 				startingValues: null,
 			};
@@ -104,9 +111,7 @@ export function describeMoment(
 					resetTo:
 						entry.type !== LicenseChangeType.RESET
 							? null
-							: entry.template_id
-								? templateName(entry.template_id)
-								: "the tier",
+							: (nameOf(entry.template_id) ?? "the tier"),
 				})),
 				startingValues: null,
 			};

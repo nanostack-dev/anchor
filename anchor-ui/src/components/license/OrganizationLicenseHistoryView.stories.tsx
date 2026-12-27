@@ -74,13 +74,15 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const InstantiatedFromATemplate: Story = {
-	args: { items: [instantiated], total: 1 },
+	args: {
+		items: [instantiated],
+		total: 1,
+		templateName: () => "Enterprise",
+	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 
-		await expect(
-			canvas.getByText(`Put on ${instantiated.template_id}`),
-		).toBeVisible();
+		await expect(canvas.getByText("Put on Enterprise")).toBeVisible();
 		await expect(canvas.getByText("500")).not.toBeVisible();
 		await userEvent.click(canvas.getByText("4 starting values"));
 		await expect(canvas.getByText("Flows")).toBeVisible();
@@ -103,7 +105,7 @@ export const OneFieldMoved: Story = {
 export const ATemplateUpdateKeepsAdjustments: Story = {
 	args: {
 		total: 1,
-		templateName: (id: string) => ({ ltpl_pro: "Pro" })[id] ?? id,
+		templateName: (id: string) => ({ ltpl_pro: "Pro" })[id],
 		items: [
 			{
 				...base,
@@ -145,7 +147,7 @@ export const SeveralFieldsOneMoment: Story = {
 export const AFieldGivenBackToItsTier: Story = {
 	args: {
 		total: 1,
-		templateName: (id: string) => ({ ltpl_pro: "Pro" })[id] ?? id,
+		templateName: (id: string) => ({ ltpl_pro: "Pro" })[id],
 		items: [
 			{
 				...base,
@@ -203,7 +205,7 @@ export const AMigrationNamesBothTiers: Story = {
 	args: {
 		total: 1,
 		templateName: (id: string) =>
-			({ ltpl_beta: "Early Access", ltpl_pro: "Pro" })[id] ?? id,
+			({ ltpl_beta: "Early Access", ltpl_pro: "Pro" })[id],
 		items: [
 			{
 				id: "lchg_migrated",
@@ -234,7 +236,7 @@ export const AMigrationNamesBothTiers: Story = {
 export const AGrantNamesOnlyWhereItLanded: Story = {
 	args: {
 		total: 1,
-		templateName: (id: string) => ({ ltpl_pro: "Pro" })[id] ?? id,
+		templateName: (id: string) => ({ ltpl_pro: "Pro" })[id],
 		items: [
 			{
 				id: "lchg_granted",
@@ -255,6 +257,53 @@ export const AGrantNamesOnlyWhereItLanded: Story = {
 		// previous_template_id there is nowhere to say it came from.
 		await expect(canvas.getByText("Put on Pro")).toBeVisible();
 		await expect(canvas.queryByText(/Moved from/)).toBeNull();
+	},
+};
+
+/** While the names of the tiers load, or when they do not, no change shows an ID. */
+export const TiersWithoutTheirNames: Story = {
+	args: {
+		total: 4,
+		items: [
+			{
+				...raisedFlows,
+				id: "lchg_reset",
+				type: LicenseChangeType.RESET,
+				template_id: "ltpl_pro",
+				changed_at: minutesAgo(10),
+			},
+			{
+				...raisedFlows,
+				id: "lchg_synced",
+				type: LicenseChangeType.TEMPLATE_SYNCED,
+				field: undefined,
+				template_id: "ltpl_pro",
+				old_value: { flows: 500 },
+				new_value: { flows: 800 },
+				changed_at: minutesAgo(20),
+			},
+			{
+				...raisedFlows,
+				id: "lchg_moved",
+				type: LicenseChangeType.SET,
+				field: undefined,
+				template_id: "ltpl_pro",
+				previous_template_id: "ltpl_beta",
+				old_value: { flows: 50 },
+				new_value: { flows: 500 },
+				changed_at: minutesAgo(30),
+			},
+			{ ...instantiated, changed_at: minutesAgo(40) },
+		],
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(canvas.getByText("Moved to another tier")).toBeVisible();
+		await expect(canvas.getByText("Put on a tier")).toBeVisible();
+		await expect(
+			canvas.getByText("The tier changed and this license followed"),
+		).toBeVisible();
+		await expect(canvas.queryByText(/ltpl_/)).toBeNull();
 	},
 };
 

@@ -183,9 +183,9 @@ export default function OrganizationLicenseDetailPage() {
 	};
 
 	const license = licenseQuery.data;
-	const tierName =
-		templatesQuery.data?.items?.find((item) => item.id === license?.template_id)
-			?.name ?? license?.template_id;
+	const tierName = templatesQuery.data?.items?.find(
+		(item) => item.id === license?.template_id,
+	)?.name;
 
 	const sectionHref = (path: string) =>
 		path.replace("$organizationId", encodeURIComponent(organizationId));
@@ -200,9 +200,13 @@ export default function OrganizationLicenseDetailPage() {
 					: license && (
 							<>
 								On{" "}
-								<Text as="span" weight="semibold">
-									{tierName}
-								</Text>{" "}
+								{tierName ? (
+									<Text as="span" weight="semibold">
+										{tierName}
+									</Text>
+								) : (
+									"a tier"
+								)}{" "}
 								since {formatDate(license.instantiated_at)}. Changes here apply
 								to this organization only.
 							</>

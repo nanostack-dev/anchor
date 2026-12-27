@@ -63,6 +63,12 @@ const items: OrganizationLicenseSummaryResponse[] = [
 		license: { ...standard.license, values: { max_flows: 9000, sso: true } },
 	},
 	{ organization_id: "org_new", organization_name: "New organization" },
+	{
+		...standard,
+		organization_id: "org_unlisted",
+		organization_name: "Tundra",
+		license: { ...standard.license, template_id: "ltpl_unlisted" },
+	},
 ];
 
 function TableHarness() {
@@ -135,6 +141,8 @@ export const CustomValues: Story = {
 		await expect(canvas.getByText("Matches")).toBeVisible();
 		await expect(canvas.getByText("Differs from template")).toBeVisible();
 		await expect(canvas.getByText("No license")).toBeVisible();
+		await expect(canvas.getByText("Unknown tier")).toBeVisible();
+		await expect(canvas.queryByText(/ltpl_/)).toBeNull();
 		customLink.focus();
 		await expect(customLink).toHaveFocus();
 		customLink.blur();
