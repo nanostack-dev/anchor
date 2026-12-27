@@ -1,6 +1,7 @@
 # covers: anchor-ui/src/components/product/{ProductEventsForm.tsx,storeSavedProduct.ts}, anchor-ui/src/pages/product-events.tsx, anchor-ui/src/routes/products/product-events.tsx
 # covers: apps/anchor/internal/events/**, apps/anchor/internal/api/product_api.go, apps/anchor/internal/service/product_service.go
 name: "Web app: settings of the events"
+id: a3eb5fd8-d13b-4f47-9943-a7c4677745bc
 description: "Browser test of the web app. The Events page of a product shows one kind of event or all, and searches them. One event is chosen. A private address is refused. A public one is saved: the signing secret is shown once, and Discard brings the saved address back. Address and choice are there after a new load and in the API, the secret is not. An empty address turns the events off. No event is delivered: the name of the address does not exist. Makes its own administrator and product, and deletes them always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/events-settings.flow.yaml. Change it there."
 tags: [anchor-browser]
 version: "1.0"
