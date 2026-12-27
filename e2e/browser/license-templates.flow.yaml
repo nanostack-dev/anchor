@@ -153,6 +153,8 @@ nodes:
           contains: "License template created"
           timeout_ms: 15000
         - expect: heading "ui-made-{{$runId}}"
+        - expect: region "Template details"
+          contains: "https://pro.example.com"
         - goto: /products/licensing/templates
         - expect: heading "License templates"
           timeout_ms: 30000
@@ -217,6 +219,14 @@ nodes:
           contains: "15"
         - expect: {text: Created, exact: false}
         - screenshot: template
+        # The form has the stored values
+        - click: button "Edit template"
+        - expect: spinbutton "seats"
+          value: "15"
+        - expect: switch "sso"
+          state: checked
+        - click: button "Cancel"
+        - expect: region "Template details"
     next: made
   made:
     display_name: "The template is stored (200)"

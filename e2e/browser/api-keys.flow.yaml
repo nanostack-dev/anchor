@@ -297,6 +297,8 @@ nodes:
           timeout_ms: 15000
         - expect: page
           url: {matches: "/products/product-api-keys$"}
+        # The list shows it by itself, before the new load
+        - expect: {role: row, has_text: "ui-changed-{{$runId}}"}
         - goto: /products/product-api-keys
         - expect: heading "Product API keys"
           timeout_ms: 30000
@@ -383,6 +385,9 @@ nodes:
         - expect: region "Notifications"
           contains: API key deleted
           timeout_ms: 15000
+        - expect: {text: "2 total"}
+        - expect: {role: row, has_text: "ui-changed-{{$runId}}"}
+          count: 0
         - goto: /products/product-api-keys
         - expect: heading "Product API keys"
           timeout_ms: 30000

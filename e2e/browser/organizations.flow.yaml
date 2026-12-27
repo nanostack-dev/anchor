@@ -227,6 +227,11 @@ nodes:
           timeout_ms: 15000
         - expect: dialog "Suspend ui-lock-{{$runId}}"
           state: hidden
+        # The list shows it by itself, before the new load
+        - expect: {text: Suspended}
+          within: {role: row, has_text: "ui-lock-{{$runId}}"}
+        - expect: {text: "Unpaid invoices {{$runId}}"}
+          within: {role: row, has_text: "ui-lock-{{$runId}}"}
         - goto: /organizations
         - expect: heading "Organizations"
           timeout_ms: 30000
@@ -302,6 +307,8 @@ nodes:
           timeout_ms: 15000
         - expect: dialog "Reactivate ui-lock-{{$runId}}"
           state: hidden
+        - expect: {text: Active}
+          within: {role: row, has_text: "ui-lock-{{$runId}}"}
         - goto: /organizations
         - expect: heading "Organizations"
           timeout_ms: 30000

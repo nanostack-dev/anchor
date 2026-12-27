@@ -76,6 +76,8 @@ nodes:
           count: 0
         # TYPE-03
         - click: button "Add a type under Organization"
+        - expect: textbox "New type name"
+          state: focused
         - fill: textbox "New type name"
           value: Project
         - press: Enter
@@ -101,6 +103,8 @@ nodes:
           state: focused
         - press: n
           on: button "Project"
+        - expect: textbox "New type name"
+          state: focused
         - fill: textbox "New type name"
           value: Folder
         - press: Enter
@@ -204,6 +208,8 @@ nodes:
         - expect: {text: 4 resource types}
         - expect: {css: "[aria-label='Folder'][aria-describedby] + [id$='-description']"}
           text: Slug cabinet. Nests in itself.
+        - expect: {text: nests in itself}
+          within: region "Resource type tree"
         - expect: {css: "[aria-label='Document'][aria-describedby] + [id$='-description']"}
           text: Slug document.
         - click: button "Folder"
@@ -292,6 +298,9 @@ nodes:
         - expect: region "Notifications"
           contains: "Custom roles saved"
           timeout_ms: 15000
+        - expect: button "Edit resource types"
+        - expect: complementary "Resource type details"
+          contains: "Custom roles on"
         - goto: /products/resources/types
         - expect: heading "Resource types"
           timeout_ms: 30000

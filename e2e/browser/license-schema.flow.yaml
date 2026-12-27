@@ -351,6 +351,11 @@ nodes:
         - expect: region "Notifications"
           contains: "License schema created"
           timeout_ms: 15000
+        # The page shows it by itself, before the new load
+        - expect: {role: row, has_text: "webhook_url"}
+          contains: "max length 2,048"
+        - expect: {role: row, has_text: "sso"}
+          contains: "No rules apply"
         - goto: /products/licensing/schema
         - expect: heading "License schema"
           timeout_ms: 30000

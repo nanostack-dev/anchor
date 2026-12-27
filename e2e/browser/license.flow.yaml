@@ -209,6 +209,8 @@ nodes:
         - click: button "Discard"
         - expect: textbox "Flows limit"
           value: "10"
+        - expect: region "Unsaved changes"
+          count: 0
         - goto: /organizations/license/{{one.id}}
         - expect: heading "ui-one-{{$runId}}"
           timeout_ms: 30000
@@ -411,6 +413,9 @@ nodes:
           count: 0
         - expect: region "Changes"
           contains: "Flows 25 50"
+        - expect: {role: listitem, has_text: Flows, nth: 0}
+          within: region "Changes"
+          contains: "follows ui-pro-{{$runId}}"
     next: back
   back:
     display_name: "Nothing is set for this customer any more (200)"

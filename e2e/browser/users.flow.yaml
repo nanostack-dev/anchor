@@ -247,6 +247,11 @@ nodes:
           timeout_ms: 15000
         - expect: dialog "Suspend garbage+ui-a-{{$runId}}@nanostack.dev"
           state: hidden
+        # The list shows it by itself, before the new load
+        - expect: {text: Suspended}
+          within: {role: row, has_text: "garbage+ui-a-{{$runId}}@nanostack.dev"}
+        - expect: {text: "Card testing {{$runId}}"}
+          within: {role: row, has_text: "garbage+ui-a-{{$runId}}@nanostack.dev"}
         - goto: /products/users
         - expect: heading "Product users"
           timeout_ms: 30000
@@ -356,6 +361,8 @@ nodes:
           timeout_ms: 15000
         - expect: dialog "Reactivate garbage+ui-a-{{$runId}}@nanostack.dev"
           state: hidden
+        - expect: {text: Active}
+          within: {role: row, has_text: "garbage+ui-a-{{$runId}}@nanostack.dev"}
         - goto: /products/users
         - expect: heading "Product users"
           timeout_ms: 30000

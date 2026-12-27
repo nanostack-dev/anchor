@@ -423,6 +423,8 @@ nodes:
           contains: "Role updated"
           timeout_ms: 15000
         - expect: heading "ui-changed-{{$runId}}"
+        - expect: region "Role details"
+          contains: "document:read"
         - goto: /products/resources/roles/{{made.id}}
         - expect: heading "ui-changed-{{$runId}}"
           timeout_ms: 30000
@@ -498,6 +500,10 @@ nodes:
         - expect: region "Notifications"
           contains: "Role deleted"
           timeout_ms: 15000
+        # The list shows it by itself, before the new load
+        - expect: {text: "5 total"}
+        - expect: {role: row, has_text: "ui-spare-{{$runId}}"}
+          count: 0
         - goto: /products/resources/roles
         - expect: heading "Roles"
           timeout_ms: 30000
