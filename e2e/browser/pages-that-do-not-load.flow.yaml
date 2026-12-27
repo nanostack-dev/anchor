@@ -1,0 +1,787 @@
+# covers: anchor-ui/src/components/common/{LoadError,FormAlert,Page}.tsx, anchor-ui/src/lib/{api-error,http-query-error,query-client}.ts, anchor-ui/src/components/common/datatable/AnchorDataTable.tsx
+# covers: anchor-ui/src/components/product/user/**, anchor-ui/src/components/product/resource-types/{CheckAccessPanel,ResourceTypesEditor,ResourceTypesError}.tsx
+# covers: anchor-ui/src/components/license/{LicenseSchemaPanel,OrganizationLicenseHistory*}.tsx, anchor-ui/src/components/license/{use-license-schema,use-organization-license}.ts
+# covers: anchor-ui/src/components/product/{ProductEventsForm,apikey/ProductApiKeyForm}.tsx, anchor-ui/src/pages/{product-events,product-api-key-form}.tsx, anchor-ui/src/routes/products/product-events.tsx
+# covers: anchor-ui/src/components/email/EmailTemplateBuilder.tsx, anchor-ui/src/components/integration/{Smtp,Clerk}Integration.tsx, anchor-ui/src/components/integration/IntegrationCatalog.tsx
+name: "Web app: pages that do not load"
+id: 451ea2d8-5868-4f22-b8d2-097adfec0e1d
+description: "Browser test of the web app with failures made up in the browser, never on the server. Each branch lets one request at a time fail until the page gives up. The page says what did not load, shows no empty state and no form in its place, and its own button brings the real data. A list with rows keeps them when a new load fails; an older page of the history too. A decision that cannot be made is neither Allowed nor Denied. Events cannot be saved without the catalog, and a mail template or its examples cannot be edited before they have loaded. A template or an API key that did not load is never called missing. Covers TABLE-15, USER-08, ACCESS-08, TYPE-14, SCHEMA-09, LIC-17, EVENT-08, MAIL-18, INT-05. Makes its own administrator and product, and deletes them always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/pages-that-do-not-load.flow.yaml. Change it there."
+tags: [anchor-browser]
+nodes:
+  admin:
+    display_name: "Make an administrator with a product"
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs: {area: loads}
+    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, adminEmail: out.adminEmail, adminPassword: out.adminPassword, authToken: out.authToken}
+    next: schema
+  schema:
+    display_name: "Declare the license schema (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/schema"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"description":"Browser test","fields":[{"name":"max_flows","type":"LIMIT","usage_shape":"GAUGE","rules":{"min":0,"max":1000}},{"name":"seats","type":"NUMBER","rules":{"min":1,"max":1000}},{"name":"extra_01","type":"NUMBER"},{"name":"extra_02","type":"NUMBER"},{"name":"extra_03","type":"NUMBER"},{"name":"extra_04","type":"NUMBER"},{"name":"extra_05","type":"NUMBER"},{"name":"extra_06","type":"NUMBER"},{"name":"extra_07","type":"NUMBER"},{"name":"extra_08","type":"NUMBER"},{"name":"extra_09","type":"NUMBER"},{"name":"extra_10","type":"NUMBER"}]}
+    expect: ["status: 201"]
+    next: tier
+  tier:
+    display_name: "Create the tier Starter (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/templates"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"name":"ui-starter-{{$runId}}","values":{"max_flows":10,"seats":5,"extra_01":1,"extra_02":1,"extra_03":1,"extra_04":1,"extra_05":1,"extra_06":1,"extra_07":1,"extra_08":1,"extra_09":1,"extra_10":1}}
+    outputs: {id: $.id}
+    expect: ["status: 201"]
+    next: perm
+  perm:
+    display_name: "Create the permission ui:read (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-permissions"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"name":"ui:read","resource_type":"organization"}
+    expect: ["status: 201"]
+    next: role
+  role:
+    display_name: "Create the role that has it (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/roles"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"name":"ui-reader-{{$runId}}","resource_type":"organization","permissions":["ui:read"]}
+    outputs: {id: $.id}
+    expect: ["status: 201"]
+    next: types
+  types:
+    display_name: "Create the resource type Project (200)"
+    request:
+      method: PUT
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-types"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"resource_types":[{"slug":"project","name":"Project","parent_types":["organization"]}]}
+    expect: ["status: 200"]
+    next: acme
+  acme:
+    display_name: "Create the organization with a license (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"name":"ui-acme-{{$runId}}","license":{"template_id":"{{tier.id}}"}}
+    outputs: {id: $.id}
+    expect: ["status: 201"]
+    next: lock
+  lock:
+    display_name: "Create the organization to suspend (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"name":"ui-lock-{{$runId}}"}
+    outputs: {id: $.id}
+    expect: ["status: 201"]
+    next: dan
+  dan:
+    display_name: "Create a user (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/product-users"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"email":"garbage+ui-dan-{{$runId}}@nanostack.dev","name":"Dan Okafor","status":"active","external_id":"ui-dan-{{$runId}}"}
+    outputs: {id: $.id}
+    expect: ["status: 201"]
+    next: member
+  member:
+    display_name: "The user is the only member and holds the role (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{acme.id}}/members"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"product_user_id":"{{dan.id}}","role_id":"{{role.id}}"}
+    expect: ["status: 201"]
+    next: allowed
+  allowed:
+    display_name: "The access API allows it (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/access/v1/evaluation"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"subject":{"type":"user","id":"ui-dan-{{$runId}}"},"action":{"name":"ui:read"},"resource":{"type":"organization","id":"{{acme.id}}"}}
+    expect: ["status: 200", "$.decision equals true"]
+    next: h2
+  h2:
+    display_name: "Change ten fields of the license to 2 (200)"
+    request:
+      method: PATCH
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{acme.id}}/license"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"values":{"extra_01":2,"extra_02":2,"extra_03":2,"extra_04":2,"extra_05":2,"extra_06":2,"extra_07":2,"extra_08":2,"extra_09":2,"extra_10":2}}
+    expect: ["status: 200"]
+    next: h3
+  h3:
+    display_name: "Change ten fields of the license to 3 (200)"
+    request:
+      method: PATCH
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{acme.id}}/license"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"values":{"extra_01":3,"extra_02":3,"extra_03":3,"extra_04":3,"extra_05":3,"extra_06":3,"extra_07":3,"extra_08":3,"extra_09":3,"extra_10":3}}
+    expect: ["status: 200"]
+    next: h4
+  h4:
+    display_name: "Change ten fields of the license to 4 (200)"
+    request:
+      method: PATCH
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{acme.id}}/license"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"values":{"extra_01":4,"extra_02":4,"extra_03":4,"extra_04":4,"extra_05":4,"extra_06":4,"extra_07":4,"extra_08":4,"extra_09":4,"extra_10":4}}
+    expect: ["status: 200"]
+    next: h5
+  h5:
+    display_name: "Change ten fields of the license to 5 (200)"
+    request:
+      method: PATCH
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{acme.id}}/license"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"values":{"extra_01":5,"extra_02":5,"extra_03":5,"extra_04":5,"extra_05":5,"extra_06":5,"extra_07":5,"extra_08":5,"extra_09":5,"extra_10":5}}
+    expect: ["status: 200"]
+    next: h6
+  h6:
+    display_name: "Change ten fields of the license to 6 (200)"
+    request:
+      method: PATCH
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{acme.id}}/license"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"values":{"extra_01":6,"extra_02":6,"extra_03":6,"extra_04":6,"extra_05":6,"extra_06":6,"extra_07":6,"extra_08":6,"extra_09":6,"extra_10":6}}
+    expect: ["status: 200"]
+    next: h7
+  h7:
+    display_name: "Change ten fields of the license to 7 (200)"
+    request:
+      method: PATCH
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{acme.id}}/license"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"values":{"extra_01":7,"extra_02":7,"extra_03":7,"extra_04":7,"extra_05":7,"extra_06":7,"extra_07":7,"extra_08":7,"extra_09":7,"extra_10":7}}
+    expect: ["status: 200"]
+    next: mail
+  mail:
+    display_name: "Create a mail template (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/email/templates"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"slug":"ui-mail-{{$runId}}","name":"ui-mail-{{$runId}}","subject":"Welcome","body_html":"<p>Welcome</p>","variables":[{"name":"name","type":"STRING"}]}
+    outputs: {id: $.id}
+    expect: ["status: 201"]
+    next: example
+  example:
+    display_name: "Give it an example (200)"
+    request:
+      method: PUT
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/email/templates/{{mail.id}}/examples"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"examples":[{"id":"ex-1","name":"Ada","variables":{"name":"Ada Lovelace"}}]}
+    expect: ["status: 200"]
+    next: clerk
+  clerk:
+    display_name: "Create the Clerk integration (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/integrations"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"provider_type":"CLERK"}
+    outputs: {id: $.id}
+    expect: ["status: 201"]
+    next: smtp
+  smtp:
+    display_name: "Create the SMTP integration (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/integrations"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"provider_type":"SMTP","config":{"host":"smtp.example.com","port":465,"encryption":"TLS","auth_method":"PLAIN","username":"ui-{{$runId}}","password":"made-up-{{$runId}}","from_address":"garbage+ui-from-{{$runId}}@nanostack.dev"}}
+    outputs: {id: $.id}
+    expect: ["status: 201"]
+    next: apikey
+  apikey:
+    display_name: "Create an API key (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/api-keys"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"name": "ui-key-{{$runId}}", "mutable": true, "permissions": ["organization:read"]}
+    outputs: {id: "$.id", value: {path: "$.value", secret: true}}
+    expect: ["status: 201"]
+    next: [licensing, settings, lists, content]
+  lists:
+    display_name: "Lists, and the organizations of a user"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        # TABLE-15: nothing to show
+        - mock:
+            url: "**/v1/products/{{admin.productId}}/organizations/search"
+            method: POST
+            status: 500
+            json: {errors: [{code: UNEXPECTED_ERROR, message: Unexpected error}]}
+            times: 4
+        - goto: /organizations
+        - expect: {text: Couldn’t load organizations}
+          timeout_ms: 30000
+        - expect: {text: Unexpected error.}
+        - expect: {text: No organizations yet}
+          count: 0
+        - expect: {text: 0 total}
+          count: 0
+        - screenshot: list-did-not-load
+        - click: button "Try again"
+          responds: {url: "**/organizations/search", method: POST, status: 200}
+        - expect: {role: row, has_text: "ui-acme-{{$runId}}"}
+        - expect: {role: row, has_text: "ui-lock-{{$runId}}"}
+        - expect: {text: 2 total}
+        - expect: {text: Couldn’t load organizations}
+          count: 0
+        # TABLE-15: the rows stay when the list cannot be read again after a change
+        - mock:
+            url: "**/v1/products/{{admin.productId}}/organizations/search"
+            method: POST
+            status: 500
+            json: {errors: [{code: UNEXPECTED_ERROR, message: Unexpected error}]}
+            times: 4
+        - click: button "Actions for ui-lock-{{$runId}}"
+        - click: menuitem "Suspend organization"
+        - fill: textbox "Reason"
+          value: Unpaid {{$runId}}
+          within: dialog "Suspend ui-lock-{{$runId}}"
+        - click: button "Suspend organization"
+          within: dialog "Suspend ui-lock-{{$runId}}"
+          responds: {url: "**/organizations/{{lock.id}}/suspend", method: POST, status: 200}
+        - expect: {text: "Couldn’t refresh organizations: Unexpected error."}
+          timeout_ms: 30000
+        - expect: {text: Showing the last results loaded.}
+        - expect: {text: 2 total}
+        - expect: {text: Active}
+          within: {role: row, has_text: "ui-lock-{{$runId}}"}
+        - screenshot: list-not-refreshed
+        - click: button "Try again"
+          responds: {url: "**/organizations/search", method: POST, status: 200}
+        - expect: {text: Suspended}
+          within: {role: row, has_text: "ui-lock-{{$runId}}"}
+        - expect: {text: "Couldn’t refresh organizations", exact: false}
+          count: 0
+        # USER-08
+        - mock:
+            url: "**/v1/products/{{admin.productId}}/product-users/{{dan.id}}/organizations/search"
+            method: POST
+            status: 500
+            json: {errors: [{code: UNEXPECTED_ERROR, message: Unexpected error}]}
+            times: 4
+        - goto: /products/users
+        - expect: heading "Product users"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: 1 total}
+        - click: button "Actions for garbage+ui-dan-{{$runId}}@nanostack.dev"
+        - click: menuitem "Suspend user"
+        - expect: {text: Could not check this user’s organizations}
+          within: dialog "Suspend garbage+ui-dan-{{$runId}}@nanostack.dev"
+          timeout_ms: 30000
+        - expect: {text: This user is not the only member of any organization.}
+          count: 0
+        - expect: button "Suspend user"
+          within: dialog "Suspend garbage+ui-dan-{{$runId}}@nanostack.dev"
+          state: enabled
+        - screenshot: organizations-of-user
+        - click: button "Retry"
+          within: dialog "Suspend garbage+ui-dan-{{$runId}}@nanostack.dev"
+          responds: {url: "**/product-users/{{dan.id}}/organizations/search", method: POST, status: 200}
+        - expect: checkbox "ui-acme-{{$runId}}"
+          within: dialog "Suspend garbage+ui-dan-{{$runId}}@nanostack.dev"
+          state: checked
+        - expect: {text: Could not check this user’s organizations}
+          count: 0
+        - click: button "Cancel"
+          within: dialog "Suspend garbage+ui-dan-{{$runId}}@nanostack.dev"
+    next: cleanup
+  settings:
+    display_name: "Integrations, an API key, resource types, and a decision that cannot be made"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        # INT-05: the overview
+        - mock: {url: "**/v1/products/{{admin.productId}}/integrations", method: GET, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 4}
+        - goto: "/platform/{{admin.productId}}/integrations"
+        - expect: {text: "The integrations did not load"}
+          timeout_ms: 30000
+        - expect: button "Set up Clerk"
+          count: 0
+        - expect: link "Set up SMTP"
+          count: 0
+        - expect: {text: "Not configured"}
+          count: 0
+        - click: button "Try again"
+          responds: {url: "**/integrations", method: GET, status: 200}
+        - expect: link "Clerk"
+        - expect: link "SMTP email"
+        - expect: {css: ".ns-stat", has_text: {matches: "^Configured"}}
+          matches: "Configured ?2$"
+        - expect: {text: "The integrations did not load"}
+          count: 0
+        # INT-05: SMTP
+        - mock: {url: "**/v1/products/{{admin.productId}}/integrations", method: GET, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 4}
+        - goto: "/platform/{{admin.productId}}/integration-smtp"
+        - expect: {text: "The integrations did not load"}
+          timeout_ms: 30000
+        - expect: button "Create SMTP integration"
+          count: 0
+        - expect: textbox "Host"
+          count: 0
+        - expect: {text: "Not configured"}
+          count: 0
+        - click: button "Try again"
+          responds: {url: "**/integrations", method: GET, status: 200}
+        - expect: textbox "Host"
+          value: "smtp.example.com"
+        - expect: button "Delete integration"
+        - expect: {text: "The integrations did not load"}
+          count: 0
+        # INT-05: Clerk
+        - mock: {url: "**/v1/products/{{admin.productId}}/integrations", method: GET, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 4}
+        - goto: "/platform/{{admin.productId}}/integration-clerk"
+        - expect: {text: "The integrations did not load"}
+          timeout_ms: 30000
+        - expect: button "Create Clerk instance"
+          count: 0
+        - expect: {text: "No Clerk instance configured"}
+          count: 0
+        - expect: {text: "Not configured"}
+          count: 0
+        - click: button "Try again"
+          responds: {url: "**/integrations", method: GET, status: 200}
+        - expect: {text: "{{clerk.id}}"}
+        - expect: button "Delete instance"
+        - expect: {text: "The integrations did not load"}
+          count: 0
+        # The page of a key
+        - mock: {url: "**/v1/products/{{admin.productId}}/api-keys/{{apikey.id}}", method: GET, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 4}
+        - goto: "/products/product-api-keys/{{apikey.id}}/edit"
+        - expect: {text: "The API key did not load"}
+          timeout_ms: 30000
+        - expect: {text: "API key not found"}
+          count: 0
+        - expect: textbox "Name"
+          count: 0
+        - screenshot: "key-did-not-load"
+        - click: button "Try again"
+          responds: {url: "**/api-keys/{{apikey.id}}", method: GET, status: 200}
+        - expect: textbox "Name"
+          value: "ui-key-{{$runId}}"
+        - expect: {text: "The API key did not load"}
+          count: 0
+        # TYPE-14
+        - mock: {url: "**/v1/products/{{admin.productId}}/resource-types/search", method: POST, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 4}
+        - goto: "/products/resources/types"
+        - expect: {text: "Couldn't load the resource types"}
+          timeout_ms: 30000
+        - expect: {text: "Anchor didn't answer. Check your connection and try again."}
+        - expect: region "Resource type tree"
+          count: 0
+        - expect: {text: {matches: "^[0-9]+ resource types?$"}}
+          count: 0
+        - expect: button "Edit resource types"
+          count: 0
+        - click: button "Try again"
+          responds: {url: "**/resource-types/search", method: POST, status: 200}
+        - expect: {text: "2 resource types"}
+        - expect: button "Project"
+          within: region "Resource type tree"
+        - expect: {text: "Couldn't load the resource types"}
+          count: 0
+        - fill: combobox "Organization"
+          value: acme
+          within: region "Check access"
+        - click: {role: option, name: {matches: "^ui-acme-{{$runId}}"}}
+        - expect: combobox "Organization"
+          value: "ui-acme-{{$runId}}"
+          within: region "Check access"
+        - fill: combobox "Member"
+          value: dan
+          within: region "Check access"
+        - click: {role: option, name: {matches: "^Dan Okafor"}}
+        - expect: combobox "Member"
+          value: "Dan Okafor"
+          within: region "Check access"
+        - fill: combobox "Permission"
+          value: read
+          within: region "Check access"
+        - click: {role: option, name: {matches: "^ui:read"}}
+        - expect: combobox "Permission"
+          value: "ui:read"
+          within: region "Check access"
+        - click: combobox "Resource type"
+          within: region "Check access"
+        - click: option "Organization"
+        - expect: {text: "Checks ui-acme-{{$runId}} itself."}
+        # ACCESS-08: no decision could be made
+        - mock: {url: "**/v1/products/{{admin.productId}}/access/v1/evaluation", method: POST, status: 503, json: {errors: [{code: "ACCESS_DECISIONS_UNAVAILABLE", message: "Access decisions are unavailable"}]}, times: 1}
+        - click: button "Check"
+          responds: {url: "**/access/v1/evaluation", method: POST, status: 503}
+        - expect: alert
+          contains: "Access decisions are unavailable right now"
+        - expect: alert
+          contains: "Anchor didn't answer, so it made no decision."
+        - expect: region "Access decision"
+          count: 0
+        - expect: {text: {matches: "^(Allowed|Denied)"}}
+          count: 0
+        - screenshot: "no-decision"
+        - click: button "Try again"
+          responds: {url: "**/access/v1/evaluation", method: POST, status: 200}
+        - expect: region "Access decision"
+          contains: "Allowed"
+        - expect: region "Access decision"
+          contains: "Dan Okafor has ui:read on ui-acme-{{$runId}}."
+        - expect: {text: "Access decisions are unavailable right now"}
+          count: 0
+        # Another failure of the same request
+        - mock: {url: "**/v1/products/{{admin.productId}}/access/v1/evaluation", method: POST, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 1}
+        - click: button "Check"
+          responds: {url: "**/access/v1/evaluation", method: POST, status: 500}
+        - expect: alert
+          contains: "Anchor didn't check access"
+        - expect: region "Access decision"
+          count: 0
+        - click: button "Try again"
+          responds: {url: "**/access/v1/evaluation", method: POST, status: 200}
+        - expect: region "Access decision"
+          contains: "Allowed"
+    next: cleanup
+  licensing:
+    display_name: "License schema, lists of licenses, one license"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        # SCHEMA-09
+        - mock:
+            url: "**/v1/products/{{admin.productId}}/licensing/schema"
+            method: GET
+            status: 500
+            json: {errors: [{code: UNEXPECTED_ERROR, message: Unexpected error}]}
+            times: 1
+        - goto: /products/licensing/schema
+        - expect: {text: Couldn’t load the license schema}
+          timeout_ms: 30000
+        - expect: {text: No license schema declared}
+          count: 0
+        - expect: button "Create schema"
+          count: 0
+        - screenshot: schema-did-not-load
+        - click: button "Try again"
+          responds: {url: "**/licensing/schema", method: GET, status: 200}
+        - expect: {role: row, has_text: max_flows}
+        - expect: button "Edit schema"
+        - expect: {text: Couldn’t load the license schema}
+          count: 0
+        # LIC-17: the list of licenses, its schema first
+        - mock:
+            url: "**/v1/products/{{admin.productId}}/licensing/schema"
+            method: GET
+            status: 500
+            json: {errors: [{code: UNEXPECTED_ERROR, message: Unexpected error}]}
+            times: 1
+        - goto: /organizations/license
+        - expect: {text: The license schema did not load}
+          timeout_ms: 30000
+        - expect: {text: No license schema declared yet}
+          count: 0
+        - click: button "Try again"
+          responds: {url: "**/licensing/schema", method: GET, status: 200}
+        - expect: {role: row, has_text: "ui-acme-{{$runId}}"}
+          contains: "ui-starter-{{$runId}}"
+        - mock:
+            url: "**/v1/products/{{admin.productId}}/licensing/organization-licenses/search"
+            method: POST
+            status: 500
+            json: {errors: [{code: UNEXPECTED_ERROR, message: Unexpected error}]}
+            times: 4
+        - goto: /organizations/license
+        - expect: {text: Couldn’t load organizations}
+          timeout_ms: 30000
+        - expect: {text: No organizations yet}
+          count: 0
+        - click: button "Try again"
+          responds: {url: "**/licensing/organization-licenses/search", method: POST, status: 200}
+        - expect: {role: row, has_text: "ui-acme-{{$runId}}"}
+        - expect: {text: 2 total}
+        - expect: {text: Couldn’t load organizations}
+          count: 0
+        - mock: {url: "**/v1/products/{{admin.productId}}/licensing/templates/search", method: POST, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 4}
+        - goto: "/organizations/license"
+        - expect: {text: "The tiers did not load"}
+          timeout_ms: 30000
+        - expect: {role: row, has_text: "ui-acme-{{$runId}}"}
+          contains: "—"
+        - expect: {text: "{{tier.id}}", exact: false}
+          count: 0
+        - click: button "Try again"
+          responds: {url: "**/licensing/templates/search", method: POST, status: 200}
+        - expect: {role: row, has_text: "ui-acme-{{$runId}}"}
+          contains: "ui-starter-{{$runId}}"
+        - expect: {text: "The tiers did not load"}
+          count: 0
+        # LIC-17: the list of tiers
+        - mock:
+            url: "**/v1/products/{{admin.productId}}/licensing/templates/search"
+            method: POST
+            status: 500
+            json: {errors: [{code: UNEXPECTED_ERROR, message: Unexpected error}]}
+            times: 4
+        - goto: /products/licensing/templates
+        - expect: {text: Couldn’t load license templates}
+          timeout_ms: 30000
+        - expect: {text: No license templates yet}
+          count: 0
+        - click: button "Try again"
+          responds: {url: "**/licensing/templates/search", method: POST, status: 200}
+        - expect: {role: row, has_text: "ui-starter-{{$runId}}"}
+        # LIC-17: the page of one organization
+        - mock:
+            url: "**/v1/products/{{admin.productId}}/licensing/organization-licenses/search"
+            method: POST
+            status: 500
+            json: {errors: [{code: UNEXPECTED_ERROR, message: Unexpected error}]}
+            times: 4
+        - goto: "/organizations/license/{{acme.id}}"
+        - expect: {text: Couldn’t load this organization}
+          timeout_ms: 30000
+        - expect: {text: No such organization}
+          count: 0
+        - click: button "Try again"
+          responds: {url: "**/licensing/organization-licenses/search", method: POST, status: 200}
+        - expect: heading "ui-acme-{{$runId}}"
+        - expect: textbox "Flows limit"
+          value: "10"
+        - mock:
+            url: "**/v1/products/{{admin.productId}}/organizations/{{acme.id}}/license"
+            method: GET
+            status: 500
+            json: {errors: [{code: UNEXPECTED_ERROR, message: Unexpected error}]}
+            times: 1
+        - goto: "/organizations/license/{{acme.id}}"
+        - expect: {text: Couldn’t load this organization’s license}
+          timeout_ms: 30000
+        - expect: {text: No license}
+          count: 0
+        - click: button "Try again"
+          responds: {url: "**/organizations/{{acme.id}}/license", method: GET, status: 200}
+        - expect: textbox "Flows limit"
+          value: "10"
+        - mock:
+            url: "**/v1/products/{{admin.productId}}/licensing/schema"
+            method: GET
+            status: 500
+            json: {errors: [{code: UNEXPECTED_ERROR, message: Unexpected error}]}
+            times: 1
+        - goto: "/organizations/license/{{acme.id}}"
+        - expect: {text: Couldn’t load this license’s fields}
+          timeout_ms: 30000
+        - expect: {text: This product’s license has no fields yet.}
+          count: 0
+        - click: button "Try again"
+          responds: {url: "**/licensing/schema", method: GET, status: 200}
+        - expect: textbox "Flows limit"
+          value: "10"
+        - mock:
+            url: "**/v1/products/{{admin.productId}}/licensing/templates/search"
+            method: POST
+            status: 500
+            json: {errors: [{code: UNEXPECTED_ERROR, message: Unexpected error}]}
+            times: 4
+        - goto: "/organizations/license/{{acme.id}}"
+        - expect: {text: Couldn’t load the tier’s values}
+          timeout_ms: 30000
+        - expect: textbox "Flows limit"
+          count: 0
+        - click: button "Try again"
+          responds: {url: "**/licensing/templates/search", method: POST, status: 200}
+        - expect: textbox "Flows limit"
+          value: "10"
+        - mock:
+            url: "**/v1/products/{{admin.productId}}/organizations/{{acme.id}}/license/history/search"
+            method: POST
+            status: 500
+            json: {errors: [{code: UNEXPECTED_ERROR, message: Unexpected error}]}
+            times: 1
+        - goto: "/organizations/license/{{acme.id}}"
+        - expect: {text: Couldn’t load license history}
+          within: region "Changes"
+          timeout_ms: 30000
+        - expect: {text: No changes yet}
+          count: 0
+        - screenshot: history-did-not-load
+        - click: button "Try again"
+          within: region "Changes"
+          responds: {url: "**/license/history/search", method: POST, status: 200}
+        - expect: {text: {matches: '^Showing 50 of [0-9]+$'}}
+        # LIC-17: an older page that fails keeps the rows
+        - mock:
+            url: "**/v1/products/{{admin.productId}}/organizations/{{acme.id}}/license/history/search"
+            method: POST
+            status: 500
+            json: {errors: [{code: UNEXPECTED_ERROR, message: Unexpected error}]}
+            times: 1
+        - click: button "Load older changes"
+          responds: {url: "**/license/history/search", method: POST, status: 500}
+        - expect: alert
+          contains: Couldn’t load older changes. Try again.
+        - expect: {css: "[aria-labelledby=license-changes] ol > li", nth: 0}
+          contains: Extra 01
+        - expect: {text: Couldn’t load license history}
+          count: 0
+        - click: button "Load older changes"
+          responds: {url: "**/license/history/search", method: POST, status: 200}
+        - expect: button "Load older changes"
+          count: 0
+        - expect: {css: "[aria-labelledby=license-changes] ol > li", nth: -1}
+          contains: "ui-starter-{{$runId}}"
+        - expect: {text: Couldn’t load older changes. Try again.}
+          count: 0
+    next: cleanup
+  content:
+    display_name: "Events, a mail template and its examples"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        # EVENT-08
+        - mock: {url: "**/v1/products/{{admin.productId}}/events/catalog", method: GET, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 4}
+        - goto: "/products/events"
+        - expect: {text: "Event catalog unavailable"}
+          timeout_ms: 30000
+        - expect: {text: "Load the catalog before saving an endpoint."}
+        - expect: {text: "No events found"}
+          count: 0
+        - expect: checkbox
+          count: 0
+        - fill: textbox "Event endpoint URL"
+          value: "https://example.com/anchor-ui/{{$runId}}"
+        - expect: {text: "Unsaved changes"}
+        - expect: button "Save endpoint"
+          state: disabled
+        - screenshot: "events-did-not-load"
+        - click: button "Retry"
+          responds: {url: "**/events/catalog", method: GET, status: 200}
+        - expect: {role: checkbox, name: {matches: "organization\\.created"}}
+        - expect: {text: "Event catalog unavailable"}
+          count: 0
+        - expect: textbox "Event endpoint URL"
+          value: "https://example.com/anchor-ui/{{$runId}}"
+        - expect: button "Save endpoint"
+          state: enabled
+        # MAIL-18: the text of the template
+        - mock: {url: "**/v1/products/{{admin.productId}}/email/templates/{{mail.id}}/draft", method: GET, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 4}
+        - goto: "/products/email/templates/{{mail.id}}"
+        - expect: {text: "The email template did not load"}
+          timeout_ms: 30000
+        - expect: {text: "Template not found"}
+          count: 0
+        - expect: textbox "Subject"
+          count: 0
+        - screenshot: "template-did-not-load"
+        - click: button "Try again"
+          responds: {url: "**/draft", method: GET, status: 200}
+        - expect: textbox "Subject"
+          value: "Welcome"
+        - expect: {text: "The email template did not load"}
+          count: 0
+        # MAIL-18: examples that do not load
+        - mock: {url: "**/v1/products/{{admin.productId}}/email/templates/{{mail.id}}/examples", method: GET, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 4}
+        - goto: "/products/email/templates/{{mail.id}}"
+        - click: tab "Examples"
+          timeout_ms: 30000
+        - expect: {text: "Could not load examples."}
+          timeout_ms: 30000
+        - expect: {text: "Retry to load your saved examples before editing"}
+        - expect: {text: "No examples yet"}
+          count: 0
+        - expect: button "New example"
+          state: disabled
+        - expect: button "Save examples"
+          state: disabled
+        - screenshot: "examples-did-not-load"
+        - click: button "Retry"
+          responds: {url: "**/examples", method: GET, status: 200}
+        - expect: {placeholder: "Example name"}
+          value: "Ada"
+        - expect: {placeholder: "value for .name"}
+          value: "Ada Lovelace"
+        # MAIL-18: examples that are not saved stay on the page
+        - mock: {url: "**/v1/products/{{admin.productId}}/email/templates/{{mail.id}}/examples", method: PUT, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 1}
+        - fill: {placeholder: "value for .name"}
+          value: "Grace Hopper"
+        - click: button "Save examples"
+          responds: {url: "**/examples", method: PUT, status: 500}
+        - expect: {text: "Save failed"}
+        - expect: {placeholder: "value for .name"}
+          value: "Grace Hopper"
+        - goto: "/products/email/templates/{{mail.id}}"
+        - click: tab "Examples"
+          timeout_ms: 30000
+        - expect: {placeholder: "value for .name"}
+          value: "Ada Lovelace"
+        - fill: {placeholder: "value for .name"}
+          value: "Grace Hopper"
+        - click: button "Save examples"
+          responds: {url: "**/examples", method: PUT, status: 200}
+        - expect: {text: "Saved"}
+          within: tabpanel "Examples"
+        - expect: {text: "Save failed"}
+          count: 0
+        - goto: "/products/email/templates/{{mail.id}}"
+        - click: tab "Examples"
+          timeout_ms: 30000
+        - expect: {placeholder: "value for .name"}
+          value: "Grace Hopper"
+    next: cleanup
+  cleanup:
+    display_name: "Delete the administrator and the product"
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

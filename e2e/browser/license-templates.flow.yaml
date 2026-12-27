@@ -1,0 +1,372 @@
+# covers: anchor-ui/src/components/license/{LicenseTemplate*,LicenseValueFields,LicenseFieldControl}.tsx, anchor-ui/src/components/license/{license-draft,license-field-format}.ts
+# covers: anchor-ui/src/{pages,routes/products}/license-template{,s}.tsx
+# covers: apps/anchor/internal/license/**, apps/anchor/internal/domain/license/**, apps/anchor/internal/api/license_template_api.go, apps/anchor/internal/mapper/license_template_mapper.go
+name: "Web app: license templates"
+id: 4cb138b9-6665-4efe-9939-fee21114d42c
+description: "Browser test of the web app. Covers TMPL-01 to 07. A template without a name or a value is refused, and so is a value out of range. A new template has a value for each field. The list is searched by name and description, filtered by status and sorted. After a change of a template the license of an organization on it has the new values, and a value set for one customer stays. An archived template cannot be edited, also not with edit in its address. The address of an unknown template says so and leads back to the list. Makes its own administrator and product, and deletes them always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/license-templates.flow.yaml. Change it there."
+tags:
+  - anchor-browser
+version: "1.0"
+nodes:
+  admin:
+    display_name: Make an administrator with a product
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs:
+      area: tmpl
+    outputs:
+      adminEmail: out.adminEmail
+      adminPassword: out.adminPassword
+      appUrl: out.appUrl
+      authToken: out.authToken
+      productId: out.productId
+      productKey: out.productKey
+      productName: out.productName
+    next: schema
+  schema:
+    display_name: "Declare the license schema (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/schema"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"description":"Browser test","fields":[{"name":"max_flows","type":"LIMIT","usage_shape":"GAUGE","rules":{"min":0,"max":1000}},{"name":"seats","type":"NUMBER","rules":{"min":1,"max":1000}},{"name":"sso","type":"BOOLEAN"},{"name":"tier","type":"ENUM","rules":{"values":["free","pro"]}},{"name":"webhook_url","type":"STRING","rules":{"pattern":"^https://.*$"}}]}
+    expect: ["status: 201"]
+    next: starter
+  starter:
+    display_name: "Create the active template (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/templates"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"ui-starter-{{$runId}}","description":"Bundles invoicing seats","values":{"max_flows":10,"seats":5,"sso":false,"tier":"free","webhook_url":"https://example.com"}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: retired
+  retired:
+    display_name: "Create the template to archive (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/templates"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"ui-retired-{{$runId}}","values":{"max_flows":10,"seats":5,"sso":false,"tier":"free","webhook_url":"https://example.com"}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: archive
+  archive:
+    display_name: "Archive it (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/templates/{{retired.id}}/archive"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {}
+    expect: ["status between 200 299"]
+    next: follower
+  follower:
+    display_name: "Create the organization ui-follower (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"ui-follower-{{$runId}}","license":{"template_id":"{{starter.id}}"}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: special
+  special:
+    display_name: "Create the organization ui-special (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"ui-special-{{$runId}}","license":{"template_id":"{{starter.id}}"}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: own
+  own:
+    display_name: "The second organization has its own seats (200)"
+    request:
+      method: PATCH
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{special.id}}/license"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"values":{"seats":9}}
+    expect: ["status: 200"]
+    next: create
+  create:
+    display_name: "Create a template, find it in the list"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/licensing/templates
+        - expect: heading "License templates"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "2 total"}
+        # TMPL-02
+        - click: link "Create template"
+        - expect: heading "Create template"
+        - click: button "Create template"
+        - expect: {text: Name is required.}
+        - expect: {text: This field is required.}
+          count: 5
+        # TMPL-01
+        - fill: textbox "Name"
+          value: ui-made-{{$runId}}
+        - fill: textbox "Description (optional)"
+          value: Made in the browser
+        - fill: spinbutton "max_flows"
+          value: "1001"
+        - fill: spinbutton "seats"
+          value: "15"
+        - check: switch "sso"
+        - click: combobox "tier"
+        - click: option "pro"
+        - expect: combobox "tier"
+          text: pro
+        - fill: textbox "webhook_url"
+          value: https://pro.example.com
+        - click: button "Create template"
+        - expect: {text: This field is required.}
+          count: 0
+        - expect: {css: "input[aria-invalid=true]"}
+          value: "1001"
+        - expect: heading "Create template"
+        - fill: spinbutton "max_flows"
+          value: "25"
+        - click: button "Create template"
+        - expect: region "Notifications"
+          contains: "License template created"
+          timeout_ms: 15000
+        - expect: heading "ui-made-{{$runId}}"
+        - goto: /products/licensing/templates
+        - expect: heading "License templates"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "3 total"}
+        - expect: {role: row, has_text: "ui-made-{{$runId}}"}
+          contains: "Active"
+        - expect: {role: row, has_text: "ui-made-{{$runId}}"}
+          contains: "5 fields"
+        # TMPL-03
+        - fill: textbox "Search templates"
+          value: INVOICING
+        - expect: {text: "1 total"}
+        - expect: {role: row, has_text: "ui-starter-{{$runId}}"}
+          contains: "Bundles invoicing seats"
+        - fill: textbox "Search templates"
+          value: ui-made
+        - expect: {text: "1 total"}
+        - expect: {role: row, has_text: "ui-made-{{$runId}}"}
+          contains: "Made in the browser"
+        - fill: textbox "Search templates"
+          value: ""
+        - expect: {text: "3 total"}
+        - click: {role: button, name: Status, nth: 0}
+        - check: checkbox "Archived"
+          within: dialog "Filter by status"
+        - press: Escape
+        - expect: {text: "1 total"}
+        - expect: {role: row, has_text: "ui-retired-{{$runId}}"}
+          contains: "Archived"
+        - click: button "Clear all"
+        - expect: {text: "3 total"}
+        - click: button "Name"
+          within: columnheader "Name"
+        - expect: {role: row, nth: 1}
+          contains: ui-made-{{$runId}}
+        - click: button "Name"
+          within: columnheader "Name"
+        - expect: {role: row, nth: 1}
+          contains: ui-starter-{{$runId}}
+        # TMPL-04
+        - click: button "Actions for ui-made-{{$runId}}"
+        - click: menuitem "View template"
+        - expect: heading "ui-made-{{$runId}}"
+        - expect: region "Template details"
+          contains: "https://pro.example.com"
+        - expect: region "Template details"
+          contains: "25"
+        - expect: region "Template details"
+          contains: "15"
+        - expect: {text: Created, exact: false}
+        - screenshot: template
+    next: made
+  made:
+    display_name: "The template is stored (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/templates/search"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"full_text_search":"ui-made-{{$runId}}","pagination":{"limit":10,"offset":0}}
+    expect: ["status: 200","$.total equals 1","$.items[0].values.max_flows equals 25","$.items[0].values.seats equals 15","$.items[0].values.sso equals true","$.items[0].values.tier equals pro"]
+    next: change
+  change:
+    display_name: "Change the template that two organizations follow"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/licensing/templates/{{starter.id}}
+        - expect: heading "ui-starter-{{$runId}}"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        # TMPL-05
+        - click: button "Edit template"
+        - expect: heading "Edit ui-starter-{{$runId}}"
+        - fill: spinbutton "max_flows"
+          value: "20"
+        - fill: spinbutton "seats"
+          value: "15"
+        - click: button "Save template"
+        - expect: region "Notifications"
+          contains: "License template updated"
+          timeout_ms: 15000
+        - goto: /products/licensing/templates/{{starter.id}}
+        - expect: heading "ui-starter-{{$runId}}"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: region "Template details"
+          contains: "20"
+        - expect: region "Template details"
+          contains: "15"
+    next: stored
+  stored:
+    display_name: "The template has the new values (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/templates/{{starter.id}}"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+    expect: ["status: 200","$.values.max_flows equals 20","$.values.seats equals 15"]
+    next: synced
+  synced:
+    # The license follows its template through a queue: wait for it here.
+    display_name: Wait until the license has followed its template
+    poll:
+      max_attempts: 20
+      interval_ms: 1000
+      timeout_ms: 40000
+      body:
+        nodes:
+          token:
+            module: eac266b3-2f3f-41b4-b061-f63b92b7b80e
+            outputs:
+              authToken: 019e8f1a-6974-7e49-8ea0-a01f65d94917.accessToken
+            next: product
+          product:
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/products/search"
+              headers:
+                Authorization: "Bearer {{token.authToken}}"
+              body: {full_text_search: "{{$runId}}", pagination: {limit: 1, offset: 0}}
+            outputs:
+              id: $.items[0].id
+            expect: ["status: 200"]
+            next: license
+          license:
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/products/{{product.id}}/licensing/organization-licenses/search"
+              headers:
+                Authorization: "Bearer {{token.authToken}}"
+              body: {full_text_search: "ui-follower-{{$runId}}", pagination: {limit: 1, offset: 0}}
+            outputs:
+              seats: $.items[0].license.values.seats
+            expect: ["status: 200"]
+    expect: '$["license.seats"] equals 15'
+    next: follow
+  follow:
+    display_name: "The customers follow; archived and unknown templates"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /organizations/license/{{follower.id}}
+        - expect: heading "ui-follower-{{$runId}}"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: textbox "Flows limit"
+          value: "20"
+        - expect: textbox "Seats"
+          value: "15"
+        - goto: /organizations/license/{{special.id}}
+        - expect: heading "ui-special-{{$runId}}"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: textbox "Flows limit"
+          value: "20"
+        - expect: textbox "Seats"
+          value: "9"
+        - expect: {text: "ui-starter-{{$runId}} gives 15"}
+        # TMPL-06
+        - goto: /products/licensing/templates/{{retired.id}}
+        - expect: heading "ui-retired-{{$runId}}"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: This template is archived and can no longer be edited.}
+        - expect: button "Edit template"
+          count: 0
+        - goto: /products/licensing/templates/{{retired.id}}?edit=true
+        - expect: heading "ui-retired-{{$runId}}"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: This template is archived and can no longer be edited.}
+        - expect: textbox "Name"
+          count: 0
+        - expect: button "Save template"
+          count: 0
+        # TMPL-07
+        - goto: /products/licensing/templates/ltpl_000000000000000000000000000
+        - expect: {text: Template not found}
+          timeout_ms: 30000
+        - click: link "All templates"
+        - expect: heading "License templates"
+        - expect: {text: "3 total"}
+    next: kept
+  kept:
+    display_name: "The own value of one customer stayed (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{special.id}}/license"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+    expect: ["status: 200","$.values.max_flows equals 20","$.values.seats equals 9","$.adjusted_fields contains seats"]
+    next: cleanup
+  cleanup:
+    display_name: Delete the administrator and the product
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

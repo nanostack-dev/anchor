@@ -1,0 +1,84 @@
+# Add a browser test to a pull request
+
+A change that a person sees in the admin UI ships with a browser test: a flow file in [`e2e/browser`](../../e2e/browser). On the pull request, [`browser-tests.yml`](../../.github/workflows/browser-tests.yml) runs the tests that the change touches, with `echopoint flow run -f`, on the machine of the job, against the app of the branch. No account, secret or token is needed. The check is not required.
+
+The Playwright suite ([its guide](../../anchor-ui/e2e/guide/README.md)) stays as it is.
+
+## Run the tests of your change
+
+From the root of the repository, with Docker running:
+
+```sh
+pnpm install --frozen-lockfile   # once in a worktree
+node e2e/browser/run.mjs --changed origin/main
+```
+
+This chooses the tests, starts the app of your checkout as Playwright does, on a free port, runs the tests and stops everything. When no test covers the change, it says so and starts nothing. Open edits and new files count.
+
+| Command | |
+| --- | --- |
+| `node e2e/browser/run.mjs e2e/browser/roles.flow.yaml` | These tests only |
+| `node e2e/browser/run.mjs --all` | Every test |
+| `... --parallel 2` | Two at once, as on a pull request. The default is four |
+| `... --video` | Also a video of each browser step. It shows everything that the page shows, secrets too |
+| `... --keep` | The app stays up after the tests. The output says how to stop it |
+| `node e2e/browser/select.mjs --changed origin/main` | Only the choice, as JSON |
+
+After a red run, `e2e/browser/results/<test>/` has a picture of the page at the failed step and `result.json`. The logs of the app and the API are beside it. On a pull request the same files are the artifact `browser-tests-<attempt>`, for 7 days, without a video.
+
+What it needs, besides the [local setup](setup.md):
+
+- **Chromium.** When there is none, the error gives the command that installs it.
+- **The CLI.** The first run downloads the public release that `e2e/browser/cli-checksums.txt` names, and checks it. `ECHOPOINT_CLI=<path>` takes another binary. For another version, replace that file with the `checksums.txt` of the release, and set the version of saltimbanque in `browser-tests.yml` to the one in the `go.mod` of that CLI.
+
+## Write a test
+
+Copy [`phone.flow.yaml`](../../e2e/browser/phone.flow.yaml), the shortest one. The steps of a browser step are those of [saltimbanque](https://github.com/nanostack-dev/saltimbanque/blob/main/docs/steps.md).
+
+1. The first lines say what the test covers:
+
+   ```yaml
+   # covers: anchor-ui/src/components/product/roles/**, apps/anchor/internal/domain/product/role/**
+   # main: true
+   ```
+
+   They are comments because a flow file refuses an unknown key. `**` is any path, `*` stays in one folder, `{a,b}` is a choice, a comma ends a path, and `# covers:` can repeat. `# main: true` puts the test in the short set that also runs when shared code changes. Keep that set small.
+2. Start with the function `make-administrator`. It gives a new administrator and a new product. End with `delete-administrator` and `run_when: always`. It deletes everything whose name or address holds `{{$runId}}`, so put that in each product, administrator and invitation that you make. The name of a product starts with `0-ui-`.
+3. Make data with the API and do the task in the browser. Each browser step is a new browser, so log in again.
+4. Put an `expect` after each action that changes something. Wait for what the page says, never for a time. The limit of an `expect` is 5 s. Give the notice after a write `timeout_ms: 15000`, because a busy machine can hold a write for longer.
+5. To hold a key, write `ControlOrMeta`, not `Control`: a Mac takes Control and a click as a right click.
+6. Break the feature on purpose, see the test fail at the right step, and put the feature back. A test that cannot fail is worse than none.
+
+A test calls a function by its `id:` or by its path below `e2e/browser`. A new function needs an `id:` too: any new UUID. `node e2e/browser/select.mjs --check` finds a test without `# covers:`, a path that matches no file and a function that is missing. Codes in comments, such as `AUTH-04`, number the behaviors that the tests check.
+
+### Values
+
+The same files also run against the dev environment, so `run.mjs` gives a test the names that exist there:
+
+| Name | Here |
+| --- | --- |
+| `anchorAppUrl` | The address of the app |
+| `nanostackBaseUrl` | The address of the API: here the same, because the app of the checkout passes `/v1` on |
+| `email`, `password` (secret) | The first administrator |
+| `nanostackProductId`, `anchorSharedProductId` | Two products that are Protected. `make-administrator` stops when one is not |
+
+A text with double braces of its own, such as a mail template, would be read as a reference. Put it in `<test>.values.json` beside the test, as [`mail-templates.values.json`](../../e2e/browser/mail-templates.values.json) does. On dev the same names are variables of the flow.
+
+Private addresses are refused, as in a deployment. Playwright runs the same app with private addresses allowed.
+
+### What does not run on a branch
+
+The CLI refuses steps that need a stored run, and names them: `webhook_wait`, `email_wait`, integration, `postgres`, `redis` and `bash` steps. So the test of event deliveries runs only on dev: it waits for a webhook at a public address. Playwright covers the Events page here.
+
+## Which tests run
+
+1. A test that changed, or its values.
+2. Each test that uses a changed function, also through another function.
+3. Each test whose `# covers:` matches a changed path.
+4. When shared code changed (the generated client, the layout, sign-in, the contract, a migration, the scripts of these tests or what they start; the list is `SHARED` in `select.mjs`), also the tests with `# main: true`.
+
+The label `browser-tests-all` runs every test. The page of the job shows the choice with its reasons, and the changed product files that no test covers.
+
+## After the merge
+
+The file in the repository is the source. A maintainer stores it in Echopoint, where it runs against dev, and adds the `id:` of the stored flow to the file. End the description of a test with `Source: anchor/e2e/browser/<file>. Change it there.` A change of a file that has an `id:` is stored again after its merge.

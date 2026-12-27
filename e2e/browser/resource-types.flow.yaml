@@ -1,0 +1,760 @@
+# covers: anchor-ui/src/components/product/resource-types/**, anchor-ui/src/pages/product-resource-types.tsx, anchor-ui/src/routes/products/product-resource-types.tsx
+# covers: apps/anchor/internal/resourcetype/**, apps/anchor/internal/domain/resourcetype/**, apps/anchor/internal/api/product_resource_type_api.go, apps/anchor/internal/{repository,service}/resource_type_scope.go
+name: "Web app: resource types"
+id: e683514a-45f5-4d9a-98c1-49acfa7e809a
+description: "Browser test of the web app. Three branches, each with its own product. 1: Organization is locked; types are added with the plus, the side panel and the key n; slug, parents, nesting; a missing name, a double slug and a sixth level are refused; the tree is published; custom roles are on for one type; a new name is thrown away with Discard and by leaving; a deleted type is gone; the picture moves. 2: a type in use cannot go away: the page says why, its counts lead to the filtered lists, and Anchor refuses to take a parent away under a role or a resource, or a type whose custom role a member holds. 3: custom roles that the server does not save (made up in the browser) stay in the draft, and the same again is stored. Covers TYPE-01 to 13, 15 to 19. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/resource-types.flow.yaml. Change it there."
+tags: [anchor-browser]
+nodes:
+  admin:
+    display_name: Make an administrator with a product
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs:
+      area: inuse
+    outputs:
+      adminEmail: out.adminEmail
+      adminPassword: out.adminPassword
+      appUrl: out.appUrl
+      authToken: out.authToken
+      productId: out.productId
+      productKey: out.productKey
+      productName: out.productName
+    next: [tree, types, second]
+  tree:
+    display_name: "Create the product of the new tree (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {name: "0-ui-tree-{{$runId}}", description: "Browser test, deleted at its end"}
+    outputs: {id: $.id, name: $.name}
+    expect: ["status: 201"]
+    next: build
+  build:
+    display_name: "Build the tree and publish it"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{tree.id}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{tree.name}}"'
+          timeout_ms: 30000
+        - goto: /products/resources/types
+        - expect: heading "Resource types"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{tree.name}}"'
+        # TYPE-01
+        - expect: {text: 1 resource type}
+        - click: button "Organization"
+          within: region "Resource type tree"
+        - expect: complementary "Resource type details"
+          contains: "Built in. Organization is the root of every tree"
+        - expect: complementary "Resource type details"
+          contains: "organization"
+        - expect: button "Publish"
+          count: 0
+        - click: button "Edit resource types"
+        - expect: {text: "Draft: No changes yet"}
+        - expect: button "Publish"
+          state: disabled
+        - expect: {role: button, name: {matches: "^Delete"}}
+          count: 0
+        - expect: textbox "Name"
+          count: 0
+        # TYPE-03
+        - click: button "Add a type under Organization"
+        - fill: textbox "New type name"
+          value: Project
+        - press: Enter
+          on: textbox "New type name"
+        - expect: {text: "Draft: 1 type added"}
+        - expect: button "Project"
+          within: region "Resource type tree"
+        # TYPE-15
+        - click: button "Add child type"
+        - fill: textbox "New type name"
+          value: Document
+        - press: Enter
+          on: textbox "New type name"
+        - expect: {text: "Draft: 2 types added"}
+        # TYPE-04
+        - expect: button "Document"
+          within: region "Resource type tree"
+          state: focused
+        - press: ArrowUp
+          on: button "Document"
+        - expect: button "Project"
+          within: region "Resource type tree"
+          state: focused
+        - press: n
+          on: button "Project"
+        - fill: textbox "New type name"
+          value: Folder
+        - press: Enter
+          on: textbox "New type name"
+        - expect: {text: "Draft: 3 types added"}
+        - expect: button "Folder"
+          within: region "Resource type tree"
+          state: focused
+        - press: n
+          on: button "Folder"
+        - expect: textbox "New type name"
+        - press: Escape
+          on: textbox "New type name"
+        - expect: textbox "New type name"
+          count: 0
+        - expect: {text: "Draft: 3 types added"}
+        # TYPE-05
+        - click: button "Document"
+          within: region "Resource type tree"
+        - expect: textbox "Slug"
+          value: document
+        - expect: checkbox "Project"
+          state: disabled
+        - check: checkbox "Folder"
+        - expect: checkbox "Project"
+          state: enabled
+        - click: button "Folder"
+          within: region "Resource type tree"
+        - check: checkbox "Organization"
+        - uncheck: checkbox "Project"
+        - expect: checkbox "Organization"
+          state: disabled
+        - check: checkbox "Project"
+        - check: checkbox "Nests in itself"
+        # TYPE-07
+        - fill: textbox "Name"
+          value: ""
+        - expect: {text: Fix these before publishing}
+        - expect: {text: "Every type needs a name."}
+        - expect: button "Publish"
+          state: disabled
+        - fill: textbox "Name"
+          value: Folder
+        - expect: {text: Fix these before publishing}
+          state: hidden
+        - fill: textbox "Slug"
+          value: project
+        - expect: {text: Fix these before publishing}
+        - expect: {text: "Folder: Another type already uses the slug project."}
+        - expect: button "Publish"
+          state: disabled
+        - fill: textbox "Slug"
+          value: cabinet
+        - expect: {text: Fix these before publishing}
+          state: hidden
+        - expect: button "Publish"
+          state: enabled
+        - click: button "Document"
+          within: region "Resource type tree"
+        - press: n
+          on: button "Document"
+        - fill: textbox "New type name"
+          value: Page
+        - press: Enter
+          on: textbox "New type name"
+        - expect: {text: "Draft: 4 types added"}
+        - expect: {title: "The tree is at most 5 levels deep, counting Organization."}
+        - expect: button "Add child type"
+          state: disabled
+        - press: n
+          on: button "Page"
+        - expect: textbox "New type name"
+          count: 0
+        - press: Delete
+          on: button "Page"
+        - expect: alertdialog "Delete Page?"
+          contains: "It hasn't been published, so only the draft changes."
+        - click: button "Delete type"
+          within: alertdialog "Delete Page?"
+        - expect: {text: "Draft: 3 types added"}
+        - expect: button "Page"
+          within: region "Resource type tree"
+          count: 0
+        # TYPE-06
+        - click: button "Publish"
+        - expect: region "Notifications"
+          contains: "Resource types published"
+          timeout_ms: 15000
+        - goto: /products/resources/types
+        - expect: heading "Resource types"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{tree.name}}"'
+        - expect: {text: 4 resource types}
+        - click: button "Folder"
+          within: region "Resource type tree"
+        - expect: complementary "Resource type details"
+          contains: "cabinet"
+        - expect: complementary "Resource type details"
+          contains: "Organization, Project"
+        - expect: complementary "Resource type details"
+          contains: "Nests in itself"
+        - click: button "Document"
+          within: region "Resource type tree"
+        - expect: complementary "Resource type details"
+          contains: "Folder, Project"
+        - expect: complementary "Resource type details"
+          contains: "Doesn't nest"
+        - click: button "Project"
+          within: region "Resource type tree"
+        - expect: complementary "Resource type details"
+          contains: "2 types"
+        - expect: complementary "Resource type details"
+          contains: "Custom roles off"
+        - screenshot: published-tree
+    next: stored
+  stored:
+    display_name: "The tree is stored (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{tree.id}}/resource-types/search"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"sort_by":"slug","sort_direction":"ASC","pagination":{"limit":50,"offset":0}}
+    expect: ["status: 200","$.total equals 4","$.items[0].slug equals cabinet","$.items[0].name equals Folder","$.items[0].nests_in_itself equals true","$.items[0].parent_types contains organization","$.items[0].parent_types contains project","$.items[1].slug equals document","$.items[1].parent_types contains cabinet","$.items[1].nests_in_itself equals false"]
+    next: change
+  change:
+    display_name: "Custom roles, discard, delete, leave with a draft"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{tree.id}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{tree.name}}"'
+          timeout_ms: 30000
+        - goto: /products/resources/types
+        - expect: heading "Resource types"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{tree.name}}"'
+        - expect: {text: 4 resource types}
+        # TYPE-02: the largest zoom is 1.5, and a tree that fits is smaller
+        - click: button "Zoom in"
+        - click: button "Zoom in"
+        - click: button "Zoom in"
+        - click: button "Zoom in"
+        - click: button "Zoom in"
+        - click: button "Zoom in"
+        - expect: {css: ".react-flow__viewport[style*='scale(1.5)']"}
+          count: 1
+        - click: button "Zoom out"
+        - expect: {css: ".react-flow__viewport[style*='scale(1.5)']"}
+          count: 0
+        - click: button "Zoom in"
+        - expect: {css: ".react-flow__viewport[style*='scale(1.5)']"}
+          count: 1
+        - click: button "Fit to view"
+        - expect: {css: ".react-flow__viewport[style*='scale(1.5)']"}
+          count: 0
+        - expect: button "Document"
+          within: region "Resource type tree"
+        # TYPE-11
+        - click: button "Edit resource types"
+        - click: button "Project"
+          within: region "Resource type tree"
+        - check: switch "Custom roles"
+        - expect: {text: "Draft: custom roles switched on 1 type"}
+        - click: button "Publish"
+        - expect: region "Notifications"
+          contains: "Custom roles saved"
+          timeout_ms: 15000
+        - goto: /products/resources/types
+        - expect: heading "Resource types"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{tree.name}}"'
+        - click: button "Project"
+          within: region "Resource type tree"
+        - expect: complementary "Resource type details"
+          contains: "Custom roles on"
+        - click: button "Document"
+          within: region "Resource type tree"
+        - expect: complementary "Resource type details"
+          contains: "Custom roles off"
+        # TYPE-08
+        - click: button "Edit resource types"
+        - press: Enter
+          on: button "Project"
+        - fill: textbox "Rename Project"
+          value: Workspace
+        - press: Enter
+          on: textbox "Rename Project"
+        - expect: {text: "Draft: 1 renamed"}
+        - expect: button "Workspace"
+          within: region "Resource type tree"
+        - click: button "Discard"
+        - expect: button "Project"
+          within: region "Resource type tree"
+        - expect: button "Workspace"
+          within: region "Resource type tree"
+          count: 0
+        - expect: button "Edit resource types"
+        # TYPE-09
+        - click: button "Edit resource types"
+        - click: button "Document"
+          within: region "Resource type tree"
+        - click: button "Delete Document"
+        - expect: alertdialog "Delete Document?"
+          contains: Anchor deletes it when you publish.
+        - click: button "Delete type"
+          within: alertdialog "Delete Document?"
+        - expect: {text: "Draft: 1 deleted"}
+        - click: button "Publish"
+        - expect: region "Notifications"
+          contains: "Resource types published"
+          timeout_ms: 15000
+        - goto: /products/resources/types
+        - expect: heading "Resource types"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{tree.name}}"'
+        - expect: {text: 3 resource types}
+        - expect: button "Folder"
+          within: region "Resource type tree"
+        - expect: button "Document"
+          within: region "Resource type tree"
+          count: 0
+        # TYPE-18
+        - click: button "Edit resource types"
+        - click: button "Folder"
+          within: region "Resource type tree"
+        - fill: textbox "Name"
+          value: Lost name
+        - expect: {text: "Draft: 1 renamed"}
+        - click: link "Roles"
+        - expect: heading "Roles"
+        - click: link "Resource types"
+        - expect: heading "Resource types"
+        - expect: button "Edit resource types"
+        - expect: button "Folder"
+          within: region "Resource type tree"
+        - expect: button "Lost name"
+          within: region "Resource type tree"
+          count: 0
+    next: after
+  after:
+    display_name: "Custom roles and the deletion are stored (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{tree.id}}/resource-types/search"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"sort_by":"slug","sort_direction":"ASC","pagination":{"limit":50,"offset":0}}
+    expect: ["status: 200","$.total equals 3","$.items[0].name equals Folder","$.items[0].allows_custom_roles equals false","$.items[2].slug equals project","$.items[2].name equals Project","$.items[2].allows_custom_roles equals true"]
+    next: cleanup
+  types:
+    display_name: "Create the resource types (200)"
+    request:
+      method: PUT
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-types"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"resource_types":[{"slug":"project","name":"Project","parent_types":["organization"]},{"slug":"folder","name":"Folder","parent_types":["project"]},{"slug":"document","name":"Document","parent_types":["folder","project"]}]}
+    expect: ["status: 200"]
+    next: team
+  team:
+    display_name: "Create the type with custom roles (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-types"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"slug":"team","name":"Team","parent_types":["organization"],"allows_custom_roles":true}
+    expect: ["status: 201","$.slug equals team"]
+    outputs: {id: $.id}
+    next: teamon
+  teamon:
+    display_name: Turn on its custom roles (200)
+    request:
+      method: PATCH
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-types/{{team.id}}"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {allows_custom_roles: true}
+    expect: ["status: 200", "$.allows_custom_roles equals true"]
+    next: p1
+  p1:
+    display_name: "Create the permission folder:view (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-permissions"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"folder:view","resource_type":"folder"}
+    expect: ["status: 201"]
+    next: p2
+  p2:
+    display_name: "Create the permission document:view (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-permissions"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"document:view","resource_type":"document"}
+    expect: ["status: 201"]
+    next: p3
+  p3:
+    display_name: "Create the permission project:view (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-permissions"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"project:view","resource_type":"project"}
+    expect: ["status: 201"]
+    next: rfolder
+  rfolder:
+    display_name: "Create a role on Folder (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/roles"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"ui-folder-{{$runId}}","resource_type":"folder","permissions":["folder:view"]}
+    expect: ["status: 201"]
+    next: rproject
+  rproject:
+    display_name: "Create a role on Project that reads documents (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/roles"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"ui-reader-{{$runId}}","resource_type":"project","permissions":["document:view"]}
+    expect: ["status: 201"]
+    next: rmember
+  rmember:
+    display_name: "Create the role of the member (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/roles"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"ui-member-{{$runId}}","resource_type":"organization","permissions":[]}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: org
+  org:
+    display_name: "Create an organization (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"ui-org-{{$runId}}"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: user
+  user:
+    display_name: "Create a user (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/product-users"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"email":"garbage+ui-type-{{$runId}}@nanostack.dev","name":"Team lead","status":"active"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: member
+  member:
+    display_name: "The user is a member (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{org.id}}/members"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"product_user_id":"{{user.id}}","role_id":"{{rmember.id}}"}
+    expect: ["status: 201"]
+    next: project
+  project:
+    display_name: "Register a project (2xx)"
+    request:
+      method: PUT
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{org.id}}/resources/project/ui-project"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"Website","parent":{"type":"organization","id":"{{org.id}}"}}
+    expect: ["status between 200 299"]
+    next: folder
+  folder:
+    display_name: "Register a folder in it (2xx)"
+    request:
+      method: PUT
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{org.id}}/resources/folder/ui-folder"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"Design","parent":{"type":"project","id":"ui-project"}}
+    expect: ["status between 200 299"]
+    next: teamres
+  teamres:
+    display_name: "Register a team (2xx)"
+    request:
+      method: PUT
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{org.id}}/resources/team/ui-team"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"Builders","parent":{"type":"organization","id":"{{org.id}}"}}
+    expect: ["status between 200 299"]
+    next: custom
+  custom:
+    display_name: "The organization makes its own role on Team (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{org.id}}/roles"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"ui-custom-{{$runId}}","resource_type":"team","permissions":[]}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: holds
+  holds:
+    display_name: "The member holds it (2xx)"
+    request:
+      method: PUT
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{org.id}}/resources/team/ui-team/members/{{user.id}}"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"role_ids":["{{custom.id}}"]}
+    expect: ["status between 200 299"]
+    next: refused
+  refused:
+    display_name: "Try to take types and parents away"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/resources/types
+        - expect: heading "Resource types"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: 5 resource types}
+        # TYPE-13
+        - click: button "Folder"
+          within: region "Resource type tree"
+        - expect: complementary "Resource type details"
+          contains: "1 role · 1 permission"
+        - click: link "View roles"
+        - expect: heading "Roles"
+        - expect: {text: "1 total"}
+        - expect: {role: row, has_text: "ui-folder-{{$runId}}"}
+          contains: "Folder"
+        - goto: /products/resources/types
+        - expect: heading "Resource types"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - click: button "Folder"
+          within: region "Resource type tree"
+        - click: link "View permissions"
+        - expect: heading "Resource permissions"
+        - expect: {text: "1 total"}
+        - expect: {role: row, has_text: "folder:view"}
+          contains: "Folder"
+        # TYPE-10
+        - goto: /products/resources/types
+        - expect: heading "Resource types"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - click: button "Edit resource types"
+        - click: button "Folder"
+          within: region "Resource type tree"
+        - expect: listitem
+          count: 3
+          within: {css: "ul[aria-label=\"Why it can't be deleted\"]"}
+        - expect: complementary "Resource type details"
+          contains: "1 type sits under Folder."
+        - expect: complementary "Resource type details"
+          contains: "1 role is scoped to Folder."
+        - expect: complementary "Resource type details"
+          contains: "1 permission is scoped to Folder."
+        - expect: button "Delete Folder"
+          state: disabled
+        # TYPE-12
+        - click: button "Document"
+          within: region "Resource type tree"
+        - check: checkbox "Organization"
+        - uncheck: checkbox "Folder"
+        - uncheck: checkbox "Project"
+        - expect: {text: "Draft: 1 changed"}
+        - click: button "Publish"
+        - expect: {role: alert, has_text: "Anchor didn't publish this tree"}
+          contains: Some roles would hold permissions outside their scope with this tree.
+        - expect: {role: alert, has_text: "Anchor didn't publish this tree"}
+          contains: "Role to fix: ui-reader-{{$runId}}."
+        - expect: {text: "Draft: 1 changed"}
+        - expect: checkbox "Project"
+          state: unchecked
+        - goto: /products/resources/types
+        - expect: heading "Resource types"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - click: button "Document"
+          within: region "Resource type tree"
+        - expect: complementary "Resource type details"
+          contains: "Folder, Project"
+        # TYPE-17
+        - click: button "Edit resource types"
+        - click: button "Folder"
+          within: region "Resource type tree"
+        - check: checkbox "Organization"
+        - uncheck: checkbox "Project"
+        - click: button "Publish"
+        - expect: {role: alert, has_text: "Anchor didn't publish this tree"}
+          contains: "Folder can't lose Project as a parent type: 1 registered resource sits under a Project. Move it first."
+        - expect: {text: "Draft: 1 changed"}
+        - expect: checkbox "Project"
+          state: unchecked
+        - screenshot: refused-parent
+        - goto: /products/resources/types
+        - expect: heading "Resource types"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - click: button "Folder"
+          within: region "Resource type tree"
+        - expect: complementary "Resource type details"
+          contains: "Project"
+        - expect: {text: "Organization, Project"}
+          count: 0
+        # TYPE-16
+        - click: button "Edit resource types"
+        - click: button "Team"
+          within: region "Resource type tree"
+        - click: button "Delete Team"
+        - click: button "Delete type"
+          within: alertdialog "Delete Team?"
+        - expect: {text: "Draft: 1 deleted"}
+        - click: button "Publish"
+        - expect: {role: alert, has_text: "Anchor didn't publish this tree"}
+          contains: "Team can't be deleted:"
+        - expect: {role: alert, has_text: "Anchor didn't publish this tree"}
+          contains: 1 role an Organization created is still held by members or invitations
+        - expect: {text: "Draft: 1 deleted"}
+        - expect: button "Team"
+          within: region "Resource type tree"
+          count: 0
+        - goto: /products/resources/types
+        - expect: heading "Resource types"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: 5 resource types}
+        - expect: button "Team"
+          within: region "Resource type tree"
+        - expect: button "Document"
+          within: region "Resource type tree"
+    next: kept
+  kept:
+    display_name: "The old tree is complete (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-types/search"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"sort_by":"slug","sort_direction":"ASC","pagination":{"limit":50,"offset":0}}
+    expect: ["status: 200","$.total equals 5","$.items[0].slug equals document","$.items[0].parent_types contains folder","$.items[0].parent_types contains project","$.items[0].parent_types not_contains organization","$.items[1].slug equals folder","$.items[1].parent_types contains project","$.items[1].parent_types not_contains organization","$.items[4].slug equals team"]
+    next: cleanup
+  second:
+    display_name: "Create the product of the refusals (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"name": "0-ui-second-{{$runId}}", "description": "Browser test, deleted at its end"}
+    outputs: {id: "$.id", name: "$.name"}
+    expect: ["status: 201"]
+    next: secondtypes
+  secondtypes:
+    display_name: "Create the resource type Project in it (200)"
+    request:
+      method: PUT
+      url: "{{nanostackBaseUrl}}/v1/products/{{second.id}}/resource-types"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"resource_types": [{"name": "Project", "slug": "project", "parent_types": ["organization"]}]}
+    expect: ["status: 200"]
+    next: unsaved
+  unsaved:
+    display_name: "Custom roles that are not saved stay in the draft"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 120000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{second.id}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{second.name}}"'
+          timeout_ms: 30000
+        - goto: "/products/resources/types"
+        - expect: heading "Resource types"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{second.name}}"'
+        - expect: {text: "2 resource types"}
+        # TYPE-19
+        - mock: {url: "**/v1/products/{{second.id}}/resource-types/*", method: PATCH, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 1}
+        - click: button "Edit resource types"
+        - click: button "Project"
+          within: region "Resource type tree"
+        - check: switch "Custom roles"
+        - expect: {text: "Draft: custom roles switched on 1 type"}
+        - click: button "Publish"
+          responds: {url: "**/resource-types/*", method: PATCH, status: 500}
+        - expect: {text: "Anchor didn't save the custom roles switch"}
+        - expect: {text: "Draft: custom roles switched on 1 type"}
+        - expect: switch "Custom roles"
+          state: checked
+        - expect: button "Publish"
+          state: enabled
+        - screenshot: "switch-not-saved"
+        # Nothing was stored
+        - goto: "/products/resources/types"
+        - expect: heading "Resource types"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{second.name}}"'
+        - click: button "Project"
+          within: region "Resource type tree"
+        - expect: complementary "Resource type details"
+          contains: "Custom roles off"
+        # After the mock: the same again is stored
+        - click: button "Edit resource types"
+        - click: button "Project"
+          within: region "Resource type tree"
+        - check: switch "Custom roles"
+        - expect: {text: "Draft: custom roles switched on 1 type"}
+        - click: button "Publish"
+          responds: {url: "**/resource-types/*", method: PATCH, status: 200}
+        - expect: region "Notifications"
+          contains: "Custom roles saved"
+          timeout_ms: 15000
+        - expect: {text: "Anchor didn't save the custom roles switch"}
+          count: 0
+        - goto: "/products/resources/types"
+        - expect: heading "Resource types"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{second.name}}"'
+        - click: button "Project"
+          within: region "Resource type tree"
+        - expect: complementary "Resource type details"
+          contains: "Custom roles on"
+    next: cleanup
+  cleanup:
+    display_name: Delete the administrator and the product
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

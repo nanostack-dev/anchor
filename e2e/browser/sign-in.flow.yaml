@@ -1,0 +1,407 @@
+# covers: anchor-ui/src/components/auth/**, anchor-ui/src/context/auth/**, anchor-ui/src/components/layout/{Dashboard,ScopeSwitcher,AccountMenu}.tsx
+# covers: anchor-ui/src/{pages,routes/platform}/{login,register,init}.tsx, anchor-ui/src/lib/{route-auth,NavigationController}.ts
+# covers: apps/anchor/internal/session/**, apps/anchor/internal/domain/{auth,session,tenant}/**, apps/anchor/internal/middleware/**
+# covers: apps/anchor/internal/api/{auth_api,logout_context}.go, apps/anchor/internal/service/{auth_service,jwt_helper,tenant_service}.go, apps/anchor/internal/repository/{tenant_repository,user_repository}.go
+# main: true
+name: "Web app: sign-in"
+id: 003246ff-9763-4534-ab21-5d2f8d65d099
+description: "Browser test of the web app. The whole sign-in, five branches. 1: a guest comes back to the asked page; a wrong form and password are refused; the chosen product stays; log out reaches a second tab. 2: a return address and an API address of another site are ignored. 3: with a session, /login, /register and /init lead to the Dashboard. 4, signed out: the opening screen while the server is slow, Service unavailable with Try Again, and the form of a platform that is not set up, with its checks (never sent). 5, signed in: no server, no account (Try again, Log in again), a log out that fails (the log-in page opens; that a new load signs in again is not checked), a session renewed after two hours. Covers AUTH-01 to 10, 14, 16 to 19, 21 to 24, SHELL-06, 07, 13, DASH-01. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/sign-in.flow.yaml. Change it there."
+tags: [anchor-browser]
+nodes:
+  admin:
+    display_name: Make an administrator with a product
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs:
+      area: log-in
+    outputs:
+      adminEmail: out.adminEmail
+      adminPassword: out.adminPassword
+      appUrl: out.appUrl
+      authToken: out.authToken
+      productId: out.productId
+      productName: out.productName
+    next: first
+  first:
+    display_name: Create a product that sorts before it (201)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body:
+        description: "Browser test, deleted at its end"
+        name: "0-ui-0-{{$runId}}"
+    expect: "status: 201"
+    next: [visit, foreign, guests, down, account]
+  visit:
+    display_name: "Refused, logged in, product chosen, logged out in both tabs"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        # AUTH-04
+        - goto: /products?x=1
+        - expect: heading "Log in to your account"
+          timeout_ms: 30000
+        - expect: page
+          url: {contains: "/login?redirect=%2Fproducts%3Fx%3D1"}
+        # AUTH-14
+        - click: link "Sign up"
+        - expect: heading "Create an account"
+        - expect: page
+          url: {contains: "/register?redirect=%2Fproducts%3Fx%3D1"}
+        - click: link "Sign in"
+        - expect: heading "Log in to your account"
+        - expect: page
+          url: {contains: "/login?redirect=%2Fproducts%3Fx%3D1"}
+        # AUTH-02
+        - expect: button "Log in"
+          state: disabled
+        - fill: textbox "Email"
+          value: not-an-address
+        - fill: textbox "Password"
+          value: wrong-{{$runId}}
+        - expect: {text: Invalid email address}
+        - expect: button "Log in"
+          state: disabled
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - expect: {text: Invalid email address}
+          state: hidden
+        - fill: textbox "Password"
+          value: ""
+        - expect: {text: Password is required}
+        - expect: button "Log in"
+          state: disabled
+        - fill: textbox "Password"
+          value: wrong-{{$runId}}
+        - click: button "Log in"
+        # AUTH-03: the wrong password was sent just before
+        - expect: region "Notifications"
+          contains: The email or the password is incorrect.
+          timeout_ms: 15000
+        - expect: page
+          url: {contains: "/login?redirect=%2Fproducts%3Fx%3D1"}
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        # AUTH-01, AUTH-05
+        - expect: heading "Products"
+          timeout_ms: 30000
+        - expect: page
+          url: /products?x=1
+        # AUTH-07, then SHELL-06: nothing is chosen yet, so the first product by name is open
+        - goto: /products?x=1
+        - expect: heading "Products"
+          timeout_ms: 30000
+        - expect: {role: button, name: {matches: "^Switch product, current: Platform, 0-ui-0-"}}
+        # SHELL-07
+        - goto: /platform/{{admin.productId}}/integrations
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        # SHELL-06: the choice stays after a load
+        - goto: /organizations
+        - expect: heading "Organizations"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: No organizations yet}
+        # DASH-01
+        - goto: /
+        - expect: heading "Dashboard"
+          timeout_ms: 30000
+        - expect: page
+          url: "{{admin.appUrl}}/"
+        - expect: {text: "Welcome back, {{admin.adminEmail}}"}
+        - expect: {text: "Current product · {{admin.productName}}"}
+        - screenshot: dashboard
+        # AUTH-22: a second tab, checked after Log out
+        - click: link "Organizations"
+          modifiers: [ControlOrMeta]
+          opens: second
+        - expect: heading "Organizations"
+          page: second
+          timeout_ms: 30000
+        # SHELL-13
+        - click: button "Open account menu"
+        - expect: menu
+          contains: "{{admin.adminEmail}}"
+        - expect: menuitem "Account settings"
+        - expect: menuitem "App settings"
+        - expect: menuitem "API documentation"
+        # AUTH-09
+        - click: menuitem "Log out"
+        - expect: heading "Log in to your account"
+          timeout_ms: 15000
+        - expect: heading "Log in to your account"
+          page: second
+          timeout_ms: 15000
+        - goto: /products
+        - expect: heading "Log in to your account"
+          timeout_ms: 30000
+        - expect: page
+          url: {contains: "/login?redirect=%2Fproducts"}
+        # AUTH-21
+        - goto: /register
+        - expect: heading "Create an account"
+          timeout_ms: 30000
+        - click: link "Anchor home"
+        - expect: heading "Log in to your account"
+          timeout_ms: 30000
+    next: cleanup
+  foreign:
+    display_name: A return address on another site opens the Dashboard of this one
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 120000
+      steps:
+        # AUTH-06
+        - goto: /login?redirect=https%3A%2F%2Fexample.com
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: heading "Dashboard"
+          timeout_ms: 30000
+        - expect: page
+          url: "{{admin.appUrl}}/"
+        - expect: {role: button, name: {matches: "^Switch product, current: Platform, 0-ui-0-"}}
+        - click: button "Open account menu"
+        - click: menuitem "Log out"
+        - expect: heading "Log in to your account"
+          timeout_ms: 15000
+        # AUTH-06, AUTH-23: with another API address, the log-in could not work
+        - goto: /login?redirect=%2F%2Fexample.com&baseUrl=https%3A%2F%2Fanchor-e2e.invalid
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: heading "Dashboard"
+          timeout_ms: 30000
+        - expect: page
+          url: "{{admin.appUrl}}/"
+    next: cleanup
+  guests:
+    display_name: "With a session, log-in, sign-up and init open the Dashboard"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 120000
+      steps:
+        - goto: /login
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: heading "Dashboard"
+          timeout_ms: 30000
+        # The session is kept over a load of the page.
+        - goto: /products
+        - expect: heading "Products"
+          timeout_ms: 30000
+        # AUTH-10
+        - goto: /login
+        - expect: heading "Dashboard"
+          timeout_ms: 15000
+        - goto: /register
+        - expect: heading "Dashboard"
+          timeout_ms: 15000
+        - goto: /init
+        - expect: heading "Dashboard"
+          timeout_ms: 15000
+    next: cleanup
+  down:
+    display_name: "Signed out: a slow server, no server, a platform that is not set up"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 120000
+      steps:
+        # AUTH-18: the first answer of /health comes after 6 seconds
+        - mock: {url: "**/health", method: GET, delay: "6s", times: 1}
+        - goto: "/login"
+        - expect: heading "Opening Anchor…"
+        - expect: {text: "Checking your session…"}
+        - expect: {text: "Checking platform setup…"}
+        - expect: status "Loading"
+        - expect: heading "Log in to your account"
+          timeout_ms: 30000
+        - expect: heading "Opening Anchor…"
+          state: hidden
+        # AUTH-17: the page asks four times before it gives up
+        - mock: {url: "**/health", method: GET, status: 503, times: 4}
+        - goto: "/login"
+        - expect: heading "Service unavailable"
+          timeout_ms: 30000
+        - expect: {text: "The service is temporarily unavailable. Please try again in a few moments."}
+        - expect: button "Logout"
+        - expect: heading "Log in to your account"
+          count: 0
+        - screenshot: "service-unavailable"
+        - click: button "Try Again"
+          responds: {url: "**/health", method: GET, status: 200}
+        - expect: heading "Log in to your account"
+        - expect: heading "Service unavailable"
+          count: 0
+        # A platform that is set up does not show its first form
+        - goto: "/init"
+        - expect: heading "Log in to your account"
+          timeout_ms: 30000
+        - expect: heading "Welcome to Anchor"
+          count: 0
+        # AUTH-16
+        - mock: {url: "**/health", method: GET, json: {status: "HEALTHY", service: anchor, version: main, environment: development, tenant_initialized: false}}
+        # Never reached. It stops the request if somebody presses Launch Anchor here.
+        - mock: {url: "**/v1/auth/register", method: POST, abort: true}
+        - goto: "/products"
+        - expect: heading "Welcome to Anchor"
+          timeout_ms: 30000
+        - expect: page
+          url: "/init"
+        - expect: {text: "Set up your organization and administrator account to get started."}
+        - expect: button "Launch Anchor"
+          state: disabled
+        - fill: textbox "Organization name"
+          value: "A"
+        - expect: {text: "Organization name must be at least 2 characters"}
+        - fill: textbox "Organization name"
+          value: "Browser test"
+        - expect: {text: "Organization name must be at least 2 characters"}
+          count: 0
+        - fill: textbox "Administrator email"
+          value: "garbage+ui"
+        - expect: {text: "Invalid email address"}
+        - fill: textbox "Administrator email"
+          value: "garbage+ui-first@nanostack.dev"
+        - expect: {text: "Invalid email address"}
+          count: 0
+        - fill: textbox "Password"
+          value: "Aa1!"
+        - expect: {text: "Password must be at least 8 characters", exact: false}
+        - fill: textbox "Password"
+          value: "only-small-letters"
+        - expect: {text: "Password must contain at least one uppercase letter, one lowercase letter, one digit, and one special character"}
+        - fill: textbox "Password"
+          value: "Made-up-1234"
+        - expect: {text: "Password must contain", exact: false}
+          count: 0
+        - fill: textbox "Confirm password"
+          value: "Made-up-1235"
+        - expect: {text: "Passwords do not match"}
+        - expect: button "Launch Anchor"
+          state: disabled
+        - fill: textbox "Confirm password"
+          value: "Made-up-1234"
+        - expect: {text: "Passwords do not match"}
+          count: 0
+        - expect: button "Launch Anchor"
+          state: enabled
+        # No other page opens before the setup
+        - goto: "/login"
+        - expect: heading "Welcome to Anchor"
+          timeout_ms: 30000
+        - expect: heading "Log in to your account"
+          count: 0
+    next: cleanup
+  account:
+    display_name: "Signed in: no server, no account, a log out that fails, a session of two hours"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        # AUTH-17 with a session: the address stays
+        - mock: {url: "**/health", method: GET, status: 503, times: 4}
+        - goto: "/products?ui=kept"
+        - expect: heading "Service unavailable"
+          timeout_ms: 30000
+        - expect: heading "Products"
+          count: 0
+        - click: button "Try Again"
+          responds: {url: "**/health", method: GET, status: 200}
+        - expect: heading "Products"
+        - expect: page
+          url: "/products?ui=kept"
+        # AUTH-19: Try again
+        - mock: {url: "**/v1/me", method: GET, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 4}
+        - goto: "/products"
+        - expect: {text: "Unable to load your account"}
+          timeout_ms: 30000
+        - expect: {text: "Check your connection and try again, or log in again."}
+        - expect: heading "Products"
+          count: 0
+        - screenshot: "account-did-not-load"
+        - click: button "Try again"
+          responds: {url: "**/v1/me", method: GET, status: 200}
+        - expect: heading "Products"
+        - expect: {text: "Unable to load your account"}
+          count: 0
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        # AUTH-19: Log in again
+        - mock: {url: "**/v1/me", method: GET, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 4}
+        - goto: "/products"
+        - expect: {text: "Unable to load your account"}
+          timeout_ms: 30000
+        - click: button "Log in again"
+          responds: {url: "**/v1/auth/logout", method: POST, status: 204}
+        - expect: heading "Log in to your account"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: button "Open account menu"
+          timeout_ms: 30000
+        # AUTH-24: the server fails, the log-in page opens all the same. No new load here: the cookie still signs in
+        - mock: {url: "**/v1/auth/logout", method: POST, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 1}
+        - click: button "Open account menu"
+        - click: menuitem "Log out"
+          responds: {url: "**/v1/auth/logout", method: POST, status: 500}
+        - expect: heading "Log in to your account"
+        - expect: page
+          url: "/login"
+        - expect: button "Open account menu"
+          count: 0
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: button "Open account menu"
+          timeout_ms: 30000
+        # AUTH-08: a token lives one hour; the page asks for a new one with the cookie
+        - clock: {fast_forward: "2h"}
+        - goto: "/platform/{{admin.productId}}/integrations"
+          responds: {url: "**/v1/auth/refresh", method: POST, status: 200}
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - expect: heading "Integrations"
+        - expect: heading "Log in to your account"
+          count: 0
+        # After the mock: a real log out ends the session
+        - click: button "Open account menu"
+        - click: menuitem "Log out"
+          responds: {url: "**/v1/auth/logout", method: POST, status: 204}
+        - expect: heading "Log in to your account"
+        - goto: "/products"
+        - expect: heading "Log in to your account"
+          timeout_ms: 30000
+        - expect: page
+          url: {contains: "/login?redirect="}
+    next: cleanup
+  cleanup:
+    display_name: Delete the administrator and the product
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

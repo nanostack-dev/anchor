@@ -1,0 +1,576 @@
+# covers: anchor-ui/src/components/product/resource-types/**, anchor-ui/src/pages/product-resource-types.tsx
+# covers: apps/anchor/internal/{access,authz,resource,roleassignment}/**, apps/anchor/internal/domain/{resource,roleassignment}/**, apps/anchor/internal/api/{access_api,resource_api,resource_member_api}.go
+name: "Web app: check access"
+id: d99b1547-25d4-4868-96a4-df5c52742cff
+description: "Browser test of the web app. Covers ACCESS-01 to 04, 06, 07, 09 and 10. An empty product says that there is nothing to choose. Check stays off until the question is complete. Organization, member, permission and resource are found by search; a member without an external ID is listed with the reason and cannot be chosen. A role on a folder allows a document two levels below: the page names the role and the path, and lights up the types. Another choice drops the answer. Denied is explained for a permission of another type, for a resource above the role, for the organization, for a suspended user and for a suspended organization. A person who is not a member cannot be asked about: the field lists only members. The access API gives the same answers. Makes its own administrator and product, and deletes them always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/check-access.flow.yaml. Change it there."
+tags:
+  - anchor-browser
+version: "1.0"
+nodes:
+  admin:
+    display_name: Make an administrator with a product
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs:
+      area: access
+    outputs:
+      adminEmail: out.adminEmail
+      adminPassword: out.adminPassword
+      appUrl: out.appUrl
+      authToken: out.authToken
+      productId: out.productId
+      productKey: out.productKey
+      productName: out.productName
+    next: empty
+  empty:
+    display_name: "An empty product has nothing to choose"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/resources/types
+        - expect: heading "Resource types"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        # ACCESS-10
+        - expect: {text: This product has no organizations yet.}
+          within: region "Check access"
+        - expect: {text: This product has no permissions yet.}
+          within: region "Check access"
+        # ACCESS-01
+        - expect: button "Check"
+          state: disabled
+        - expect: {text: "Choose an organization, a member, a permission and a resource."}
+        - expect: combobox "Member"
+          state: disabled
+    next: types
+  types:
+    display_name: "Create the resource types (200)"
+    request:
+      method: PUT
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-types"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"resource_types":[{"slug":"project","name":"Project","parent_types":["organization"]},{"slug":"folder","name":"Folder","parent_types":["project"],"nests_in_itself":true},{"slug":"document","name":"Document","parent_types":["folder","project"]}]}
+    expect: ["status: 200"]
+    next: p1
+  p1:
+    display_name: "Create the permission document:view (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-permissions"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"document:view","resource_type":"document"}
+    expect: ["status: 201"]
+    next: p2
+  p2:
+    display_name: "Create the permission project:edit (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-permissions"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"project:edit","resource_type":"project"}
+    expect: ["status: 201"]
+    next: viewer
+  viewer:
+    display_name: "Create the role on Folder (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/roles"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"ui-viewer-{{$runId}}","resource_type":"folder","permissions":["document:view"]}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: plain
+  plain:
+    display_name: "Create the role without permissions (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/roles"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"ui-plain-{{$runId}}","resource_type":"organization","permissions":[]}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: org
+  org:
+    display_name: "Create the organization (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"ui-acme-{{$runId}}"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: dan
+  dan:
+    display_name: "Create a user with an external ID (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/product-users"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"email":"garbage+ui-dan-{{$runId}}@nanostack.dev","name":"Dan Okafor","status":"active","external_id":"ui-dan-{{$runId}}"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: eve
+  eve:
+    display_name: "Create a user without an external ID (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/product-users"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"email":"garbage+ui-eve-{{$runId}}@nanostack.dev","name":"Eve Moreau","status":"active"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: m1
+  m1:
+    display_name: "Dan is a member (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{org.id}}/members"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"product_user_id":"{{dan.id}}","role_id":"{{plain.id}}"}
+    expect: ["status: 201"]
+    next: m2
+  m2:
+    display_name: "Eve is a member (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{org.id}}/members"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"product_user_id":"{{eve.id}}","role_id":"{{plain.id}}"}
+    expect: ["status: 201"]
+    next: r1
+  r1:
+    display_name: "Register Website redesign (2xx)"
+    request:
+      method: PUT
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{org.id}}/resources/project/ui-website"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"Website redesign","parent":{"type":"organization","id":"{{org.id}}"}}
+    expect: ["status between 200 299"]
+    next: r2
+  r2:
+    display_name: "Register Design (2xx)"
+    request:
+      method: PUT
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{org.id}}/resources/folder/ui-design"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"Design","parent":{"type":"project","id":"ui-website"}}
+    expect: ["status between 200 299"]
+    next: r3
+  r3:
+    display_name: "Register Specs (2xx)"
+    request:
+      method: PUT
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{org.id}}/resources/folder/ui-specs"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"Specs","parent":{"type":"folder","id":"ui-design"}}
+    expect: ["status between 200 299"]
+    next: r4
+  r4:
+    display_name: "Register Pricing page (2xx)"
+    request:
+      method: PUT
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{org.id}}/resources/document/ui-pricing"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"Pricing page","parent":{"type":"folder","id":"ui-specs"}}
+    expect: ["status between 200 299"]
+    next: grant
+  grant:
+    display_name: "Dan holds the role on the folder Design (2xx)"
+    request:
+      method: PUT
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{org.id}}/resources/folder/ui-design/members/{{dan.id}}"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"role_ids":["{{viewer.id}}"]}
+    expect: ["status between 200 299"]
+    next: yes
+  yes:
+    display_name: "The access API allows it (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/access/v1/evaluation"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"subject":{"type":"user","id":"ui-dan-{{$runId}}"},"action":{"name":"document:view"},"resource":{"type":"document","id":"ui-pricing","properties":{"organization_id":"{{org.id}}"}}}
+    expect: ["status: 200","$.decision equals true"]
+    next: no
+  no:
+    display_name: "The access API denies another permission (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/access/v1/evaluation"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"subject":{"type":"user","id":"ui-dan-{{$runId}}"},"action":{"name":"project:edit"},"resource":{"type":"document","id":"ui-pricing","properties":{"organization_id":"{{org.id}}"}}}
+    expect: ["status: 200","$.decision equals false"]
+    next: ask
+  ask:
+    display_name: "Ask, read the answer, ask again"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/resources/types
+        - expect: heading "Resource types"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: button "Document"
+          within: region "Resource type tree"
+        - expect: button "Check"
+          state: disabled
+        # ACCESS-02
+        - expect: combobox "Member"
+          state: disabled
+        - fill: combobox "Organization"
+          value: nonsense
+        - expect: {text: No organization matches.}
+        - fill: combobox "Organization"
+          value: "acme"
+          within: region "Check access"
+        - click: {role: option, name: {matches: "^ui-acme-{{$runId}}"}}
+        - expect: combobox "Organization"
+          value: "ui-acme-{{$runId}}"
+          within: region "Check access"
+        - fill: combobox "Member"
+          value: nonsense
+        - expect: {text: No member matches.}
+        # ACCESS-06
+        - fill: combobox "Member"
+          value: Eve
+        - expect: {role: option, has_text: Eve Moreau}
+          contains: "No external ID yet, so Anchor can't name them in a check."
+        - expect: {role: option, has_text: Eve Moreau}
+          state: disabled
+        - fill: combobox "Member"
+          value: "dan"
+          within: region "Check access"
+        - click: {role: option, name: {matches: "^Dan Okafor"}}
+        - expect: combobox "Member"
+          value: "Dan Okafor"
+          within: region "Check access"
+        - fill: combobox "Permission"
+          value: "view"
+          within: region "Check access"
+        - click: {role: option, name: {matches: "^document:view"}}
+        - expect: combobox "Permission"
+          value: "document:view"
+          within: region "Check access"
+        - click: combobox "Resource type"
+          within: region "Check access"
+        - click: option "Document"
+        - expect: button "Check"
+          state: disabled
+        - fill: combobox "Resource"
+          value: "pric"
+          within: region "Check access"
+        - click: {role: option, name: {matches: "^Pricing page"}}
+        - expect: combobox "Resource"
+          value: "Pricing page"
+          within: region "Check access"
+        # ACCESS-03
+        - click: button "Check"
+        - expect: region "Access decision"
+          contains: "Allowed"
+        - expect: region "Access decision"
+          contains: "Dan Okafor has document:view on Pricing page."
+        - expect: listitem
+          count: 1
+          within: list "Granted by"
+        - expect: listitem
+          text: "ui-viewer-{{$runId}} role on Folder Design"
+          within: list "Granted by"
+        - expect: listitem
+          count: 5
+          within: list "Path from the resource to the Organization"
+        - expect: {role: listitem, nth: 0}
+          contains: "Pricing page (Document)"
+          within: list "Path from the resource to the Organization"
+        - expect: {role: listitem, nth: 1}
+          contains: "Specs (Folder)"
+          within: list "Path from the resource to the Organization"
+        - expect: {role: listitem, nth: 2}
+          contains: "Design (Folder)"
+          within: list "Path from the resource to the Organization"
+        - expect: {role: listitem, nth: 2}
+          contains: "ui-viewer-{{$runId}}"
+          within: list "Path from the resource to the Organization"
+        - expect: {role: listitem, nth: 3}
+          contains: "Website redesign (Project)"
+          within: list "Path from the resource to the Organization"
+        - expect: {role: listitem, nth: 4}
+          contains: "ui-acme-{{$runId}} (Organization)"
+          within: list "Path from the resource to the Organization"
+        - expect: {css: "[data-trace=granted]"}
+          contains: Folder
+        - expect: {css: "[data-trace=path]"}
+          count: 3
+        - screenshot: allowed
+        # ACCESS-09, ACCESS-04
+        - fill: combobox "Permission"
+          value: "project"
+          within: region "Check access"
+        - click: {role: option, name: {matches: "^project:edit"}}
+        - expect: combobox "Permission"
+          value: "project:edit"
+          within: region "Check access"
+        - expect: region "Access decision"
+          count: 0
+        - expect: {css: "[data-trace]"}
+          count: 0
+        - click: button "Check"
+        - expect: region "Access decision"
+          contains: "Denied"
+        - expect: region "Access decision"
+          contains: "project:edit doesn't apply to Document resources."
+        - fill: combobox "Permission"
+          value: "view"
+          within: region "Check access"
+        - click: {role: option, name: {matches: "^document:view"}}
+        - expect: combobox "Permission"
+          value: "document:view"
+          within: region "Check access"
+        - click: combobox "Resource type"
+          within: region "Check access"
+        - click: option "Project"
+        - expect: region "Access decision"
+          count: 0
+        - fill: combobox "Resource"
+          value: "web"
+          within: region "Check access"
+        - click: {role: option, name: {matches: "^Website redesign"}}
+        - expect: combobox "Resource"
+          value: "Website redesign"
+          within: region "Check access"
+        - click: button "Check"
+        - expect: region "Access decision"
+          contains: "Denied"
+        - expect: region "Access decision"
+          contains: "No role Dan Okafor holds on Website redesign or above it grants document:view."
+        - expect: region "Access decision"
+          contains: "MISSING_PERMISSION"
+        - expect: listitem
+          count: 2
+          within: list "Path from the resource to the Organization"
+        # ACCESS-07
+        - click: combobox "Resource type"
+          within: region "Check access"
+        - click: option "Organization"
+        - expect: combobox "Resource"
+          count: 0
+        - expect: {text: "Checks ui-acme-{{$runId}} itself."}
+        - click: button "Check"
+        - expect: region "Access decision"
+          contains: "Denied"
+        - expect: region "Access decision"
+          contains: "No role Dan Okafor holds on ui-acme-{{$runId}} or above it grants document:view."
+    next: suspend
+  suspend:
+    display_name: "Suspend the user (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/product-users/{{dan.id}}/suspend"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"reason":"Browser test"}
+    expect: ["status between 200 299"]
+    next: later
+  later:
+    display_name: "The access API denies it now (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/access/v1/evaluation"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"subject":{"type":"user","id":"ui-dan-{{$runId}}"},"action":{"name":"document:view"},"resource":{"type":"document","id":"ui-pricing","properties":{"organization_id":"{{org.id}}"}}}
+    expect: ["status: 200","$.decision equals false","$.context.reason equals SUBJECT_SUSPENDED"]
+    next: again
+  again:
+    display_name: "The same question about the suspended user"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/resources/types
+        - expect: heading "Resource types"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: button "Document"
+          within: region "Resource type tree"
+        - fill: combobox "Organization"
+          value: "acme"
+          within: region "Check access"
+        - click: {role: option, name: {matches: "^ui-acme-{{$runId}}"}}
+        - expect: combobox "Organization"
+          value: "ui-acme-{{$runId}}"
+          within: region "Check access"
+        - fill: combobox "Member"
+          value: "dan"
+          within: region "Check access"
+        - click: {role: option, name: {matches: "^Dan Okafor"}}
+        - expect: combobox "Member"
+          value: "Dan Okafor"
+          within: region "Check access"
+        - fill: combobox "Permission"
+          value: "view"
+          within: region "Check access"
+        - click: {role: option, name: {matches: "^document:view"}}
+        - expect: combobox "Permission"
+          value: "document:view"
+          within: region "Check access"
+        - click: combobox "Resource type"
+          within: region "Check access"
+        - click: option "Document"
+        - fill: combobox "Resource"
+          value: "pric"
+          within: region "Check access"
+        - click: {role: option, name: {matches: "^Pricing page"}}
+        - expect: combobox "Resource"
+          value: "Pricing page"
+          within: region "Check access"
+        - click: button "Check"
+        - expect: region "Access decision"
+          contains: "Denied"
+        - expect: region "Access decision"
+          contains: "Dan Okafor is suspended."
+        - expect: region "Access decision"
+          contains: "SUBJECT_SUSPENDED"
+        - expect: list "Granted by"
+          count: 0
+    next: free
+  free:
+    display_name: "Reactivate the user (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/product-users/{{dan.id}}/reactivate"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"reason":"Browser test"}
+    expect: ["status between 200 299"]
+    next: lock
+  lock:
+    display_name: "Suspend the organization (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{org.id}}/suspend"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"reason":"Browser test"}
+    expect: ["status between 200 299"]
+    next: lockednow
+  lockednow:
+    display_name: "The access API denies it for the organization (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/access/v1/evaluation"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"subject":{"type":"user","id":"ui-dan-{{$runId}}"},"action":{"name":"document:view"},"resource":{"type":"document","id":"ui-pricing","properties":{"organization_id":"{{org.id}}"}}}
+    expect: ["status: 200","$.decision equals false","$.context.reason equals ORGANIZATION_SUSPENDED"]
+    next: locked
+  locked:
+    display_name: "The same question in the suspended organization"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/resources/types
+        - expect: heading "Resource types"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: button "Document"
+          within: region "Resource type tree"
+        - fill: combobox "Organization"
+          value: "acme"
+          within: region "Check access"
+        - click: {role: option, name: {matches: "^ui-acme-{{$runId}}"}}
+        - expect: combobox "Organization"
+          value: "ui-acme-{{$runId}}"
+          within: region "Check access"
+        - fill: combobox "Member"
+          value: "dan"
+          within: region "Check access"
+        - click: {role: option, name: {matches: "^Dan Okafor"}}
+        - expect: combobox "Member"
+          value: "Dan Okafor"
+          within: region "Check access"
+        - fill: combobox "Permission"
+          value: "view"
+          within: region "Check access"
+        - click: {role: option, name: {matches: "^document:view"}}
+        - expect: combobox "Permission"
+          value: "document:view"
+          within: region "Check access"
+        - click: combobox "Resource type"
+          within: region "Check access"
+        - click: option "Document"
+        - fill: combobox "Resource"
+          value: "pric"
+          within: region "Check access"
+        - click: {role: option, name: {matches: "^Pricing page"}}
+        - expect: combobox "Resource"
+          value: "Pricing page"
+          within: region "Check access"
+        - click: button "Check"
+        - expect: region "Access decision"
+          contains: "Denied"
+        - expect: region "Access decision"
+          contains: "ui-acme-{{$runId}} is suspended."
+        - expect: region "Access decision"
+          contains: "ORGANIZATION_SUSPENDED"
+        - expect: list "Granted by"
+          count: 0
+    next: cleanup
+  cleanup:
+    display_name: Delete the administrator and the product
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

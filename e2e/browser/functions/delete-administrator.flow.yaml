@@ -1,0 +1,158 @@
+name: "Delete administrator and product"
+id: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc
+role: function
+description: "Cleanup for 'Make an administrator with a product'. No input: it finds by the run id every product, platform user and platform invitation of this run, so a flow that failed half way, or that made more of them, leaves nothing behind. A product is deleted only when its name starts with 0-ui- and holds the run id; Protected is turned off first. Deleting a product removes everything in it. At the end it checks that nothing of this run is left. Call it with run_when always. Source: anchor/e2e/browser/functions/delete-administrator.flow.yaml. Change it there."
+nodes:
+  login:
+    display_name: "Log in as the shared administrator"
+    module: eac266b3-2f3f-41b4-b061-f63b92b7b80e
+    outputs: {authToken: 019e8f1a-6974-7e49-8ea0-a01f65d94917.accessToken}
+    next: [products, users, invitations]
+  products:
+    display_name: "Find the products of this run (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/search"
+      headers: {Authorization: "Bearer {{login.authToken}}"}
+      body: {full_text_search: "{{$runId}}", pagination: {limit: 50, offset: 0}}
+    outputs: {items: $.items}
+    expect: ["status: 200"]
+    next: delproducts
+  delproducts:
+    display_name: "Delete each product of this run"
+    loop:
+      items: "{{products.items}}"
+      item_var: product
+      max_iterations: 50
+      continue_on_error: true
+      body:
+        nodes:
+          token:
+            module: eac266b3-2f3f-41b4-b061-f63b92b7b80e
+            outputs: {authToken: 019e8f1a-6974-7e49-8ea0-a01f65d94917.accessToken}
+            next: read
+          read:
+            display_name: "Its name holds the run id (200)"
+            request:
+              method: GET
+              url: "{{nanostackBaseUrl}}/v1/products/{{product.id}}"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+            outputs: {name: $.name}
+            expect: ["status: 200", "$.name starts_with 0-ui-", "$.name contains {{$runId}}"]
+            next: open
+          open:
+            display_name: "Turn off Protected (200)"
+            request:
+              method: PUT
+              url: "{{nanostackBaseUrl}}/v1/products/{{product.id}}"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+              body: {name: "{{read.name}}", config: {protected: false}}
+            expect: ["status: 200"]
+            next: remove
+          remove:
+            display_name: "Delete the product (204)"
+            request:
+              method: DELETE
+              url: "{{nanostackBaseUrl}}/v1/products/{{product.id}}"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+            expect: ["status: 204"]
+    next: noproducts
+  noproducts:
+    display_name: "No product of this run is left (200)"
+    run_when: always
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/search"
+      headers: {Authorization: "Bearer {{login.authToken}}"}
+      body: {full_text_search: "{{$runId}}"}
+    expect: ["status: 200", "$.total equals 0"]
+  users:
+    display_name: "Find the platform users of this run (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/platform-users/search"
+      headers: {Authorization: "Bearer {{login.authToken}}"}
+      body: {full_text_search: "{{$runId}}", pagination: {limit: 50, offset: 0}}
+    outputs: {items: $.items}
+    expect: ["status: 200"]
+    next: delusers
+  delusers:
+    display_name: "Delete each platform user of this run"
+    loop:
+      items: "{{users.items}}"
+      item_var: user
+      max_iterations: 50
+      continue_on_error: true
+      body:
+        nodes:
+          token:
+            module: eac266b3-2f3f-41b4-b061-f63b92b7b80e
+            outputs: {authToken: 019e8f1a-6974-7e49-8ea0-a01f65d94917.accessToken}
+            next: read
+          read:
+            display_name: "Its address holds the run id (200)"
+            request:
+              method: GET
+              url: "{{nanostackBaseUrl}}/v1/platform-users/{{user.id}}"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+            expect: ["status: 200", "$.email contains {{$runId}}"]
+            next: remove
+          remove:
+            display_name: "Delete the user (204)"
+            request:
+              method: DELETE
+              url: "{{nanostackBaseUrl}}/v1/platform-users/{{user.id}}"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+            expect: ["status: 204"]
+    next: nousers
+  nousers:
+    display_name: "No platform user of this run is left (200)"
+    run_when: always
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/platform-users/search"
+      headers: {Authorization: "Bearer {{login.authToken}}"}
+      body: {full_text_search: "{{$runId}}"}
+    expect: ["status: 200", "$.total equals 0"]
+  invitations:
+    display_name: "Find the invitations of this run (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/platform-invitations/search"
+      headers: {Authorization: "Bearer {{login.authToken}}"}
+      body: {full_text_search: "{{$runId}}", pagination: {limit: 50, offset: 0}}
+    outputs:
+      # Secret: an invitation holds its code, which is part of the password.
+      items: {path: $.items, secret: true}
+    expect: ["status: 200"]
+    next: delinvitations
+  delinvitations:
+    display_name: "Delete each invitation of this run"
+    loop:
+      items: "{{invitations.items}}"
+      item_var: invitation
+      max_iterations: 50
+      continue_on_error: true
+      body:
+        nodes:
+          token:
+            module: eac266b3-2f3f-41b4-b061-f63b92b7b80e
+            outputs: {authToken: 019e8f1a-6974-7e49-8ea0-a01f65d94917.accessToken}
+            next: remove
+          remove:
+            display_name: "Delete the invitation (204)"
+            request:
+              method: DELETE
+              url: "{{nanostackBaseUrl}}/v1/platform-invitations/{{invitation.id}}"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+            expect: ["status: 204"]
+    next: noinvitations
+  noinvitations:
+    display_name: "No invitation of this run is left (200)"
+    run_when: always
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/platform-invitations/search"
+      headers: {Authorization: "Bearer {{login.authToken}}"}
+      body: {full_text_search: "{{$runId}}"}
+    expect: ["status: 200", "$.total equals 0"]

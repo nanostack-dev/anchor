@@ -1,0 +1,246 @@
+# covers: anchor-ui/src/components/integration/{Smtp*,Integration*}.tsx, anchor-ui/src/components/integration/*.ts, anchor-ui/src/pages/integration-smtp.tsx, anchor-ui/src/routes/platform/$productId.integration-smtp.tsx
+# covers: apps/anchor/internal/integration/provider/{*,smtp/**}, apps/anchor/internal/domain/integration/**, apps/anchor/internal/netguard/**, apps/anchor/internal/api/integration_api.go
+# covers: apps/anchor/internal/service/{integration_service,smtp_verification}.go, apps/anchor/internal/repository/integration_instance_repository.go
+name: "Web app: SMTP"
+id: 18e10a71-9cf6-483f-8045-82c7c3ec6079
+description: "Browser test of the web app. An empty form, a wrong port and a private address are refused. The integration is created with a host that does not exist and made-up credentials; every field is there after a new load, and the password is not. The sender name changes without the password; a new host without it is refused. Pause and go on stay after a new load. Anchor cannot reach the host: the page says so. Copy SMTP instance ID gives the ID. Delete asks first. Left out, because both need a real mail server: the state Active (SMTP-01) and the mail itself (SMTP-08). Covers SMTP-01 to 10. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/smtp.flow.yaml. Change it there."
+tags: [anchor-browser]
+nodes:
+  admin:
+    display_name: "Make an administrator with a product"
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs: {area: smtp}
+    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, adminId: out.adminId, adminEmail: out.adminEmail, adminPassword: out.adminPassword, authToken: out.authToken}
+    next: setup
+  setup:
+    display_name: "Refusals, then create, change and pause SMTP"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: "/platform/{{admin.productId}}/integration-smtp"
+        - expect: heading "SMTP email"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        # SMTP-02
+        - click: button "Create SMTP integration"
+        - expect: {text: Host is required}
+        - expect: {text: Username is required}
+        - expect: {text: From address is required}
+        - expect: {text: Password is required for new instances}
+        - fill: textbox "Port"
+          value: "70000"
+        - click: button "Create SMTP integration"
+        - expect: {text: Port must be 1–65535}
+        # SMTP-03
+        - fill: textbox "Host"
+          value: "127.0.0.1"
+        - click: combobox "Encryption"
+        - click: option "Implicit TLS (465)"
+        - fill: textbox "Port"
+          value: "465"
+        - fill: textbox "Username"
+          value: "ui-{{$runId}}"
+        - fill: textbox "Password"
+          value: "made-up-{{$runId}}"
+        - fill: textbox "From address"
+          value: "garbage+ui-from-{{$runId}}@nanostack.dev"
+        - fill: textbox "From name (optional)"
+          value: "Browser test"
+        - fill: textbox "Reply-to address (optional)"
+          value: "garbage+ui-reply-{{$runId}}@nanostack.dev"
+        - click: button "Create SMTP integration"
+        - expect: {text: The integration was not created}
+          timeout_ms: 15000
+        # SMTP-01
+        - fill: textbox "Host"
+          value: "smtp.example.com"
+        - click: button "Create SMTP integration"
+        - expect: button "Delete integration"
+          timeout_ms: 15000
+        - expect: textbox "Password (optional)"
+          value: ""
+        - goto: "/platform/{{admin.productId}}/integration-smtp"
+        - expect: heading "SMTP email"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: button "Update configuration"
+        - expect: textbox "Host"
+          value: "smtp.example.com"
+        - expect: textbox "Port"
+          value: "465"
+        - expect: combobox "Encryption"
+          text: Implicit TLS (465)
+        - expect: textbox "Username"
+          value: "ui-{{$runId}}"
+        - expect: textbox "Password (optional)"
+          value: ""
+        - expect: textbox "From address"
+          value: "garbage+ui-from-{{$runId}}@nanostack.dev"
+        - expect: textbox "From name (optional)"
+          value: "Browser test"
+        # SMTP-08
+        - expect: textbox "Reply-to address (optional)"
+          value: "garbage+ui-reply-{{$runId}}@nanostack.dev"
+        - expect: {css: ".ns-stat", has_text: {matches: '^Connection'}}
+          contains: Live
+        # SMTP-05
+        - fill: textbox "From name (optional)"
+          value: "Changed sender"
+        - click: button "Update configuration"
+        - expect: {text: Settings saved}
+        # SMTP-09
+        - goto: "/platform/{{admin.productId}}/integration-smtp"
+        - expect: heading "SMTP email"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: button "Update configuration"
+        - expect: textbox "From name (optional)"
+          value: "Changed sender"
+        - fill: textbox "Host"
+          value: "mail.example.com"
+        - click: button "Update configuration"
+        - expect: {text: The SMTP settings were not saved}
+        - goto: "/platform/{{admin.productId}}/integration-smtp"
+        - expect: heading "SMTP email"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: button "Update configuration"
+        - expect: textbox "Host"
+          value: "smtp.example.com"
+        # SMTP-06
+        - uncheck: switch "Enabled"
+        - click: button "Update configuration"
+        - expect: {text: Settings saved}
+        - goto: "/platform/{{admin.productId}}/integration-smtp"
+        - expect: heading "SMTP email"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: button "Update configuration"
+        - expect: switch "Enabled"
+          state: unchecked
+        - expect: {css: ".ns-stat", has_text: {matches: '^Connection'}}
+          contains: Paused
+        - check: switch "Enabled"
+        - click: button "Update configuration"
+        - expect: {text: Settings saved}
+        - goto: "/platform/{{admin.productId}}/integration-smtp"
+        - expect: heading "SMTP email"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: button "Update configuration"
+        - expect: switch "Enabled"
+          state: checked
+        - expect: {css: ".ns-stat", has_text: {matches: '^Connection'}}
+          contains: Live
+        - screenshot: smtp
+    next: stored
+  stored:
+    display_name: "The API has the settings, without the password (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/integrations"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+    outputs: {id: "$.items[0].id"}
+    expect: ["status: 200","$.items[0].provider_type equals SMTP","$.items[0].is_enabled equals true","$.items[0].public_config.host equals smtp.example.com","$.items[0].public_config.from_name equals Changed sender","body not_contains made-up-{{$runId}}"]
+    next: unreachable
+  unreachable:
+    display_name: "Wait until Anchor cannot reach the mail server"
+    poll:
+      max_attempts: 30
+      interval_ms: 3000
+      timeout_ms: 90000
+      body:
+        nodes:
+          token:
+            module: eac266b3-2f3f-41b4-b061-f63b92b7b80e
+            outputs: {authToken: 019e8f1a-6974-7e49-8ea0-a01f65d94917.accessToken}
+            next: find
+          find:
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/products/search"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+              body: {full_text_search: "0-ui-smtp-{{$runId}}"}
+            outputs: {id: "$.items[0].id"}
+            next: look
+          look:
+            request:
+              method: GET
+              url: "{{nanostackBaseUrl}}/v1/products/{{find.id}}/integrations"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+            outputs: {status: "$.items[0].status"}
+    expect: '$["look.status"] equals ERROR'
+    next: remove
+  remove:
+    display_name: "The page says that the server failed; delete SMTP"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      permissions: [clipboard-write]
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - expect: {text: Needs attention}
+        - goto: "/platform/{{admin.productId}}/integration-smtp"
+        - expect: heading "SMTP email"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: button "Update configuration"
+        # SMTP-04
+        - expect: {text: SMTP reported a recent failure}
+        # SMTP-10
+        - click: button "Copy SMTP instance ID"
+        - expect: {text: "Copied"}
+        - press: "ControlOrMeta+V"
+          on: textbox "Password (optional)"
+        - expect: textbox "Password (optional)"
+          value: "{{stored.id}}"
+        - fill: textbox "Password (optional)"
+          value: ""
+        # SMTP-07
+        - click: button "Delete integration"
+        - click: button "Cancel"
+          within: alertdialog "Delete SMTP integration?"
+        - goto: "/platform/{{admin.productId}}/integration-smtp"
+        - click: button "Delete integration"
+        - click: button "Delete"
+          within: alertdialog "Delete SMTP integration?"
+        - expect: button "Create SMTP integration"
+        - goto: "/platform/{{admin.productId}}/integration-smtp"
+        - expect: heading "SMTP email"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: button "Create SMTP integration"
+        - expect: textbox "Host"
+          value: ""
+        - screenshot: deleted
+    next: gone
+  gone:
+    display_name: "The API has no integration (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/integrations"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+    expect: ["status: 200","body not_contains smtp.example.com"]
+    next: cleanup
+  cleanup:
+    display_name: "Delete the administrator and the product"
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

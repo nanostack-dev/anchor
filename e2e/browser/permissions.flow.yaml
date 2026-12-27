@@ -1,0 +1,302 @@
+# covers: anchor-ui/src/components/product/permissions/**, anchor-ui/src/pages/{permissions,resource-permissions,product-resource-permission*}.tsx
+# covers: anchor-ui/src/routes/products/{permissions,product-resource-permissions,product-resource-details}.tsx
+# covers: apps/anchor/internal/domain/{permission,product/resource_permission}/**, apps/anchor/internal/api/{product_permission_api,product_resource_permission_api}.go
+# covers: apps/anchor/internal/mapper/{product_permission_mapper,product_resource_permission_mapper}.go, apps/anchor/internal/service/{permission_service,resource_permission_service,permission_name_helpers}.go, apps/anchor/internal/repository/{product_permission_repository,product_resource_permission_repository}.go
+name: "Web app: permissions"
+id: 4d2a803e-5585-4cd5-bc3c-327718433b62
+description: "Browser test of the web app. Covers PERM-01 to 06 and CAT-01. The form asks for the resource type first and writes it into the name; a name of one letter and a double name are refused. The list is searched and filtered by type, and names the roles that hold a permission. The description changes, name and type are locked. Before a permission goes, the question names the role that loses it; after it the role has no permission. The address of a deleted permission says that it did not load. The catalog of Anchor is searched and offers no way to create, change or delete. Makes its own administrator and product, and deletes them always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/permissions.flow.yaml. Change it there."
+tags:
+  - anchor-browser
+version: "1.0"
+nodes:
+  admin:
+    display_name: Make an administrator with a product
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs:
+      area: perms
+    outputs:
+      adminEmail: out.adminEmail
+      adminPassword: out.adminPassword
+      appUrl: out.appUrl
+      authToken: out.authToken
+      productId: out.productId
+      productKey: out.productKey
+      productName: out.productName
+    next: types
+  types:
+    display_name: "Create the resource type (200)"
+    request:
+      method: PUT
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-types"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"resource_types":[{"slug":"document","name":"Document","parent_types":["organization"]}]}
+    expect: ["status: 200"]
+    next: p1
+  p1:
+    display_name: "Create the permission organization:view (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-permissions"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"organization:view","resource_type":"organization","description":"Made by the API"}
+    expect: ["status: 201"]
+    next: p2
+  p2:
+    display_name: "Create the permission document:read (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-permissions"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"document:read","resource_type":"document","description":"Made by the API"}
+    expect: ["status: 201"]
+    next: p3
+  p3:
+    display_name: "Create the permission document:list (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-permissions"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"document:list","resource_type":"document","description":"Made by the API"}
+    expect: ["status: 201"]
+    next: holder
+  holder:
+    display_name: "Create the role that holds one of them (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/roles"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"ui-holder-{{$runId}}","resource_type":"document","permissions":["document:read"]}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: create
+  create:
+    display_name: "Create a permission, find it in the list"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/resources/permissions
+        - expect: heading "Resource permissions"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "3 total"}
+        # PERM-01, PERM-02
+        - click: link "Create permission"
+        - expect: heading "Create permission"
+        - expect: button "Create permission"
+          state: disabled
+        - click: combobox "Resource type"
+        - click: option "Document"
+        - expect: textbox "Name"
+          value: "document:"
+        - fill: textbox "Name"
+          value: x
+        - click: button "Create permission"
+        - expect: {text: Give the permission a name of at least 2 characters.}
+        - fill: textbox "Name"
+          value: document:read
+        - expect: {text: Give the permission a name of at least 2 characters.}
+          state: hidden
+        - click: button "Create permission"
+        - expect: {role: alert, has_text: "Anchor didn't create the permission"}
+        - fill: textbox "Name"
+          value: document:share
+        - fill: textbox "Description (optional)"
+          value: First text {{$runId}}
+        - click: button "Create permission"
+        - expect: heading "document:share"
+        - expect: region "Resource permission details"
+          contains: Document
+        - expect: {text: "First text {{$runId}}"}
+        # PERM-03
+        - goto: /products/resources/permissions
+        - expect: heading "Resource permissions"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "4 total"}
+        - expect: {role: row, has_text: "document:share"}
+          contains: "First text {{$runId}}"
+        - expect: {text: No roles}
+          within: {role: row, has_text: "document:share"}
+        - expect: 'list "Roles holding document:read: ui-holder-{{$runId}}"'
+          within: {role: row, has_text: "document:read"}
+        - fill: textbox "Search permissions"
+          value: SHARE
+        - expect: {text: "1 total"}
+        - expect: {role: row, has_text: "document:share"}
+          contains: "Document"
+        - fill: textbox "Search permissions"
+          value: ""
+        - expect: {text: "4 total"}
+        - click: {role: button, name: Resource type, nth: 0}
+        - check: checkbox "Organization"
+          within: dialog "Filter by resource type"
+        - press: Escape
+        - expect: {text: "1 total"}
+        - expect: {role: row, has_text: "organization:view"}
+          contains: "Organization"
+        - expect: page
+          url: {contains: "resource_type="}
+        - goto: /products/resources/permissions?resource_type=document
+        - expect: heading "Resource permissions"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "3 total"}
+        - expect: {role: row, has_text: "organization:view"}
+          count: 0
+    next: made
+  made:
+    display_name: "The API has the new permission (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-permissions/document:share"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+    expect: ["status: 200","$.resource_type equals document","$.description equals First text {{$runId}}"]
+    next: change
+  change:
+    display_name: "Change its text, delete two others"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/resources/permissions
+        - expect: heading "Resource permissions"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "4 total"}
+        # PERM-04
+        - click: button "Actions for document:share"
+        - click: menuitem "View permission"
+        - expect: region "Resource permission details"
+        - click: link "Edit permission"
+        - expect: heading "Edit document:share"
+        - expect: textbox "Name"
+          state: disabled
+        - expect: textbox "Name"
+          value: document:share
+        - expect: textbox "Resource type"
+          state: disabled
+        - expect: textbox "Resource type"
+          value: Document
+        - fill: textbox "Description (optional)"
+          value: Second text {{$runId}}
+        - click: button "Save changes"
+        - expect: region "Resource permission details"
+        - goto: /products/resources/permissions/document%3Ashare
+        - expect: heading "document:share"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "Second text {{$runId}}"}
+        - screenshot: changed-permission
+        # PERM-05
+        - goto: /products/resources/permissions
+        - expect: heading "Resource permissions"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "4 total"}
+        - click: button "Actions for document:list"
+        - click: menuitem "Delete permission"
+        - expect: {text: No role holds this permission.}
+          within: alertdialog "Delete the permission document:list?"
+        - click: button "Cancel"
+          within: alertdialog "Delete the permission document:list?"
+        - expect: alertdialog
+          count: 0
+        - click: button "Actions for document:read"
+        - click: menuitem "Delete permission"
+        - expect: {text: Roles affected}
+          within: alertdialog "Delete the permission document:read?"
+        - expect: {text: "These roles lose it: ui-holder-{{$runId}}"}
+          within: alertdialog "Delete the permission document:read?"
+        - click: button "Delete permission"
+          within: alertdialog "Delete the permission document:read?"
+        - expect: region "Notifications"
+          contains: "Permission deleted"
+          timeout_ms: 15000
+        - goto: /products/resources/permissions
+        - expect: heading "Resource permissions"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "3 total"}
+        - expect: {role: row, has_text: "document:list"}
+          contains: "No roles"
+        - expect: {role: row, has_text: "document:read"}
+          count: 0
+        - goto: /products/resources/roles/{{holder.id}}
+        - expect: heading "ui-holder-{{$runId}}"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: region "Role details"
+          contains: No permissions assigned
+        # PERM-06
+        - goto: /products/resources/permissions/document%3Aread
+        - expect: heading "Could not load resource permission"
+          timeout_ms: 30000
+        - expect: button "Try again"
+        # CAT-01
+        - goto: /products/permissions
+        - expect: heading "Anchor permissions"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {role: row, nth: 5}
+        - fill: textbox
+          value: organization:read
+        - expect: {role: row, nth: 1}
+          contains: "organization:read"
+        - expect: {role: row, has_text: "product_user:read"}
+          count: 0
+        - expect: {role: button, name: {matches: "^(Create|Delete|Edit|Actions)( |$)"}}
+          count: 0
+        - expect: {role: link, name: {matches: "^(Create|Edit)( |$)"}}
+          count: 0
+        - expect: checkbox
+          count: 0
+        - click: link "See the permissions of your own resources"
+        - expect: heading "Resource permissions"
+    next: changed
+  changed:
+    display_name: "The API has the new text (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-permissions/document:share"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+    expect: ["status: 200","$.description equals Second text {{$runId}}","$.resource_type equals document"]
+    next: lost
+  lost:
+    display_name: "The role lost the permission (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/roles/{{holder.id}}"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+    expect: ["status: 200","$.permissions empty"]
+    next: cleanup
+  cleanup:
+    display_name: Delete the administrator and the product
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

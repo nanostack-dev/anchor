@@ -1,0 +1,594 @@
+# covers: anchor-ui/src/components/email/{EmailTemplate*,LocalEditor,DeleteEmailTemplateDialog}.tsx, anchor-ui/src/components/email/invalidateEmailTemplates.ts, anchor-ui/src/{pages,routes/products}/email-template*.tsx
+# covers: apps/anchor/internal/email/**, apps/anchor/internal/domain/email/**, apps/anchor/internal/api/{email_api,email_mappers}.go, apps/anchor/internal/mapper/email_template_mapper.go
+name: "Web app: mail templates"
+id: 1b086ce8-f023-4e19-b177-bb0f88508533
+description: "Browser test of the web app. Three branches, each with its own product. 1: a template is created; name, subject and HTML save themselves, Push all adds the variable, Send test is off without a mail server, Publish works, Copy HTML gives the HTML; previews with an example and with a mistake; an unknown one is not found; one is deleted by the menu, two by ticking. 2: variables of every type; a field and a variable are removed; an example by form and as raw JSON (a list is refused), another is deleted; all is there after a new load and in the API. 3: not created, not saved, not renamed (made up in the browser): the page says so, and the same again is stored. Texts with double braces are flow variables. Refresh preview is only pressed. Covers MAIL-01 to 09, 11, 13, 14, 16, 17. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/mail-templates.flow.yaml. Change it there."
+tags: [anchor-browser]
+nodes:
+  admin:
+    display_name: "Make an administrator with a product"
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs: {area: mail}
+    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, adminId: out.adminId, adminEmail: out.adminEmail, adminPassword: out.adminPassword, authToken: out.authToken}
+    next: [pre, vars, second]
+  pre:
+    display_name: "Create the template ui-pre (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/email/templates"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"slug":"ui-pre-{{$runId}}","name":"ui-pre-{{$runId}}","subject":"{{preSubject}}","body_html":"{{preBody}}","variables":[{"name":"name","type":"STRING"}]}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: example
+  example:
+    display_name: "Give it an example (200)"
+    request:
+      method: PUT
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/email/templates/{{pre.id}}/examples"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"examples":[{"id":"ex-1","name":"Ada","variables":{"name":"Ada"}}]}
+    expect: ["status: 200"]
+    next: wrong
+  wrong:
+    display_name: "Create the template ui-wrong (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/email/templates"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"slug":"ui-wrong-{{$runId}}","name":"ui-wrong-{{$runId}}","subject":"Wrong","body_html":"{{wrongBody}}","variables":[]}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: gone
+  gone:
+    display_name: "Create the template ui-gone (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/email/templates"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"slug":"ui-gone-{{$runId}}","name":"ui-gone-{{$runId}}","subject":"Gone","body_html":"<p>Gone</p>","variables":[]}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: write
+  write:
+    display_name: "Create a template, write it, publish it"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      permissions: [clipboard-write]
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/email/templates
+        - expect: heading "Email templates"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: 3 total}
+        # MAIL-01
+        - click: button "Create template"
+        - expect: heading "New template"
+        - expect: page
+          url: {matches: '/products/email/templates/[^/]+$'}
+        - expect: {text: Draft only}
+        # MAIL-03
+        - fill: textbox "Template name"
+          value: "ui-made-{{$runId}}"
+        - expect: heading "ui-made-{{$runId}}"
+        # MAIL-04: the HTML goes through the subject field into the editor
+        - fill: textbox "Subject"
+          value: "{{madeBody}}"
+        - press: ControlOrMeta+A
+          on: textbox "Subject"
+        - press: ControlOrMeta+C
+          on: textbox "Subject"
+        - click: region "HTML editor"
+        - press: ControlOrMeta+A
+        - press: ControlOrMeta+V
+        - expect: region "HTML editor"
+          contains: made-in-browser
+        - fill: textbox "Subject"
+          value: "{{madeSubject}}"
+        - expect: {text: Saved}
+        # MAIL-08
+        - expect: {text: made-in-browser}
+          frame: {title: Email preview}
+          timeout_ms: 15000
+        # MAIL-05
+        - click: tab "Variables (0)"
+        - click: button "Push all (1)"
+        - expect: textbox "Variable name 1"
+          value: code
+        - expect: tab "Variables (1)"
+        # MAIL-11
+        - expect: button "Send test"
+          state: disabled
+        - hover: button "Send test"
+        - expect: {text: No active SMTP integration., exact: false}
+        # MAIL-09: Publish saves first
+        - click: button "Publish"
+        - expect: {text: Published}
+        - expect: {text: Draft only}
+          state: hidden
+        - goto: /products/email/templates
+        - expect: {text: 4 total}
+          timeout_ms: 30000
+        - expect: {role: row, has_text: "ui-made-{{$runId}}"}
+          contains: Published
+        - expect: {role: row, has_text: "ui-pre-{{$runId}}"}
+          contains: Draft
+        # MAIL-02
+        - click: link "ui-made-{{$runId}}"
+        - expect: heading "ui-made-{{$runId}}"
+        - expect: textbox "Template name"
+          value: "ui-made-{{$runId}}"
+        - expect: textbox "Subject"
+          value: "{{madeSubject}}"
+        - expect: region "HTML editor"
+          contains: made-in-browser
+          timeout_ms: 15000
+        - expect: {text: Published}
+        - expect: tab "Variables (1)"
+        - screenshot: published
+        # MAIL-04: the HTML of the mail
+        - click: button "Copy HTML"
+        - expect: {text: "Copied"}
+        - goto: "/organizations"
+        - expect: heading "Organizations"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - press: "ControlOrMeta+V"
+          on: textbox "Search organizations"
+        - expect: textbox "Search organizations"
+          value: "{{madeBody}}"
+        - fill: textbox "Search organizations"
+          value: ""
+    next: find
+  find:
+    display_name: "Find the new template (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/email/templates/search"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"pagination":{"limit":10,"offset":0},"sort_by":"created_at","sort_direction":"DESC"}
+    outputs: {"id":"$.items[0].id"}
+    expect: ["status: 200","$.total equals 4","$.items[0].name equals ui-made-{{$runId}}"]
+    next: draft
+  draft:
+    display_name: "The API has subject, HTML and variable (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/email/templates/{{find.id}}/draft"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+    expect: ["status: 200","$.subject equals {{madeSubject}}","$.body_html equals {{madeBody}}","$.variables[0].name equals code"]
+    next: delete
+  delete:
+    display_name: "Previews of the prepared ones; delete one, then two; an unknown one"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/email/templates
+        - expect: heading "Email templates"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: 4 total}
+        - click: button "Actions for ui-pre-{{$runId}}"
+        - click: menuitem "Edit template"
+        - expect: heading "ui-pre-{{$runId}}"
+        - expect: heading "Hello Ada"
+          frame: {title: Email preview}
+          timeout_ms: 15000
+        - expect: {text: Hi Ada}
+        - click: button "Refresh preview"
+        - expect: heading "Hello Ada"
+          frame: {title: Email preview}
+        - goto: /products/email/templates
+        - expect: {text: 4 total}
+          timeout_ms: 30000
+        # MAIL-16
+        - click: {text: "ui-wrong-{{$runId}}", nth: 0}
+        - expect: heading "ui-wrong-{{$runId}}"
+        - expect: {role: alert, has_text: The preview was not rendered}
+          contains: "body_html:1: bad character"
+          timeout_ms: 15000
+        # MAIL-14
+        - goto: /products/email/templates/no-such-template
+        - expect: {text: Template not found}
+          timeout_ms: 30000
+        - goto: /products/email/templates
+        - expect: {text: 4 total}
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        # MAIL-13
+        - click: button "Actions for ui-gone-{{$runId}}"
+        - click: menuitem "Delete template"
+        - click: button "Delete template"
+          within: 'alertdialog "Delete ui-gone-{{$runId}}?"'
+        - expect: region "Notifications"
+          contains: Template deleted
+          timeout_ms: 15000
+        - expect: {text: 3 total}
+        - expect: {role: row, has_text: "ui-gone-{{$runId}}"}
+          count: 0
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "ui-pre-{{$runId}}"}
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "ui-wrong-{{$runId}}"}
+        - expect: {text: 2 selected on this page}
+        - click: button "Bulk actions"
+        - click: menuitem "Delete selected"
+        - expect: listitem
+          within: alertdialog "Delete selected (2)?"
+          count: 2
+        - click: button "Delete selected"
+          within: alertdialog "Delete selected (2)?"
+        - expect: {text: 2 succeeded. 0 failed.}
+          timeout_ms: 15000
+        - goto: /products/email/templates
+        - expect: {text: 1 total}
+          timeout_ms: 30000
+        - expect: row
+          count: 2
+        - expect: {role: row, has_text: "ui-made-{{$runId}}"}
+        - screenshot: templates-left
+    next: cleanup
+  vars:
+    display_name: "Create the product of the variables (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {name: "0-ui-mailvars-{{$runId}}", description: "Browser test, deleted at its end"}
+    outputs: {id: $.id, name: $.name}
+    expect: ["status: 201"]
+    next: tpl
+  tpl:
+    display_name: "Create the template ui-vars (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{vars.id}}/email/templates"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"slug":"ui-vars-{{$runId}}","name":"ui-vars-{{$runId}}","subject":"Order","body_html":"{{varsBody}}","variables":[]}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: edit
+  edit:
+    display_name: "Add variables, fields and examples"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{vars.id}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{vars.name}}"'
+          timeout_ms: 30000
+        - goto: /products/email/templates/{{tpl.id}}
+        - expect: heading "ui-vars-{{$runId}}"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{vars.name}}"'
+        - click: tab "Variables (0)"
+        # MAIL-06
+        - click: button "Add variable"
+        - fill: textbox "Variable name 1"
+          value: title
+        - check: checkbox "Required"
+          within: {css: "ul[aria-label='Variables'] > li:nth-child(1)"}
+        - click: button "Add variable"
+        - fill: textbox "Variable name 2"
+          value: count
+        - click: combobox "Type for variable count"
+        # Enter chooses only when an option is marked
+        - expect: {css: "[role=option][data-highlighted]"}
+          count: 1
+        - press: Enter
+          on: option "NUMBER"
+        - expect: combobox "Type for variable count"
+          text: NUMBER
+        - click: button "Add variable"
+        - fill: textbox "Variable name 3"
+          value: address
+        - click: combobox "Type for variable address"
+        - expect: {css: "[role=option][data-highlighted]"}
+          count: 1
+        - press: Enter
+          on: option "OBJECT"
+        - expect: combobox "Type for variable address"
+          text: OBJECT
+        - click: button "Add field"
+          within: {css: "ul[aria-label='Variables'] > li:nth-child(3)"}
+        - fill: textbox "Property name 1"
+          within: {css: "ul[aria-label='Variables'] > li:nth-child(3)"}
+          value: city
+        - click: button "Add field"
+          within: {css: "ul[aria-label='Variables'] > li:nth-child(3)"}
+        - fill: textbox "Property name 2"
+          within: {css: "ul[aria-label='Variables'] > li:nth-child(3)"}
+          value: removed-field
+        - click: button "Remove field removed-field"
+        - expect: textbox "Property name 2"
+          within: {css: "ul[aria-label='Variables'] > li:nth-child(3)"}
+          count: 0
+        - click: button "Add variable"
+        - fill: textbox "Variable name 4"
+          value: items
+        - click: combobox "Type for variable items"
+        - expect: {css: "[role=option][data-highlighted]"}
+          count: 1
+        - press: Enter
+          on: option "LIST"
+        - expect: combobox "Type for variable items"
+          text: LIST
+        - click: combobox "Item type for variable items"
+        - expect: {css: "[role=option][data-highlighted]"}
+          count: 1
+        - press: Enter
+          on: option "OBJECT"
+        - expect: combobox "Item type for variable items"
+          text: OBJECT
+        - click: button "Add field"
+          within: {css: "ul[aria-label='Variables'] > li:nth-child(4)"}
+        - fill: textbox "Property name 1"
+          within: {css: "ul[aria-label='Variables'] > li:nth-child(4)"}
+          value: sku
+        - click: button "Add field"
+          within: {css: "ul[aria-label='Variables'] > li:nth-child(4)"}
+        - fill: textbox "Property name 2"
+          within: {css: "ul[aria-label='Variables'] > li:nth-child(4)"}
+          value: amount
+        - click: combobox "Type for property amount"
+        - expect: {css: "[role=option][data-highlighted]"}
+          count: 1
+        - press: Enter
+          on: option "NUMBER"
+        - expect: combobox "Type for property amount"
+          text: NUMBER
+        - click: button "Add variable"
+        - fill: textbox "Variable name 5"
+          value: removed-variable
+        - expect: tab "Variables (5)"
+        - click: button "Remove variable removed-variable"
+        - expect: tab "Variables (4)"
+        # Publish saves the variables first, so nothing is lost by the next load
+        - click: button "Publish"
+        - expect: {text: Published}
+        # MAIL-07
+        - click: tab "Examples"
+        - expect: {text: No examples yet}
+        - click: button "New example"
+        - fill: {placeholder: Example name}
+          value: Kept
+        - fill: {placeholder: value for .title}
+          value: Form title
+        - fill: {placeholder: value for .count}
+          value: "2"
+        - fill: textbox "city"
+          value: Rome
+        - click: button "Add row"
+        - fill: {placeholder: "—", nth: 0}
+          value: A-1
+        - fill: {placeholder: "—", nth: 1}
+          value: "7"
+        - expect: {text: Form title}
+          frame: {title: Email preview}
+          timeout_ms: 15000
+        - expect: heading "Order 2"
+          frame: {title: Email preview}
+        - expect: listitem
+          frame: {title: Email preview}
+          text: A-1
+        - click: button "Raw"
+        - fill: {placeholder: '{"userName": "Alice", "orderTotal": 99.99}'}
+          value: "[]"
+        - expect: {text: Invalid example JSON}
+        - expect: {text: "Must be a JSON object { ... }"}
+        - fill: {placeholder: '{"userName": "Alice", "orderTotal": 99.99}'}
+          value: '{"title":"Raw title","count":3,"address":{"city":"Paris"},"items":[{"sku":"B-2","amount":"9"}]}'
+        - expect: {text: Invalid example JSON}
+          state: hidden
+        - click: button "Form"
+        - expect: {placeholder: value for .title}
+          value: Raw title
+        - expect: textbox "city"
+          value: Paris
+        - click: button "New example"
+        - fill: {placeholder: Example name}
+          value: Removed
+        - expect: {text: Examples (2)}
+        - click: button "Save examples"
+        - expect: {text: Saved}
+          within: tabpanel "Examples"
+        - goto: "/products/email/templates/{{tpl.id}}"
+        - expect: heading "ui-vars-{{$runId}}"
+          timeout_ms: 30000
+        - expect: tab "Variables (4)"
+        - click: tab "Examples"
+        - expect: {text: Examples (2)}
+        - click: button "Removed"
+        - expect: {placeholder: Example name}
+          value: Removed
+        - click: button "Delete example"
+        - expect: {text: Examples (1)}
+        - click: button "Save examples"
+        - expect: {text: Saved}
+          within: tabpanel "Examples"
+        - goto: "/products/email/templates/{{tpl.id}}"
+        - expect: heading "ui-vars-{{$runId}}"
+          timeout_ms: 30000
+        - click: tab "Variables (4)"
+        - expect: textbox "Variable name 1"
+          value: title
+        - expect: checkbox "Required"
+          within: {css: "ul[aria-label='Variables'] > li:nth-child(1)"}
+          state: checked
+        - expect: checkbox "Required"
+          within: {css: "ul[aria-label='Variables'] > li:nth-child(2)"}
+          state: unchecked
+        - expect: combobox "Type for variable title"
+          text: STRING
+        - expect: combobox "Type for variable count"
+          text: NUMBER
+        - expect: combobox "Type for variable address"
+          text: OBJECT
+        - expect: textbox "Property name 1"
+          within: {css: "ul[aria-label='Variables'] > li:nth-child(3)"}
+          value: city
+        - expect: combobox "Item type for variable items"
+          text: OBJECT
+        - expect: textbox "Property name 2"
+          within: {css: "ul[aria-label='Variables'] > li:nth-child(4)"}
+          value: amount
+        - expect: combobox "Type for property amount"
+          text: NUMBER
+        - click: tab "Examples"
+        - expect: {text: Examples (1)}
+        - expect: {placeholder: Example name}
+          value: Kept
+        - expect: {placeholder: value for .title}
+          value: Raw title
+        - expect: {placeholder: "—", nth: 0}
+          value: B-2
+        - expect: heading "Order 3"
+          frame: {title: Email preview}
+          timeout_ms: 15000
+        - screenshot: example
+    next: vdraft
+  vdraft:
+    display_name: "The API has the four variables (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{vars.id}}/email/templates/{{tpl.id}}/draft"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+    expect: ["status: 200","$.variables[0].required equals true","$.variables[1].type equals NUMBER","$.variables[2].properties[0].name equals city","$.variables[3].items.properties[0].name equals sku","$.variables[3].items.properties[1].type equals NUMBER","body not_contains removed-"]
+    next: examples
+  examples:
+    display_name: "The API has the one example (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{vars.id}}/email/templates/{{tpl.id}}/examples"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+    expect: ["status: 200","$.examples[0].name equals Kept","$.examples[0].variables.title equals Raw title","body not_contains Removed"]
+    next: cleanup
+  second:
+    display_name: "Create the product of the refusals (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"name": "0-ui-second-{{$runId}}", "description": "Browser test, deleted at its end"}
+    outputs: {id: "$.id", name: "$.name"}
+    expect: ["status: 201"]
+    next: plain
+  plain:
+    display_name: "Create the template ui-mail (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{second.id}}/email/templates"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"name": "ui-mail-{{$runId}}", "slug": "ui-mail-{{$runId}}", "subject": "Old subject", "body_html": "<p>Welcome</p>", "variables": []}
+    outputs: {id: "$.id"}
+    expect: ["status: 201"]
+    next: unsaved
+  unsaved:
+    display_name: "A template that is not created, not saved, not renamed"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 120000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{second.id}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{second.name}}"'
+          timeout_ms: 30000
+        - goto: "/products/email/templates"
+        - expect: heading "Email templates"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{second.name}}"'
+        - expect: {text: "1 total"}
+        # MAIL-17: not created
+        - mock: {url: "**/v1/products/{{second.id}}/email/templates", method: POST, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 1}
+        - click: button "Create template"
+          responds: {url: "**/email/templates", method: POST, status: 500}
+        - expect: alert
+          contains: "The template was not created"
+        - expect: page
+          url: "/products/email/templates"
+        - goto: "/products/email/templates"
+        - expect: heading "Email templates"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{second.name}}"'
+        - expect: {text: "1 total"}
+        # After the mock: created
+        - click: button "Create template"
+          responds: {url: "**/email/templates", method: POST, status: 201}
+        - expect: heading "New template"
+        - expect: page
+          url: {matches: "/products/email/templates/[^/]+$"}
+        - goto: "/products/email/templates/{{plain.id}}"
+        - expect: textbox "Subject"
+          value: "Old subject"
+          timeout_ms: 30000
+        # MAIL-17: the text is not saved
+        - mock: {url: "**/v1/products/{{second.id}}/email/templates/{{plain.id}}/draft", method: PUT, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 1}
+        - fill: textbox "Subject"
+          value: "New subject {{$runId}}"
+        - expect: {text: "Save failed"}
+        - expect: textbox "Subject"
+          value: "New subject {{$runId}}"
+        - screenshot: "mail-not-saved"
+        - goto: "/products/email/templates/{{plain.id}}"
+        - expect: textbox "Subject"
+          value: "Old subject"
+          timeout_ms: 30000
+        - fill: textbox "Subject"
+          value: "New subject {{$runId}}"
+        - expect: {text: "Saved"}
+        # MAIL-17: the name is not saved
+        - mock: {url: "**/v1/products/{{second.id}}/email/templates/{{plain.id}}", method: PUT, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 1}
+        - fill: textbox "Template name"
+          value: "ui-renamed-{{$runId}}"
+        - expect: region "Notifications"
+          contains: "The template was not renamed"
+          timeout_ms: 15000
+        - expect: heading "ui-mail-{{$runId}}"
+        - goto: "/products/email/templates/{{plain.id}}"
+        - expect: textbox "Template name"
+          value: "ui-mail-{{$runId}}"
+          timeout_ms: 30000
+        - expect: textbox "Subject"
+          value: "New subject {{$runId}}"
+        - fill: textbox "Template name"
+          value: "ui-renamed-{{$runId}}"
+        - expect: heading "ui-renamed-{{$runId}}"
+        - goto: "/products/email/templates/{{plain.id}}"
+        - expect: heading "ui-renamed-{{$runId}}"
+          timeout_ms: 30000
+    next: cleanup
+  cleanup:
+    display_name: "Delete the administrator and the product"
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

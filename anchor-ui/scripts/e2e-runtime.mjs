@@ -490,7 +490,19 @@ export async function startRuntime({
 		const logFile = await open(join(metadata.directory, "api.log"), "a", 0o600);
 		try {
 			const env = Object.fromEntries(
-				["PATH", "HOME", "TMPDIR", "TMP", "TEMP", "LANG", "LC_ALL", "TZ"]
+				[
+					"PATH",
+					"HOME",
+					"TMPDIR",
+					"TMP",
+					"TEMP",
+					"LANG",
+					"LC_ALL",
+					"TZ",
+					// e2e/browser/run.mjs refuses private addresses, as a deployment does.
+					"INTEGRATION_ALLOW_PRIVATE_HOSTS",
+					"EVENTS_ALLOW_PRIVATE_ENDPOINTS",
+				]
 					.filter((name) => process.env[name] !== undefined)
 					.map((name) => [name, process.env[name]]),
 			);

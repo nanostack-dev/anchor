@@ -1,0 +1,513 @@
+# covers: anchor-ui/src/components/organization/{OrganizationPicker,OrganizationRolesTable,OrganizationMembershipDatatable}.tsx, anchor-ui/src/components/organization/{apikey,invitation}/**
+# covers: anchor-ui/src/pages/organization-{memberships,api-keys,roles}.tsx, anchor-ui/src/routes/organizations/organization-{memberships,api-keys}.tsx
+# covers: apps/anchor/internal/domain/{organization,organizationinvitation}/**, apps/anchor/internal/api/organization_{api_key,invitation,membership,role}_api.go
+# covers: apps/anchor/internal/mapper/organization_api_key_mapper.go, apps/anchor/internal/service/organization_{api_key,membership,role}_service.go, apps/anchor/internal/repository/organization_{api_key,membership}_repository.go
+name: "Web app: people, invitations, keys and roles"
+id: 8f69c255-f21e-4921-b74e-ce0ba00f8888
+description: "Browser test of the web app. Two branches: the people and invitations of two organizations; their keys and roles. Covers MEMBER-01 to 05 and ORG-07 to 09. Without a choice the pages say No organization selected. Two organizations of the same product show only their own members, with role or No role, and search finds a name. Invitations are filtered by Pending, Accepted and Expired; one is deleted after a Cancel, two by ticking them, the other organization keeps its own, and a deleted invitation cannot be accepted. Keys show a hidden value and +1 more, and offer no button to change them. Roles are Managed or Custom and are filtered by resource type. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/people.flow.yaml. Change it there."
+tags: [anchor-browser]
+nodes:
+  admin:
+    display_name: "Make an administrator with a product"
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs: {area: people}
+    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, adminId: out.adminId, adminEmail: out.adminEmail, adminPassword: out.adminPassword, authToken: out.authToken}
+    next: team
+  team:
+    display_name: "Create a type for custom roles (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-types"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"slug":"team","name":"Team","parent_types":["organization"],"allows_custom_roles":true}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: teamon
+  teamon:
+    display_name: "Turn on its custom roles (200)"
+    request:
+      method: PATCH
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-types/{{team.id}}"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"allows_custom_roles":true}
+    expect: ["status: 200"]
+    next: pa
+  pa:
+    display_name: "Create the permission ui:a (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-permissions"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"name":"ui:a","resource_type":"organization"}
+    expect: ["status: 201"]
+    next: pb
+  pb:
+    display_name: "Create the permission ui:b (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-permissions"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"name":"ui:b","resource_type":"organization"}
+    expect: ["status: 201"]
+    next: pc
+  pc:
+    display_name: "Create the permission ui:c (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-permissions"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"name":"ui:c","resource_type":"organization"}
+    expect: ["status: 201"]
+    next: role
+  role:
+    display_name: "Create a managed role (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/roles"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"name":"ui-managed-{{$runId}}","resource_type":"organization","permissions":["ui:a","ui:b"]}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: orga
+  orga:
+    display_name: "Create organization A (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"name":"ui-a-{{$runId}}"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: orgb
+  orgb:
+    display_name: "Create organization B (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"name":"ui-b-{{$runId}}"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: ua
+  ua:
+    display_name: "Create the user Ada First (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/product-users"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"email":"garbage+ui-ua-{{$runId}}@nanostack.dev","name":"Ada First"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: ub
+  ub:
+    display_name: "Create the user Bo Second (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/product-users"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"email":"garbage+ui-ub-{{$runId}}@nanostack.dev","name":"Bo Second"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: uc
+  uc:
+    display_name: "Create the user Cy Third (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/product-users"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"email":"garbage+ui-uc-{{$runId}}@nanostack.dev","name":"Cy Third"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: ud
+  ud:
+    display_name: "Create the user Di Fourth (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/product-users"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"email":"garbage+ui-ud-{{$runId}}@nanostack.dev","name":"Di Fourth"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: ma
+  ma:
+    display_name: "Ada is in A with the role (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{orga.id}}/members"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"product_user_id":"{{ua.id}}","role_id":"{{role.id}}"}
+    expect: ["status: 201"]
+    next: mb
+  mb:
+    display_name: "Bo is in A without a role (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{orga.id}}/members"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"product_user_id":"{{ub.id}}"}
+    expect: ["status: 201"]
+    next: mc
+  mc:
+    display_name: "Cy is in B (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{orgb.id}}/members"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"product_user_id":"{{uc.id}}","role_id":"{{role.id}}"}
+    expect: ["status: 201"]
+    next: i1
+  i1:
+    display_name: "Invite i1 to A (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{orga.id}}/invitations"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"email":"garbage+ui-i1-{{$runId}}@nanostack.dev","role_id":"{{role.id}}"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: i2
+  i2:
+    display_name: "Invite i2 to A (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{orga.id}}/invitations"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"email":"garbage+ui-i2-{{$runId}}@nanostack.dev","role_id":"{{role.id}}"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: i3
+  i3:
+    display_name: "Invite i3 to A (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{orga.id}}/invitations"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"email":"garbage+ui-i3-{{$runId}}@nanostack.dev","role_id":"{{role.id}}"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: i4
+  i4:
+    display_name: "Invite i4 to A (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{orga.id}}/invitations"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"email":"garbage+ui-i4-{{$runId}}@nanostack.dev","role_id":"{{role.id}}"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: i5
+  i5:
+    display_name: "Invite i5 to A, for five seconds (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{orga.id}}/invitations"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"email":"garbage+ui-i5-{{$runId}}@nanostack.dev","role_id":"{{role.id}}","expires_at":"{{$isoTimestamp:+5s}}"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: i6
+  i6:
+    display_name: "Invite i6 to B (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{orgb.id}}/invitations"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"email":"garbage+ui-i6-{{$runId}}@nanostack.dev","role_id":"{{role.id}}"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: accept
+  accept:
+    display_name: "Di accepts i4 (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{orga.id}}/invitations/{{i4.id}}/accept"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"product_user_id":"{{ud.id}}"}
+    expect: ["status: 200"]
+    next: k1
+  k1:
+    display_name: "Create a key of A with three permissions (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{orga.id}}/api-keys"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"name":"ui-key-one-{{$runId}}","permissions":["ui:a","ui:b","ui:c"]}
+    outputs: {"value":{"path":"$.value","secret":true},"hidden":"$.obfuscated_value"}
+    expect: ["status: 201"]
+    next: k2
+  k2:
+    display_name: "Create a key of A with one permission (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{orga.id}}/api-keys"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"name":"ui-key-two-{{$runId}}","permissions":["ui:a"]}
+    outputs: {"value":{"path":"$.value","secret":true}}
+    expect: ["status: 201"]
+    next: custom
+  expire:
+    display_name: "Let the short invitation expire"
+    delay: 5000
+    next: members
+  members:
+    display_name: "Members and invitations of two organizations"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: "/organization-memberships"
+        - expect: heading "Members"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        # ORG-08
+        - expect: {text: No organization selected}
+        # MEMBER-01
+        - click: combobox "Organization"
+        - click: option "ui-a-{{$runId}}"
+        - expect: combobox "Organization"
+          value: "ui-a-{{$runId}}"
+        - expect: {text: 3 total}
+        - expect: {role: row, has_text: "garbage+ui-ua-{{$runId}}@nanostack.dev"}
+          contains: "ui-managed-{{$runId}}"
+        - expect: {role: row, has_text: "garbage+ui-ub-{{$runId}}@nanostack.dev"}
+          contains: No role
+        - expect: {role: row, has_text: "garbage+ui-uc-{{$runId}}@nanostack.dev"}
+          count: 0
+        - fill: textbox "Search by email or name..."
+          value: ada first
+        - expect: {text: 1 total}
+        - expect: {role: row, has_text: "garbage+ui-ua-{{$runId}}@nanostack.dev"}
+        - expect: {role: row, has_text: "garbage+ui-ub-{{$runId}}@nanostack.dev"}
+          count: 0
+        - fill: textbox "Search by email or name..."
+          value: ""
+        - expect: {text: 3 total}
+        # MEMBER-02
+        - fill: combobox "Organization"
+          value: ui-b-
+        - expect: option "ui-b-{{$runId}}"
+        - expect: option "ui-a-{{$runId}}"
+          count: 0
+        - click: option "ui-b-{{$runId}}"
+        - expect: combobox "Organization"
+          value: "ui-b-{{$runId}}"
+        - expect: {text: 1 total}
+        - expect: {role: row, has_text: "garbage+ui-uc-{{$runId}}@nanostack.dev"}
+        - expect: {role: row, has_text: "garbage+ui-ua-{{$runId}}@nanostack.dev"}
+          count: 0
+        # MEMBER-03
+        - click: combobox "Organization"
+        - click: option "ui-a-{{$runId}}"
+        - expect: combobox "Organization"
+          value: "ui-a-{{$runId}}"
+        - expect: {text: 3 total}
+        - click: tab "Invitations"
+        - expect: {text: 5 total}
+        - expect: {role: row, has_text: "garbage+ui-i1-{{$runId}}@nanostack.dev"}
+          contains: "ui-managed-{{$runId}}"
+        - expect: {role: row, has_text: "garbage+ui-i6-{{$runId}}@nanostack.dev"}
+          count: 0
+        - click: {role: button, name: Status, nth: 0}
+        - check: checkbox "Expired"
+          within: dialog "Filter by status"
+        - press: Escape
+        - expect: 'button "Status: Expired"'
+        - expect: {text: 1 total}
+        - expect: {role: row, has_text: "garbage+ui-i5-{{$runId}}@nanostack.dev"}
+          contains: Expired
+        - click: 'button "Status: Expired"'
+        - uncheck: checkbox "Expired"
+          within: dialog "Filter by status"
+        - check: checkbox "Accepted"
+          within: dialog "Filter by status"
+        - press: Escape
+        - expect: 'button "Status: Accepted"'
+        - expect: {role: row, has_text: "garbage+ui-i4-{{$runId}}@nanostack.dev"}
+          contains: Accepted
+        - expect: {text: 1 total}
+        - click: 'button "Status: Accepted"'
+        - uncheck: checkbox "Accepted"
+          within: dialog "Filter by status"
+        - check: checkbox "Pending"
+          within: dialog "Filter by status"
+        - press: Escape
+        - expect: 'button "Status: Pending"'
+        - expect: {text: 3 total}
+        - expect: {role: row, has_text: "garbage+ui-i1-{{$runId}}@nanostack.dev"}
+          contains: Pending
+        - click: button "Clear all"
+        - expect: {text: 5 total}
+        # MEMBER-04
+        - click: button "Actions for garbage+ui-i1-{{$runId}}@nanostack.dev"
+        - click: menuitem "Delete invitation"
+        - click: button "Cancel"
+          within: alertdialog "Delete the invitation for garbage+ui-i1-{{$runId}}@nanostack.dev?"
+        - click: tab "Members"
+        - expect: {role: row, has_text: "garbage+ui-ua-{{$runId}}@nanostack.dev"}
+        - click: tab "Invitations"
+        - expect: {text: 5 total}
+        - expect: {role: row, has_text: "garbage+ui-i1-{{$runId}}@nanostack.dev"}
+        - click: button "Actions for garbage+ui-i1-{{$runId}}@nanostack.dev"
+        - click: menuitem "Delete invitation"
+        - click: button "Delete"
+          within: alertdialog "Delete the invitation for garbage+ui-i1-{{$runId}}@nanostack.dev?"
+        - expect: region "Notifications"
+          contains: Invitation deleted
+          timeout_ms: 15000
+        - expect: {text: 4 total}
+        # MEMBER-05
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "garbage+ui-i2-{{$runId}}@nanostack.dev"}
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "garbage+ui-i3-{{$runId}}@nanostack.dev"}
+        - click: button "Bulk actions"
+        - click: menuitem "Delete selected"
+        - expect: alertdialog "Delete selected (2)?"
+          contains: "garbage+ui-i2-{{$runId}}@nanostack.dev"
+        - expect: alertdialog "Delete selected (2)?"
+          contains: "garbage+ui-i3-{{$runId}}@nanostack.dev"
+        - click: button "Delete selected"
+          within: alertdialog "Delete selected (2)?"
+        - expect: {text: 2 succeeded. 0 failed.}
+          timeout_ms: 15000
+        - goto: "/organization-memberships"
+        - expect: heading "Members"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - click: combobox "Organization"
+        - click: option "ui-a-{{$runId}}"
+        - expect: combobox "Organization"
+          value: "ui-a-{{$runId}}"
+        - click: tab "Invitations"
+        - expect: {text: 2 total}
+        - expect: {role: row, has_text: "garbage+ui-i4-{{$runId}}@nanostack.dev"}
+        - expect: {role: row, has_text: "garbage+ui-i5-{{$runId}}@nanostack.dev"}
+        - expect: {role: row, has_text: "garbage+ui-i1-{{$runId}}@nanostack.dev"}
+          count: 0
+        - click: combobox "Organization"
+        - click: option "ui-b-{{$runId}}"
+        - expect: combobox "Organization"
+          value: "ui-b-{{$runId}}"
+        - expect: {role: row, has_text: "garbage+ui-i6-{{$runId}}@nanostack.dev"}
+          contains: Pending
+        - screenshot: other-organization
+    next: dead
+  custom:
+    display_name: "Create a custom role of A (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{orga.id}}/roles"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"name":"ui-custom-{{$runId}}","resource_type":"team","permissions":[]}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: [expire, keys]
+  dead:
+    display_name: "The deleted invitation cannot be accepted (404)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{orga.id}}/invitations/{{i1.id}}/accept"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"product_user_id":"{{uc.id}}"}
+    expect: ["status: 404"]
+    next: cleanup
+  keys:
+    display_name: "Keys and roles of an organization, read only"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: "/organizations/api-keys"
+        - expect: heading "API keys"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: No organization selected}
+        # ORG-07
+        - click: combobox "Organization"
+        - click: option "ui-a-{{$runId}}"
+        - expect: combobox "Organization"
+          value: "ui-a-{{$runId}}"
+        - expect: {text: 2 total}
+        - expect: {role: row, has_text: "ui-key-one-{{$runId}}"}
+          contains: "{{k1.hidden}}"
+        - expect: {role: row, has_text: "ui-key-one-{{$runId}}"}
+          contains: +1 more
+        - expect: {role: row, has_text: "ui-key-one-{{$runId}}"}
+          contains: Active
+        - expect: {role: button, name: {matches: '^(Create|Edit|Delete|Actions)( |$)'}}
+          count: 0
+        - fill: textbox "Search organization API keys"
+          value: KEY-TWO
+        - expect: {text: 1 total}
+        - expect: {role: row, has_text: "ui-key-two-{{$runId}}"}
+        - expect: {role: row, has_text: "ui-key-one-{{$runId}}"}
+          count: 0
+        - fill: textbox "Search organization API keys"
+          value: ""
+        - expect: {text: 2 total}
+        - click: {role: button, name: Status, nth: 0}
+        - check: checkbox "Inactive"
+          within: dialog "Filter by status"
+        - press: Escape
+        - expect: 'button "Status: Inactive"'
+        - expect: {text: No organization API keys match your filters}
+        - click: 'button "Status: Inactive"'
+        - uncheck: checkbox "Inactive"
+          within: dialog "Filter by status"
+        - check: checkbox "Active"
+          within: dialog "Filter by status"
+        - press: Escape
+        - expect: 'button "Status: Active"'
+        - expect: {text: 2 total}
+        - click: button "Clear all"
+        - click: combobox "Organization"
+        - click: option "ui-b-{{$runId}}"
+        - expect: combobox "Organization"
+          value: "ui-b-{{$runId}}"
+        - expect: {text: No organization API keys yet}
+        # ORG-09
+        - goto: "/organizations/license/{{orga.id}}"
+        - expect: heading "ui-a-{{$runId}}"
+          timeout_ms: 30000
+        - click: {text: Roles}
+          within: {css: "[aria-label='Organization sections']"}
+        - expect: {role: row, has_text: "ui-managed-{{$runId}}"}
+          contains: Managed
+        - expect: {role: row, has_text: "ui-custom-{{$runId}}"}
+          contains: Custom
+        - expect: {role: row, has_text: "ui-custom-{{$runId}}"}
+          contains: Team
+        - click: {role: button, name: Resource type, nth: 0}
+        - check: checkbox "Team"
+          within: dialog "Filter by resource type"
+        - press: Escape
+        - expect: {text: 1 total}
+        - expect: {role: row, has_text: "ui-custom-{{$runId}}"}
+        - expect: {role: row, has_text: "ui-managed-{{$runId}}"}
+          count: 0
+        - expect: {role: button, name: {matches: '^(Create|Edit|Delete|Actions)( |$)'}}
+          count: 0
+        - screenshot: roles
+    next: cleanup
+  cleanup:
+    display_name: "Delete the administrator and the product"
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

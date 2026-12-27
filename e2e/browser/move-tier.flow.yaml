@@ -1,0 +1,581 @@
+# covers: anchor-ui/src/components/license/{LicenseMigration*,OrganizationLicenseDatatable,CarriedAdjustments,TemplateValuesDiff*}.tsx, anchor-ui/src/components/license/license-migration-format.ts
+# covers: anchor-ui/src/{pages,routes/organizations}/organization-license.tsx, anchor-ui/src/components/common/datatable/**, anchor-ui/src/hooks/useAllLicenseTemplates.ts
+# covers: apps/anchor/internal/license/**, apps/anchor/internal/domain/license/**, apps/anchor/internal/api/{license_migration_api,organization_license_search_api}.go
+name: "Web app: move customers to another tier"
+id: 16a2ffce-01bb-4630-9b42-2cc8ed739636
+description: "Browser test of the web app. The list shows the tier of each organization and whether it has own values; it is searched and filtered. A move without an answer says that it did not finish; one where the second of two fails names it and the reason; matching organizations that cannot be read are not moved (all three made up in the browser, nothing changes). Two move for real: the page shows how the tiers differ, keeps the own value of one, and says how many were set. Again with Discard customer adjustments they lose it. The same tier changes nothing. One without a license gets its first. All matching query moves the twelve of a search, also those of the next page, and no other. Covers LIC-01 to 06, 18, 20, 21. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/move-tier.flow.yaml. Change it there."
+tags:
+  - anchor-browser
+version: "1.0"
+nodes:
+  admin:
+    display_name: Make an administrator with a product
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs:
+      area: tiers
+    outputs:
+      adminEmail: out.adminEmail
+      adminPassword: out.adminPassword
+      appUrl: out.appUrl
+      authToken: out.authToken
+      productId: out.productId
+      productKey: out.productKey
+      productName: out.productName
+    next: schema
+  schema:
+    display_name: "Declare the license schema (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/schema"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"description":"Browser test","fields":[{"name":"max_flows","type":"LIMIT","usage_shape":"GAUGE","rules":{"min":0,"max":1000}},{"name":"seats","type":"NUMBER","rules":{"min":1,"max":1000}},{"name":"tier","type":"ENUM","rules":{"values":["free","pro","max"]}}]}
+    expect: ["status: 201"]
+    next: starter
+  starter:
+    display_name: "Create the tier starter (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/templates"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"ui-starter-{{$runId}}","values":{"max_flows":10,"seats":5,"tier":"free"}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: pro
+  pro:
+    display_name: "Create the tier pro (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/templates"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"ui-pro-{{$runId}}","values":{"max_flows":50,"seats":20,"tier":"pro"}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: max
+  max:
+    display_name: "Create the tier max (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/templates"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"ui-max-{{$runId}}","values":{"max_flows":500,"seats":100,"tier":"max"}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: o01
+  o01:
+    display_name: "Create the organization ui-org-01 (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"ui-org-01-{{$runId}}","license":{"template_id":"{{starter.id}}"}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: o02
+  o02:
+    display_name: "Create the organization ui-org-02 (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"ui-org-02-{{$runId}}","license":{"template_id":"{{starter.id}}"}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: o03
+  o03:
+    display_name: "Create the organization ui-org-03 (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"ui-org-03-{{$runId}}","license":{"template_id":"{{starter.id}}"}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: o04
+  o04:
+    display_name: "Create the organization ui-org-04 (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"ui-org-04-{{$runId}}","license":{"template_id":"{{pro.id}}"}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: o05
+  o05:
+    display_name: "Create the organization ui-org-05 (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"ui-org-05-{{$runId}}"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: o06
+  o06:
+    display_name: "Create the organization ui-org-06 (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"ui-org-06-{{$runId}}","license":{"template_id":"{{starter.id}}"}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: o07
+  o07:
+    display_name: "Create the organization ui-org-07 (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"ui-org-07-{{$runId}}","license":{"template_id":"{{starter.id}}"}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: o08
+  o08:
+    display_name: "Create the organization ui-org-08 (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"ui-org-08-{{$runId}}","license":{"template_id":"{{starter.id}}"}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: o09
+  o09:
+    display_name: "Create the organization ui-org-09 (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"ui-org-09-{{$runId}}","license":{"template_id":"{{starter.id}}"}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: o10
+  o10:
+    display_name: "Create the organization ui-org-10 (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"ui-org-10-{{$runId}}","license":{"template_id":"{{starter.id}}"}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: o11
+  o11:
+    display_name: "Create the organization ui-org-11 (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"ui-org-11-{{$runId}}","license":{"template_id":"{{starter.id}}"}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: o12
+  o12:
+    display_name: "Create the organization ui-org-12 (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"ui-org-12-{{$runId}}","license":{"template_id":"{{starter.id}}"}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: other
+  other:
+    display_name: "Create the organization ui-other (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"ui-other-{{$runId}}","license":{"template_id":"{{pro.id}}"}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: own
+  own:
+    display_name: "The first one has an own value (200)"
+    request:
+      method: PATCH
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{o01.id}}/license"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"values":{"max_flows":25}}
+    expect: ["status: 200"]
+    next: move
+  move:
+    display_name: "Find them, move two and keep the own value"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /organizations/license
+        - expect: heading "Organization licenses"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "13 total"}
+        # LIC-01
+        - expect: {role: row, has_text: "ui-org-01-{{$runId}}"}
+          contains: "ui-starter-{{$runId}}"
+        - expect: 'link "ui-org-01-{{$runId}}: 1 custom field. Open license details"'
+        - expect: {role: row, has_text: "ui-org-02-{{$runId}}"}
+          contains: "Matches"
+        - expect: {role: row, has_text: "ui-org-04-{{$runId}}"}
+          contains: "ui-pro-{{$runId}}"
+        - expect: {role: row, has_text: "ui-org-05-{{$runId}}"}
+          contains: "No license"
+        - fill: textbox "Search organizations"
+          value: UI-ORG-04
+        - expect: {text: "1 total"}
+        - expect: {role: row, has_text: "ui-org-04-{{$runId}}"}
+          contains: "ui-pro-{{$runId}}"
+        - fill: textbox "Search organizations"
+          value: ""
+        - expect: {text: "13 total"}
+        # LIC-02
+        - click: {role: button, name: Tier, nth: 0}
+        - check: checkbox "ui-pro-{{$runId}}"
+          within: dialog "Filter by tier"
+        - press: Escape
+        - expect: {text: "2 total"}
+        - expect: {role: row, has_text: "ui-org-04-{{$runId}}"}
+          contains: "ui-pro-{{$runId}}"
+        - expect: {role: row, has_text: "ui-other-{{$runId}}"}
+          contains: "ui-pro-{{$runId}}"
+        - click: button "Clear all"
+        - expect: {text: "13 total"}
+        - click: {role: button, name: Tier, nth: 0}
+        - check: checkbox "Unlicensed"
+          within: dialog "Filter by tier"
+        - press: Escape
+        - expect: {text: "1 total"}
+        - expect: {role: row, has_text: "ui-org-05-{{$runId}}"}
+          contains: "No license"
+        - goto: /organizations/license
+        - expect: heading "Organization licenses"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "13 total"}
+        # LIC-06: no answer. Two mocks, so nothing moves on the server. A mock before the clicks: v0.2.0 loses a font that loads when a mock starts
+        - mock: {url: "**/v1/products/{{admin.productId}}/licensing/organization-licenses/migrate", method: POST, abort: true, times: 1}
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "ui-org-01-{{$runId}}"}
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "ui-org-02-{{$runId}}"}
+        - click: button "Move 2 to another tier"
+        - click: combobox "Move to tier"
+        - click: option "ui-pro-{{$runId}}"
+        - click: button "Move 2 organizations"
+        - expect: alert
+          contains: "The move did not finish"
+        - screenshot: "move-not-finished"
+        # LIC-06: one of two fails
+        - mock: {url: "**/v1/products/{{admin.productId}}/licensing/organization-licenses/migrate", method: POST, status: 200, json: {count: 2, failed: 1, changed: 1, results: [{count: 2, changes: [{kind: changed, field: max_flows, license_value: 10, template_value: 50}, {kind: changed, field: seats, license_value: 5, template_value: 20}], outcome: "CHANGED", organization_id: "{{o01.id}}", previous_template_id: "{{starter.id}}"}, {count: 0, error: {code: "ORGANIZATION_NOT_FOUND", message: "This product has no organization with that identifier"}, changes: [], outcome: "FAILED", organization_id: "{{o02.id}}"}], unchanged: 0, migrated_at: "2026-12-26T12:00:00Z", template_id: "{{pro.id}}"}, times: 1}
+        - click: button "Move 2 organizations"
+        - expect: dialog "Migration results"
+        - expect: region "Failed"
+          contains: "ui-org-02-{{$runId}}"
+        - expect: region "Failed"
+          contains: "This product has no organization with that identifier"
+        - expect: listitem
+          count: 1
+          within: region "Failed"
+        - expect: region "Set"
+          contains: "ui-org-01-{{$runId}}"
+        - expect: region "Set"
+          contains: "2 license fields changed."
+        - expect: listitem
+          count: 1
+          within: region "Set"
+        - expect: region "Notifications"
+          contains: "1 set, 1 failed"
+          timeout_ms: 15000
+        - click: button "Done"
+        # After the mocks: both are where they were
+        - goto: "/organizations/license"
+        - expect: heading "Organization licenses"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "13 total"}
+        - expect: {role: row, has_text: "ui-org-01-{{$runId}}"}
+          contains: "ui-starter-{{$runId}}"
+        - expect: {role: row, has_text: "ui-org-02-{{$runId}}"}
+          contains: "ui-starter-{{$runId}}"
+        # LIC-03
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "ui-org-01-{{$runId}}"}
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "ui-org-02-{{$runId}}"}
+        - click: button "Move 2 to another tier"
+        - expect: dialog "Move 2 organizations"
+          contains: "ui-org-01-{{$runId}}"
+        - expect: button "Move 2 organizations"
+          state: disabled
+        - click: combobox "Move to tier"
+        - click: option "ui-pro-{{$runId}}"
+        - expect: heading "ui-starter-{{$runId}} → ui-pro-{{$runId}}"
+        - expect: dialog "Move 2 organizations"
+          contains: "max_flows 10 50"
+        - expect: switch "Discard customer adjustments"
+          state: unchecked
+        - expect: {text: Adjustments kept}
+        - expect: dialog "Move 2 organizations"
+          contains: "max_flows ui-pro-{{$runId}} 50 25"
+        - click: button "Move 2 organizations"
+        - expect: listitem
+          count: 2
+          within: region "Set"
+        - expect: region "Set"
+          contains: "ui-org-01-{{$runId}}"
+        - expect: region "Set"
+          contains: "ui-org-02-{{$runId}}"
+        - expect: region "Failed"
+          count: 0
+        - click: button "Done"
+        - goto: /organizations/license
+        - expect: heading "Organization licenses"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "13 total"}
+        - expect: {role: row, has_text: "ui-org-01-{{$runId}}"}
+          contains: "ui-pro-{{$runId}}"
+        - expect: {role: row, has_text: "ui-org-01-{{$runId}}"}
+          contains: "1 custom field"
+        - expect: {role: row, has_text: "ui-org-02-{{$runId}}"}
+          contains: "ui-pro-{{$runId}}"
+        - expect: {role: row, has_text: "ui-org-02-{{$runId}}"}
+          contains: "Matches"
+        - expect: {role: row, has_text: "ui-org-03-{{$runId}}"}
+          contains: "ui-starter-{{$runId}}"
+    next: kept
+  kept:
+    display_name: "The own value was kept (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{o01.id}}/license"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+    expect: ["status: 200","$.template_id equals {{pro.id}}","$.values.max_flows equals 25","$.values.seats equals 20","$.adjusted_fields contains max_flows"]
+    next: drop
+  drop:
+    display_name: "Move again without own values; same tier; first license"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /organizations/license
+        - expect: heading "Organization licenses"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "13 total"}
+        # LIC-04
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "ui-org-01-{{$runId}}"}
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "ui-org-02-{{$runId}}"}
+        - click: button "Move 2 to another tier"
+        - click: combobox "Move to tier"
+        - click: option "ui-max-{{$runId}}"
+        - expect: {text: Adjustments kept}
+        - check: switch "Discard customer adjustments"
+        - expect: {text: Adjustments kept}
+          count: 0
+        - click: button "Move 2 organizations"
+        - expect: listitem
+          count: 2
+          within: region "Set"
+        - click: button "Done"
+        - goto: /organizations/license
+        - expect: heading "Organization licenses"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "13 total"}
+        - expect: {role: row, has_text: "ui-org-01-{{$runId}}"}
+          contains: "ui-max-{{$runId}}"
+        - expect: {role: row, has_text: "ui-org-01-{{$runId}}"}
+          contains: "Matches"
+        - expect: {role: row, has_text: "ui-org-02-{{$runId}}"}
+          contains: "ui-max-{{$runId}}"
+        # LIC-21
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "ui-org-04-{{$runId}}"}
+        - click: button "Move 1 to another tier"
+        - click: combobox "Move to tier"
+        - click: option "ui-pro-{{$runId}}"
+        - click: button "Move 1 organization"
+        - expect: region "Already there"
+          contains: "ui-org-04-{{$runId}}"
+        - expect: region "Already there"
+          contains: "Already held these values from this tier."
+        - expect: region "Set"
+          count: 0
+        - click: button "Done"
+        - goto: /organizations/license
+        - expect: heading "Organization licenses"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "13 total"}
+        # LIC-18
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "ui-org-05-{{$runId}}"}
+        - click: button "Move 1 to another tier"
+        - click: combobox "Move to tier"
+        - click: option "ui-starter-{{$runId}}"
+        - click: button "Move 1 organization"
+        - expect: region "Set"
+          contains: "ui-org-05-{{$runId}}"
+        - expect: region "Set"
+          contains: "Granted this tier"
+        - click: button "Done"
+        - goto: /organizations/license/{{o05.id}}
+        - expect: heading "ui-org-05-{{$runId}}"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "On ui-starter-{{$runId}} since", exact: false}
+        - expect: textbox "Flows limit"
+          value: "10"
+    next: dropped
+  dropped:
+    display_name: "The own value is gone (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{o01.id}}/license"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+    expect: ["status: 200","$.template_id equals {{max.id}}","$.values.max_flows equals 500","$.adjusted_fields empty"]
+    next: first
+  first:
+    display_name: "The fifth one has its first license (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{o05.id}}/license"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+    expect: ["status: 200","$.template_id equals {{starter.id}}","$.values.max_flows equals 10"]
+    next: all
+  all:
+    display_name: "Move all that match a search"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /organizations/license
+        - expect: heading "Organization licenses"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "13 total"}
+        # LIC-05
+        - click: combobox "Rows per page"
+        - click: option "Show 10"
+        - fill: textbox "Search organizations"
+          value: ui-org-
+        - expect: {text: "12 total"}
+        - expect: checkbox "Select row"
+          count: 10
+        - expect: {role: row, has_text: "ui-other-{{$runId}}"}
+          count: 0
+        - click: button "Selection options"
+        - click: menuitem "All matching query"
+        - expect: button "Move all 12 to another tier"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        # LIC-20: the choice of all matching organizations is not read
+        - mock: {url: "**/v1/products/{{admin.productId}}/licensing/organization-licenses/search", method: POST, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 1}
+        - click: button "Move all 12 to another tier"
+          responds: {url: "**/organization-licenses/search", method: POST, status: 500}
+        - expect: region "Notifications"
+          contains: "The matching organizations were not read"
+          timeout_ms: 15000
+        - expect: combobox "Move to tier"
+          count: 0
+        - click: button "Move all 12 to another tier"
+        - expect: dialog "Move 12 organizations"
+          contains: "ui-org-12-{{$runId}}"
+        - click: combobox "Move to tier"
+        - click: option "ui-max-{{$runId}}"
+        - click: button "Move 12 organizations"
+        - expect: listitem
+          count: 10
+          within: region "Set"
+        - expect: listitem
+          count: 2
+          within: region "Already there"
+        - screenshot: moved-all
+        - click: button "Done"
+        - goto: /organizations/license
+        - expect: heading "Organization licenses"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - click: {role: button, name: Tier, nth: 0}
+        - check: checkbox "ui-max-{{$runId}}"
+          within: dialog "Filter by tier"
+        - press: Escape
+        - expect: {text: "12 total"}
+        - expect: {role: row, has_text: "ui-org-12-{{$runId}}"}
+          contains: "ui-max-{{$runId}}"
+        - expect: {role: row, has_text: "ui-other-{{$runId}}"}
+          count: 0
+    next: last
+  last:
+    display_name: "The last one of the search moved (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{o12.id}}/license"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+    expect: ["status: 200","$.template_id equals {{max.id}}"]
+    next: outside
+  outside:
+    display_name: "The one outside the search did not move (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{other.id}}/license"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+    expect: ["status: 200","$.template_id equals {{pro.id}}"]
+    next: cleanup
+  cleanup:
+    display_name: Delete the administrator and the product
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc
