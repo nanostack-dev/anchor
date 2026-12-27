@@ -5,7 +5,7 @@
 # covers: anchor-ui/src/components/email/EmailTemplateBuilder.tsx, anchor-ui/src/components/integration/{Smtp,Clerk}Integration.tsx, anchor-ui/src/components/integration/IntegrationCatalog.tsx
 name: "Web app: pages that do not load"
 id: 451ea2d8-5868-4f22-b8d2-097adfec0e1d
-description: "Browser test of the web app with failures made up in the browser, never on the server. Each branch lets one request at a time fail until the page gives up. The page says what did not load, shows no empty state and no form in its place, and its own button brings the real data. A list with rows keeps them when a new load fails; an older page of the history too. A decision that cannot be made is neither Allowed nor Denied. Events cannot be saved without the catalog, and a mail template or its examples cannot be edited before they have loaded. A template or an API key that did not load is never called missing. Covers TABLE-15, USER-08, ACCESS-08, TYPE-14, SCHEMA-09, LIC-17, EVENT-08, MAIL-18, INT-05. Makes its own administrator and product, and deletes them always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/pages-that-do-not-load.flow.yaml. Change it there."
+description: "Browser test of the web app. Failures are made up in the browser, never on the server. Each branch lets one request at a time fail until the page gives up. The page says what did not load, shows no empty state and no form in its place, and its own button brings the real data. Rows stay when a new load or an older page fails. A decision that cannot be made is neither Allowed nor Denied. Events cannot be saved without the catalog, a mail template or its examples not be edited before they have loaded, slow ones too. A template or a key that did not load is never called missing; a deleted template is, without Try again. Covers TABLE-15, USER-08, ACCESS-08, TYPE-14, SCHEMA-09, LIC-17, EVENT-08, MAIL-18, INT-05. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/pages-that-do-not-load.flow.yaml. Change it there."
 tags: [anchor-browser]
 nodes:
   admin:
@@ -211,7 +211,7 @@ nodes:
       body: {"name": "ui-key-{{$runId}}", "mutable": true, "permissions": ["organization:read"]}
     outputs: {id: "$.id", value: {path: "$.value", secret: true}}
     expect: ["status: 201"]
-    next: [licensing, settings, lists, content]
+    next: [licensing, settings, lists, content, slow]
   lists:
     display_name: "Lists, and the organizations of a user"
     browser:
@@ -667,10 +667,14 @@ nodes:
           contains: Extra 01
         - expect: {text: Couldn’t load license history}
           count: 0
+        - expect: {css: "[aria-labelledby=license-changes] ol > li"}
+          count: 5
         - click: button "Load older changes"
           responds: {url: "**/license/history/search", method: POST, status: 200}
         - expect: button "Load older changes"
           count: 0
+        - expect: {css: "[aria-labelledby=license-changes] ol > li"}
+          count: 7
         - expect: {css: "[aria-labelledby=license-changes] ol > li", nth: -1}
           contains: "ui-starter-{{$runId}}"
         - expect: {text: Couldn’t load older changes. Try again.}
@@ -780,6 +784,135 @@ nodes:
           timeout_ms: 30000
         - expect: {placeholder: "value for .name"}
           value: "Grace Hopper"
+    next: cleanup
+  slow:
+    display_name: "Create a mail template (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/email/templates"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"slug":"ui-slow-{{$runId}}","name":"ui-slow-{{$runId}}","subject":"Hello","body_html":"<p>Stored content</p>","variables":[{"name":"name","type":"STRING"}]}
+    outputs: {id: $.id}
+    expect: ["status: 201"]
+    next: saved
+  saved:
+    display_name: "Give it an example (200)"
+    request:
+      method: PUT
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/email/templates/{{slow.id}}/examples"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"examples":[{"id":"ex-1","name":"Saved example","variables":{"name":"Existing value"}}]}
+    expect: ["status: 200"]
+    next: late
+  late:
+    display_name: "Examples that load slowly, and a mail template that does not load"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        # The editor needs nothing from another host
+        - mock: {url: "https://cdn.jsdelivr.net/**", abort: true}
+        - mock: {url: "https://unpkg.com/**", abort: true}
+        - mock: {url: "https://cdnjs.cloudflare.com/**", abort: true}
+        # MAIL-18: the examples come 6 s late
+        - mock: {url: "**/v1/products/{{admin.productId}}/email/templates/{{slow.id}}/examples", method: GET, delay: "6s"}
+        - goto: /products/email/templates/{{slow.id}}
+        - click: tab "Examples"
+          timeout_ms: 30000
+        - expect: {text: Loading examples…}
+        - expect: button "New example"
+          state: disabled
+        - expect: button "Save examples"
+          state: disabled
+        - expect: {placeholder: Example name}
+          value: Saved example
+          timeout_ms: 20000
+        - expect: {placeholder: value for .name}
+          value: Existing value
+        - mock: {url: "**/v1/products/{{admin.productId}}/email/templates/{{slow.id}}/examples", method: GET, delay: "10ms"}
+        - click: button "New example"
+        - fill: {placeholder: Example name}
+          value: Second example
+        - fill: {placeholder: value for .name}
+          value: New value
+        - click: button "Save examples"
+          responds: {url: "**/examples", method: PUT, status: 200}
+        - expect: {text: Saved}
+          within: tabpanel "Examples"
+        # MAIL-18: the template itself does not load
+        - mock: {url: "**/v1/products/{{admin.productId}}/email/templates/{{slow.id}}", method: GET, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}}
+        - goto: /products/email/templates/{{slow.id}}
+        - expect: {text: The email template did not load}
+          timeout_ms: 30000
+        - expect: {text: Template not found}
+          count: 0
+        - expect: textbox "Subject"
+          count: 0
+        - mock: {url: "**/v1/products/{{admin.productId}}/email/templates/{{slow.id}}", method: GET, delay: "10ms"}
+        - click: button "Try again"
+        - expect: textbox "Subject"
+          value: Hello
+        - expect: region "HTML editor"
+          contains: Stored content
+          timeout_ms: 15000
+        # A new subject keeps the text of the mail
+        - fill: textbox "Subject"
+          value: Hello again
+        - expect: {text: Saved}
+    next: slowdraft
+  slowdraft:
+    display_name: "The new subject and the old text are stored (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/email/templates/{{slow.id}}/draft"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+    expect: ["status: 200","$.subject equals Hello again","$.body_html equals <p>Stored content</p>"]
+    next: both
+  both:
+    display_name: "Both examples are stored (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/email/templates/{{slow.id}}/examples"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+    expect: ["status: 200","$.examples[0].name equals Saved example","$.examples[0].variables.name equals Existing value","$.examples[1].name equals Second example","$.examples[1].variables.name equals New value"]
+    next: away
+  away:
+    display_name: "Delete the mail template (2xx)"
+    request:
+      method: DELETE
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/email/templates/{{slow.id}}"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+    expect: ["status between 200 299"]
+    next: missing
+  missing:
+    display_name: "A deleted mail template is not found, and there is nothing to try again"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/email/templates/{{slow.id}}
+        - expect: {text: Template not found}
+          timeout_ms: 30000
+        - expect: button "Try again"
+          count: 0
     next: cleanup
   cleanup:
     display_name: "Delete the administrator and the product"

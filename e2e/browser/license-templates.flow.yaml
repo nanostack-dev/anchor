@@ -3,7 +3,7 @@
 # covers: apps/anchor/internal/license/**, apps/anchor/internal/domain/license/**, apps/anchor/internal/api/license_template_api.go, apps/anchor/internal/mapper/license_template_mapper.go
 name: "Web app: license templates"
 id: 4cb138b9-6665-4efe-9939-fee21114d42c
-description: "Browser test of the web app. Covers TMPL-01 to 07. A template without a name or a value is refused, and so is a value out of range. A new template has a value for each field. The list is searched by name and description, filtered by status and sorted. After a change of a template the license of an organization on it has the new values, and a value set for one customer stays. An archived template cannot be edited, also not with edit in its address. The address of an unknown template says so and leads back to the list. Makes its own administrator and product, and deletes them always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/license-templates.flow.yaml. Change it there."
+description: "Browser test of the web app. A template without a name or a value is refused, and so is a value out of range. A new template has a value for each field. The list is searched by name, description and a plain %, filtered by status and sorted. Cancel drops a new name; edit in the address opens the form, and the name is saved. After a change of a template the license of an organization on it has the new values, and a value set for one customer stays. An archived template cannot be edited, not from its menu and not with edit in its address. The address of an unknown one says so and leads back to the list. Covers TMPL-01 to 07. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/license-templates.flow.yaml. Change it there."
 tags:
   - anchor-browser
 version: "1.0"
@@ -175,6 +175,12 @@ nodes:
         - fill: textbox "Search templates"
           value: ""
         - expect: {text: "3 total"}
+        # "%" is a plain character
+        - fill: textbox "Search templates"
+          value: "%"
+        - expect: {text: No license templates match your search}
+        - click: button "Clear search"
+        - expect: {text: "3 total"}
         - click: {role: button, name: Status, nth: 0}
         - check: checkbox "Archived"
           within: dialog "Filter by status"
@@ -182,6 +188,12 @@ nodes:
         - expect: {text: "1 total"}
         - expect: {role: row, has_text: "ui-retired-{{$runId}}"}
           contains: "Archived"
+        # TMPL-06: only to look at
+        - click: button "Actions for ui-retired-{{$runId}}"
+        - expect: menuitem "View template"
+        - expect: menuitem "Edit template"
+          count: 0
+        - press: Escape
         - click: button "Clear all"
         - expect: {text: "3 total"}
         - click: button "Name"
@@ -235,8 +247,18 @@ nodes:
           timeout_ms: 30000
         - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
         # TMPL-05
+        # Cancel keeps the old name
+        - click: button "Edit template"
+        - fill: textbox "Name"
+          value: ui-dropped-{{$runId}}
+        - click: button "Cancel"
+        - expect: heading "ui-starter-{{$runId}}"
+        - expect: textbox "Name"
+          count: 0
         - click: button "Edit template"
         - expect: heading "Edit ui-starter-{{$runId}}"
+        - expect: textbox "Name"
+          value: ui-starter-{{$runId}}
         - fill: spinbutton "max_flows"
           value: "20"
         - fill: spinbutton "seats"
@@ -253,6 +275,20 @@ nodes:
           contains: "20"
         - expect: region "Template details"
           contains: "15"
+        # A new name, from the address that opens the form
+        - goto: "/products/licensing/templates/{{starter.id}}?edit=true"
+        - expect: heading "Edit ui-starter-{{$runId}}"
+          timeout_ms: 30000
+        - expect: spinbutton "max_flows"
+          value: "20"
+        - fill: textbox "Name"
+          value: ui-entry-{{$runId}}
+        - click: button "Save template"
+        - expect: heading "ui-entry-{{$runId}}"
+          timeout_ms: 15000
+        - goto: /products/licensing/templates/{{starter.id}}
+        - expect: heading "ui-entry-{{$runId}}"
+          timeout_ms: 30000
     next: stored
   stored:
     display_name: "The template has the new values (200)"
@@ -261,7 +297,7 @@ nodes:
       url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/templates/{{starter.id}}"
       headers:
         Authorization: "Bearer {{admin.authToken}}"
-    expect: ["status: 200","$.values.max_flows equals 20","$.values.seats equals 15"]
+    expect: ["status: 200","$.name equals ui-entry-{{$runId}}","$.values.max_flows equals 20","$.values.seats equals 15"]
     next: synced
   synced:
     # The license follows its template through a queue: wait for it here.
@@ -331,7 +367,7 @@ nodes:
           value: "20"
         - expect: textbox "Seats"
           value: "9"
-        - expect: {text: "ui-starter-{{$runId}} gives 15"}
+        - expect: {text: "ui-entry-{{$runId}} gives 15"}
         # TMPL-06
         - goto: /products/licensing/templates/{{retired.id}}
         - expect: heading "ui-retired-{{$runId}}"

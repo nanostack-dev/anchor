@@ -328,25 +328,31 @@ export async function pruneRuntimes({ keepTracked = true } = {}) {
 	return orphans;
 }
 
-export async function stopRuntime(metadata) {
-	const target =
-		metadata ??
-		(await readMetadata()) ??
-		(await readMetadata(pendingMetadataPath));
-	if (!target) return;
-	assertOwned(target);
-	if (await ownsBackend(target)) {
-		process.kill(target.pid, "SIGTERM");
+async function stopBackend(metadata) {
+	if (await ownsBackend(metadata)) {
+		process.kill(metadata.pid, "SIGTERM");
 		try {
 			await poll(
-				async () => !(await ownsBackend(target)),
+				async () => !(await ownsBackend(metadata)),
 				"owned Anchor API shutdown",
 				10_000,
 			);
 		} catch {
-			if (await ownsBackend(target)) process.kill(target.pid, "SIGKILL");
+			if (await ownsBackend(metadata)) process.kill(metadata.pid, "SIGKILL");
 		}
 	}
+}
+
+export async function stopRuntime(metadata) {
+	const tracked = await readMetadata();
+	// restartBackend writes a new process ID, and the starter keeps the old one.
+	const target =
+		metadata && metadata.runId !== tracked?.runId
+			? metadata
+			: (tracked ?? (await readMetadata(pendingMetadataPath)));
+	if (!target) return;
+	assertOwned(target);
+	await stopBackend(target);
 	await compose(target, [
 		"down",
 		"--volumes",
@@ -364,6 +370,88 @@ export async function stopRuntime(metadata) {
 			(name) => rm(join(target.directory, name), { force: true }),
 		),
 	);
+}
+
+async function startBackend(metadata, { signal, onSpawn }) {
+	const logFile = await open(join(metadata.directory, "api.log"), "a", 0o600);
+	try {
+		const env = Object.fromEntries(
+			[
+				"PATH",
+				"HOME",
+				"TMPDIR",
+				"TMP",
+				"TEMP",
+				"LANG",
+				"LC_ALL",
+				"TZ",
+				// e2e/browser/run.mjs refuses private addresses, as a deployment does.
+				"INTEGRATION_ALLOW_PRIVATE_HOSTS",
+				"EVENTS_ALLOW_PRIVATE_ENDPOINTS",
+			]
+				.filter((name) => process.env[name] !== undefined)
+				.map((name) => [name, process.env[name]]),
+		);
+		Object.assign(env, {
+			CONFIG_PATH: join(runtimeDirectory, "application.yaml"),
+			MIGRATIONS_BASE_PATH: join(appDirectory, "migrations"),
+			POSTGRES_PORT: String(metadata.postgresPort),
+			POSTGRES_PASSWORD_FILE: join(metadata.directory, "postgres-password"),
+			ADMIN_JWT_SECRET_FILE: join(metadata.directory, "jwt-secret"),
+			APP_ENCRYPTION_KEY_FILE: join(metadata.directory, "encryption-key"),
+			REDIS_ADDRESS: `127.0.0.1:${metadata.redisPort}`,
+			SERVER_PORT: new URL(metadata.apiURL).port,
+			ALLOWED_ORIGIN: metadata.frontendURL,
+			ENVIRONMENT: "development",
+			LOG_LEVEL: "warn",
+		});
+		const child = spawn(metadata.executable, [], {
+			cwd: appDirectory,
+			env,
+			detached: true,
+			stdio: ["ignore", logFile.fd, logFile.fd],
+		});
+		await new Promise((resolveSpawned, reject) => {
+			child.once("spawn", resolveSpawned);
+			child.once("error", reject);
+		});
+		metadata.pid = child.pid;
+		child.unref();
+	} finally {
+		await logFile.close();
+	}
+	await onSpawn();
+	await poll(
+		async () => {
+			if (!(await ownsBackend(metadata))) {
+				throw new Error(
+					`Anchor API exited during startup. Inspect ${join(metadata.directory, "api.log")}.`,
+				);
+			}
+			return probe(`${metadata.apiURL}/health`);
+		},
+		"Anchor API and database migrations",
+		120_000,
+		signal,
+	);
+}
+
+/**
+ * Starts the API of a running runtime again, with the settings of this
+ * process. Address, database and mail server stay the same.
+ */
+export async function restartBackend() {
+	const metadata = await readMetadata();
+	if (!metadata) throw new Error("No Anchor E2E runtime runs here.");
+	assertOwned(metadata);
+	await stopBackend(metadata);
+	// The new process takes the same port.
+	await poll(
+		async () => !(await ownsBackend(metadata)),
+		"end of the old Anchor API",
+		10_000,
+	);
+	await startBackend(metadata, { onSpawn: () => writeMetadata(metadata) });
 }
 
 export async function startRuntime({
@@ -487,67 +575,10 @@ export async function startRuntime({
 		}
 		const apiPort = await allocatePort();
 		metadata.apiURL = `http://127.0.0.1:${apiPort}`;
-		const logFile = await open(join(metadata.directory, "api.log"), "a", 0o600);
-		try {
-			const env = Object.fromEntries(
-				[
-					"PATH",
-					"HOME",
-					"TMPDIR",
-					"TMP",
-					"TEMP",
-					"LANG",
-					"LC_ALL",
-					"TZ",
-					// e2e/browser/run.mjs refuses private addresses, as a deployment does.
-					"INTEGRATION_ALLOW_PRIVATE_HOSTS",
-					"EVENTS_ALLOW_PRIVATE_ENDPOINTS",
-				]
-					.filter((name) => process.env[name] !== undefined)
-					.map((name) => [name, process.env[name]]),
-			);
-			Object.assign(env, {
-				CONFIG_PATH: join(runtimeDirectory, "application.yaml"),
-				MIGRATIONS_BASE_PATH: join(appDirectory, "migrations"),
-				POSTGRES_PORT: String(metadata.postgresPort),
-				POSTGRES_PASSWORD_FILE: join(metadata.directory, "postgres-password"),
-				ADMIN_JWT_SECRET_FILE: join(metadata.directory, "jwt-secret"),
-				APP_ENCRYPTION_KEY_FILE: join(metadata.directory, "encryption-key"),
-				REDIS_ADDRESS: `127.0.0.1:${metadata.redisPort}`,
-				SERVER_PORT: String(apiPort),
-				ALLOWED_ORIGIN: frontendURL,
-				ENVIRONMENT: "development",
-				LOG_LEVEL: "warn",
-			});
-			const child = spawn(metadata.executable, [], {
-				cwd: appDirectory,
-				env,
-				detached: true,
-				stdio: ["ignore", logFile.fd, logFile.fd],
-			});
-			await new Promise((resolveSpawned, reject) => {
-				child.once("spawn", resolveSpawned);
-				child.once("error", reject);
-			});
-			metadata.pid = child.pid;
-			child.unref();
-		} finally {
-			await logFile.close();
-		}
-		await writeMetadata(metadata, pendingMetadataPath);
-		await poll(
-			async () => {
-				if (!(await ownsBackend(metadata))) {
-					throw new Error(
-						`Anchor API exited during startup. Inspect ${join(metadata.directory, "api.log")}.`,
-					);
-				}
-				return probe(`${metadata.apiURL}/health`);
-			},
-			"Anchor API and database migrations",
-			120_000,
+		await startBackend(metadata, {
 			signal,
-		);
+			onSpawn: () => writeMetadata(metadata, pendingMetadataPath),
+		});
 		phase("Anchor API healthy");
 		await writeMetadata(metadata);
 		await rm(pendingMetadataPath, { force: true });
@@ -578,6 +609,9 @@ if (
 			await stopRuntime();
 			await pruneRuntimes({ keepTracked: false });
 			console.log("Stopped this worktree's Anchor E2E runtime.");
+		} else if (command === "restart-api") {
+			await restartBackend();
+			console.log("Restarted the Anchor API of this worktree.");
 		} else if (command === "prune") {
 			const removed = await pruneRuntimes();
 			console.log(
@@ -655,7 +689,7 @@ if (
 			}
 		} else
 			throw new Error(
-				"Usage: node scripts/e2e-runtime.mjs start [--fresh] [--detach] | stop | prune | status | verify-stopped",
+				"Usage: node scripts/e2e-runtime.mjs start [--fresh] [--detach] | restart-api | stop | prune | status | verify-stopped",
 			);
 	} catch (error) {
 		console.error(error.message);

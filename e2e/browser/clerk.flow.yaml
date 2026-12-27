@@ -4,7 +4,7 @@
 # covers: apps/anchor/internal/repository/{integration_audit_log_repository,integration_instance_repository}.go, apps/anchor/internal/mapper/{integration_audit_log_mapper,integration_instance_mapper}.go
 name: "Web app: Clerk"
 id: fb0270c8-eaf3-43d2-b753-739dde2b7942
-description: "Browser test of the web app. Two branches, each with its own product. 1: Set up Clerk opens the new instance; a made-up webhook secret is typed, reset, saved and then hidden; Paused and Live stay, and the overview follows; the activity shows the newest 50 of 52 and loads the older ones; the ID and the webhook address are copied, on both pages; old addresses lead to the chosen product, an unknown product is not found; Delete asks first. 2, with answers made up in the browser: Clerk is not created and its settings are not saved: the page says so, keeps what was typed, and the same again is stored; a failure that Clerk reported shows on both pages. No real Clerk key is used. Covers INT-01 to 04, CLERK-01 to 04, 07 to 09. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/clerk.flow.yaml. Change it there."
+description: "Browser test of the web app. Three branches with own products. 1: Set up Clerk; a made-up secret is typed, reset, saved and then hidden; Reset takes the switch back; Paused and Live stay; a webhook with a wrong signature is refused; the activity shows 50 of 52, keeps them when older ones do not load, then loads them; ID and webhook address are copied; old addresses lead to the chosen product, an unknown one is not found; Delete asks first. 2, made up in the browser: Clerk is not created and not saved: the page says so and keeps what was typed; a failure that Clerk reported shows on both pages. 3: a change right after a save stays when the answer is slow; an unsaved secret does not go to another product. No real key. Covers INT-01 to 04, CLERK-01 to 04, 07 to 09. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/clerk.flow.yaml. Change it there."
 tags: [anchor-browser]
 nodes:
   admin:
@@ -12,7 +12,7 @@ nodes:
     module: ce54fdab-8be1-4987-8796-9a9d060f2c52
     inputs: {area: clerk}
     outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, adminId: out.adminId, adminEmail: out.adminEmail, adminPassword: out.adminPassword, authToken: out.authToken}
-    next: [setup, second]
+    next: [setup, second, slow]
   setup:
     display_name: "Overview, set up Clerk, secret, reset, pause, go on"
     browser:
@@ -70,9 +70,18 @@ nodes:
         - expect: button "Delete instance"
         - expect: textbox "Webhook secret"
           value: ""
+        - expect: textbox "Clerk API key (optional)"
+          value: ""
         - expect: {text: "Current secret:", exact: false}
         - expect: {text: "TWFkZVVwU2VjcmV0Rm9yQUJyb3dzZXJUZXN0MTIz", exact: false}
           count: 0
+        # CLERK-03: Reset takes the switch back too
+        - uncheck: switch "Enabled"
+        - click: button "Reset"
+        - expect: switch "Enabled"
+          state: checked
+        - expect: button "Update configuration"
+          state: disabled
         # CLERK-04
         - uncheck: switch "Enabled"
         - click: button "Update configuration"
@@ -121,6 +130,24 @@ nodes:
       headers: {Authorization: "Bearer {{admin.authToken}}"}
     outputs: {"id":"$.items[0].id"}
     expect: ["status: 200","$.items[0].provider_type equals CLERK","$.items[0].is_enabled equals true","body not_contains TWFkZVVwU2VjcmV0"]
+    next: forged
+  forged:
+    display_name: "A webhook with a wrong signature is refused (401)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/integrations/webhooks/CLERK"
+      headers: {svix-id: "ui-forged-{{$runId}}", svix-timestamp: "{{$timestamp}}", svix-signature: "v1,bm90IHRoZSBzaWduYXR1cmU="}
+      body: {"type": "user.created", "object": "event", "data": {"id": "ui-forged-{{$runId}}", "object": "user", "primary_email_address_id": "email_1", "email_addresses": [{"id": "email_1", "email_address": "garbage+ui-forged-{{$runId}}@nanostack.dev"}]}}
+    expect: ["status: 401"]
+    next: nobody
+  nobody:
+    display_name: "It made no user (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/product-users/search"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"pagination":{"limit":10,"offset":0}}
+    expect: ["status: 200","$.total equals 0"]
     next: updates
   updates:
     display_name: "Save the instance 51 times"
@@ -211,7 +238,20 @@ nodes:
           count: 0
         - expect: {text: Config updated}
           count: 50
+        # An older page that fails keeps the rows
+        - mock: {url: "**/v1/products/{{admin.productId}}/integrations/*/audit-logs/search", method: POST, abort: true}
         - click: button "Load older activity"
+        - expect: {text: "Couldn’t load older activity. Try again."}
+          timeout_ms: 20000
+        - expect: {text: Config updated}
+          count: 50
+        - expect: {text: Integration created}
+          count: 0
+        # From here the requests reach the server again
+        - mock: {url: "**/v1/products/{{admin.productId}}/integrations/*/audit-logs/search", method: POST, delay: "10ms"}
+        - click: button "Load older activity"
+        - expect: {text: "Couldn’t load older activity. Try again."}
+          count: 0
         - expect: {text: Integration created}
         - expect: {role: listitem, nth: -1}
           contains: Integration created
@@ -385,6 +425,117 @@ nodes:
           count: 0
         - expect: {text: "Needs attention"}
           count: 0
+    next: cleanup
+  slow:
+    display_name: "Create the product of the slow answer (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {name: "0-ui-slow-{{$runId}}", description: "Browser test, deleted at its end"}
+    outputs: {id: $.id, name: $.name}
+    expect: ["status: 201"]
+    next: late0
+  late0:
+    display_name: "Create its Clerk integration (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{slow.id}}/integrations"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"provider_type":"CLERK"}
+    outputs: {id: $.id}
+    expect: ["status: 201"]
+    next: beside
+  beside:
+    display_name: "Create a product beside it (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {name: "0-ui-beside-{{$runId}}", description: "Browser test, deleted at its end"}
+    outputs: {id: $.id, name: $.name}
+    expect: ["status: 201"]
+    next: beside0
+  beside0:
+    display_name: "With Clerk too (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{beside.id}}/integrations"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"provider_type":"CLERK"}
+    expect: ["status: 201"]
+    next: late
+  late:
+    display_name: "A change right after a save stays; a secret stays with its product"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{slow.id}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{slow.name}}"'
+          timeout_ms: 30000
+        - goto: "/platform/{{slow.id}}/integration-clerk"
+        - expect: button "Delete instance"
+          timeout_ms: 30000
+        # The page reads the settings again after a save. That answer comes 3 s late, and the switch is changed before.
+        # The secret that it names says when it is there
+        - mock: {url: "**/v1/products/{{slow.id}}/integrations", method: GET, delay: "3s", status: 200, json: {count: 1, items: [{id: "{{late0.id}}", status: "ACTIVE", created_at: "2026-12-26T12:00:00Z", is_enabled: true, webhook_secret_obfuscated: "read-late", product_id: "{{slow.id}}", updated_at: "2026-12-26T12:00:00Z", provider_type: "CLERK", config_version: 2}]}}
+        - fill: textbox "Webhook secret"
+          value: "whsec_TWFkZVVwU2VjcmV0Rm9yQUJyb3dzZXJUZXN0MTIz"
+        - click: button "Update configuration"
+          responds: {url: "**/integrations/*", method: PUT, status: 200}
+        - uncheck: switch "Enabled"
+        - expect: {text: "Current secret: read-late", exact: false}
+          count: 0
+        - expect: {text: "Current secret: read-late", exact: false}
+          timeout_ms: 15000
+        - expect: textbox "Webhook secret"
+          value: ""
+        - expect: switch "Enabled"
+          state: unchecked
+        - expect: button "Reset"
+          state: enabled
+        - mock: {url: "**/v1/products/{{slow.id}}/integrations", method: GET, delay: "10ms"}
+        - click: button "Update configuration"
+          responds: {url: "**/integrations/*", method: PUT, status: 200}
+        - expect: button "Reset"
+          state: disabled
+        - goto: "/platform/{{slow.id}}/integration-clerk"
+        - expect: button "Delete instance"
+          timeout_ms: 30000
+        - expect: switch "Enabled"
+          state: unchecked
+        # A secret that is not saved does not go to another product, and is gone on the way back
+        - fill: textbox "Webhook secret"
+          value: "whsec_bm90U2F2ZWRTZWNyZXQ="
+        - click: 'button "Switch product, current: Platform, {{slow.name}}"'
+        - click: {role: menuitemradio, has_text: "{{beside.name}}"}
+        - expect: page
+          url: "/platform/{{beside.id}}/integrations"
+        - click: link "Clerk"
+        - expect: button "Delete instance"
+        - expect: textbox "Webhook secret"
+          value: ""
+        - expect: button "Update configuration"
+          state: disabled
+        - click: 'button "Switch product, current: Platform, {{beside.name}}"'
+        - click: {role: menuitemradio, has_text: "{{slow.name}}"}
+        - expect: page
+          url: "/platform/{{slow.id}}/integrations"
+        - click: link "Clerk"
+        - expect: button "Delete instance"
+        - expect: switch "Enabled"
+          state: unchecked
+        - expect: textbox "Webhook secret"
+          value: ""
+        - expect: button "Update configuration"
+          state: disabled
     next: cleanup
   cleanup:
     display_name: "Delete the administrator and the product"

@@ -2,7 +2,7 @@
 # covers: apps/anchor/internal/domain/product/apikey/**, apps/anchor/internal/api/product_api_key_api.go, apps/anchor/internal/service/product_api_key_service.go, apps/anchor/internal/repository/product_api_key_repository.go, apps/anchor/internal/mapper/product_api_key_mapper.go
 name: "Web app: API keys"
 id: 29379c5c-22bd-4a40-bd27-ff4fa00ca136
-description: "Browser test of the web app. The form stays off without a name or a permission; a name of one letter and a double name are refused; permissions are chosen by search, all visible, Selected, Remove and Clear all. The value shows once; Copy value gives exactly this value, pasted into a password field that is never sent. The key reads organizations (200) and may not read users (403); after a change of its permissions it may (200); after Delete it is refused (401). A key that is not mutable has locked permissions. An emptied description stays empty. The address of a deleted key says that it is not found. The value is read as a secret, and no picture is taken while it shows. Covers KEY-01 to 13. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/api-keys.flow.yaml. Change it there."
+description: "Browser test of the web app. The form stays off without a name or a permission; a name of one letter and a double name are refused; permissions are chosen by search, all visible, Selected, Remove and Clear all. The value shows once; Copy value gives exactly this value, pasted into a password field that is never sent. The key reads organizations (200) and may not read users (403); after a change of its permissions it may (200); after Delete it is refused (401). A key that is not mutable has locked permissions. An emptied description stays empty. The address of a deleted key says that it is not found, and asks only once. Two keys are deleted by ticking. The value is read as a secret, and no picture is taken while it shows. Covers KEY-01 to 13. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/api-keys.flow.yaml. Change it there."
 tags:
   - anchor-browser
 version: "1.0"
@@ -323,6 +323,7 @@ nodes:
         - click: menuitem "Edit API key"
         # KEY-09
         - expect: {text: Permissions are locked}
+        - expect: {text: created as immutable, exact: false}
         - expect: textbox "Search permissions"
           count: 0
         - fill: textbox "Name"
@@ -391,10 +392,35 @@ nodes:
         # KEY-11
         - expect: {text: API key not found}
           timeout_ms: 30000
+        - expect: {text: This API key could not be found.}
         - click: button "Back to API keys"
         - expect: heading "Product API keys"
         - expect: page
           url: {matches: "/products/product-api-keys$"}
+        # The page asks only once for a key that is missing: a second request would bring this one.
+        # Opened from the list, because a new load can ask twice
+        - mock: {url: "**/api-keys/{{fixed.id}}", method: GET, status: 404, json: {errors: [{code: "PRODUCT_API_KEY_NOT_FOUND", message: "Product API key not found"}]}, times: 1}
+        - click: button "Actions for ui-fixed-changed-{{$runId}}"
+        - click: menuitem "Edit API key"
+        - expect: {text: API key not found}
+          timeout_ms: 15000
+        # KEY-10: both keys that are left, by ticking
+        - goto: /products/product-api-keys
+        - expect: {text: "2 total"}
+          timeout_ms: 30000
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "ui-fixed-changed-{{$runId}}"}
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "ui-setup"}
+        - click: button "Bulk actions"
+        - click: menuitem "Delete selected"
+        - click: button "Delete selected"
+          within: alertdialog "Delete selected (2)?"
+        - expect: {text: 2 succeeded. 0 failed.}
+          timeout_ms: 15000
+        - goto: /products/product-api-keys
+        - expect: {text: No API keys yet}
+          timeout_ms: 30000
     next: refused
   refused:
     display_name: The deleted key is refused (401)

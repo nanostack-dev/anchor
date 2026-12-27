@@ -2,7 +2,7 @@
 # covers: apps/anchor/internal/api/{product_api,platform_user_api,product_api_key_api,organization_api}.go
 name: "Web app: dashboard"
 id: 63246862-8902-4658-9282-c122e6b5f642
-description: "Browser test of the web app. Three branches. 1: the numbers of the chosen product are exact (2 users, 1 key, 1 organization), the platform has numbers, and each opens its list. 2: a product and an administrator of a run are in the lists of recent ones, and View all opens the lists. 3, with answers made up in the browser: without a product the page says so; a number that fails is a dash with Did not load, never 0, the others stay, and Try again brings it. All runs share the numbers of the platform, so only that they show is checked, and not the order of the recent ones. The greeting is in the test sign-in. Covers DASH-02 to 06. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/dashboard.flow.yaml. Change it there."
+description: "Browser test of the web app. Three branches. 1: the numbers of the chosen product are exact (2 users, 1 key, 1 organization), the platform has numbers, and each opens its list. 2: a product and an administrator of a run are in the lists of recent ones, and View all opens the lists. 3, with answers made up in the browser: without a product the page says so; a number that fails is a dash with Did not load, never 0, the others stay, and Try again brings it; the list of administrators that fails says so and is not empty. All runs share the numbers of the platform, so only that they show is checked, and not the order of the recent ones. The greeting is in the test sign-in. Covers DASH-02 to 06. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/dashboard.flow.yaml. Change it there."
 tags: [anchor-browser]
 nodes:
   admin:
@@ -144,6 +144,25 @@ nodes:
         - click: button "Log in"
         - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
           timeout_ms: 30000
+        # DASH-06: the list of administrators fails, and is not an empty one. First, because the browser keeps a list that it has shown
+        - mock: {url: "**/v1/platform-users/search", method: POST, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}}
+        - goto: "/"
+        - expect: {text: "The platform users did not load"}
+          timeout_ms: 30000
+        - expect: 'link "Platform users: view all"'
+          matches: "Platform users ?– ?Did not load$"
+        - expect: {text: "No platform users yet."}
+          count: 0
+        # From here the requests reach the server again
+        - mock: {url: "**/v1/platform-users/search", method: POST, delay: "10ms"}
+        - click: button "Try again"
+          responds: {url: "**/v1/platform-users/search", method: POST, status: 200}
+        - expect: {css: "ul:not([aria-busy]) > li", has_text: {matches: "garbage\\+.*ui-.*Admin"}, nth: 0}
+        - expect: {text: "The platform users did not load"}
+          count: 0
+        - click: link "Integrations"
+          within: group "Product navigation"
+        - expect: heading "Integrations"
         # DASH-05: the Dashboard asks for the products three times: chosen one, number, newest
         - mock: {url: "**/v1/products/search", method: POST, json: {count: 0, items: [], total: 0}, times: 3}
         - goto: "/"

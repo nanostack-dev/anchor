@@ -2,7 +2,7 @@
 # covers: apps/anchor/internal/email/**, apps/anchor/internal/domain/email/**, apps/anchor/internal/api/{email_api,email_mappers}.go, apps/anchor/internal/mapper/email_template_mapper.go
 name: "Web app: mail templates"
 id: 1b086ce8-f023-4e19-b177-bb0f88508533
-description: "Browser test of the web app. Three branches, each with its own product. 1: a template is created; name, subject and HTML save themselves, Push all adds the variable, Send test is off without a mail server, Publish works, Copy HTML gives the HTML; previews with an example and with a mistake; an unknown one is not found; one is deleted by the menu, two by ticking. 2: variables of every type; a field and a variable are removed; an example by form and as raw JSON (a list is refused), another is deleted; all is there after a new load and in the API. 3: not created, not saved, not renamed (made up in the browser): the page says so, and the same again is stored. Texts with double braces are flow variables. Refresh preview is only pressed. Covers MAIL-01 to 09, 11, 13, 14, 16, 17. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/mail-templates.flow.yaml. Change it there."
+description: "Browser test of the web app. Three branches with own products. 1: a template is created; name, subject and HTML save themselves, Push all adds the variable, Send test is off without a mail server, Publish, Copy HTML; previews with an example and with a mistake; an unknown one is not found; one is deleted by the menu after a Cancel, two by ticking. 2: variables of every type, a list of texts too; a number format is no variable; a field, a variable and a row are removed; examples by form and as raw JSON; all is there after a new load and in the API. 3: not created, not saved, not renamed (made up): the page says so, and the same again is stored. Texts with double braces are flow variables. Covers MAIL-01 to 09, 11, 13, 14, 16, 17. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/mail-templates.flow.yaml. Change it there."
 tags: [anchor-browser]
 nodes:
   admin:
@@ -218,6 +218,14 @@ nodes:
         # MAIL-13
         - click: button "Actions for ui-gone-{{$runId}}"
         - click: menuitem "Delete template"
+        - click: button "Cancel"
+          within: 'alertdialog "Delete ui-gone-{{$runId}}?"'
+        - expect: alertdialog
+          count: 0
+        - expect: {role: row, has_text: "ui-gone-{{$runId}}"}
+        - expect: {text: 4 total}
+        - click: button "Actions for ui-gone-{{$runId}}"
+        - click: menuitem "Delete template"
         - click: button "Delete template"
           within: 'alertdialog "Delete ui-gone-{{$runId}}?"'
         - expect: region "Notifications"
@@ -267,7 +275,7 @@ nodes:
       body: {"slug":"ui-vars-{{$runId}}","name":"ui-vars-{{$runId}}","subject":"Order","body_html":"{{varsBody}}","variables":[]}
     outputs: {"id":"$.id"}
     expect: ["status: 201"]
-    next: edit
+    next: [edit, typed]
   edit:
     display_name: "Add variables, fields and examples"
     browser:
@@ -298,11 +306,13 @@ nodes:
         - fill: textbox "Variable name 2"
           value: count
         - click: combobox "Type for variable count"
-        # Enter chooses only when an option is marked
+        # Enter chooses only when an option is marked. Then the list must be gone, or the next Enter goes to it
         - expect: {css: "[role=option][data-highlighted]"}
           count: 1
         - press: Enter
           on: option "NUMBER"
+        - expect: listbox
+          count: 0
         - expect: combobox "Type for variable count"
           text: NUMBER
         - click: button "Add variable"
@@ -313,6 +323,8 @@ nodes:
           count: 1
         - press: Enter
           on: option "OBJECT"
+        - expect: listbox
+          count: 0
         - expect: combobox "Type for variable address"
           text: OBJECT
         - click: button "Add field"
@@ -337,6 +349,8 @@ nodes:
           count: 1
         - press: Enter
           on: option "LIST"
+        - expect: listbox
+          count: 0
         - expect: combobox "Type for variable items"
           text: LIST
         - click: combobox "Item type for variable items"
@@ -344,6 +358,8 @@ nodes:
           count: 1
         - press: Enter
           on: option "OBJECT"
+        - expect: listbox
+          count: 0
         - expect: combobox "Item type for variable items"
           text: OBJECT
         - click: button "Add field"
@@ -361,6 +377,8 @@ nodes:
           count: 1
         - press: Enter
           on: option "NUMBER"
+        - expect: listbox
+          count: 0
         - expect: combobox "Type for property amount"
           text: NUMBER
         - click: button "Add variable"
@@ -488,6 +506,148 @@ nodes:
       url: "{{nanostackBaseUrl}}/v1/products/{{vars.id}}/email/templates/{{tpl.id}}/examples"
       headers: {Authorization: "Bearer {{admin.authToken}}"}
     expect: ["status: 200","$.examples[0].name equals Kept","$.examples[0].variables.title equals Raw title","body not_contains Removed"]
+    next: cleanup
+  typed:
+    display_name: "Create the template ui-typed (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{vars.id}}/email/templates"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"slug":"ui-typed-{{$runId}}","name":"ui-typed-{{$runId}}","subject":"Invoice","body_html":"{{typedBody}}","variables":[{"name":"count","type":"NUMBER"},{"name":"enabled","type":"STRING"},{"name":"tags","type":"STRING"},{"name":"lines","type":"LIST","items":{"type":"OBJECT","properties":[{"name":"sku","type":"STRING"},{"name":"amount","type":"NUMBER"}]}}]}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: fill
+  fill:
+    display_name: "A yes or no, a list of texts, a number format, rows"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{vars.id}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{vars.name}}"'
+          timeout_ms: 30000
+        - goto: /products/email/templates/{{typed.id}}
+        - expect: tab "Variables (4)"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{vars.name}}"'
+        # MAIL-05: the number format in the text is no variable
+        - click: tab "Variables (4)"
+        - expect: {role: button, name: {matches: "^Push all"}}
+          count: 0
+        # MAIL-06
+        - click: combobox "Type for variable enabled"
+        - expect: {css: "[role=option][data-highlighted]"}
+          count: 1
+        - press: Enter
+          on: option "BOOL"
+        - expect: listbox
+          count: 0
+        - expect: combobox "Type for variable enabled"
+          text: BOOL
+        - click: combobox "Type for variable tags"
+        - expect: {css: "[role=option][data-highlighted]"}
+          count: 1
+        - press: Enter
+          on: option "LIST"
+        - expect: listbox
+          count: 0
+        - expect: combobox "Type for variable tags"
+          text: LIST
+        - click: combobox "Item type for variable tags"
+        - expect: {css: "[role=option][data-highlighted]"}
+          count: 1
+        - press: Enter
+          on: option "NUMBER"
+        - expect: listbox
+          count: 0
+        - expect: combobox "Item type for variable tags"
+          text: NUMBER
+        - click: combobox "Item type for variable tags"
+        - expect: {css: "[role=option][data-highlighted]"}
+          count: 1
+        - press: Enter
+          on: option "STRING"
+        - expect: listbox
+          count: 0
+        - expect: combobox "Item type for variable tags"
+          text: STRING
+        - click: button "Publish"
+        - expect: {text: Published}
+        # MAIL-07
+        - click: tab "Examples"
+        - click: button "New example"
+        - fill: {placeholder: Example name}
+          value: Typed
+        - expect: {placeholder: value for .2f}
+          count: 0
+        - fill: {placeholder: value for .count}
+          value: "12.5"
+        - fill: {placeholder: value for .enabled}
+          value: "false"
+        - fill: {placeholder: '["value1", "value2"]'}
+          value: '["alpha","beta"]'
+        - click: button "Add row"
+        - fill: {placeholder: "—", nth: 0}
+          value: A-1
+        - fill: {placeholder: "—", nth: 1}
+          value: "7"
+        - click: button "Add row"
+        - fill: {placeholder: "—", nth: 2}
+          value: removed-row
+        - click: button "Remove row 2"
+        - expect: {placeholder: "—"}
+          count: 2
+        - expect: heading "Invoice 12.50"
+          frame: {title: Email preview}
+          timeout_ms: 15000
+        - expect: {text: Disabled}
+          frame: {title: Email preview}
+        - expect: listitem
+          frame: {title: Email preview}
+          count: 3
+        - expect: {role: listitem, nth: 0}
+          frame: {title: Email preview}
+          text: "A-1: 7"
+        - expect: {role: listitem, nth: 1}
+          frame: {title: Email preview}
+          text: alpha
+        - expect: {role: listitem, nth: 2}
+          frame: {title: Email preview}
+          text: beta
+        - click: button "Save examples"
+        - expect: {text: Saved}
+          within: tabpanel "Examples"
+        - goto: /products/email/templates/{{typed.id}}
+        - click: tab "Examples"
+          timeout_ms: 30000
+        - expect: {placeholder: value for .enabled}
+          value: "false"
+        - expect: {placeholder: '["value1", "value2"]'}
+          value: '["alpha","beta"]'
+        - expect: {placeholder: "—"}
+          count: 2
+    next: tdraft
+  tdraft:
+    display_name: "The API has the types (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{vars.id}}/email/templates/{{typed.id}}/draft"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+    expect: ["status: 200","$.variables[1].type equals BOOL","$.variables[2].type equals LIST","$.variables[2].items.type equals STRING"]
+    next: texamples
+  texamples:
+    display_name: "The API has the example (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{vars.id}}/email/templates/{{typed.id}}/examples"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+    expect: ["status: 200","$.examples[0].variables.enabled equals false","$.examples[0].variables.count equals 12.5","body contains alpha","body contains beta","body not_contains removed-row"]
     next: cleanup
   second:
     display_name: "Create the product of the refusals (201)"

@@ -17,6 +17,7 @@ import {
 	assertDocker,
 	deleteVideos,
 	hideSecrets,
+	inTurns,
 	inputsOf,
 	setUpPlatform,
 	waitReady,
@@ -25,10 +26,17 @@ import {
 const appURL = "http://127.0.0.1:1";
 const owner = { email: "owner@example.test", password: "a password" };
 const products = ["prd_1", "prd_2"];
+const mailServer = { url: "http://127.0.0.1:2", port: 3 };
 
 test("the local stack gives the values that the stored tests read on dev", () => {
 	assert.deepEqual(
-		inputsOf({ appURL, owner, products, own: [{ body: "Hi {{ .name }}" }] }),
+		inputsOf({
+			appURL,
+			owner,
+			products,
+			mailServer,
+			own: [{ body: "Hi {{ .name }}" }],
+		}),
 		{
 			values: {
 				anchorAppUrl: appURL,
@@ -36,6 +44,9 @@ test("the local stack gives the values that the stored tests read on dev", () =>
 				nanostackProductId: "prd_1",
 				anchorSharedProductId: "prd_2",
 				email: "owner@example.test",
+				mailpitUrl: "http://127.0.0.1:2",
+				mailHost: "127.0.0.1",
+				mailPort: 3,
 				body: "Hi {{ .name }}",
 			},
 			secrets: { password: "a password" },
@@ -46,7 +57,7 @@ test("the local stack gives the values that the stored tests read on dev", () =>
 test("two values with one name stop the run, since one test would read the value of the other", () => {
 	for (const own of [[{ body: "a" }, { body: "b" }], [{ email: "a" }]])
 		assert.throws(
-			() => inputsOf({ appURL, owner, products, own }),
+			() => inputsOf({ appURL, owner, products, mailServer, own }),
 			/Two values have the name (body|email)/,
 		);
 });
@@ -100,6 +111,14 @@ test("the app refuses private addresses as a deployment does, whatever the calle
 			INTEGRATION_ALLOW_PRIVATE_HOSTS: "false",
 			EVENTS_ALLOW_PRIVATE_ENDPOINTS: "false",
 		},
+	);
+});
+
+test("a test that reads the local mail server gets a turn of its own", () => {
+	const flows = { a: "{{anchorAppUrl}}", b: "{{mailpitUrl}}", c: "" };
+	assert.deepEqual(
+		inTurns(["a", "b", "c"], (file) => flows[file]),
+		{ refused: ["a", "c"], allowed: ["b"] },
 	);
 });
 

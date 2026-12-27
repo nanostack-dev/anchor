@@ -4,7 +4,7 @@
 # covers: apps/anchor/internal/mapper/organization_api_key_mapper.go, apps/anchor/internal/service/organization_{api_key,membership,role}_service.go, apps/anchor/internal/repository/organization_{api_key,membership}_repository.go
 name: "Web app: people, invitations, keys and roles"
 id: 8f69c255-f21e-4921-b74e-ce0ba00f8888
-description: "Browser test of the web app. Two branches: the people and invitations of two organizations; their keys and roles. Covers MEMBER-01 to 05 and ORG-07 to 09. Without a choice the pages say No organization selected. Two organizations of the same product show only their own members, with role or No role, and search finds a name. Invitations are filtered by Pending, Accepted and Expired; one is deleted after a Cancel, two by ticking them, the other organization keeps its own, and a deleted invitation cannot be accepted. Keys show a hidden value and +1 more, and offer no button to change them. Roles are Managed or Custom and are filtered by resource type. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/people.flow.yaml. Change it there."
+description: "Browser test of the web app. Two branches: people and invitations of two organizations; their keys and roles. Without a choice the pages say No organization selected. Two organizations of one product show only their own members, with role or No role, and search finds a name. Invitations are filtered by Pending, Accepted and Expired; one is deleted after a Cancel, two by ticking, the other organization keeps its own, a deleted one cannot be accepted. Keys never show their value and have no button to change them; search and filter stay for another organization. Roles are Managed or Custom, only to read, with the number of permissions, filtered by type. Covers MEMBER-01 to 05, ORG-07 to 09. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/people.flow.yaml. Change it there."
 tags: [anchor-browser]
 nodes:
   admin:
@@ -197,12 +197,12 @@ nodes:
     expect: ["status: 201"]
     next: i5
   i5:
-    display_name: "Invite i5 to A, for 15 seconds (201)"
+    display_name: "Invite i5 to A, for less than 30 seconds (201)"
     request:
       method: POST
       url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{orga.id}}/invitations"
       headers: {X-Product-Api-Key: "{{admin.productKey}}"}
-      body: {"email":"garbage+ui-i5-{{$runId}}@nanostack.dev","role_id":"{{role.id}}","expires_at":"{{$isoTimestamp:+15s}}"}
+      body: {"email":"garbage+ui-i5-{{$runId}}@nanostack.dev","role_id":"{{role.id}}","expires_at":"{{$isoTimestamp:+30s}}"}
     outputs: {"id":"$.id"}
     expect: ["status: 201"]
     next: i6
@@ -247,7 +247,7 @@ nodes:
     next: custom
   expire:
     display_name: "Let the short invitation expire"
-    delay: 15000
+    delay: 30000
     next: members
   members:
     display_name: "Members and invitations of two organizations"
@@ -448,6 +448,11 @@ nodes:
         - expect: {text: 2 total}
         - expect: {role: row, has_text: "ui-key-one-{{$runId}}"}
           contains: "{{k1.hidden}}"
+        # The whole key is nowhere on the page
+        - expect: {text: "{{k1.value}}", exact: false}
+          count: 0
+        - expect: {role: row, has_text: "ui-key-two-{{$runId}}"}
+          contains: "ui:a"
         - expect: {role: row, has_text: "ui-key-one-{{$runId}}"}
           contains: +1 more
         - expect: {role: row, has_text: "ui-key-one-{{$runId}}"}
@@ -483,6 +488,24 @@ nodes:
         - expect: combobox "Organization"
           value: "ui-b-{{$runId}}"
         - expect: {text: No organization API keys yet}
+        # ORG-07: the search and the filter stay for another organization
+        - click: combobox "Organization"
+        - click: option "ui-a-{{$runId}}"
+        - expect: {text: 2 total}
+        - fill: textbox "Search organization API keys"
+          value: KEY-TWO
+        - expect: {text: 1 total}
+        - click: {role: button, name: Status, nth: 0}
+        - check: checkbox "Active"
+          within: dialog "Filter by status"
+        - press: Escape
+        - click: combobox "Organization"
+        - click: option "ui-b-{{$runId}}"
+        - expect: {text: No organization API keys match your search and filters}
+        - click: button "Clear search and filters"
+        - expect: {text: No organization API keys yet}
+        - expect: textbox "Search organization API keys"
+          value: ""
         # ORG-09
         - goto: "/organizations/license/{{orga.id}}"
         - expect: heading "ui-a-{{$runId}}"
@@ -495,6 +518,12 @@ nodes:
           contains: Custom
         - expect: {role: row, has_text: "ui-custom-{{$runId}}"}
           contains: Team
+        # The number of its permissions
+        - expect: cell "2"
+          within: {role: row, has_text: "ui-managed-{{$runId}}"}
+        - expect: {text: Read only., exact: false}
+        - expect: checkbox
+          count: 0
         - click: {role: button, name: Resource type, nth: 0}
         - check: checkbox "Team"
           within: dialog "Filter by resource type"
@@ -506,6 +535,9 @@ nodes:
         - expect: {role: button, name: {matches: '^(Create|Edit|Delete|Actions)( |$)'}}
           count: 0
         - screenshot: roles
+        - click: {text: License}
+          within: {css: "[aria-label='Organization sections']"}
+        - expect: {text: This organization is not on a tier yet., exact: false}
     next: cleanup
   cleanup:
     display_name: "Delete the administrator and the product"

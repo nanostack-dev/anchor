@@ -1,0 +1,314 @@
+# covers: anchor-ui/src/components/email/{EmailTemplateBuilder,EmailSendsDatatable}.tsx, anchor-ui/src/{pages,routes/products}/email-sends.tsx, anchor-ui/src/components/integration/Smtp*.tsx
+# covers: apps/anchor/internal/email/**, apps/anchor/internal/domain/email/**, apps/anchor/internal/api/email_api.go, apps/anchor/internal/integration/provider/{*,smtp/**}
+# covers: apps/anchor/internal/service/{integration_service,smtp_verification}.go
+name: "Web app: mails that arrive"
+description: "Browser test of the web app with the mail server of the local run. SMTP is set up in the browser, and Anchor reaches the server: the state is Active and the overview counts it as live. Send test sends a mail: it arrives with subject, sender, answer address and the text with its value. The history lists it and ten more on two pages, and the status filter shows sent or failed ones. Covers SMTP-01, SMTP-08, MAIL-10, SEND-01 and SEND-02. Runs only with e2e/browser/run.mjs, because it reads a mail server that dev does not have: do not store it in Echopoint. Makes its own administrator and product, and deletes them always. Source: anchor/e2e/browser/mail-delivery.flow.yaml. Change it there."
+tags: [anchor-browser]
+version: "1.0"
+nodes:
+  admin:
+    display_name: Make an administrator with a product
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs: {area: delivery}
+    outputs: {appUrl: out.appUrl, authToken: out.authToken, productId: out.productId, productName: out.productName, adminEmail: out.adminEmail, adminPassword: out.adminPassword}
+    next: connect
+  connect:
+    display_name: "Set up the local mail server"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /platform/{{admin.productId}}/integration-smtp
+        - expect: button "Create SMTP integration"
+          timeout_ms: 30000
+        # SMTP-01
+        - fill: textbox "Host"
+          value: "{{mailHost}}"
+        - click: combobox "Encryption"
+        - click: option "None (dev only)"
+        - fill: textbox "Port"
+          value: "{{mailPort}}"
+        - fill: textbox "Username"
+          value: "ui-{{$runId}}"
+        - fill: textbox "Password"
+          value: "made-up-{{$runId}}"
+        - fill: textbox "From address"
+          value: "garbage+ui-from-{{$runId}}@nanostack.dev"
+        - fill: textbox "From name (optional)"
+          value: Browser test
+        - fill: textbox "Reply-to address (optional)"
+          value: "garbage+ui-reply-{{$runId}}@nanostack.dev"
+        - click: button "Create SMTP integration"
+          responds: {url: "**/integrations", method: POST, status: 201}
+        - expect: button "Delete integration"
+          timeout_ms: 15000
+    next: reached
+  reached:
+    display_name: "Wait until Anchor has reached the mail server"
+    poll:
+      max_attempts: 60
+      interval_ms: 1000
+      timeout_ms: 60000
+      body:
+        nodes:
+          token:
+            module: eac266b3-2f3f-41b4-b061-f63b92b7b80e
+            outputs: {authToken: 019e8f1a-6974-7e49-8ea0-a01f65d94917.accessToken}
+            next: product
+          product:
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/products/search"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+              body: {full_text_search: "0-ui-delivery-{{$runId}}", pagination: {limit: 1, offset: 0}}
+            outputs: {id: "$.items[0].id"}
+            expect: ["status: 200"]
+            next: look
+          look:
+            request:
+              method: GET
+              url: "{{nanostackBaseUrl}}/v1/products/{{product.id}}/integrations"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+            outputs: {status: "$.items[0].status"}
+    expect: '$["look.status"] equals ACTIVE'
+    next: template
+  template:
+    display_name: "Create a mail template (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/email/templates"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"slug":"ui-welcome-{{$runId}}","name":"ui-welcome-{{$runId}}","subject":"{{mailSubject}}","body_html":"{{mailBody}}","variables":[{"name":"name","type":"STRING","required":true}]}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: publish
+  publish:
+    display_name: "Publish it (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/email/templates/{{template.id}}/publish"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {}
+    expect: ["status: 200"]
+    next: send
+  send:
+    display_name: "Send a test mail and find it in the history"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        # SMTP-01: the server answered
+        - goto: /platform/{{admin.productId}}/integrations
+        - expect: {css: ".ns-stat", has_text: {matches: "^Live"}}
+          matches: "Live ?1$"
+          timeout_ms: 30000
+        - goto: /platform/{{admin.productId}}/integration-smtp
+        - expect: {css: ".ns-stat", has_text: {matches: "^Status"}}
+          contains: Active
+          timeout_ms: 30000
+        - expect: {text: SMTP reported a recent failure}
+          count: 0
+        # MAIL-10
+        - goto: /products/email/templates/{{template.id}}
+        - expect: button "Send test"
+          state: enabled
+          timeout_ms: 30000
+        - click: button "Send test"
+        - fill: textbox "Recipient"
+          within: dialog "Send test email"
+          value: "garbage+ui-ada-{{$runId}}@nanostack.dev"
+        - fill: textbox "Value for name"
+          within: dialog "Send test email"
+          value: Ada
+        - click: button "Send"
+          within: dialog "Send test email"
+        - expect: {text: Test email sent}
+          within: dialog "Send test email"
+          timeout_ms: 15000
+        - press: Escape
+    next: arrived
+  arrived:
+    display_name: "Wait until the mail server has the mail"
+    poll:
+      max_attempts: 60
+      interval_ms: 500
+      timeout_ms: 30000
+      body:
+        nodes:
+          inbox:
+            request:
+              method: GET
+              url: "{{mailpitUrl}}/api/v1/search?query=to%3Agarbage%2Bui-ada-{{$runId}}%40nanostack.dev"
+            outputs: {total: "$.messages_count"}
+            expect: ["status: 200"]
+    expect: '$["inbox.total"] equals 1'
+    next: inbox
+  inbox:
+    display_name: "Find the mail (200)"
+    request:
+      method: GET
+      url: "{{mailpitUrl}}/api/v1/search?query=to%3Agarbage%2Bui-ada-{{$runId}}%40nanostack.dev"
+    outputs: {id: "$.messages[0].ID"}
+    expect: ["status: 200"]
+    next: mail
+  mail:
+    # SMTP-08: sender, answer address and the text with its value
+    display_name: "The mail that arrived (200)"
+    request:
+      method: GET
+      url: "{{mailpitUrl}}/api/v1/message/{{inbox.id}}"
+    expect: ["status: 200","$.Subject equals Welcome Ada","$.From.Name equals Browser test","$.From.Address equals garbage+ui-from-{{$runId}}@nanostack.dev","$.ReplyTo[0].Address equals garbage+ui-reply-{{$runId}}@nanostack.dev","$.HTML contains <h1>Hello Ada</h1>"]
+    next: more
+  more:
+    display_name: "Send ten more with the API, one after the other"
+    loop:
+      items: ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10"]
+      item_var: n
+      max_iterations: 10
+      continue_on_error: false
+      body:
+        nodes:
+          token:
+            module: eac266b3-2f3f-41b4-b061-f63b92b7b80e
+            outputs: {authToken: 019e8f1a-6974-7e49-8ea0-a01f65d94917.accessToken}
+            next: product
+          product:
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/products/search"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+              body: {full_text_search: "0-ui-delivery-{{$runId}}", pagination: {limit: 1, offset: 0}}
+            outputs: {id: "$.items[0].id"}
+            expect: ["status: 200"]
+            next: templates
+          templates:
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/products/{{product.id}}/email/templates/search"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+              body: {pagination: {limit: 1, offset: 0}}
+            outputs: {id: "$.items[0].id"}
+            expect: ["status: 200"]
+            next: send
+          send:
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/products/{{product.id}}/email/sends"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+              body: {template_id: "{{templates.id}}", to_address: "garbage+ui-{{n}}-{{$runId}}@nanostack.dev", variables: {name: "Reader {{n}}"}}
+            expect: ["status: 201"]
+    next: sent
+  sent:
+    display_name: "Wait until all are sent"
+    poll:
+      max_attempts: 60
+      interval_ms: 1000
+      timeout_ms: 60000
+      body:
+        nodes:
+          token:
+            module: eac266b3-2f3f-41b4-b061-f63b92b7b80e
+            outputs: {authToken: 019e8f1a-6974-7e49-8ea0-a01f65d94917.accessToken}
+            next: product
+          product:
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/products/search"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+              body: {full_text_search: "0-ui-delivery-{{$runId}}", pagination: {limit: 1, offset: 0}}
+            outputs: {id: "$.items[0].id"}
+            expect: ["status: 200"]
+            next: sends
+          sends:
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/products/{{product.id}}/email/sends/search"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+              body: {pagination: {limit: 1, offset: 0}, filter: {statuses: [SENT]}}
+            outputs: {total: "$.total"}
+            expect: ["status: 200"]
+    expect: '$["sends.total"] equals 11'
+    next: history
+  history:
+    display_name: "The history of the mails: pages and status"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        # SEND-01
+        - goto: /products/email/sends
+        - expect: {text: 11 total}
+          timeout_ms: 30000
+        - expect: {role: row, has_text: "garbage+ui-ada-{{$runId}}@nanostack.dev"}
+          contains: Welcome Ada
+        - expect: {role: row, has_text: "garbage+ui-ada-{{$runId}}@nanostack.dev"}
+          contains: Sent
+        - expect: {role: row, has_text: "garbage+ui-ada-{{$runId}}@nanostack.dev"}
+          contains: "garbage+ui-from-{{$runId}}@nanostack.dev"
+        # The newest first, the oldest on the second page
+        - click: combobox "Rows per page"
+        - click: option "Show 10"
+        - expect: row
+          count: 11
+        - expect: {role: row, nth: 1}
+          contains: "garbage+ui-10-{{$runId}}@nanostack.dev"
+        - expect: {role: row, has_text: "garbage+ui-ada-{{$runId}}@nanostack.dev"}
+          count: 0
+        - click: button "Next page"
+        - expect: row
+          count: 2
+        - expect: {role: row, nth: 1}
+          contains: "garbage+ui-ada-{{$runId}}@nanostack.dev"
+        - expect: button "Next page"
+          state: disabled
+        - click: button "Previous page"
+        - expect: {role: row, nth: 1}
+          contains: "garbage+ui-10-{{$runId}}@nanostack.dev"
+        - expect: button "Previous page"
+          state: disabled
+        # SEND-02
+        - click: button "Status"
+        - click: menuitemradio "Failed"
+        - expect: {text: No sends match your filters}
+        - click: button "Clear all"
+        - expect: {text: 11 total}
+        - click: button "Status"
+        - click: menuitemradio "Sent"
+          responds: {url: "**/email/sends/search", method: POST, status: 200}
+        - expect: button "Clear all"
+        - expect: {text: 11 total}
+        - expect: row
+          count: 11
+        - screenshot: sends
+    next: cleanup
+  cleanup:
+    display_name: "Delete the administrator and the product"
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

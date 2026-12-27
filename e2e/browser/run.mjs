@@ -52,7 +52,7 @@ const REQUEST_TIMEOUT_MS = 10_000;
 const TESTS_TIMEOUT = "15m";
 
 /** What the tests and their functions read as {{name}}, here and on dev. */
-export function inputsOf({ appURL, owner, products, own = [] }) {
+export function inputsOf({ appURL, owner, products, mailServer, own = [] }) {
 	const values = {
 		anchorAppUrl: appURL,
 		// The app of this checkout calls its API below its own address.
@@ -60,6 +60,10 @@ export function inputsOf({ appURL, owner, products, own = [] }) {
 		nanostackProductId: products[0],
 		anchorSharedProductId: products[1],
 		email: owner.email,
+		// Only here: dev has no such mail server.
+		mailpitUrl: mailServer.url,
+		mailHost: "127.0.0.1",
+		mailPort: mailServer.port,
 	};
 	for (const more of own)
 		for (const [name, value] of Object.entries(more)) {
@@ -131,6 +135,19 @@ export const appEnvironment = (env, port) => ({
 	EVENTS_ALLOW_PRIVATE_ENDPOINTS: "false",
 });
 
+/**
+ * The app refuses private addresses, and a test checks that. The local mail
+ * server has one, so the tests that read it run after the others, on an API
+ * that allows private mail servers.
+ */
+export function inTurns(tests, textOf) {
+	const readsMail = (file) => textOf(file).includes("{{mailpitUrl}}");
+	return {
+		refused: tests.filter((file) => !readsMail(file)),
+		allowed: tests.filter(readsMail),
+	};
+}
+
 export const hideSecrets = (text, secrets) =>
 	secrets
 		.filter(Boolean)
@@ -194,10 +211,11 @@ const exitOf = (child) =>
 		child.once("close", (code, signal) => resolve(code ?? signal));
 	});
 
-const e2eRuntime = (command) =>
+const e2eRuntime = (command, env = process.env) =>
 	exitOf(
 		spawn(process.execPath, ["scripts/e2e-runtime.mjs", command], {
 			cwd: frontend,
+			env,
 			stdio: ["ignore", "ignore", "inherit"],
 			detached: true,
 		}),
@@ -245,7 +263,15 @@ async function startApp(signal) {
 		if (!signal.aborted) console.error(tail.join("\n"));
 		throw error;
 	});
-	return { child, appURL, ready, stop };
+	const allowPrivateMailServers = async () => {
+		const env = {
+			...appEnvironment(process.env, port),
+			INTEGRATION_ALLOW_PRIVATE_HOSTS: "true",
+		};
+		if ((await e2eRuntime("restart-api", env)) !== 0)
+			throw new Error("The API did not start again for the mail tests.");
+	};
+	return { child, appURL, ready, allowPrivateMailServers, stop };
 }
 
 /**
@@ -336,19 +362,31 @@ async function runOnLocalApp({ tests, video, keep, parallel, signal }) {
 	try {
 		await app.ready;
 		console.error(`The app of this checkout was ready after ${seconds()}.`);
-		const { directory } = readJSON(path.join(local, "runtime.json"));
+		const { directory, mailpitURL, smtpPort } = readJSON(
+			path.join(local, "runtime.json"),
+		);
 		const owner = readJSON(path.join(directory, "owner.json"));
 		try {
 			const inputs = inputsOf({
 				appURL: app.appURL,
 				owner,
 				products: await setUpPlatform({ appURL: app.appURL, owner }),
+				mailServer: { url: mailpitURL, port: smtpPort },
 				own: tests
 					.map((file) => path.join(repository, valuesFile(file)))
 					.filter((file) => existsSync(file))
 					.map(readJSON),
 			});
-			code = await runTests({ cli, tests, inputs, video, parallel, signal });
+			const run = (tests) =>
+				runTests({ cli, tests, inputs, video, parallel, signal });
+			const { refused, allowed } = inTurns(tests, (file) =>
+				readFileSync(path.join(repository, file), "utf8"),
+			);
+			code = refused.length ? await run(refused) : 0;
+			if (allowed.length && !signal.aborted) {
+				await app.allowPrivateMailServers();
+				code = (await run(allowed)) || code;
+			}
 		} finally {
 			if (!video) deleteVideos(results);
 			keepApiLog(directory);

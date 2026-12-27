@@ -4,7 +4,7 @@
 # main: true
 name: "Web app: menus, theme and unknown addresses"
 id: 5f605cd2-6834-43c2-aad8-057cc31f1798
-description: "Browser test of the web app. Five branches. 1: every entry of the sidebar and every tab opens its page, and the entry is the current one; the mark leads to the Dashboard, the path above a role back to the list. 2: Dark, the key d and Higher contrast stay after a new load; Account and App settings, Dismiss on a message, the API documentation. 3: signed out, an unknown address offers a way on. 4: signed in, it says that the page was not found. 5, with answers made up in the browser: a list of products that fails is not an empty one, and Try again brings it back; an empty one offers to create the first product. Covers SHELL-01 to 04, 10 to 12, 14 to 16, 18 to 20. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/menus.flow.yaml. Change it there."
+description: "Browser test of the web app. Four branches. 1: every entry of the sidebar and every tab opens its page, and the entry is the current one; the mark leads to the Dashboard, the path above a role back to the list. 2: Dark, the key d and Higher contrast stay after a new load; Account and App settings, Dismiss on a message, the API documentation. The account menu closes when its link opens a page. 3: an unknown address leads to the log-in page, then says that the page was not found and links to the Dashboard. 4, with answers made up in the browser: a list of products that fails is not an empty one, and Try again brings it back; an empty one offers to create the first product. Covers SHELL-01 to 04, 10 to 12, 14 to 16, 18 to 20. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/menus.flow.yaml. Change it there."
 tags: [anchor-browser]
 nodes:
   admin:
@@ -22,7 +22,7 @@ nodes:
       body: {"name":"ui-shell-role","resource_type":"organization","permissions":[]}
     outputs: {"id":"$.id"}
     expect: ["status: 201"]
-    next: [menus, settings, guest, member, lost]
+    next: [menus, settings, guest, lost]
   menus:
     display_name: "Every entry, tab, mark and path opens its page"
     browser:
@@ -220,12 +220,16 @@ nodes:
         - click: button "Open account menu"
         - click: menuitem "Account settings"
         - expect: heading "Account settings"
+        - expect: menu
+          count: 0
         - expect: {text: Settings are coming soon}
         - goto: /
         - click: button "Open account menu"
           timeout_ms: 30000
         - click: menuitem "App settings"
         - expect: heading "App settings"
+        - expect: menu
+          count: 0
         - expect: {text: Settings are coming soon}
         # SHELL-19
         - goto: "/products/{{admin.productId}}/edit"
@@ -256,34 +260,35 @@ nodes:
           timeout_ms: 30000
     next: cleanup
   guest:
-    display_name: "Signed out, an unknown address offers a way on"
+    display_name: "An unknown address: log in, then the page was not found"
     browser:
       base_url: "{{admin.appUrl}}"
       viewport: 1440x900
       timeout_ms: 180000
       steps:
+        # SHELL-18
         - goto: /nothing
-        - expect: {css: "a[href], button", has_text: {matches: '([Ll]og|[Ss]ign) in|[Hh]ome|[Dd]ashboard|[Bb]ack'}, nth: 0}
-          timeout_ms: 15000
-    next: cleanup
-  member:
-    display_name: "Signed in, an unknown address says that it was not found"
-    browser:
-      base_url: "{{admin.appUrl}}"
-      viewport: 1440x900
-      timeout_ms: 180000
-      steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - expect: heading "Log in to your account"
+          timeout_ms: 30000
+        - expect: page
+          url: {contains: "/login?redirect=%2Fnothing"}
         - fill: textbox "Email"
           value: "{{admin.adminEmail}}"
         - fill: textbox "Password"
           value: "{{admin.adminPassword}}"
         - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: heading "Page not found"
           timeout_ms: 30000
+        - expect: page
+          url: {matches: '/nothing$'}
+        # Also after a new load, with the session
         - goto: /nothing
-        - expect: {text: {matches: '[Pp]age.*(not found|does not exist)'}}
-          timeout_ms: 15000
+        - expect: heading "Page not found"
+          timeout_ms: 30000
+        - click: link "Go to the Dashboard"
+        - expect: heading "Dashboard"
+        - expect: page
+          url: "{{admin.appUrl}}/"
     next: cleanup
   lost:
     display_name: "A list of products that fails, and one that is empty"

@@ -1,0 +1,4 @@
+{
+	"mailSubject": "Welcome {{ .name }}",
+	"mailBody": "<h1>Hello {{ .name }}</h1>"
+}

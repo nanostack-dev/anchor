@@ -1,9 +1,12 @@
 # covers: anchor-ui/src/components/common/datatable/**, anchor-ui/src/components/product/roles/{ProductRoleDatatable.tsx,role-queries.ts}, anchor-ui/src/components/product/resource-types/useNameAndTypeFilters.ts, anchor-ui/src/components/email/EmailSendsDatatable.tsx
 # covers: anchor-ui/src/{pages,routes/products}/email-sends.tsx, anchor-ui/src/utils/datatable-sorting.ts
 # covers: apps/anchor/internal/api/search_*.go, apps/anchor/internal/{searchvalid,searchcontains}/**, apps/anchor/internal/repository/product_role_repository.go, apps/anchor/internal/mapper/email_send_record_mapper.go
+# covers: anchor-ui/src/components/organization/Organization{,Membership}Datatable.tsx, anchor-ui/src/components/organization/invitation/OrganizationInvitation{Datatable,Table}.tsx
+# covers: anchor-ui/src/components/{license/LicenseTemplate,email/EmailTemplates,platform/PlatformUser,product/apikey/ProductApiKey,product/user/ProductUser}Datatable.tsx
+# covers: anchor-ui/src/components/product/permissions/Product{,Resource}PermissionDatatable.tsx
 name: "Web app: tables"
 id: bd3f51fa-ed87-4561-a3f0-c7c5b51e1fd2
-description: "Browser test of the web app. Covers TABLE-01 to 11 on Roles, Send history and Organizations. Twelve roles: search in any case and with plain % and _, a search without a match and Clear search, sorting both ways, a filter with a search box and two values, Clear all, pages, 20 rows, a hidden column that is back after a new load, and opening a row. Send history has a filter with one value; Organizations is empty. Makes its own administrator and product, and deletes them always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/tables.flow.yaml. Change it there."
+description: "Browser test of the web app. Twelve roles: search in any case and with plain % and _, without a match, Clear search, also with a filter; sorting, a filter with a search box and two values, pages, 20 rows, a hidden column, opening a row. Then pages, sorting, a search from the second page that starts at page one, a filter and no match, each where the table has it: permissions, the catalog of Anchor, product keys, users, organizations, members, license and mail templates, invitations and administrators. Send history has a filter with one value and is empty. Covers TABLE-01 to 11. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/tables.flow.yaml. Change it there."
 tags: [anchor-browser]
 nodes:
   admin:
@@ -11,11 +14,21 @@ nodes:
     module: ce54fdab-8be1-4987-8796-9a9d060f2c52
     inputs: {area: tables}
     outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, adminId: out.adminId, adminEmail: out.adminEmail, adminPassword: out.adminPassword, authToken: out.authToken}
-    next: roles
+    next: other
+  other:
+    display_name: "Create the product of the roles, which has nothing else (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {name: "0-ui-roles-{{$runId}}", description: "Browser test, deleted at its end"}
+    outputs: {id: $.id, name: $.name}
+    expect: ["status: 201"]
+    next: [roles, schema]
   roles:
     display_name: "Create twelve roles"
     loop:
-      items: [{"place":"{{admin.productId}}/roles","name":"Alpha 100%"},{"place":"{{admin.productId}}/roles","name":"alpha 100x"},{"place":"{{admin.productId}}/roles","name":"beta_1"},{"place":"{{admin.productId}}/roles","name":"betax1"},{"place":"{{admin.productId}}/roles","name":"gamma-01"},{"place":"{{admin.productId}}/roles","name":"gamma-02"},{"place":"{{admin.productId}}/roles","name":"gamma-03"},{"place":"{{admin.productId}}/roles","name":"gamma-04"},{"place":"{{admin.productId}}/roles","name":"gamma-05"},{"place":"{{admin.productId}}/roles","name":"gamma-06"},{"place":"{{admin.productId}}/roles","name":"gamma-07"},{"place":"{{admin.productId}}/roles","name":"gamma-08"}]
+      items: [{"place":"{{other.id}}/roles","name":"Alpha 100%"},{"place":"{{other.id}}/roles","name":"alpha 100x"},{"place":"{{other.id}}/roles","name":"beta_1"},{"place":"{{other.id}}/roles","name":"betax1"},{"place":"{{other.id}}/roles","name":"gamma-01"},{"place":"{{other.id}}/roles","name":"gamma-02"},{"place":"{{other.id}}/roles","name":"gamma-03"},{"place":"{{other.id}}/roles","name":"gamma-04"},{"place":"{{other.id}}/roles","name":"gamma-05"},{"place":"{{other.id}}/roles","name":"gamma-06"},{"place":"{{other.id}}/roles","name":"gamma-07"},{"place":"{{other.id}}/roles","name":"gamma-08"}]
       item_var: role
       max_iterations: 12
       continue_on_error: false
@@ -41,18 +54,18 @@ nodes:
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - goto: "/login?redirect=%2Fplatform%2F{{other.id}}%2Fintegrations"
         - fill: textbox "Email"
           value: "{{admin.adminEmail}}"
         - fill: textbox "Password"
           value: "{{admin.adminPassword}}"
         - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: 'button "Switch product, current: Platform, {{other.name}}"'
           timeout_ms: 30000
         - goto: "/products/resources/roles"
         - expect: heading "Roles"
           timeout_ms: 30000
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: 'button "Switch product, current: Platform, {{other.name}}"'
         - expect: {text: 12 total}
         # TABLE-01
         - fill: textbox "Search roles"
@@ -76,6 +89,20 @@ nodes:
         - expect: {text: 12 total}
         - expect: textbox "Search roles"
           value: ""
+        # TABLE-06: search and filter, and one button that clears both
+        - click: {role: button, name: Name, nth: 0}
+        - check: checkbox "gamma-08"
+          within: dialog "Filter by name"
+        - press: Escape
+        - fill: textbox "Search roles"
+          value: beta
+        - expect: {text: No roles match your search and filters}
+        - click: button "Clear search and filters"
+        - expect: {text: 12 total}
+        - expect: textbox "Search roles"
+          value: ""
+        - expect: 'button "Name: gamma-08"'
+          count: 0
         # TABLE-08
         - click: button "Name"
           within: columnheader "Name"
@@ -142,7 +169,7 @@ nodes:
         - goto: "/products/resources/roles"
         - expect: heading "Roles"
           timeout_ms: 30000
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: 'button "Switch product, current: Platform, {{other.name}}"'
         - expect: columnheader "Permissions"
         - expect: row
           count: 11
@@ -158,7 +185,7 @@ nodes:
         - goto: "/products/email/sends"
         - expect: heading "Send history"
           timeout_ms: 30000
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: 'button "Switch product, current: Platform, {{other.name}}"'
         - expect: {text: No sends yet}
         - click: {role: button, name: Status, nth: 0}
         - click: menuitemradio "Failed"
@@ -172,9 +199,639 @@ nodes:
         - goto: "/organizations"
         - expect: heading "Organizations"
           timeout_ms: 30000
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: 'button "Switch product, current: Platform, {{other.name}}"'
         - expect: {text: No organizations yet}
         - screenshot: empty-table
+    next: cleanup
+  schema:
+    display_name: "Declare a license schema for the templates (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/schema"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"description":"Browser test","fields":[{"name":"seats","type":"NUMBER"}]}
+    expect: ["status: 201"]
+    next: many
+  many:
+    display_name: "Create the organization with twelve members (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"name":"ui-list-00-{{$runId}}"}
+    outputs: {id: $.id}
+    expect: ["status: 201"]
+    next: rows
+  rows:
+    display_name: "Create twelve rows for each list"
+    loop:
+      items: [{"n": "01", "product": "{{admin.productId}}", "key": "{{admin.productKey}}", "organization": "{{many.id}}"}, {"n": "02", "product": "{{admin.productId}}", "key": "{{admin.productKey}}", "organization": "{{many.id}}"}, {"n": "03", "product": "{{admin.productId}}", "key": "{{admin.productKey}}", "organization": "{{many.id}}"}, {"n": "04", "product": "{{admin.productId}}", "key": "{{admin.productKey}}", "organization": "{{many.id}}"}, {"n": "05", "product": "{{admin.productId}}", "key": "{{admin.productKey}}", "organization": "{{many.id}}"}, {"n": "06", "product": "{{admin.productId}}", "key": "{{admin.productKey}}", "organization": "{{many.id}}"}, {"n": "07", "product": "{{admin.productId}}", "key": "{{admin.productKey}}", "organization": "{{many.id}}"}, {"n": "08", "product": "{{admin.productId}}", "key": "{{admin.productKey}}", "organization": "{{many.id}}"}, {"n": "09", "product": "{{admin.productId}}", "key": "{{admin.productKey}}", "organization": "{{many.id}}"}, {"n": "10", "product": "{{admin.productId}}", "key": "{{admin.productKey}}", "organization": "{{many.id}}"}, {"n": "11", "product": "{{admin.productId}}", "key": "{{admin.productKey}}", "organization": "{{many.id}}"}, {"n": "12", "product": "{{admin.productId}}", "key": "{{admin.productKey}}", "organization": "{{many.id}}"}]
+      item_var: row
+      max_iterations: 12
+      continue_on_error: false
+      body:
+        nodes:
+          token:
+            module: eac266b3-2f3f-41b4-b061-f63b92b7b80e
+            outputs: {authToken: 019e8f1a-6974-7e49-8ea0-a01f65d94917.accessToken}
+            next: [permission, apikey, tier, mail, user, organization, invitation, invited]
+          permission:
+            display_name: "Create a permission (201)"
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/products/{{row.product}}/resource-permissions"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+              body: {name: "ui:list-{{row.n}}", resource_type: organization}
+            expect: ["status: 201"]
+          apikey:
+            display_name: "Create a product key (201)"
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/products/{{row.product}}/api-keys"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+              body: {name: "ui-list-{{row.n}}-{{$runId}}", permissions: []}
+            expect: ["status: 201"]
+          tier:
+            display_name: "Create a license template (201)"
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/products/{{row.product}}/licensing/templates"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+              body: {name: "ui-list-{{row.n}}-{{$runId}}", values: {seats: 5}}
+            expect: ["status: 201"]
+          mail:
+            display_name: "Create a mail template (201)"
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/products/{{row.product}}/email/templates"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+              body: {slug: "ui-list-{{row.n}}-{{$runId}}", name: "ui-list-{{row.n}}-{{$runId}}", subject: Browser test, body_html: "<p>Browser test</p>", variables: []}
+            expect: ["status: 201"]
+          user:
+            display_name: "Create a user (201)"
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/products/{{row.product}}/product-users"
+              headers: {X-Product-Api-Key: "{{row.key}}"}
+              body: {email: "garbage+ui-list-{{row.n}}-{{$runId}}@nanostack.dev", name: "Person {{row.n}}", status: active}
+            outputs: {id: $.id}
+            expect: ["status: 201"]
+            next: member
+          member:
+            display_name: "The user is a member (201)"
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/products/{{row.product}}/organizations/{{row.organization}}/members"
+              headers: {X-Product-Api-Key: "{{row.key}}"}
+              body: {product_user_id: "{{user.id}}"}
+            expect: ["status: 201"]
+          organization:
+            display_name: "Create an organization (201)"
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/products/{{row.product}}/organizations"
+              headers: {X-Product-Api-Key: "{{row.key}}"}
+              body: {name: "ui-list-{{row.n}}-{{$runId}}"}
+            expect: ["status: 201"]
+          invitation:
+            display_name: "Invite an administrator (201)"
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/platform-invitations"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+              body: {email: "garbage+ui-{{$runId}}-invited-{{row.n}}@nanostack.dev"}
+            expect: ["status: 201"]
+          invited:
+            display_name: "Invite another administrator (201)"
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/platform-invitations"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+              body: {email: "garbage+ui-{{$runId}}-person-{{row.n}}@nanostack.dev"}
+            outputs: {code: {path: $.code, secret: true}}
+            expect: ["status: 201"]
+            next: register
+          register:
+            display_name: "This one registers (200)"
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/auth/register"
+              body: {email: "garbage+ui-{{$runId}}-person-{{row.n}}@nanostack.dev", password: "Aa1!{{invited.code}}", invitation_code: "{{invited.code}}"}
+            outputs: {token: {path: $.accessToken, secret: true}, refresh: {path: $.refreshToken, secret: true}}
+            expect: ["status: 200"]
+    next: [access, tenants, documents, people]
+  access:
+    display_name: "Pages, search, sort and filter: permissions and product keys"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        # PERM-03
+        - goto: "/products/resources/permissions"
+        - expect: heading "Resource permissions"
+          timeout_ms: 30000
+        - expect: {text: 12 total}
+        - expect: row
+          count: 11
+        - click: button "Next page"
+        - expect: row
+          count: 3
+        - expect: button "Next page"
+          state: disabled
+        - click: button "Previous page"
+        - expect: row
+          count: 11
+        - expect: button "Previous page"
+          state: disabled
+        - click: button "Name"
+          within: columnheader "Name"
+        - expect: {role: row, nth: 1}
+          contains: "ui:list-01"
+        - click: button "Name"
+          within: columnheader "Name"
+        - expect: {role: row, nth: 1}
+          contains: "ui:list-12"
+        - click: button "Next page"
+        - expect: {role: row, nth: -1}
+          contains: "ui:list-01"
+        # A search from the second page starts at the first one
+        - fill: textbox "Search permissions"
+          value: "ui:list-03"
+        - expect: {text: 1 total}
+        - expect: {role: row, nth: 1}
+          contains: "ui:list-03"
+        - expect: button "Previous page"
+          state: disabled
+        - fill: textbox "Search permissions"
+          value: ""
+        - expect: {text: 12 total}
+        - click: {role: button, name: Name, nth: 0}
+        - check: checkbox "ui:list-07"
+          within: dialog "Filter by name"
+        - press: Escape
+        - expect: 'button "Name: ui:list-07"'
+        - expect: {text: 1 total}
+        - fill: textbox "Search permissions"
+          value: "none-{{$runId}}"
+        - expect: {text: No resource permissions match your search and filters}
+        - click: button "Clear search and filters"
+        - expect: textbox "Search permissions"
+          value: ""
+        - expect: 'button "Name: ui:list-07"'
+          count: 0
+        - expect: {text: 12 total}
+        - expect: row
+          count: 11
+        # CAT-01: the catalog comes from Anchor, so its size is not checked
+        - goto: "/products/permissions"
+        - expect: heading "Anchor permissions"
+          timeout_ms: 30000
+        - expect: row
+          count: 11
+        - expect: button "Previous page"
+          state: disabled
+        - click: button "Next page"
+        - expect: button "Previous page"
+          state: enabled
+        - fill: textbox
+          value: "organization:read"
+        - expect: {role: row, has_text: "organization:read"}
+        - expect: button "Previous page"
+          state: disabled
+        - click: {role: button, name: Name, nth: 0}
+        - check: checkbox "organization:read"
+          within: dialog "Filter by name"
+        - press: Escape
+        - expect: {text: 1 total}
+        - fill: textbox
+          value: "none-{{$runId}}"
+        - expect: {text: No permissions match your search and filters}
+        - click: button "Clear search and filters"
+        - expect: textbox
+          value: ""
+        - expect: row
+          count: 11
+        - expect: button "Next page"
+          state: enabled
+        # KEY-07: the key that made the data is number 13
+        - goto: "/products/product-api-keys"
+        - expect: heading "Product API keys"
+          timeout_ms: 30000
+        - expect: {text: 13 total}
+        - expect: row
+          count: 11
+        - click: button "Next page"
+        - expect: row
+          count: 4
+        - expect: button "Next page"
+          state: disabled
+        - click: button "Previous page"
+        - expect: row
+          count: 11
+        - expect: button "Previous page"
+          state: disabled
+        - click: button "Name"
+          within: columnheader "Name"
+        - expect: {role: row, nth: 1}
+          contains: "ui-list-01-{{$runId}}"
+        - click: button "Name"
+          within: columnheader "Name"
+        - expect: {role: row, nth: 1}
+          contains: "ui-setup"
+        - click: button "Next page"
+        - expect: {role: row, nth: -1}
+          contains: "ui-list-01-{{$runId}}"
+        # A search from the second page starts at the first one
+        - fill: textbox "Search API keys"
+          value: "ui-list-03-{{$runId}}"
+        - expect: {text: 1 total}
+        - expect: {role: row, nth: 1}
+          contains: "ui-list-03-{{$runId}}"
+        - expect: button "Previous page"
+          state: disabled
+        - fill: textbox "Search API keys"
+          value: ""
+        - expect: {text: 13 total}
+        - click: {role: button, name: Name, nth: 0}
+        - check: checkbox "ui-list-07-{{$runId}}"
+          within: dialog "Filter by name"
+        - press: Escape
+        - expect: 'button "Name: ui-list-07-{{$runId}}"'
+        - expect: {text: 1 total}
+        - fill: textbox "Search API keys"
+          value: "none-{{$runId}}"
+        - expect: {text: No API keys match your search and filters}
+        - click: button "Clear search and filters"
+        - expect: textbox "Search API keys"
+          value: ""
+        - expect: 'button "Name: ui-list-07-{{$runId}}"'
+          count: 0
+        - expect: {text: 13 total}
+        - expect: row
+          count: 11
+    next: cleanup
+  tenants:
+    display_name: "Pages, search, sort and filter: users, organizations and members"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        # USER-01
+        - goto: "/products/users"
+        - expect: heading "Product users"
+          timeout_ms: 30000
+        - expect: {text: 12 total}
+        - expect: row
+          count: 11
+        - click: button "Next page"
+        - expect: row
+          count: 3
+        - expect: button "Next page"
+          state: disabled
+        - click: button "Previous page"
+        - expect: row
+          count: 11
+        - expect: button "Previous page"
+          state: disabled
+        - click: button "Email"
+          within: columnheader "Email"
+        - expect: {role: row, nth: 1}
+          contains: "garbage+ui-list-01-{{$runId}}@nanostack.dev"
+        - click: button "Email"
+          within: columnheader "Email"
+        - expect: {role: row, nth: 1}
+          contains: "garbage+ui-list-12-{{$runId}}@nanostack.dev"
+        - click: button "Next page"
+        - expect: {role: row, nth: -1}
+          contains: "garbage+ui-list-01-{{$runId}}@nanostack.dev"
+        # A search from the second page starts at the first one
+        - fill: textbox "Search users"
+          value: "garbage+ui-list-03-{{$runId}}@nanostack.dev"
+        - expect: {text: 1 total}
+        - expect: {role: row, nth: 1}
+          contains: "garbage+ui-list-03-{{$runId}}@nanostack.dev"
+        - expect: button "Previous page"
+          state: disabled
+        - fill: textbox "Search users"
+          value: ""
+        - expect: {text: 12 total}
+        - click: {role: button, name: Email, nth: 0}
+        - check: checkbox "garbage+ui-list-07-{{$runId}}@nanostack.dev"
+          within: dialog "Filter by email"
+        - press: Escape
+        - expect: 'button "Email: garbage+ui-list-07-{{$runId}}@nanostack.dev"'
+        - expect: {text: 1 total}
+        - fill: textbox "Search users"
+          value: "none-{{$runId}}"
+        - expect: {text: No users match your search and filters}
+        - click: button "Clear search and filters"
+        - expect: textbox "Search users"
+          value: ""
+        - expect: 'button "Email: garbage+ui-list-07-{{$runId}}@nanostack.dev"'
+          count: 0
+        - expect: {text: 12 total}
+        - expect: row
+          count: 11
+        # ORG-01: the organization with the members is number 13
+        - goto: "/organizations"
+        - expect: heading "Organizations"
+          timeout_ms: 30000
+        - expect: {text: 13 total}
+        - expect: row
+          count: 11
+        - click: button "Next page"
+        - expect: row
+          count: 4
+        - expect: button "Next page"
+          state: disabled
+        - click: button "Previous page"
+        - expect: row
+          count: 11
+        - expect: button "Previous page"
+          state: disabled
+        - click: button "Name"
+          within: columnheader "Name"
+        - expect: {role: row, nth: 1}
+          contains: "ui-list-00-{{$runId}}"
+        - click: button "Name"
+          within: columnheader "Name"
+        - expect: {role: row, nth: 1}
+          contains: "ui-list-12-{{$runId}}"
+        - click: button "Next page"
+        - expect: {role: row, nth: -1}
+          contains: "ui-list-00-{{$runId}}"
+        # A search from the second page starts at the first one
+        - fill: textbox "Search organizations"
+          value: "ui-list-03-{{$runId}}"
+        - expect: {text: 1 total}
+        - expect: {role: row, nth: 1}
+          contains: "ui-list-03-{{$runId}}"
+        - expect: button "Previous page"
+          state: disabled
+        - fill: textbox "Search organizations"
+          value: "none-{{$runId}}"
+        - expect: {text: No organizations match your search}
+        - click: button "Clear search"
+        - expect: textbox "Search organizations"
+          value: ""
+        - expect: {text: 13 total}
+        - expect: row
+          count: 11
+        # MEMBER-01
+        - goto: "/organization-memberships"
+        - expect: heading "Members"
+          timeout_ms: 30000
+        - click: combobox "Organization"
+        - click: option "ui-list-00-{{$runId}}"
+        - expect: {text: 12 total}
+        - expect: row
+          count: 11
+        - click: button "Next page"
+        - expect: row
+          count: 3
+        - expect: button "Next page"
+          state: disabled
+        - click: button "Previous page"
+        - expect: row
+          count: 11
+        - expect: button "Previous page"
+          state: disabled
+        - fill: textbox "Search by email or name..."
+          value: "none-{{$runId}}"
+        - expect: {text: No members match your search}
+        - click: button "Clear search"
+        - expect: textbox "Search by email or name..."
+          value: ""
+        - expect: {text: 12 total}
+        - expect: row
+          count: 11
+        # MEMBER-01: search by email, and an organization without members
+        - fill: textbox "Search by email or name..."
+          value: "garbage+ui-list-03-{{$runId}}@nanostack.dev"
+        - expect: {text: 1 total}
+        - expect: {role: row, nth: 1}
+          contains: "garbage+ui-list-03-{{$runId}}@nanostack.dev"
+        - click: combobox "Organization"
+        - click: option "ui-list-01-{{$runId}}"
+        - expect: {text: No members match your search}
+        - click: button "Clear search"
+        - expect: {text: No members yet}
+    next: cleanup
+  documents:
+    display_name: "Pages, search and sort: license and mail templates"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        # TMPL-03
+        - goto: "/products/licensing/templates"
+        - expect: heading "License templates"
+          timeout_ms: 30000
+        - expect: {text: 12 total}
+        - expect: row
+          count: 11
+        - click: button "Next page"
+        - expect: row
+          count: 3
+        - expect: button "Next page"
+          state: disabled
+        - click: button "Previous page"
+        - expect: row
+          count: 11
+        - expect: button "Previous page"
+          state: disabled
+        - click: button "Name"
+          within: columnheader "Name"
+        - expect: {role: row, nth: 1}
+          contains: "ui-list-01-{{$runId}}"
+        - click: button "Name"
+          within: columnheader "Name"
+        - expect: {role: row, nth: 1}
+          contains: "ui-list-12-{{$runId}}"
+        - click: button "Next page"
+        - expect: {role: row, nth: -1}
+          contains: "ui-list-01-{{$runId}}"
+        # A search from the second page starts at the first one
+        - fill: textbox "Search templates"
+          value: "ui-list-03-{{$runId}}"
+        - expect: {text: 1 total}
+        - expect: {role: row, nth: 1}
+          contains: "ui-list-03-{{$runId}}"
+        - expect: button "Previous page"
+          state: disabled
+        - fill: textbox "Search templates"
+          value: "none-{{$runId}}"
+        - expect: {text: No license templates match your search}
+        - click: button "Clear search"
+        - expect: textbox "Search templates"
+          value: ""
+        - expect: {text: 12 total}
+        - expect: row
+          count: 11
+        - click: button "Next page"
+        - expect: row
+          count: 3
+        - click: combobox "Rows per page"
+        - click: option "Show 20"
+        - expect: row
+          count: 13
+        - expect: button "Next page"
+          state: disabled
+        # MAIL-01: this list has no search
+        - goto: "/products/email/templates"
+        - expect: heading "Email templates"
+          timeout_ms: 30000
+        - click: combobox "Rows per page"
+        - click: option "Show 10"
+        - expect: {text: 12 total}
+        - expect: row
+          count: 11
+        - expect: {role: row, has_text: "ui-list-12-{{$runId}}"}
+        - expect: {role: row, has_text: "ui-list-01-{{$runId}}"}
+          count: 0
+        - click: button "Next page"
+        - expect: row
+          count: 3
+        - expect: {role: row, has_text: "ui-list-01-{{$runId}}"}
+        - expect: {role: row, has_text: "ui-list-12-{{$runId}}"}
+          count: 0
+        - expect: button "Next page"
+          state: disabled
+        - click: button "Previous page"
+        - expect: {role: row, has_text: "ui-list-12-{{$runId}}"}
+        - expect: button "Previous page"
+          state: disabled
+    next: cleanup
+  people:
+    display_name: "Pages, search and sort: invitations and administrators"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        # PINV-04
+        - goto: "/platform/users/invitations"
+        - expect: heading "Invitations"
+          timeout_ms: 30000
+        - fill: textbox "Search invitations"
+          value: "{{$runId}}-invited"
+        - expect: {text: 12 total}
+        - expect: row
+          count: 11
+        - click: button "Next page"
+        - expect: row
+          count: 3
+        - expect: button "Next page"
+          state: disabled
+        - click: button "Previous page"
+        - expect: row
+          count: 11
+        - expect: button "Previous page"
+          state: disabled
+        - click: button "Email"
+          within: columnheader "Email"
+        - expect: {role: row, nth: 1}
+          contains: "garbage+ui-{{$runId}}-invited-01@nanostack.dev"
+        - click: button "Email"
+          within: columnheader "Email"
+        - expect: {role: row, nth: 1}
+          contains: "garbage+ui-{{$runId}}-invited-12@nanostack.dev"
+        - click: button "Next page"
+        - expect: {role: row, nth: -1}
+          contains: "garbage+ui-{{$runId}}-invited-01@nanostack.dev"
+        # A search from the second page starts at the first one
+        - fill: textbox "Search invitations"
+          value: "garbage+ui-{{$runId}}-invited-03@nanostack.dev"
+        - expect: {text: 1 total}
+        - expect: {role: row, nth: 1}
+          contains: "garbage+ui-{{$runId}}-invited-03@nanostack.dev"
+        - expect: button "Previous page"
+          state: disabled
+        - fill: textbox "Search invitations"
+          value: "none-{{$runId}}"
+        - expect: {text: No invitations match your search}
+        - click: button "Clear search"
+        - expect: textbox "Search invitations"
+          value: ""
+        # PLAT-01
+        - goto: "/platform/users"
+        - expect: heading "Platform users"
+          timeout_ms: 30000
+        - fill: textbox "Search users"
+          value: "{{$runId}}-person"
+        - expect: {text: 12 total}
+        - expect: row
+          count: 11
+        - click: button "Next page"
+        - expect: row
+          count: 3
+        - expect: button "Next page"
+          state: disabled
+        - click: button "Previous page"
+        - expect: row
+          count: 11
+        - expect: button "Previous page"
+          state: disabled
+        - click: button "Email"
+          within: columnheader "Email"
+        - expect: {role: row, nth: 1}
+          contains: "garbage+ui-{{$runId}}-person-01@nanostack.dev"
+        - click: button "Email"
+          within: columnheader "Email"
+        - expect: {role: row, nth: 1}
+          contains: "garbage+ui-{{$runId}}-person-12@nanostack.dev"
+        - click: button "Next page"
+        - expect: {role: row, nth: -1}
+          contains: "garbage+ui-{{$runId}}-person-01@nanostack.dev"
+        # A search from the second page starts at the first one
+        - fill: textbox "Search users"
+          value: "garbage+ui-{{$runId}}-person-03@nanostack.dev"
+        - expect: {text: 1 total}
+        - expect: {role: row, nth: 1}
+          contains: "garbage+ui-{{$runId}}-person-03@nanostack.dev"
+        - expect: button "Previous page"
+          state: disabled
+        - fill: textbox "Search users"
+          value: "none-{{$runId}}"
+        - expect: {text: No users match your search}
+        - click: button "Clear search"
+        - expect: textbox "Search users"
+          value: ""
     next: cleanup
   cleanup:
     display_name: "Delete the administrator and the product"

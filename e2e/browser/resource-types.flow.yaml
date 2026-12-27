@@ -2,7 +2,7 @@
 # covers: apps/anchor/internal/resourcetype/**, apps/anchor/internal/domain/resourcetype/**, apps/anchor/internal/api/product_resource_type_api.go, apps/anchor/internal/{repository,service}/resource_type_scope.go
 name: "Web app: resource types"
 id: e683514a-45f5-4d9a-98c1-49acfa7e809a
-description: "Browser test of the web app. Three branches, each with its own product. 1: Organization is locked; types are added with the plus, the side panel and the key n; slug, parents, nesting; a missing name, a double slug and a sixth level are refused; the tree is published; custom roles are on for one type; a new name is thrown away with Discard and by leaving; a deleted type is gone; the picture moves. 2: a type in use cannot go away: the page says why, its counts lead to the filtered lists, and Anchor refuses to take a parent away under a role or a resource, or a type whose custom role a member holds. 3: custom roles that the server does not save (made up in the browser) stay in the draft, and the same again is stored. Covers TYPE-01 to 13, 15 to 19. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/resource-types.flow.yaml. Change it there."
+description: "Browser test of the web app. Three branches with own products. 1: Organization is locked; types are added with the plus, the side panel and the key n; slug, parents, nesting; a missing name, a double slug and a sixth level are refused; the tree is published; what a screen reader says, and where the focus goes; custom roles are on for two types; a new name and a deleted type are thrown away with Discard; a published new name keeps the slug; a deleted type is gone; the picture moves. 2: a type in use cannot go away: the page says why, its counts lead to filtered lists, and Anchor refuses to take a parent or a type away under a role or a resource. 3: custom roles that are not saved (made up) stay in the draft, and the same again is stored. Covers TYPE-01 to 13, 15 to 19. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/resource-types.flow.yaml. Change it there."
 tags: [anchor-browser]
 nodes:
   admin:
@@ -50,6 +50,13 @@ nodes:
         - expect: 'button "Switch product, current: Platform, {{tree.name}}"'
         # TYPE-01
         - expect: {text: 1 resource type}
+        - expect: button "Organization"
+          within: region "Resource type tree"
+        # What a screen reader says after the name, and no plus while nobody edits
+        - expect: {css: "[aria-label='Organization'][aria-describedby] + [id$='-description']"}
+          text: Built in. Slug organization.
+        - expect: {role: button, name: {matches: "^Add a type under"}}
+          count: 0
         - click: button "Organization"
           within: region "Resource type tree"
         - expect: complementary "Resource type details"
@@ -109,6 +116,9 @@ nodes:
         - expect: textbox "New type name"
           count: 0
         - expect: {text: "Draft: 3 types added"}
+        - expect: button "Folder"
+          within: region "Resource type tree"
+          state: focused
         # TYPE-05
         - click: button "Document"
           within: region "Resource type tree"
@@ -173,6 +183,9 @@ nodes:
         - click: button "Delete type"
           within: alertdialog "Delete Page?"
         - expect: {text: "Draft: 3 types added"}
+        - expect: button "Document"
+          within: region "Resource type tree"
+          state: focused
         - expect: button "Page"
           within: region "Resource type tree"
           count: 0
@@ -181,11 +194,17 @@ nodes:
         - expect: region "Notifications"
           contains: "Resource types published"
           timeout_ms: 15000
+        - expect: button "Edit resource types"
+          state: focused
         - goto: /products/resources/types
         - expect: heading "Resource types"
           timeout_ms: 30000
         - expect: 'button "Switch product, current: Platform, {{tree.name}}"'
         - expect: {text: 4 resource types}
+        - expect: {css: "[aria-label='Folder'][aria-describedby] + [id$='-description']"}
+          text: Slug cabinet. Nests in itself.
+        - expect: {css: "[aria-label='Document'][aria-describedby] + [id$='-description']"}
+          text: Slug document.
         - click: button "Folder"
           within: region "Resource type tree"
         - expect: complementary "Resource type details"
@@ -263,7 +282,10 @@ nodes:
         - click: button "Project"
           within: region "Resource type tree"
         - check: switch "Custom roles"
-        - expect: {text: "Draft: custom roles switched on 1 type"}
+        - click: button "Organization"
+          within: region "Resource type tree"
+        - check: switch "Custom roles"
+        - expect: {text: "Draft: custom roles switched on 2 types"}
         - click: button "Publish"
         - expect: region "Notifications"
           contains: "Custom roles saved"
@@ -273,6 +295,10 @@ nodes:
           timeout_ms: 30000
         - expect: 'button "Switch product, current: Platform, {{tree.name}}"'
         - click: button "Project"
+          within: region "Resource type tree"
+        - expect: complementary "Resource type details"
+          contains: "Custom roles on"
+        - click: button "Organization"
           within: region "Resource type tree"
         - expect: complementary "Resource type details"
           contains: "Custom roles on"
@@ -298,8 +324,30 @@ nodes:
           within: region "Resource type tree"
           count: 0
         - expect: button "Edit resource types"
-        # TYPE-09
+        # TYPE-09: Discard brings the deleted type back
         - click: button "Edit resource types"
+        - click: button "Document"
+          within: region "Resource type tree"
+        - expect: complementary "Resource type details"
+          contains: 0 roles · 0 permissions
+        - click: button "Delete Document"
+        - click: button "Delete type"
+          within: alertdialog "Delete Document?"
+        - expect: {text: "Draft: 1 deleted"}
+        - expect: button "Document"
+          within: region "Resource type tree"
+          count: 0
+        - click: button "Discard"
+        - expect: button "Document"
+          within: region "Resource type tree"
+        # TYPE-08, TYPE-09: a new name keeps the slug
+        - click: button "Edit resource types"
+        - press: Enter
+          on: button "Project"
+        - fill: textbox "Rename Project"
+          value: Workspace
+        - press: Enter
+          on: textbox "Rename Project"
         - click: button "Document"
           within: region "Resource type tree"
         - click: button "Delete Document"
@@ -307,7 +355,7 @@ nodes:
           contains: Anchor deletes it when you publish.
         - click: button "Delete type"
           within: alertdialog "Delete Document?"
-        - expect: {text: "Draft: 1 deleted"}
+        - expect: {text: "Draft: 1 renamed, 1 deleted"}
         - click: button "Publish"
         - expect: region "Notifications"
           contains: "Resource types published"
@@ -317,6 +365,11 @@ nodes:
           timeout_ms: 30000
         - expect: 'button "Switch product, current: Platform, {{tree.name}}"'
         - expect: {text: 3 resource types}
+        - expect: button "Workspace"
+          within: region "Resource type tree"
+        - expect: button "Project"
+          within: region "Resource type tree"
+          count: 0
         - expect: button "Folder"
           within: region "Resource type tree"
         - expect: button "Document"
@@ -348,7 +401,7 @@ nodes:
       headers:
         Authorization: "Bearer {{admin.authToken}}"
       body: {"sort_by":"slug","sort_direction":"ASC","pagination":{"limit":50,"offset":0}}
-    expect: ["status: 200","$.total equals 3","$.items[0].name equals Folder","$.items[0].allows_custom_roles equals false","$.items[2].slug equals project","$.items[2].name equals Project","$.items[2].allows_custom_roles equals true"]
+    expect: ["status: 200","$.total equals 3","$.items[0].name equals Folder","$.items[0].allows_custom_roles equals false","$.items[1].slug equals organization","$.items[1].allows_custom_roles equals true","$.items[2].slug equals project","$.items[2].name equals Workspace","$.items[2].allows_custom_roles equals true"]
     next: cleanup
   types:
     display_name: "Create the resource types (200)"

@@ -2,7 +2,7 @@
 # covers: apps/anchor/internal/license/**, apps/anchor/internal/domain/license/**, apps/anchor/internal/api/license_schema_api.go, apps/anchor/internal/mapper/license_schema_mapper.go
 name: "Web app: license schema"
 id: 0eae514f-ee2d-4897-84d5-4c9a3914bbf5
-description: "Browser test of the web app. Covers SCHEMA-01 to 08 and SCHEMA-10. Without a schema, Templates and Licenses lead to the page of the schema. A schema without a field, a field without a name, a limit without a shape, a range the wrong way round and a double name are refused. As text, a wrong line is named and blocks saving; the corrected text shows the same fields in the form. Then a field of each kind is made in the form, with its rules and with Enter for the next one; a change of the type drops the rules of the old one. After a new load the table has every field and rule. Later one field is added, one removed and one rule changed. Makes its own administrator and product, and deletes them always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/license-schema.flow.yaml. Change it there."
+description: "Browser test of the web app. Without a schema, Templates and Licenses lead to its page. A schema without a field, a field without a name, a limit without a shape, a range the wrong way round and a double name are refused. As text, a wrong line is named and blocks saving; the corrected text shows in the form; on another product a schema is written as text and saved. Then a field of each kind is made in the form, with its rules; a change of the type drops the old rules. After a new load the table has every field and rule. Later one field is added, one removed, a rule and the description changed. Covers SCHEMA-01 to 08, 10. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/license-schema.flow.yaml. Change it there."
 tags:
   - anchor-browser
 version: "1.0"
@@ -20,7 +20,7 @@ nodes:
       productId: out.productId
       productKey: out.productKey
       productName: out.productName
-    next: mistakes
+    next: [mistakes, other]
   mistakes:
     display_name: "Find the page; every mistake once; write it as text"
     browser:
@@ -42,6 +42,9 @@ nodes:
           timeout_ms: 30000
         - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
         - expect: {text: No license schema declared yet}
+        - click: link "Go to license schema"
+        - expect: heading "License schema"
+        - expect: {text: No license schema declared}
         - goto: /organizations/license
         - expect: heading "Organization licenses"
           timeout_ms: 30000
@@ -321,6 +324,12 @@ nodes:
         - expect: combobox "Usage shape"
           text: Windowed counter
           within: group "Field monthly_runs"
+        - fill: spinbutton "Min"
+          value: "0"
+          within: group "Field monthly_runs"
+        - fill: spinbutton "Max"
+          value: "5000"
+          within: group "Field monthly_runs"
         - expect: {text: 6 fields}
         - click: button "Text"
           within: dialog "Create license schema"
@@ -331,7 +340,7 @@ nodes:
           matches: 'webhook_url: +(string .*len 1\.\.2048)'
           save_as: webhook
         - read: textbox "Fields"
-          matches: 'monthly_runs: +(limit windowed_counter)'
+          matches: 'monthly_runs: +(limit windowed_counter 0\.\.5000)'
           save_as: runs
         - click: button "Visual"
           within: dialog "Create license schema"
@@ -360,7 +369,7 @@ nodes:
         - expect: {role: row, has_text: "webhook_url"}
           contains: "min length 1 · max length 2,048 · pattern ^https://.*$"
         - expect: {role: row, has_text: "monthly_runs"}
-          contains: "No constraints"
+          contains: "min 0 · max 5,000"
         - screenshot: schema
     next: stored
   stored:
@@ -396,6 +405,8 @@ nodes:
         - expect: dialog "Edit license schema"
         - expect: textbox "Schema description (optional)"
           value: "Made in the browser {{$runId}}"
+        - fill: textbox "Schema description (optional)"
+          value: "Changed in the browser {{$runId}}"
         - click: {role: button, name: {matches: "^seats Number"}}
         - fill: spinbutton "Max"
           value: "500"
@@ -437,6 +448,7 @@ nodes:
           contains: "pattern ^https://.*$"
         - expect: {role: row, has_text: "sso"}
           count: 0
+        - expect: {text: "Changed in the browser {{$runId}}"}
     next: changed
   changed:
     display_name: "The change is stored (200)"
@@ -446,6 +458,74 @@ nodes:
       headers:
         Authorization: "Bearer {{admin.authToken}}"
     expect: ["status: 200","$.fields[*].name contains region","$.fields[*].name not_contains sso","$.fields[?(@.name==\"seats\")].rules.max contains 500"]
+    next: cleanup
+  other:
+    display_name: "Create the product of the schema that is written as text (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {name: "0-ui-text-{{$runId}}", description: "Browser test, deleted at its end"}
+    outputs: {id: $.id, name: $.name}
+    expect: ["status: 201"]
+    next: text
+  text:
+    display_name: "Write a schema as text and save it"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 120000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{other.id}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{other.name}}"'
+          timeout_ms: 30000
+        # SCHEMA-04
+        - goto: /products/licensing/schema
+        - expect: heading "License schema"
+          timeout_ms: 30000
+        - click: button "Create schema"
+        - click: button "Text"
+          within: dialog "Create license schema"
+        - fill: textbox "Fields"
+          value: "max_flows: limit gauge 0..100  # Flows in use\nmonthly_runs: limit windowed_counter 0..1000\nseats: number 1..100\nsso: boolean\ntier: enum free | pro\nwebhook_url: string /^https:\\/\\/.*$/ len 1..2048"
+        - expect: {text: 6 fields parsed.}
+        - click: button "Create schema"
+          within: dialog "Create license schema"
+        - expect: region "Notifications"
+          contains: "License schema created"
+          timeout_ms: 15000
+        - goto: /products/licensing/schema
+        - expect: heading "License schema"
+          timeout_ms: 30000
+        - expect: row
+          count: 7
+        - expect: {role: row, has_text: "max_flows"}
+          contains: "min 0 · max 100"
+        - expect: {role: row, has_text: "max_flows"}
+          contains: "Flows in use"
+        - expect: {role: row, has_text: "monthly_runs"}
+          contains: "min 0 · max 1,000"
+        - expect: {role: row, has_text: "seats"}
+          contains: "min 1 · max 100"
+        - expect: {role: row, has_text: "sso"}
+          contains: "Boolean"
+        - expect: {role: row, has_text: "tier"}
+          contains: "values: free, pro"
+        - expect: {role: row, has_text: "webhook_url"}
+          contains: "min length 1 · max length 2,048 · pattern ^https://.*$"
+    next: texted
+  texted:
+    display_name: "The API has the schema that was written as text (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{other.id}}/licensing/schema"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+    expect: ["status: 200","$.fields[*].name contains webhook_url","$.fields[?(@.name==\"monthly_runs\")].usage_shape contains WINDOWED_COUNTER","$.fields[?(@.name==\"tier\")].type contains ENUM"]
     next: cleanup
   cleanup:
     display_name: Delete the administrator and the product

@@ -1,0 +1,166 @@
+# covers: anchor-ui/src/components/product/{ProductEventsForm.tsx,storeSavedProduct.ts}, anchor-ui/src/pages/product-events.tsx, anchor-ui/src/routes/products/product-events.tsx
+# covers: apps/anchor/internal/events/**, apps/anchor/internal/api/product_api.go, apps/anchor/internal/service/product_service.go
+name: "Web app: settings of the events"
+description: "Browser test of the web app. The Events page of a product shows one kind of event or all, and searches them. One event is chosen. A private address is refused. A public one is saved: the signing secret is shown once, and Discard brings the saved address back. Address and choice are there after a new load and in the API, the secret is not. An empty address turns the events off. No event is delivered: the name of the address does not exist. Makes its own administrator and product, and deletes them always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/events-settings.flow.yaml. Change it there."
+tags: [anchor-browser]
+version: "1.0"
+nodes:
+  admin:
+    display_name: Make an administrator with a product
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs: {area: events}
+    outputs: {appUrl: out.appUrl, authToken: out.authToken, productId: out.productId, productName: out.productName, adminEmail: out.adminEmail, adminPassword: out.adminPassword}
+    next: choose
+  choose:
+    display_name: "Types, search and choice; the secret is shown once"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/events
+        - expect: heading "Events"
+          timeout_ms: 30000
+        - expect: {role: checkbox, name: {matches: "organization\\.created"}}
+          state: checked
+        # EVENT-01: one kind of event, and the search
+        - click: {role: button, name: {matches: "^Integrations \\([1-9]"}}
+        - expect: {role: checkbox, name: {matches: "organization\\.created"}}
+          count: 0
+        - expect: {role: checkbox, nth: 0}
+        - click: {role: button, name: {matches: "^Internal \\([1-9]"}}
+        - expect: {role: checkbox, name: {matches: "organization\\.created"}}
+        - fill: textbox "Filter events"
+          value: does-not-exist
+        - expect: {text: No events found}
+        - expect: checkbox
+          count: 0
+        - fill: textbox "Filter events"
+          value: ORGANIZATION.CREATED
+        - expect: {role: checkbox, name: {matches: "organization\\.created"}}
+        - expect: checkbox
+          count: 1
+        # EVENT-02: only this one is chosen
+        - click: button "Deselect all"
+        - expect: {text: 0 selected}
+        - expect: {role: checkbox, name: {matches: "organization\\.created"}}
+          state: unchecked
+        - check: {role: checkbox, name: {matches: "organization\\.created"}}
+        - expect: {text: 1 selected}
+        # EVENT-03: an address that Anchor never calls is refused, and stays on the page
+        - fill: textbox "Event endpoint URL"
+          value: "http://127.0.0.1:9/ui-{{$runId}}"
+        - click: button "Save endpoint"
+          responds: {url: "**/v1/products/{{admin.productId}}", method: PUT, status: 400}
+        - expect: region "Notifications"
+          contains: The event endpoint was not saved
+          timeout_ms: 15000
+        - expect: textbox "Event endpoint URL"
+          value: "http://127.0.0.1:9/ui-{{$runId}}"
+        - expect: {text: New signing secret minted}
+          count: 0
+        # EVENT-04: a public address is saved. The name does not exist, so nothing leaves this machine
+        - fill: textbox "Event endpoint URL"
+          value: "https://hooks.example.invalid/ui-{{$runId}}"
+        - click: button "Save endpoint"
+          responds: {url: "**/v1/products/{{admin.productId}}", method: PUT, status: 200}
+        # Read at once, so that no picture shows it
+        - read: {text: {matches: "^whsec_[A-Za-z0-9+/=_-]{20,}$"}}
+          save_as: signing
+          secret: true
+          timeout_ms: 15000
+        - expect: {text: New signing secret minted}
+        - expect: region "Notifications"
+          contains: Store the event signing secret now. It is not shown again.
+          timeout_ms: 15000
+        - expect: {text: Unsaved changes}
+          count: 0
+        - expect: {text: No delivery attempts yet.}
+        # EVENT-05: Discard
+        - fill: textbox "Event endpoint URL"
+          value: "https://hooks.example.invalid/dropped"
+        - expect: {text: Unsaved changes}
+        - click: button "Discard"
+        - expect: textbox "Event endpoint URL"
+          value: "https://hooks.example.invalid/ui-{{$runId}}"
+        - expect: {text: Unsaved changes}
+          count: 0
+        # EVENT-04: all is there after a load, except the secret
+        - goto: /products/events
+        - expect: textbox "Event endpoint URL"
+          value: "https://hooks.example.invalid/ui-{{$runId}}"
+          timeout_ms: 30000
+        - expect: {text: 1 selected}
+        - expect: {role: checkbox, name: {matches: "organization\\.created"}}
+          state: checked
+        - expect: {role: checkbox, name: {matches: "organization\\.updated"}}
+          state: unchecked
+        - expect: {text: "Stored secret:", exact: false}
+        - expect: {text: New signing secret minted}
+          count: 0
+        - expect: {text: "{{steps.signing}}", exact: false}
+          count: 0
+    next: stored
+  stored:
+    display_name: "The API has the address and one event, and no whole secret (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+    expect: ["status: 200","$.config.events.endpoint_url equals https://hooks.example.invalid/ui-{{$runId}}","$.config.events.events[0] equals organization.created","body not_contains organization.updated","body not_contains whsec_"]
+    next: clear
+  clear:
+    display_name: "An empty address turns the events off"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/events
+        - expect: textbox "Event endpoint URL"
+          value: "https://hooks.example.invalid/ui-{{$runId}}"
+          timeout_ms: 30000
+        # EVENT-06
+        - fill: textbox "Event endpoint URL"
+          value: ""
+        - click: button "Save endpoint"
+          responds: {url: "**/v1/products/{{admin.productId}}", method: PUT, status: 200}
+        - expect: region "Notifications"
+          contains: Event endpoint cleared
+          timeout_ms: 15000
+        - goto: /products/events
+        - expect: {role: checkbox, name: {matches: "organization\\.created"}}
+          timeout_ms: 30000
+        - expect: textbox "Event endpoint URL"
+          value: ""
+        - expect: {text: "Stored secret:", exact: false}
+          count: 0
+    next: cleared
+  cleared:
+    display_name: "The API has no address (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+    expect: ["status: 200","body not_contains hooks.example.invalid"]
+    next: cleanup
+  cleanup:
+    display_name: "Delete the administrator and the product"
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

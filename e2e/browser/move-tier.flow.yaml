@@ -3,7 +3,7 @@
 # covers: apps/anchor/internal/license/**, apps/anchor/internal/domain/license/**, apps/anchor/internal/api/{license_migration_api,organization_license_search_api}.go
 name: "Web app: move customers to another tier"
 id: 16a2ffce-01bb-4630-9b42-2cc8ed739636
-description: "Browser test of the web app. The list shows the tier of each organization and whether it has own values; it is searched and filtered. A move without an answer says that it did not finish; one where the second of two fails names it and the reason; matching organizations that cannot be read are not moved (all three made up in the browser, nothing changes). Two move for real: the page shows how the tiers differ, keeps the own value of one, and says how many were set. Again with Discard customer adjustments they lose it. The same tier changes nothing. One without a license gets its first. All matching query moves the twelve of a search, also those of the next page, and no other. Covers LIC-01 to 06, 18, 20, 21. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/move-tier.flow.yaml. Change it there."
+description: "Browser test of the web app. The list shows the tier of each organization and whether it has own values; it is searched and filtered. Without an answer the move did not finish; one of two that fails is named; organizations that cannot be read are not moved (made up in the browser). For real: a withdrawn tier is not offered, the page shows how the tiers differ, keeps an own value, or drops it with Discard customer adjustments; one on that tier already is told apart; one without a license gets its first. A choice of one page, then all that match a search: twelve move, also those of the next page, no other. On another product one of two organizations is deleted while the dialog is open: it fails, the other moves. Covers LIC-01 to 06, 18, 20, 21. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/move-tier.flow.yaml. Change it there."
 tags:
   - anchor-browser
 version: "1.0"
@@ -21,7 +21,7 @@ nodes:
       productId: out.productId
       productKey: out.productKey
       productName: out.productName
-    next: schema
+    next: [schema, vanish]
   schema:
     display_name: "Declare the license schema (201)"
     request:
@@ -64,6 +64,25 @@ nodes:
       body: {"name":"ui-max-{{$runId}}","values":{"max_flows":500,"seats":100,"tier":"max"}}
     outputs: {"id":"$.id"}
     expect: ["status: 201"]
+    next: old
+  old:
+    display_name: "Create a tier to withdraw (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/templates"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"name":"ui-old-{{$runId}}","values":{"max_flows":10,"seats":5,"tier":"free"}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: withdraw
+  withdraw:
+    display_name: "Withdraw it (2xx)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/templates/{{old.id}}/archive"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {}
+    expect: ["status between 200 299"]
     next: o01
   o01:
     display_name: "Create the organization ui-org-01 (201)"
@@ -217,6 +236,15 @@ nodes:
         Authorization: "Bearer {{admin.authToken}}"
       body: {"values":{"max_flows":25}}
     expect: ["status: 200"]
+    next: own6
+  own6:
+    display_name: "The sixth one too (200)"
+    request:
+      method: PATCH
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{o06.id}}/license"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"values":{"max_flows":25}}
+    expect: ["status: 200"]
     next: move
   move:
     display_name: "Find them, move two and keep the own value"
@@ -336,6 +364,10 @@ nodes:
         - expect: button "Move 2 organizations"
           state: disabled
         - click: combobox "Move to tier"
+        # A withdrawn tier is not offered
+        - expect: option "ui-pro-{{$runId}}"
+        - expect: option "ui-old-{{$runId}}"
+          count: 0
         - click: option "ui-pro-{{$runId}}"
         - expect: heading "ui-starter-{{$runId}} → ui-pro-{{$runId}}"
         - expect: dialog "Move 2 organizations"
@@ -432,16 +464,24 @@ nodes:
         # LIC-21
         - check: checkbox "Select row"
           within: {role: row, has_text: "ui-org-04-{{$runId}}"}
-        - click: button "Move 1 to another tier"
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "ui-org-03-{{$runId}}"}
+        - click: button "Move 2 to another tier"
         - click: combobox "Move to tier"
         - click: option "ui-pro-{{$runId}}"
-        - click: button "Move 1 organization"
+        - click: button "Move 2 organizations"
         - expect: region "Already there"
           contains: "ui-org-04-{{$runId}}"
         - expect: region "Already there"
           contains: "Already held these values from this tier."
+        - expect: listitem
+          count: 1
+          within: region "Already there"
         - expect: region "Set"
-          count: 0
+          contains: "ui-org-03-{{$runId}}"
+        - expect: listitem
+          count: 1
+          within: region "Set"
         - click: button "Done"
         - goto: /organizations/license
         - expect: heading "Organization licenses"
@@ -467,6 +507,14 @@ nodes:
         - expect: {text: "On ui-starter-{{$runId}} since", exact: false}
         - expect: textbox "Flows limit"
           value: "10"
+        - expect: region "Changes"
+          contains: "Put on ui-starter-{{$runId}}"
+        - goto: /organizations/license/{{o01.id}}/changes
+        - expect: region "Changes"
+          contains: "Moved from ui-starter-{{$runId}} to ui-pro-{{$runId}}"
+          timeout_ms: 30000
+        - expect: region "Changes"
+          contains: "Moved from ui-pro-{{$runId}} to ui-max-{{$runId}}"
     next: dropped
   dropped:
     display_name: "The own value is gone (200)"
@@ -516,6 +564,26 @@ nodes:
           count: 10
         - expect: {role: row, has_text: "ui-other-{{$runId}}"}
           count: 0
+        # The pages, and the choice of one page
+        - click: button "Next page"
+        - expect: checkbox "Select row"
+          count: 2
+        - expect: button "Next page"
+          state: disabled
+        - click: button "Previous page"
+        - expect: checkbox "Select row"
+          count: 10
+        - expect: button "Previous page"
+          state: disabled
+        - click: button "Selection options"
+        - click: menuitem "All in current page"
+        - expect: button "Move 10 to another tier"
+        - click: button "Selection options"
+        - click: menuitem "None"
+        - expect: checkbox "Select all"
+          state: unchecked
+        - expect: {role: button, name: {matches: "^Move [0-9]+ to another tier"}}
+          count: 0
         - click: button "Selection options"
         - click: menuitem "All matching query"
         - expect: button "Move all 12 to another tier"
@@ -534,6 +602,10 @@ nodes:
           contains: "ui-org-12-{{$runId}}"
         - click: combobox "Move to tier"
         - click: option "ui-max-{{$runId}}"
+        - expect: {text: Adjustments kept}
+        - check: switch "Discard customer adjustments"
+        - expect: {text: Adjustments kept}
+          count: 0
         - click: button "Move 12 organizations"
         - expect: listitem
           count: 10
@@ -565,6 +637,14 @@ nodes:
       headers:
         Authorization: "Bearer {{admin.authToken}}"
     expect: ["status: 200","$.template_id equals {{max.id}}"]
+    next: six
+  six:
+    display_name: "The own value of the sixth one is gone (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{o06.id}}/license"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+    expect: ["status: 200","$.template_id equals {{max.id}}","$.values.max_flows equals 500","$.adjusted_fields empty"]
     next: outside
   outside:
     display_name: "The one outside the search did not move (200)"
@@ -574,6 +654,173 @@ nodes:
       headers:
         Authorization: "Bearer {{admin.authToken}}"
     expect: ["status: 200","$.template_id equals {{pro.id}}"]
+    next: cleanup
+  vanish:
+    display_name: "Create the product of the failure (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {name: "0-ui-vanish-{{$runId}}", description: "Browser test, deleted at its end"}
+    outputs: {id: $.id, name: $.name}
+    expect: ["status: 201"]
+    next: vkey
+  vkey:
+    display_name: "Create a key of this product (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{vanish.id}}/api-keys"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"name":"ui-setup","mutable":false,"permissions":["organization:create","organization:delete"]}
+    outputs: {value: {path: $.value, secret: true}}
+    expect: ["status: 201"]
+    next: vschema
+  vschema:
+    display_name: "Declare its license schema (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{vanish.id}}/licensing/schema"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"description":"Browser test","fields":[{"name":"seats","type":"NUMBER"}]}
+    expect: ["status: 201"]
+    next: vtier
+  vtier:
+    display_name: "Create a tier (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{vanish.id}}/licensing/templates"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"name":"ui-target-{{$runId}}","values":{"seats":5}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: lost
+  lost:
+    display_name: "Create the organization that will be deleted (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{vanish.id}}/organizations"
+      headers: {X-Product-Api-Key: "{{vkey.value}}"}
+      body: {"name":"ui-lost-{{$runId}}"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: stays
+  stays:
+    display_name: "Create the organization that stays (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{vanish.id}}/organizations"
+      headers: {X-Product-Api-Key: "{{vkey.value}}"}
+      body: {"name":"ui-stays-{{$runId}}"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: [race, watch]
+  race:
+    display_name: "One of two organizations is deleted while the dialog is open"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{vanish.id}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{vanish.name}}"'
+          timeout_ms: 30000
+        # A second page, to say when the dialog is open
+        - click: link "Organizations"
+          within: navigation "Main"
+          modifiers: [ControlOrMeta]
+          opens: other
+        - goto: /products/email/templates
+          page: other
+        - expect: {text: No templates yet}
+          page: other
+          timeout_ms: 30000
+        - goto: /organizations/license
+        - expect: {role: row, has_text: "ui-lost-{{$runId}}"}
+          timeout_ms: 30000
+        - check: checkbox "Select all"
+        - click: button "Move 2 to another tier"
+        - click: combobox "Move to tier"
+        - click: option "ui-target-{{$runId}}"
+        - expect: dialog "Move 2 organizations"
+          contains: "ui-lost-{{$runId}}"
+        # The branch beside this one deletes ui-lost as soon as the product has a mail template. The request to move
+        # waits 12 s in the browser. Then it goes to the server, and the answer is that of the server
+        - mock: {url: "**/v1/products/{{vanish.id}}/licensing/organization-licenses/migrate", method: POST, delay: "12s"}
+        - click: button "Create template"
+          page: other
+        - expect: heading "New template"
+          page: other
+          timeout_ms: 15000
+        - click: button "Move 2 organizations"
+          responds: {url: "**/organization-licenses/migrate", method: POST, status: 200}
+          timeout_ms: 30000
+        - expect: dialog "Migration results"
+        - expect: listitem
+          within: region "Failed"
+          count: 1
+        - expect: region "Failed"
+          contains: "ui-lost-{{$runId}}"
+        - expect: listitem
+          within: region "Set"
+          count: 1
+        - expect: region "Set"
+          contains: "ui-stays-{{$runId}}"
+        - expect: region "Set"
+          contains: Granted this tier
+        - click: button "Done"
+    next: survivor
+  survivor:
+    display_name: "The other one did move (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{vanish.id}}/organizations/{{stays.id}}/license"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+    expect: ["status: 200","$.template_id equals {{vtier.id}}"]
+    next: cleanup
+  watch:
+    # On dev the browser of the other branch can wait for a free place first
+    display_name: "Wait until the dialog is open"
+    poll:
+      max_attempts: 300
+      interval_ms: 1000
+      timeout_ms: 300000
+      body:
+        nodes:
+          token:
+            module: eac266b3-2f3f-41b4-b061-f63b92b7b80e
+            outputs: {authToken: 019e8f1a-6974-7e49-8ea0-a01f65d94917.accessToken}
+            next: product
+          product:
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/products/search"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+              body: {full_text_search: "0-ui-vanish-{{$runId}}", pagination: {limit: 1, offset: 0}}
+            outputs: {id: "$.items[0].id"}
+            expect: ["status: 200"]
+            next: templates
+          templates:
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/products/{{product.id}}/email/templates/search"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+              body: {pagination: {limit: 1, offset: 0}}
+            outputs: {total: "$.total"}
+            expect: ["status: 200"]
+    expect: '$["templates.total"] equals 1'
+    next: delete
+  delete:
+    display_name: "Delete the organization (2xx)"
+    request:
+      method: DELETE
+      url: "{{nanostackBaseUrl}}/v1/products/{{vanish.id}}/organizations/{{lost.id}}"
+      headers: {X-Product-Api-Key: "{{vkey.value}}"}
+    expect: ["status between 200 299"]
     next: cleanup
   cleanup:
     display_name: Delete the administrator and the product

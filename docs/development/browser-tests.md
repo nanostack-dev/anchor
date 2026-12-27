@@ -61,14 +61,17 @@ The same files also run against the dev environment, so `run.mjs` gives a test t
 | `nanostackBaseUrl` | The address of the API: here the same, because the app of the checkout passes `/v1` on |
 | `email`, `password` (secret) | The first administrator |
 | `nanostackProductId`, `anchorSharedProductId` | Two products that are Protected. `make-administrator` stops when one is not |
+| `mailpitUrl`, `mailHost`, `mailPort` | The local mail server: its web address, and where it takes mails. Only here |
 
 A text with double braces of its own, such as a mail template, would be read as a reference. Put it in `<test>.values.json` beside the test, as [`mail-templates.values.json`](../../e2e/browser/mail-templates.values.json) does. On dev the same names are variables of the flow.
 
 Private addresses are refused, as in a deployment. Playwright runs the same app with private addresses allowed.
 
+A test that reads `{{mailpitUrl}}` sends mails to the local mail server, which has a private address. `run.mjs` runs such tests last: it starts the API again, and then mail servers with a private address are allowed. Dev has no such mail server, so say in the description that the test is not stored in Echopoint. [`mail-delivery.flow.yaml`](../../e2e/browser/mail-delivery.flow.yaml) is one.
+
 ### What does not run on a branch
 
-The CLI refuses steps that need a stored run, and names them: `webhook_wait`, `email_wait`, integration, `postgres`, `redis` and `bash` steps. So the test of event deliveries runs only on dev: it waits for a webhook at a public address. Playwright covers the Events page here.
+The CLI refuses steps that need a stored run, and names them: `webhook_wait`, `email_wait`, integration, `postgres`, `redis` and `bash` steps. So the test of event deliveries runs only on dev: it waits for a webhook at a public address. [`events-settings.flow.yaml`](../../e2e/browser/events-settings.flow.yaml) covers the settings of the Events page here, and Playwright a delivery.
 
 ## Which tests run
 
@@ -81,4 +84,4 @@ The label `browser-tests-all` runs every test. The page of the job shows the cho
 
 ## After the merge
 
-The file in the repository is the source. A maintainer stores it in Echopoint, where it runs against dev, and adds the `id:` of the stored flow to the file. End the description of a test with `Source: anchor/e2e/browser/<file>. Change it there.` A change of a file that has an `id:` is stored again after its merge.
+The file in the repository is the source. A maintainer stores it in Echopoint, where it runs against dev, and adds the `id:` of the stored flow to the file. End the description of a test with `Source: anchor/e2e/browser/<file>. Change it there.` A change of a file that has an `id:` is stored again after its merge. The description has room for 1000 characters.
