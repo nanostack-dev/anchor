@@ -1,5 +1,4 @@
-import { getApiErrorMessage } from "@/lib/api-error";
-import { isHttpQueryError } from "@/lib/http-query-error";
+import { describeQueryError } from "@/lib/http-query-error";
 import { Alert, Button } from "@nanostackorg/design-system";
 
 /** In place of what did not load: a failed list is not an empty one. */
@@ -18,8 +17,7 @@ export function LoadError({
 				</Button>
 			}
 		>
-			{getApiErrorMessage(isHttpQueryError(error) ? error.body : error) ??
-				"Check your connection and try again."}
+			{describeQueryError(error)}
 		</Alert>
 	);
 }

@@ -29,6 +29,7 @@ export default function ProductApiKeyFormPage({
 
 	return (
 		<ProductApiKeyForm
+			key={apiKeyId}
 			productId={currentProduct.id}
 			productName={currentProduct.name}
 			mode={mode}

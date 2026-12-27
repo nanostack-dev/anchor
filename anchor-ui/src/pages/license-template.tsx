@@ -9,8 +9,11 @@ import {
 	LicenseTemplateEditView,
 } from "@/components/license/LicenseTemplateEditView";
 import { useProduct } from "@/context/product/ProductContext";
-import { getErrorDetail } from "@/lib/api-error";
-import { isHttpQueryError, unwrapQuery } from "@/lib/http-query-error";
+import {
+	describeQueryError,
+	isHttpQueryError,
+	unwrapQuery,
+} from "@/lib/http-query-error";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { Button, EmptyState, Skeleton } from "@nanostackorg/design-system";
 import { useQuery } from "@tanstack/react-query";
@@ -70,7 +73,9 @@ export default function LicenseTemplatePage({
 				<Skeleton shape="rect" height="xl" />
 			</Page>
 		);
-	const error = templateQuery.error ?? schemaQuery.error;
+	const error =
+		(!templateQuery.data && templateQuery.error) ||
+		(!schemaQuery.data && schemaQuery.error);
 	if (error) {
 		const notFound = isHttpQueryError(error) && error.status === 404;
 		return (
@@ -78,7 +83,7 @@ export default function LicenseTemplatePage({
 				<EmptyState
 					title={
 						notFound
-							? templateQuery.error
+							? error === templateQuery.error
 								? "Template not found"
 								: "No license schema declared yet"
 							: "Couldn’t load this template"
@@ -86,8 +91,7 @@ export default function LicenseTemplatePage({
 					description={
 						notFound
 							? "Check the selected product and return to its license templates."
-							: (getErrorDetail(isHttpQueryError(error) ? error.body : error) ??
-								"The request failed. Try again.")
+							: describeQueryError(error)
 					}
 					actions={
 						<>

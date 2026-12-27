@@ -11,7 +11,11 @@ import {
 import { holdReads } from "@/lib/storybook/hold-reads";
 import { StoryRouter } from "@/lib/storybook/story-router";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+	QueryClient,
+	QueryClientProvider,
+	onlineManager,
+} from "@tanstack/react-query";
 import { useState } from "react";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { EmailTemplateBuilder } from "./EmailTemplateBuilder";
@@ -67,7 +71,14 @@ const worstCaseExamples = [
 
 function BuilderHarness({ leavable = false }: { leavable?: boolean }) {
 	const [queryClient] = useState(
-		() => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+		() =>
+			new QueryClient({
+				defaultOptions: {
+					queries: { retry: false },
+					// As in the app: only the template's own saves wait for the network.
+					mutations: { networkMode: "always" },
+				},
+			}),
 	);
 	const [open, setOpen] = useState(true);
 	return (
@@ -105,6 +116,14 @@ const meta = {
 		let storedDraft = draft;
 		let storedTemplate = template;
 		let exampleFailures = parameters.failExamplesOnce ? 1 : 0;
+		const failFirstRead: { draft?: number; template?: number } = {
+			...parameters.failFirstRead,
+		};
+		const refusedRead = (record: "draft" | "template") => {
+			const status = failFirstRead[record];
+			delete failFirstRead[record];
+			return status && new Response(null, { status });
+		};
 		const examplesReady = parameters.deferExamples
 			? new Promise<void>((resolve) =>
 					releaseExamples.mockImplementation(resolve),
@@ -117,7 +136,9 @@ const meta = {
 				if (!(request instanceof Request)) throw new Error("Expected Request");
 				const url = new URL(request.url);
 				if (url.pathname.endsWith("/integrations"))
-					return Response.json({ items: [] });
+					return parameters.failIntegrations
+						? new Response(null, { status: 503 })
+						: Response.json({ items: [] });
 				if (url.pathname.endsWith("/draft")) {
 					if (request.method === "PUT") {
 						const changes: EmailTemplateDraftUpdateRequest =
@@ -133,11 +154,13 @@ const meta = {
 								{ status: 503 },
 							);
 						storedDraft = { ...storedDraft, ...changes };
+						return Response.json(storedDraft);
 					}
-					return Response.json(storedDraft);
+					return refusedRead("draft") || Response.json(storedDraft);
 				}
 				if (url.pathname.endsWith("/publish")) {
 					publishRequest();
+					if (parameters.losePublish) throw new TypeError("Failed to fetch");
 					return Response.json(draft);
 				}
 				if (url.pathname.endsWith("/preview"))
@@ -187,8 +210,9 @@ const meta = {
 						renameRequest(changes);
 						await renameAnswer;
 						storedTemplate = { ...storedTemplate, ...changes };
+						return Response.json(storedTemplate);
 					}
-					return Response.json(storedTemplate);
+					return refusedRead("template") || Response.json(storedTemplate);
 				}
 				throw new Error(`Unexpected request ${request.method} ${url.pathname}`);
 			},
@@ -720,5 +744,113 @@ export const LeavingSavesTheEditAtOnce: Story = {
 				),
 			{ timeout: 3000 },
 		);
+	},
+};
+
+/** Without its draft the editor would be empty, and the first letter typed would save it empty. */
+export const FailedDraftOpensNoEditor: Story = {
+	parameters: { failFirstRead: { draft: 500 } },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			await canvas.findByText("The email template did not load"),
+		).toBeVisible();
+		await expect(canvas.queryByRole("textbox")).toBeNull();
+		await expect(canvas.queryByRole("button", { name: "Publish" })).toBeNull();
+		await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
+		const subject = await canvas.findByRole("textbox", { name: "Subject" });
+		await expect(subject).toHaveValue(draft.subject);
+		await expect(saveRequest).not.toHaveBeenCalled();
+		await userEvent.type(subject, "!");
+		await waitFor(() => expect(saveRequest).toHaveBeenCalled(), {
+			timeout: 3000,
+		});
+		await expect(saveRequest).toHaveBeenCalledWith({
+			subject: `${draft.subject}!`,
+			body_html: draft.body_html,
+			variables: draft.variables,
+		});
+	},
+};
+
+/** A template that could not be read is not a deleted one, and can be read again. */
+export const FailedTemplateIsNotADeletedOne: Story = {
+	parameters: { failFirstRead: { template: 500 } },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			await canvas.findByText("The email template did not load"),
+		).toBeVisible();
+		await expect(canvas.queryByText("Template not found")).toBeNull();
+		await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
+		await expect(
+			await canvas.findByRole("textbox", { name: "Template name" }),
+		).toHaveValue(template.name);
+	},
+};
+
+export const MissingTemplate: Story = {
+	parameters: { failFirstRead: { template: 404, draft: 404 } },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(await canvas.findByText("Template not found")).toBeVisible();
+		await expect(
+			canvas.queryByRole("button", { name: "Try again" }),
+		).toBeNull();
+	},
+};
+
+/** A list of integrations that did not load does not say that there is no SMTP integration. */
+export const FailedIntegrationsLeaveTheTestSendOpen: Story = {
+	parameters: { failIntegrations: true },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			await canvas.findByRole("button", { name: "Send test" }),
+		);
+		await expect(
+			await screen.findByRole("dialog", { name: "Send test email" }),
+		).toBeVisible();
+	},
+};
+
+/** Without an answer there is no message from Anchor, and the browser's own words say nothing to a person. */
+export const LostConnectionWhilePublishing: Story = {
+	parameters: { losePublish: true },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			await canvas.findByRole("button", { name: "Publish" }),
+		);
+		await expect(
+			await canvas.findByText("Check your connection and try again."),
+		).toBeVisible();
+		await expect(canvas.queryByText(/fetch/)).toBeNull();
+	},
+};
+
+/** Nobody presses a button to send these again, so they wait and go out once. */
+export const EditsMadeOfflineAreSavedOnReturn: Story = {
+	beforeEach: () => () => onlineManager.setOnline(true),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const subject = await canvas.findByRole("textbox", { name: "Subject" });
+		onlineManager.setOnline(false);
+		await userEvent.type(subject, "!");
+		await userEvent.type(
+			canvas.getByRole("textbox", { name: "Template name" }),
+			"!",
+		);
+		await new Promise((resolve) => setTimeout(resolve, 1200));
+		await expect(saveRequest).not.toHaveBeenCalled();
+		await expect(renameRequest).not.toHaveBeenCalled();
+		onlineManager.setOnline(true);
+		await waitFor(() => expect(renameRequest).toHaveBeenCalledTimes(1));
+		await waitFor(() => expect(saveRequest).toHaveBeenCalledTimes(1));
+		await expect(saveRequest).toHaveBeenCalledWith({
+			subject: `${draft.subject}!`,
+			body_html: draft.body_html,
+			variables: draft.variables,
+		});
 	},
 };

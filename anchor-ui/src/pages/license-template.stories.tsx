@@ -8,6 +8,7 @@ import {
 } from "@/client";
 import { LicenseTemplateDatatable } from "@/components/license/LicenseTemplateDatatable";
 import { ProductProvider } from "@/context/product/ProductContext";
+import { failReads } from "@/lib/storybook/fail-reads";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -275,5 +276,21 @@ export const SearchMatchesTheDescription: Story = {
 		await expect(
 			canvas.getByRole("button", { name: "Actions for Starter" }),
 		).toBeVisible();
+	},
+};
+
+/** The template is read again when the person comes back to the tab. */
+export const AFailedReloadKeepsTheEdit: Story = {
+	args: { initialPath: `${DETAIL_PATH}?edit=true` },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.type(
+			await canvas.findByRole("textbox", { name: "Name" }),
+			" Plus",
+		);
+		await failReads("/licensing/templates/ltm_test")();
+		await expect(canvas.getByRole("textbox", { name: "Name" })).toHaveValue(
+			"Enterprise Plus",
+		);
 	},
 };

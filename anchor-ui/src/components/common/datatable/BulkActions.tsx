@@ -86,9 +86,7 @@ export function BulkActions<TData>({
 				failures.push({
 					id: getRowId(row),
 					label: getRowLabel(row),
-					message:
-						getApiErrorMessage(error) ??
-						(error instanceof Error ? error.message : "The request failed."),
+					message: getApiErrorMessage(error) ?? "The request did not finish.",
 				});
 			}
 			setProgress(succeeded.length + failed.length);

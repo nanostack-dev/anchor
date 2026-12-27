@@ -532,7 +532,7 @@ export function ResourceTypesEditor({ productId }: ResourceTypesEditorProps) {
 			</output>
 		);
 
-	if (query.isError)
+	if (query.isLoadingError)
 		return <ResourceTypesError retry={() => void query.refetch()} />;
 
 	// A refused delete names a type the draft no longer holds.

@@ -217,7 +217,9 @@ export const LoadError: Story = {
 		data: [],
 		total: 0,
 		resourceName: "API keys",
-		error: new Error("api-keys service unavailable"),
+		error: {
+			errors: [{ code: "UNAVAILABLE", message: "API keys are unavailable" }],
+		},
 		onRetry: fn(),
 	},
 	play: async ({ canvasElement, args }) => {
@@ -226,7 +228,7 @@ export const LoadError: Story = {
 			canvas.getByText("Couldn’t load API keys"),
 		).toBeInTheDocument();
 		await expect(
-			canvas.getByText("api-keys service unavailable."),
+			canvas.getByText("API keys are unavailable."),
 		).toBeInTheDocument();
 		await expect(canvas.queryByText("No API keys yet")).not.toBeInTheDocument();
 		await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
@@ -665,7 +667,9 @@ export const BulkPartialFailureAndRetry: Story = {
 		partialRun
 			.mockReset()
 			.mockResolvedValueOnce(undefined)
-			.mockRejectedValueOnce(new Error("Key is in use"))
+			.mockRejectedValueOnce({
+				errors: [{ code: "IN_USE", message: "Key is in use" }],
+			})
 			.mockResolvedValue(undefined);
 	},
 	play: async ({ canvasElement }) => {

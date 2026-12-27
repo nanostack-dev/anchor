@@ -105,6 +105,7 @@ export function OrganizationLicenseDatatable({
 		() => templatesQuery.data?.items ?? [],
 		[templatesQuery.data],
 	);
+	const tiersLoaded = templatesQuery.data !== undefined;
 	const templatesById = useMemo(
 		() => new Map(templates.map((template) => [template.id, template])),
 		[templates],
@@ -244,7 +245,8 @@ export function OrganizationLicenseDatatable({
 					return (
 						<Inline gap={2} wrap={false}>
 							<Box as="span" className="whitespace-nowrap font-medium">
-								{template?.name ?? row.original.license.template_id}
+								{template?.name ??
+									(tiersLoaded ? row.original.license.template_id : "—")}
 							</Box>
 							{template?.status === "ARCHIVED" && (
 								<StatusBadge tone="warning">Archived</StatusBadge>
@@ -334,7 +336,7 @@ export function OrganizationLicenseDatatable({
 				),
 			}),
 		],
-		[templatesById],
+		[templatesById, tiersLoaded],
 	);
 
 	if (schemaQuery.failed) {
@@ -364,6 +366,13 @@ export function OrganizationLicenseDatatable({
 
 	return (
 		<>
+			{templatesQuery.isLoadingError && (
+				<LoadError
+					title="The tiers did not load"
+					error={templatesQuery.error}
+					onRetry={() => void templatesQuery.refetch()}
+				/>
+			)}
 			<AnchorDataTable
 				columns={columns}
 				data={items}
@@ -407,7 +416,7 @@ export function OrganizationLicenseDatatable({
 				<Button
 					leading={<ArrowRightLeft />}
 					size="sm"
-					disabled={resolvingSelection || templatesQuery.isLoading || !schema}
+					disabled={resolvingSelection || !templatesQuery.data || !schema}
 					onClick={() => {
 						if (selection.length > 0) {
 							setMigrateOpen(true);

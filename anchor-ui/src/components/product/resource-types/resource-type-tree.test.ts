@@ -406,7 +406,11 @@ describe("publish errors", () => {
 			)[0].message,
 		).toBe("Too many");
 		expect(publishProblems(new TypeError("Failed to fetch"), nameOf)).toEqual([
-			{ code: "UNEXPECTED_ERROR", message: "Failed to fetch", roleIds: [] },
+			{
+				code: "UNEXPECTED_ERROR",
+				message: "Anchor couldn't be reached. Try again.",
+				roleIds: [],
+			},
 		]);
 	});
 });

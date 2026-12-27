@@ -37,12 +37,7 @@ export default function ProductResourcePermissionDetailPage({
 			replace: true,
 		});
 
-	if (
-		!currentProduct ||
-		permissionQuery.isPending ||
-		permissionQuery.isError ||
-		!permissionQuery.data
-	) {
+	if (!currentProduct || !permissionQuery.data) {
 		return (
 			<Page
 				breadcrumb={[

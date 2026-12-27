@@ -17,7 +17,7 @@ import { useAuth } from "@/context/auth/AuthContext";
 import { ProductProvider } from "@/context/product/ProductContext";
 import { useProduct } from "@/context/product/ProductContext";
 import { useProductSwitch } from "@/hooks/useProductSwitch";
-import { getErrorDetail } from "@/lib/api-error";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { isHttpQueryError, unwrapQuery } from "@/lib/http-query-error";
 import { navigationScopeOf, pageTitleOf, tabbedPageOf } from "@/lib/navigation";
 import { ROUTE_PATHS } from "@/routes/routePaths";
@@ -181,7 +181,7 @@ function ProductShell({
 					</Button>
 				}
 			>
-				{getErrorDetail(productsError) ??
+				{getApiErrorMessage(productsError) ??
 					"Check your connection and try again."}
 			</Alert>
 		</div>

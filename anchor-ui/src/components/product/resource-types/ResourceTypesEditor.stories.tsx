@@ -1,5 +1,6 @@
 import type { ProductResourceTypeResponse } from "@/client";
 import { client } from "@/client/client.gen";
+import { failReads } from "@/lib/storybook/fail-reads";
 import { StoryQuery } from "@/lib/storybook/story-query";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
@@ -954,5 +955,16 @@ export const ExplainsADenialOnTheCanvas: Story = {
 				"Project:path",
 			]),
 		);
+	},
+};
+
+/** The types are read again when the person comes back to the tab. */
+export const AFailedReloadKeepsTheDraft: Story = {
+	parameters: { backend: { types: DOCUMENT_TREE } },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await startEditing(canvasElement);
+		await failReads("/resource-types/search")();
+		await expect(canvas.getByRole("button", { name: "Publish" })).toBeVisible();
 	},
 };

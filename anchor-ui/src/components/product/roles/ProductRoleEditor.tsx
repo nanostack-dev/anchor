@@ -212,15 +212,15 @@ export function ProductRoleEditor({
 	const change = (patch: Partial<RoleDraft>) =>
 		setDraft((value) => ({ ...value, ...patch }));
 
-	const permissionState = permissionsQuery.isError
-		? {
-				status: "error" as const,
-				retry: () => {
-					void permissionsQuery.refetch();
-				},
-			}
-		: permissionsQuery.data
-			? { status: "ready" as const, permissions: permissionsQuery.data }
+	const permissionState = permissionsQuery.data
+		? { status: "ready" as const, permissions: permissionsQuery.data }
+		: permissionsQuery.isError
+			? {
+					status: "error" as const,
+					retry: () => {
+						void permissionsQuery.refetch();
+					},
+				}
 			: { status: "loading" as const };
 
 	// Saving before the offered permissions load would send an empty list and

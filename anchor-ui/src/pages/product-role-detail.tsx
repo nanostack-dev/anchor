@@ -36,12 +36,7 @@ export default function ProductRoleDetailPage({
 			replace: true,
 		});
 
-	if (
-		!currentProduct ||
-		roleQuery.isPending ||
-		roleQuery.isError ||
-		!roleQuery.data
-	) {
+	if (!currentProduct || !roleQuery.data) {
 		return (
 			<Page
 				breadcrumb={[{ label: "Roles", href: ROUTE_PATHS.PRODUCT_ROLES }]}

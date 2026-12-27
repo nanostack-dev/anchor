@@ -1,4 +1,4 @@
-import { getErrorDetail } from "./api-error";
+import { getApiErrorMessage } from "./api-error";
 
 /**
  * A generated-SDK error carrying its real HTTP status alongside whatever
@@ -34,13 +34,21 @@ export function isHttpQueryError(error: unknown): error is HttpQueryError {
 	return error instanceof HttpQueryError;
 }
 
+/**
+ * Whether a read of one record says that it is not there. The API answers 404 to
+ * an unknown ID and 400 to an address that is no ID at all. Read with
+ * `unwrapQuery`: any other error has no status, so it never counts as missing.
+ */
+export function isMissingRecord(error: unknown): boolean {
+	return isHttpQueryError(error) && [400, 404].includes(error.status);
+}
+
 /** What went wrong with a query, as a sentence for an error surface. */
 export function describeQueryError(error: unknown): string {
-	return isHttpQueryError(error)
-		? (getErrorDetail(error.body) ??
-				`The server responded with HTTP ${error.status}.`)
-		: (getErrorDetail(error) ??
-				"No response was received at all — the request never reached a server, or a browser-level failure (offline, DNS, CORS) stopped it before one could answer.");
+	return (
+		getApiErrorMessage(isHttpQueryError(error) ? error.body : error) ??
+		"Check your connection and try again."
+	);
 }
 
 interface RawSdkResult<TData> {

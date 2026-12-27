@@ -125,6 +125,63 @@ test("email examples wait for saved data before creation or saving", async ({
 	}
 });
 
+// Covers: EMAIL_TEMPLATE_BUILDER
+test("an email template whose draft failed to load opens no editor and keeps its stored content", async ({
+	page,
+	world,
+}) => {
+	const template = await world.api.post<EmailTemplateResponse>(
+		`${world.productPath}/email/templates`,
+		{
+			slug: world.name("failed-draft"),
+			name: "Failed draft",
+			subject: "Hello",
+			body_html: "<p>Stored content</p>",
+			variables: [],
+		},
+	);
+	const templatePath = `${world.productPath}/email/templates/${template.id}`;
+	const failure = page.getByText("The email template did not load", {
+		exact: true,
+	});
+	const tryAgain = page.getByRole("button", { name: "Try again", exact: true });
+	const subject = page.getByRole("textbox", { name: "Subject", exact: true });
+	await selectProduct(page, world.product);
+
+	for (const failing of [templatePath, `${templatePath}/draft`]) {
+		await page.route(`**${failing}`, (route) => route.fulfill({ status: 500 }));
+		await page.goto(`/products/email/templates/${template.id}`);
+		await expect(failure).toBeVisible({ timeout: 15_000 });
+		await expect(subject).toHaveCount(0);
+		await expect(
+			page.getByText("Template not found", { exact: true }),
+		).toHaveCount(0);
+		await page.unroute(`**${failing}`);
+		await tryAgain.click();
+		await expect(subject).toHaveValue("Hello");
+	}
+
+	await subject.fill("Hello again");
+	await expect
+		.poll(async () => {
+			const draft = await world.api.get<EmailTemplateVersionResponse>(
+				`${templatePath}/draft`,
+			);
+			return { subject: draft.subject, body_html: draft.body_html };
+		})
+		.toEqual({
+			subject: "Hello again",
+			body_html: "<p>Stored content</p>",
+		});
+
+	await world.api.remove(templatePath);
+	await page.reload();
+	await expect(
+		page.getByText("Template not found", { exact: true }),
+	).toBeVisible();
+	await expect(tryAgain).toHaveCount(0);
+});
+
 // Covers: EMAIL_TEMPLATES, EMAIL_TEMPLATE_BUILDER, EMAIL_SENDS
 test("email builder saves content, variables and examples, then publishes and sends through SMTP", async ({
 	page,

@@ -5,7 +5,7 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { useOrganizationLicenseQuery } from "@/components/license/use-organization-license";
 import { useProduct } from "@/context/product/ProductContext";
 import { allLicenseTemplatesOptions } from "@/hooks/useAllLicenseTemplates";
-import { getErrorDetail } from "@/lib/api-error";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { describeQueryError, isHttpQueryError } from "@/lib/http-query-error";
 import { organizationLicenseDetailRoute } from "@/routes/organizations/organization-license.$organizationId";
 import { ROUTE_PATHS } from "@/routes/routePaths";
@@ -113,7 +113,7 @@ export default function OrganizationLicenseDetailPage() {
 				<EmptyState
 					title="Couldn’t load this organization"
 					description={
-						getErrorDetail(summaryQuery.error) ??
+						getApiErrorMessage(summaryQuery.error) ??
 						"The request for this organization did not come back."
 					}
 					actions={

@@ -141,9 +141,7 @@ interface AnchorDataTableProps<
  * into sentences alongside our own copy. Terminate them so the seam reads.
  */
 function errorMessage(error: unknown): string | undefined {
-	const raw =
-		getApiErrorMessage(error) ??
-		(error instanceof Error ? error.message : undefined);
+	const raw = getApiErrorMessage(error);
 	if (!raw) return undefined;
 	return /[.!?]$/.test(raw) ? raw : `${raw}.`;
 }

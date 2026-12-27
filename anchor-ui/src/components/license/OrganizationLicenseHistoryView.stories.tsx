@@ -180,7 +180,7 @@ export const LoadFailed: Story = {
 	args: {
 		items: [],
 		total: 0,
-		errorMessage: "The server responded with HTTP 500.",
+		errorMessage: "Check your connection and try again.",
 		onRetry: () => {},
 	},
 	play: async ({ canvasElement }) => {
