@@ -72,7 +72,11 @@ export function PlatformUserDatatable() {
 		choices: (typed) =>
 			searchedChoices(
 				{
-					scope: { _id: "searchPlatformUsers", roles: requestedRoles },
+					scope: {
+						_id: "searchPlatformUsers",
+						field: "email",
+						roles: requestedRoles,
+					},
 					pageSearch: table.request.full_text_search,
 					search: (request, signal) =>
 						searchPlatformUsers({

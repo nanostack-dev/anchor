@@ -68,7 +68,7 @@ export function ProductDatatable({
 		chosen: names.values,
 		choices: () =>
 			everyChoice({
-				scope: { _id: "searchProducts" },
+				scope: { _id: "searchProducts", field: "name" },
 				pageSearch: table.request.full_text_search,
 				search: (request, signal) =>
 					searchProducts({

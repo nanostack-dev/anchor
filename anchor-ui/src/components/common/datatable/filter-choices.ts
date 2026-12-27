@@ -38,8 +38,8 @@ interface ChoicesRequest {
 }
 
 interface ChoicesSource<TItem> {
-	/** Names the list and what narrows it. `_id` is the generated id of the search, so invalidating that id refreshes the choices with the table. */
-	scope: { _id: string; [part: string]: unknown };
+	/** Names the list and what narrows it. `_id` is the generated id of the search, so invalidating that id refreshes the choices with the table. `field` keeps two filters of one list apart: a part that is undefined does not count in a query key. */
+	scope: { _id: string; field: string; [part: string]: unknown };
 	/** The search of the page, which narrows the choices too. */
 	pageSearch: string | undefined;
 	search: (
@@ -89,20 +89,23 @@ export function searchedChoices<TItem>(
 	FilterChoices,
 	Error,
 	FilterChoices,
-	readonly [ChoicesSource<TItem>["scope"], "choices", string | undefined]
+	readonly [ChoicesSource<TItem>["scope"], "choices", string]
 > {
-	const text = typed || pageSearch;
+	const narrowed = { ...scope, pageSearch };
 	return {
-		queryKey: [scope, "choices", text],
+		queryKey: [narrowed, "choices", typed],
 		queryFn: async ({ signal }) => {
 			const { data } = await search(
-				{ pagination: { limit: PAGE_SIZE }, full_text_search: text },
+				{
+					pagination: { limit: PAGE_SIZE },
+					full_text_search: typed || pageSearch,
+				},
 				signal,
 			);
 			return { options: data.items.map(toOption), total: data.total };
 		},
 		placeholderData: (previous, query) =>
-			query && hashKey([query.queryKey[0]]) === hashKey([scope])
+			query && hashKey([query.queryKey[0]]) === hashKey([narrowed])
 				? previous
 				: undefined,
 	};

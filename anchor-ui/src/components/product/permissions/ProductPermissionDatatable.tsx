@@ -39,7 +39,7 @@ export function ProductPermissionDatatable({
 		chosen: names.values,
 		choices: () =>
 			everyChoice({
-				scope: { _id: "searchProductPermissions", productId },
+				scope: { _id: "searchProductPermissions", field: "name", productId },
 				pageSearch: table.request.full_text_search,
 				search: (request, signal) =>
 					searchProductPermissions({

@@ -74,6 +74,7 @@ export function ProductApiKeyDatatable({
 			everyChoice({
 				scope: {
 					_id: "searchProductApiKeys",
+					field: "name",
 					productId,
 					status: requestedStatus,
 				},

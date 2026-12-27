@@ -65,7 +65,7 @@ export function OrganizationDatatable() {
 		choices: (typed) =>
 			searchedChoices(
 				{
-					scope: { _id: "searchProductOrganizations", productId },
+					scope: { _id: "searchProductOrganizations", field: "id", productId },
 					pageSearch: table.request.full_text_search,
 					search: ({ pagination, full_text_search }, signal) => {
 						const found = byTextOrWholeId(full_text_search);

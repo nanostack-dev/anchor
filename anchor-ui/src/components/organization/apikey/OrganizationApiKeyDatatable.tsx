@@ -64,6 +64,7 @@ export function OrganizationApiKeyDatatable({
 			everyChoice({
 				scope: {
 					_id: "searchOrganizationApiKeys",
+					field: "name",
 					path,
 					status: requestedStatus,
 				},

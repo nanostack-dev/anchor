@@ -71,6 +71,7 @@ export function ProductUserDatatable() {
 				{
 					scope: {
 						_id: "searchProductUsers",
+						field: "email",
 						productId,
 						statuses,
 						ids: ids.requested,
@@ -108,6 +109,7 @@ export function ProductUserDatatable() {
 				{
 					scope: {
 						_id: "searchProductUsers",
+						field: "id",
 						productId,
 						statuses,
 						emails: emails.requested,

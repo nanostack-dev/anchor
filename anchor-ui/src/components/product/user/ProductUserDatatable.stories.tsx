@@ -373,6 +373,22 @@ const userSearches = () =>
 		.filter((search) => search.path.endsWith("/product-users/search"))
 		.map((search) => search.body);
 
+/** From now on every answer waits until the returned function is called. The story's own cleanup restores the client. */
+function holdAnswers() {
+	const { fetch: answer } = client.getConfig();
+	let release = () => {};
+	const held = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	client.setConfig({
+		fetch: async (...request) => {
+			await held;
+			return (answer ?? fetch)(...request);
+		},
+	});
+	return release;
+}
+
 /** The Email filter keeps offering emails after a choice. It shows the first page, and the server searches the others while the person types. */
 export const ASecondEmail: Story = {
 	beforeEach: installManyUsers,
@@ -417,6 +433,26 @@ export const ASecondId: Story = {
 	},
 };
 
+/** The Email and the ID filter ask the same search, but one never offers the options of the other, also while its answer is on the way. */
+export const IdsAfterEmails: Story = {
+	beforeEach: installManyUsers,
+	play: async ({ canvasElement }) => {
+		await within(canvasElement).findByText("1200 total");
+		const emails = await openFilter(canvasElement, "Email");
+		await emails.findByRole("checkbox", { name: personEmail(1) });
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		const release = holdAnswers();
+		const ids = await openFilter(canvasElement, "ID");
+		await expect(ids.getByText("Loading options…")).toBeVisible();
+		await expect(ids.queryByRole("checkbox")).toBeNull();
+		release();
+		await expect(
+			await ids.findByRole("checkbox", { name: personId(1) }),
+		).toBeVisible();
+	},
+};
+
 /** Emails follow the other filters. A chosen one stays, so it can be cleared, also when the others hide it. */
 export const EmailsFollowTheOtherFilters: Story = {
 	beforeEach: installManyUsers,
@@ -453,12 +489,20 @@ export const EmailsFollowTheSearchOfThePage: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await canvas.findByText("1200 total");
+		const before = await openFilter(canvasElement, "Email");
+		await before.findByRole("checkbox", { name: personEmail(3) });
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 		await userEvent.type(
 			canvas.getByRole("textbox", { name: "Search users" }),
 			"person-11",
 		);
 		await canvas.findByText("110 total");
+		const release = holdAnswers();
 		const emails = await openFilter(canvasElement, "Email");
+		await expect(emails.getByText("Loading options…")).toBeVisible();
+		await expect(emails.queryByRole("checkbox")).toBeNull();
+		release();
 		await emails.findByRole("checkbox", { name: personEmail(110) });
 		await expect(
 			emails.queryByRole("checkbox", { name: personEmail(3) }),
@@ -475,17 +519,7 @@ export const TypingBeforeTheEmails: Story = {
 	beforeEach: installManyUsers,
 	play: async ({ canvasElement }) => {
 		await within(canvasElement).findByText("1200 total");
-		const { fetch: answer } = client.getConfig();
-		let release = () => {};
-		const held = new Promise<void>((resolve) => {
-			release = resolve;
-		});
-		client.setConfig({
-			fetch: async (...request) => {
-				await held;
-				return (answer ?? fetch)(...request);
-			},
-		});
+		const release = holdAnswers();
 		const emails = await openFilter(canvasElement, "Email");
 		await expect(emails.getByText("Loading options…")).toBeVisible();
 		await waitFor(() => expect(searchBoxOf(emails, "Email")).toHaveFocus());

@@ -72,7 +72,7 @@ export function PlatformInvitationDatatable({
 		choices: (typed) =>
 			searchedChoices(
 				{
-					scope: { _id: "searchPlatformInvitations" },
+					scope: { _id: "searchPlatformInvitations", field: "email" },
 					pageSearch: table.request.full_text_search,
 					search: (request, signal) =>
 						searchPlatformInvitations({
