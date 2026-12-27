@@ -1,10 +1,12 @@
-import { deleteProductApiKey } from "@/client";
 import {
 	type Options,
 	type ProductApiKeyResponse,
 	type ProductApiKeySearchRequest,
 	ProductApiKeyStatus,
 	type SearchProductApiKeysData,
+	SortDirection,
+	deleteProductApiKey,
+	searchProductApiKeys,
 } from "@/client";
 import { searchProductApiKeysOptions } from "@/client/@tanstack/react-query.gen";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -31,6 +33,11 @@ import { useMemo, useState } from "react";
 import { DateTime } from "../../common/DateTime";
 import { AnchorDataTable } from "../../common/datatable/AnchorDataTable";
 import { createdAtColumn } from "../../common/datatable/dateColumns";
+import { everyChoice } from "../../common/datatable/filter-choices";
+import {
+	useChosenValues,
+	useRequestedFilter,
+} from "../../common/datatable/useRequestedFilter";
 import { useTableSearch } from "../../common/datatable/useTableSearch";
 
 const columnHelper = createColumnHelper<ProductApiKeyResponse>();
@@ -53,10 +60,40 @@ export function ProductApiKeyDatatable({
 
 	const table = useTableSearch();
 
-	const [nameFilter, setNameFilter] = useState<string[]>([]);
-	const debouncedName = useDebounce(nameFilter, 100);
+	const names = useChosenValues();
 	const [statusFilter, setStatusFilter] = useState<ProductApiKeyStatus[]>([]);
 	const debouncedStatus = useDebounce(statusFilter, 100);
+	const requestedStatus =
+		debouncedStatus.length > 0 ? debouncedStatus : undefined;
+	const nameFilter = useRequestedFilter({
+		key: "name",
+		label: "Name",
+		plural: "names",
+		chosen: names.values,
+		choices: () =>
+			everyChoice({
+				scope: {
+					_id: "searchProductApiKeys",
+					field: "name",
+					productId,
+					status: requestedStatus,
+				},
+				pageSearch: table.request.full_text_search,
+				search: (request, signal) =>
+					searchProductApiKeys({
+						path: { product_id: productId },
+						body: {
+							...request,
+							sort_by: "name",
+							sort_direction: SortDirection.ASC,
+							filter: { status: requestedStatus },
+						},
+						signal,
+						throwOnError: true,
+					}),
+				toOption: ({ name }) => ({ label: name, value: name }),
+			}),
+	});
 	const searchProductApiKeysOptionsParams = useMemo<
 		Options<SearchProductApiKeysData>
 	>(
@@ -71,8 +108,8 @@ export function ProductApiKeyDatatable({
 					"created_at",
 				),
 				filter: {
-					names: debouncedName.length > 0 ? debouncedName : undefined,
-					status: debouncedStatus.length > 0 ? debouncedStatus : undefined,
+					names: names.requested,
+					status: requestedStatus,
 				},
 			},
 		}),
@@ -80,8 +117,8 @@ export function ProductApiKeyDatatable({
 			table.request,
 			table.sortedColumn,
 			productId,
-			debouncedName,
-			debouncedStatus,
+			names.requested,
+			requestedStatus,
 		],
 	);
 	const {
@@ -185,14 +222,6 @@ export function ProductApiKeyDatatable({
 		[],
 	);
 
-	const nameOptions = useMemo(
-		() =>
-			Array.from(
-				new Set((items as ProductApiKeyResponse[]).map((item) => item.name)),
-			).map((name) => ({ label: name, value: name })),
-		[items],
-	);
-
 	const statusOptions = useMemo(
 		() => [
 			{ label: "Active", value: ProductApiKeyStatus.ACTIVE },
@@ -226,15 +255,7 @@ export function ProductApiKeyDatatable({
 				{...table.tableProps}
 				fullTextSearchPlaceHolder="Search API keys"
 				filters={[
-					{
-						key: "name",
-						label: "Name",
-						type: "select",
-						value: nameFilter,
-						options: nameOptions,
-						placeholder: "Filter by name",
-						multi: true,
-					},
+					nameFilter,
 					{
 						key: "status",
 						label: "Status",
@@ -247,7 +268,7 @@ export function ProductApiKeyDatatable({
 				]}
 				onFiltersChange={(filters) => {
 					table.resetPage();
-					setNameFilter(Array.isArray(filters.name) ? filters.name : []);
+					names.choose(filters.name);
 					setStatusFilter(Array.isArray(filters.status) ? filters.status : []);
 				}}
 				getRowId={(row) => row.id}

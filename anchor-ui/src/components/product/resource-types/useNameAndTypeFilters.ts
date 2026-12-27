@@ -1,9 +1,8 @@
 import {
-	type QueryKey,
-	type UseQueryOptions,
-	useQuery,
-} from "@tanstack/react-query";
-import { useDebounce } from "@uidotdev/usehooks";
+	useChosenValues,
+	useRequestedFilter,
+} from "@/components/common/datatable/useRequestedFilter";
+import type { QueryKey, UseQueryOptions } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useScopeTypes } from "./ResourceTypeSelect";
 
@@ -38,54 +37,39 @@ export function useNameAndTypeFilters<
 	fullTextSearch,
 	everyItemOptions,
 }: NameAndTypeFiltersOptions<TItem, TQueryKey>) {
-	const [names, setNames] = useState<string[]>([]);
-	const debouncedNames = useDebounce(names, 100);
+	const names = useChosenValues();
 	const [localTypes, setLocalTypes] = useState(resourceTypes);
 	const slugs = onResourceTypesChange ? resourceTypes : localTypes;
 	const types = useScopeTypes(productId).data ?? [];
 
 	const scope = slugs.length > 0 ? slugs : undefined;
-	const [isChoosingNames, setIsChoosingNames] = useState(false);
-	const choices = useQuery({
-		...everyItemOptions(productId, scope, fullTextSearch),
-		enabled: isChoosingNames,
+	const nameFilter = useRequestedFilter({
+		key: "name",
+		label: "Name",
+		plural: "names",
+		chosen: names.values,
+		choices: () => ({
+			...everyItemOptions(productId, scope, fullTextSearch),
+			select: (items: TItem[]) => ({
+				options: items.map(({ name }) => ({ label: name, value: name })),
+				total: items.length,
+			}),
+		}),
 	});
-	const offered = choices.data?.map((item) => item.name) ?? [];
-	// A chosen name stays in the list when another filter hides it, so it can be cleared.
-	const hidden = names.filter((name) => !offered.includes(name));
 
 	const requestFilter = useMemo(
 		() => ({
-			names: debouncedNames.length > 0 ? debouncedNames : undefined,
+			names: names.requested,
 			resource_types: scope,
 		}),
-		[debouncedNames, scope],
+		[names.requested, scope],
 	);
 
 	return {
 		types,
 		requestFilter,
 		filters: [
-			{
-				key: "name",
-				label: "Name",
-				type: "select" as const,
-				value: names,
-				options: [...hidden, ...offered].map((name) => ({
-					label: name,
-					value: name,
-				})),
-				onOpenChange: setIsChoosingNames,
-				loading: choices.isPending,
-				failure: choices.isLoadingError
-					? {
-							message: "The names did not load.",
-							onRetry: () => void choices.refetch(),
-						}
-					: undefined,
-				placeholder: "Filter by name",
-				multi: true,
-			},
+			nameFilter,
 			{
 				key: "resource_type",
 				label: "Resource type",
@@ -97,7 +81,7 @@ export function useNameAndTypeFilters<
 			},
 		],
 		applyFilters: (filters: Record<string, string | string[]>) => {
-			setNames(Array.isArray(filters.name) ? filters.name : []);
+			names.choose(filters.name);
 			(onResourceTypesChange ?? setLocalTypes)(
 				Array.isArray(filters.resource_type) ? filters.resource_type : [],
 			);

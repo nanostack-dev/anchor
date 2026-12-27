@@ -9,6 +9,11 @@ import {
 	storyOrganization,
 	storySuspension,
 } from "@/lib/storybook/suspension-backend";
+import {
+	chooseTwo,
+	openFilter,
+	searchBoxOf,
+} from "@/lib/storybook/table-filter";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
@@ -163,5 +168,50 @@ export const WorstCase: Story = {
 		await expect(
 			screen.getByRole("dialog", { name: SUSPENSION_DIALOG }),
 		).toBeVisible();
+	},
+};
+
+const wholeId = (index: number) => `org_${String(index).padStart(27, "0")}`;
+
+/** The ID filter keeps offering IDs after a choice, names the organization of each, and finds one by name or by its whole ID. */
+export const ASecondId: Story = {
+	beforeEach: () => {
+		backend = createSuspensionBackend({
+			users: [],
+			organizations: Array.from({ length: 130 }, (_, index) =>
+				storyOrganization(
+					wholeId(index + 1),
+					`Customer ${String(index + 1).padStart(3, "0")}`,
+				),
+			),
+			members: {},
+		});
+		return backend.install();
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByText("130 total");
+		await chooseTwo(canvasElement, "ID", {
+			first: wholeId(2),
+			neighbour: wholeId(3),
+			typed: "customer 13",
+			second: wholeId(130),
+		});
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		const ids = await openFilter(canvasElement, "ID");
+		await expect(
+			ids.getByRole("checkbox", { name: wholeId(130) }),
+		).toHaveAccessibleDescription("Customer 130");
+		await userEvent.click(searchBoxOf(ids, "ID"));
+		await userEvent.paste(wholeId(129));
+		await userEvent.click(
+			await ids.findByRole("checkbox", { name: wholeId(129) }),
+		);
+		await canvas.findByText("3 total");
+		await userEvent.clear(searchBoxOf(ids, "ID"));
+		await userEvent.type(searchBoxOf(ids, "ID"), "00128");
+		await expect(await ids.findByText("No options found.")).toBeVisible();
+		await expect(ids.getByText("Search by name or whole ID.")).toBeVisible();
 	},
 };

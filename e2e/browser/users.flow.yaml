@@ -1,9 +1,10 @@
 # covers: anchor-ui/src/components/product/user/**, anchor-ui/src/components/suspension/**, anchor-ui/src/pages/product-users.tsx, anchor-ui/src/routes/products/product-users.tsx
+# covers: anchor-ui/src/components/common/datatable/{FacetedFilter.tsx,filter-choices.ts,useRequestedFilter.ts}
 # covers: apps/anchor/internal/domain/{product/user,suspension}/**, apps/anchor/internal/api/{product_api,suspension_api,organization_membership_api}.go
 # covers: apps/anchor/internal/mapper/{product_user_mapper,user_mapper}.go, apps/anchor/internal/service/{product_user_service,suspension_service,organization_membership_service}.go, apps/anchor/internal/repository/{product_user_repository,suspension_record_repository}.go
 name: "Web app: users"
 id: a1082127-b16e-438b-a096-038a0ff0fe03
-description: "Browser test of the web app. An administrator finds a user by search, email, status and ID, and copies the ID; the list offers no way to create, delete or tick one. Suspend asks for a reason and offers the organization where the user is the only member, already ticked, and not the shared one; both are suspended, the others stay active. A user who is alone nowhere gets a text that says so. Reactivate shows the record and makes the user active again. When the user is suspended and the organization is not (made up in the browser), the page names it, and Retry 1 organization does only that part. A browser that refuses the clipboard is told so. Covers USER-01 to 07. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/users.flow.yaml. Change it there."
+description: "Browser test of the web app. An administrator finds a user by search, email, status and ID, and copies the ID; the Email and ID filters keep offering the others after a choice, so a second one is found by typing and chosen too; the list offers no way to create, delete or tick one. Suspend asks for a reason and offers the organization where the user is the only member, already ticked, and not the shared one; both are suspended, the others stay active. A user who is alone nowhere gets a text that says so. Reactivate shows the record and makes the user active again. When the user is suspended and the organization is not (made up in the browser), the page names it, and Retry 1 organization does only that part. A browser that refuses the clipboard is told so. Covers USER-01 to 07. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/users.flow.yaml. Change it there."
 tags:
   - anchor-browser
 version: "1.0"
@@ -171,17 +172,36 @@ nodes:
         - click: {role: button, name: Email, nth: 0}
         - check: checkbox "garbage+ui-b-{{$runId}}@nanostack.dev"
           within: dialog "Filter by email"
-        - press: Escape
+        # The table has only that user now. The other one stays for a second choice, and the API finds it while the person types.
         - expect: {text: "1 total"}
         - expect: {role: row, has_text: "garbage+ui-b-{{$runId}}@nanostack.dev"}
+        - expect: checkbox "garbage+ui-a-{{$runId}}@nanostack.dev"
+          within: dialog "Filter by email"
+        - fill: textbox "Search email options"
+          value: nobody-{{$runId}}
+        - expect: {text: No options found.}
+        - fill: textbox "Search email options"
+          value: UI-A-
+        - check: checkbox "garbage+ui-a-{{$runId}}@nanostack.dev"
+          within: dialog "Filter by email"
+        - press: Escape
+        - expect: 'button "Email: garbage+ui-b-{{$runId}}@nanostack.dev, garbage+ui-a-{{$runId}}@nanostack.dev"'
+        - expect: {text: "2 total"}
         - click: button "Clear all"
         - expect: {text: "2 total"}
         - click: {role: button, name: ID, nth: 0}
         - check: checkbox "{{usera.id}}"
           within: dialog "Filter by ID"
-        - press: Escape
         - expect: {text: "1 total"}
         - expect: {role: row, has_text: "garbage+ui-a-{{$runId}}@nanostack.dev"}
+        # The API searches no part of an ID, but it finds a whole one
+        - fill: textbox "Search ID options"
+          value: "{{userb.id}}"
+        - check: checkbox "{{userb.id}}"
+          within: dialog "Filter by ID"
+        - press: Escape
+        - expect: 'button "ID: {{usera.id}}, {{userb.id}}"'
+        - expect: {text: "2 total"}
         - click: button "Clear all"
         - expect: {text: "2 total"}
         - click: {role: button, name: Status, nth: 0}

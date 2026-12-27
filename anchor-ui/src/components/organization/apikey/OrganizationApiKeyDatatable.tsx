@@ -12,11 +12,18 @@ import {
 	type OrganizationApiKeySearchRequest,
 	OrganizationApiKeyStatus,
 	type SearchOrganizationApiKeysData,
+	SortDirection,
+	searchOrganizationApiKeys,
 } from "@/client";
 import { searchOrganizationApiKeysOptions } from "@/client/@tanstack/react-query.gen";
 import { useProduct } from "@/context/product/ProductContext";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
 import { AnchorDataTable } from "../../common/datatable/AnchorDataTable";
+import { everyChoice } from "../../common/datatable/filter-choices";
+import {
+	useChosenValues,
+	useRequestedFilter,
+} from "../../common/datatable/useRequestedFilter";
 import { useTableSearch } from "../../common/datatable/useTableSearch";
 
 const columnHelper = createColumnHelper<OrganizationApiKeyResponse>();
@@ -37,12 +44,46 @@ export function OrganizationApiKeyDatatable({
 
 	const table = useTableSearch();
 
-	const [nameFilter, setNameFilter] = useState<string[]>([]);
-	const debouncedNameFilter = useDebounce(nameFilter, 100);
+	const names = useChosenValues();
 	const [statusFilter, setStatusFilter] = useState<OrganizationApiKeyStatus[]>(
 		[],
 	);
 	const debouncedStatusFilter = useDebounce(statusFilter, 100);
+	const requestedStatus =
+		debouncedStatusFilter.length > 0 ? debouncedStatusFilter : undefined;
+	const path = {
+		product_id: currentProduct?.id as string,
+		organization_id: organizationId,
+	};
+	const nameFilter = useRequestedFilter({
+		key: "name",
+		label: "Name",
+		plural: "names",
+		chosen: names.values,
+		choices: () =>
+			everyChoice({
+				scope: {
+					_id: "searchOrganizationApiKeys",
+					field: "name",
+					path,
+					status: requestedStatus,
+				},
+				pageSearch: table.request.full_text_search,
+				search: (request, signal) =>
+					searchOrganizationApiKeys({
+						path,
+						body: {
+							...request,
+							sort_by: "name",
+							sort_direction: SortDirection.ASC,
+							filter: { status: requestedStatus },
+						},
+						signal,
+						throwOnError: true,
+					}),
+				toOption: ({ name }) => ({ label: name, value: name }),
+			}),
+	});
 
 	const requestBody: OrganizationApiKeySearchRequest = useMemo(
 		() => ({
@@ -52,24 +93,15 @@ export function OrganizationApiKeyDatatable({
 				"created_at",
 			),
 			filter: {
-				names: debouncedNameFilter.length > 0 ? debouncedNameFilter : undefined,
-				status:
-					debouncedStatusFilter.length > 0 ? debouncedStatusFilter : undefined,
+				names: names.requested,
+				status: requestedStatus,
 			},
 		}),
-		[
-			table.request,
-			table.sortedColumn,
-			debouncedNameFilter,
-			debouncedStatusFilter,
-		],
+		[table.request, table.sortedColumn, names.requested, requestedStatus],
 	);
 
 	const queryOptions: Options<SearchOrganizationApiKeysData> = {
-		path: {
-			product_id: currentProduct?.id as string,
-			organization_id: organizationId,
-		},
+		path,
 		body: requestBody,
 	};
 
@@ -183,15 +215,6 @@ export function OrganizationApiKeyDatatable({
 		[],
 	);
 
-	const nameOptions = useMemo(
-		() =>
-			Array.from(new Set(items.map((item) => item.name))).map((name) => ({
-				label: name,
-				value: name,
-			})),
-		[items],
-	);
-
 	const statusOptions = useMemo(
 		() => [
 			{ label: "Active", value: OrganizationApiKeyStatus.ACTIVE },
@@ -209,15 +232,7 @@ export function OrganizationApiKeyDatatable({
 				{...table.tableProps}
 				fullTextSearchPlaceHolder="Search organization API keys"
 				filters={[
-					{
-						key: "name",
-						label: "Name",
-						type: "select",
-						value: nameFilter,
-						options: nameOptions,
-						placeholder: "Filter by name",
-						multi: true,
-					},
+					nameFilter,
 					{
 						key: "status",
 						label: "Status",
@@ -230,7 +245,7 @@ export function OrganizationApiKeyDatatable({
 				]}
 				onFiltersChange={(filters) => {
 					table.resetPage();
-					setNameFilter(Array.isArray(filters.name) ? filters.name : []);
+					names.choose(filters.name);
 					setStatusFilter(Array.isArray(filters.status) ? filters.status : []);
 				}}
 				loading={isLoading}

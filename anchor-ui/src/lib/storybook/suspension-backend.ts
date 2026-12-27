@@ -7,6 +7,7 @@ import {
 	type Suspension,
 } from "@/client";
 import { installFakeFetch } from "./install-fake-fetch";
+import { type StorySearchBody, searchAnswer } from "./search-answer";
 
 export const SUSPENSION_STORY_PRODUCT_ID = "prd_2Nq8xKf3pLmR";
 export const STORY_ADMIN_EMAIL = "admin@anchor.example";
@@ -89,6 +90,7 @@ function errorResponse(status: number, code: string, message: string) {
  */
 export function createSuspensionBackend(state: SuspensionBackendState) {
 	const changes: RecordedChange[] = [];
+	const searches: { path: string; body: StorySearchBody }[] = [];
 
 	function suspensionChange(reason: string, suspend: boolean) {
 		return suspend ? storySuspension(reason) : null;
@@ -98,17 +100,20 @@ export function createSuspensionBackend(state: SuspensionBackendState) {
 		const path = new URL(request.url).pathname;
 		const body = (await request.json().catch(() => ({}))) as {
 			reason?: string;
-			pagination?: { limit?: number; offset?: number; cursor?: string };
-		};
+		} & StorySearchBody;
+		if (path.endsWith("/search")) searches.push({ path, body });
 
 		if (path === "/v1/products/search") {
 			return Response.json({ items: [product], total: 1, count: 1 });
 		}
 		if (path.endsWith("/product-users/search")) {
-			return Response.json({
-				items: state.users,
-				total: state.users.length,
-				count: state.users.length,
+			return searchAnswer(state.users, body, {
+				text: (user) => [user.name, user.email],
+				filters: {
+					emails: (user) => user.email,
+					statuses: (user) => user.status,
+					ids: (user) => user.id,
+				},
 			});
 		}
 		const userOrganizations = path.match(
@@ -140,18 +145,9 @@ export function createSuspensionBackend(state: SuspensionBackendState) {
 			});
 		}
 		if (path.endsWith("/organizations/search")) {
-			const start = Number(
-				body.pagination?.cursor ?? body.pagination?.offset ?? 0,
-			);
-			const limit = body.pagination?.limit ?? 10;
-			const items = state.organizations.slice(start, start + limit);
-			const next = start + items.length;
-			return Response.json({
-				items,
-				total: state.organizations.length,
-				count: items.length,
-				next_cursor:
-					next < state.organizations.length ? String(next) : undefined,
+			return searchAnswer(state.organizations, body, {
+				text: (organization) => [organization.name],
+				filters: { ids: (organization) => organization.id },
 			});
 		}
 		const members = path.match(/\/organizations\/([^/]+)\/members\/search$/);
@@ -220,6 +216,7 @@ export function createSuspensionBackend(state: SuspensionBackendState) {
 	return {
 		state,
 		changes,
+		searches,
 		install: () => installFakeFetch(handle),
 	};
 }

@@ -1,9 +1,11 @@
-import { deleteProduct } from "@/client";
-import type {
-	Options,
-	ProductResponse,
-	ProductSearchRequest,
-	SearchProductsData,
+import {
+	type Options,
+	type ProductResponse,
+	type ProductSearchRequest,
+	type SearchProductsData,
+	SortDirection,
+	deleteProduct,
+	searchProducts,
 } from "@/client";
 import { searchProductsOptions } from "@/client/@tanstack/react-query.gen";
 import { useProduct } from "@/context/product/ProductContext";
@@ -23,13 +25,17 @@ import {
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { createColumnHelper } from "@tanstack/react-table";
-import { useDebounce } from "@uidotdev/usehooks";
 import { useMemo, useState } from "react";
 import { AnchorDataTable } from "../common/datatable/AnchorDataTable";
 import {
 	createdAtColumn,
 	updatedAtColumn,
 } from "../common/datatable/dateColumns";
+import { everyChoice } from "../common/datatable/filter-choices";
+import {
+	useChosenValues,
+	useRequestedFilter,
+} from "../common/datatable/useRequestedFilter";
 import { useTableSearch } from "../common/datatable/useTableSearch";
 import { ProductCreateDialog } from "./ProductCreateDialog";
 import { ProductDeleteDialog } from "./ProductDeleteDialog";
@@ -54,9 +60,29 @@ export function ProductDatatable({
 
 	const table = useTableSearch();
 
-	// Faceted name filter state (multi-select)
-	const [nameFilter, setNameFilter] = useState<string[]>([]);
-	const debouncedName = useDebounce(nameFilter, 100);
+	const names = useChosenValues();
+	const nameFilter = useRequestedFilter({
+		key: "name",
+		label: "Name",
+		plural: "names",
+		chosen: names.values,
+		choices: () =>
+			everyChoice({
+				scope: { _id: "searchProducts", field: "name" },
+				pageSearch: table.request.full_text_search,
+				search: (request, signal) =>
+					searchProducts({
+						body: {
+							...request,
+							sort_by: "name",
+							sort_direction: SortDirection.ASC,
+						},
+						signal,
+						throwOnError: true,
+					}),
+				toOption: ({ name }) => ({ label: name, value: name }),
+			}),
+	});
 	const searchProductsOptionsParams = useMemo<Options<SearchProductsData>>(
 		() => ({
 			body: {
@@ -66,11 +92,11 @@ export function ProductDatatable({
 					"created_at",
 				),
 				filter: {
-					names: debouncedName.length > 0 ? debouncedName : undefined,
+					names: names.requested,
 				},
 			},
 		}),
-		[table.request, table.sortedColumn, debouncedName],
+		[table.request, table.sortedColumn, names.requested],
 	);
 	const {
 		data: productData,
@@ -154,15 +180,6 @@ export function ProductDatatable({
 		[],
 	);
 
-	// Build name options from current data
-	const nameOptions = useMemo(
-		() =>
-			Array.from(
-				new Set((items as ProductResponse[]).map((item) => item.name)),
-			).map((name) => ({ label: name, value: name })),
-		[items],
-	);
-
 	return (
 		<>
 			<ProductCreateDialog
@@ -192,20 +209,10 @@ export function ProductDatatable({
 				total={total}
 				{...table.tableProps}
 				fullTextSearchPlaceHolder="Search products"
-				filters={[
-					{
-						key: "name",
-						label: "Name",
-						type: "select",
-						value: nameFilter,
-						options: nameOptions,
-						placeholder: "Filter by name",
-						multi: true,
-					},
-				]}
+				filters={[nameFilter]}
 				onFiltersChange={(filters) => {
 					table.resetPage();
-					setNameFilter(Array.isArray(filters.name) ? filters.name : []);
+					names.choose(filters.name);
 				}}
 				getRowId={(row) => row.id}
 				getRowLabel={(row) => row.name}

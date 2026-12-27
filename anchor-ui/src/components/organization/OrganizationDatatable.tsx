@@ -1,10 +1,12 @@
-import type {
-	Options,
-	ProductOrganizationResponse,
-	ProductOrganizationSearchRequest,
-	SearchProductOrganizationsData,
+import {
+	type Options,
+	OrganizationStatus,
+	type ProductOrganizationResponse,
+	type ProductOrganizationSearchRequest,
+	type SearchProductOrganizationsData,
+	SortDirection,
+	searchProductOrganizations,
 } from "@/client";
-import { OrganizationStatus } from "@/client";
 import { searchProductOrganizationsOptions } from "@/client/@tanstack/react-query.gen";
 import { SuspensionStatus } from "@/components/suspension/SuspensionStatus";
 import { useProduct } from "@/context/product/ProductContext";
@@ -26,13 +28,20 @@ import {
 } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createColumnHelper } from "@tanstack/react-table";
-import { useDebounce } from "@uidotdev/usehooks";
 import { useMemo, useState } from "react";
 import { AnchorDataTable } from "../common/datatable/AnchorDataTable";
 import {
 	createdAtColumn,
 	updatedAtColumn,
 } from "../common/datatable/dateColumns";
+import {
+	byTextOrWholeId,
+	searchedChoices,
+} from "../common/datatable/filter-choices";
+import {
+	useChosenValues,
+	useRequestedFilter,
+} from "../common/datatable/useRequestedFilter";
 import { useTableSearch } from "../common/datatable/useTableSearch";
 import { OrganizationSuspensionDialog } from "./OrganizationSuspensionDialog";
 
@@ -45,15 +54,50 @@ export function OrganizationDatatable() {
 
 	const table = useTableSearch();
 
-	const [idFilter, setIdFilter] = useState<string[]>([]);
-	const debouncedIds = useDebounce(idFilter, 100);
+	const productId = currentProduct?.id ?? "";
+	const ids = useChosenValues();
+	const idFilter = useRequestedFilter({
+		key: "id",
+		label: "ID",
+		plural: "IDs",
+		chosen: ids.values,
+		serverSearch: "name or whole ID",
+		choices: (typed) =>
+			searchedChoices(
+				{
+					scope: { _id: "searchProductOrganizations", field: "id", productId },
+					pageSearch: table.request.full_text_search,
+					search: ({ pagination, full_text_search }, signal) => {
+						const found = byTextOrWholeId(full_text_search);
+						return searchProductOrganizations({
+							path: { product_id: productId },
+							body: {
+								pagination,
+								full_text_search: found.full_text_search,
+								sort_by: "name",
+								sort_direction: SortDirection.ASC,
+								filter: { ids: found.ids },
+							},
+							signal,
+							throwOnError: true,
+						});
+					},
+					toOption: ({ id, name }) => ({
+						label: id,
+						value: id,
+						description: name,
+					}),
+				},
+				typed,
+			),
+	});
 
 	const searchProductOrganizationsOptionsParams = useMemo<
 		Options<SearchProductOrganizationsData>
 	>(
 		() => ({
 			path: {
-				product_id: currentProduct?.id ?? "",
+				product_id: productId,
 			},
 			body: {
 				...table.request,
@@ -61,11 +105,11 @@ export function OrganizationDatatable() {
 					ProductOrganizationSearchRequest["sort_by"]
 				>(table.sortedColumn, "created_at"),
 				filter: {
-					ids: debouncedIds.length > 0 ? debouncedIds : undefined,
+					ids: ids.requested,
 				},
 			},
 		}),
-		[currentProduct?.id, table.request, table.sortedColumn, debouncedIds],
+		[productId, table.request, table.sortedColumn, ids.requested],
 	);
 
 	const {
@@ -179,15 +223,6 @@ export function OrganizationDatatable() {
 		[],
 	);
 
-	const idOptions = useMemo(
-		() =>
-			(items as ProductOrganizationResponse[]).map((item) => ({
-				label: item.id,
-				value: item.id,
-			})),
-		[items],
-	);
-
 	if (!currentProduct) {
 		return (
 			<EmptyState
@@ -216,20 +251,10 @@ export function OrganizationDatatable() {
 				total={total}
 				{...table.tableProps}
 				fullTextSearchPlaceHolder="Search organizations"
-				filters={[
-					{
-						key: "id",
-						label: "ID",
-						type: "select",
-						value: idFilter,
-						options: idOptions,
-						placeholder: "Filter by ID",
-						multi: true,
-					},
-				]}
+				filters={[idFilter]}
 				onFiltersChange={(filters) => {
 					table.resetPage();
-					setIdFilter(Array.isArray(filters.id) ? filters.id : []);
+					ids.choose(filters.id);
 				}}
 				enableRowSelection={false}
 			/>

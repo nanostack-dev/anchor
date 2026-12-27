@@ -1,17 +1,23 @@
-import type {
-	Options,
-	ProductPermissionResponse,
-	ProductPermissionSearchRequest,
-	SearchProductPermissionsData,
+import {
+	type Options,
+	type ProductPermissionResponse,
+	type ProductPermissionSearchRequest,
+	type SearchProductPermissionsData,
+	SortDirection,
+	searchProductPermissions,
 } from "@/client";
 import { searchProductPermissionsOptions } from "@/client/@tanstack/react-query.gen";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createColumnHelper } from "@tanstack/react-table";
-import { useDebounce } from "@uidotdev/usehooks";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { AnchorDataTable } from "../../common/datatable/AnchorDataTable";
 import { createdAtColumn } from "../../common/datatable/dateColumns";
+import { everyChoice } from "../../common/datatable/filter-choices";
+import {
+	useChosenValues,
+	useRequestedFilter,
+} from "../../common/datatable/useRequestedFilter";
 import { useTableSearch } from "../../common/datatable/useTableSearch";
 
 const columnHelper = createColumnHelper<ProductPermissionResponse>();
@@ -25,8 +31,30 @@ export function ProductPermissionDatatable({
 }: ProductPermissionDatatableProps) {
 	const table = useTableSearch();
 
-	const [nameFilter, setNameFilter] = useState<string[]>([]);
-	const debouncedName = useDebounce(nameFilter, 100);
+	const names = useChosenValues();
+	const nameFilter = useRequestedFilter({
+		key: "name",
+		label: "Name",
+		plural: "names",
+		chosen: names.values,
+		choices: () =>
+			everyChoice({
+				scope: { _id: "searchProductPermissions", field: "name", productId },
+				pageSearch: table.request.full_text_search,
+				search: (request, signal) =>
+					searchProductPermissions({
+						path: { product_id: productId },
+						body: {
+							...request,
+							sort_by: "name",
+							sort_direction: SortDirection.ASC,
+						},
+						signal,
+						throwOnError: true,
+					}),
+				toOption: ({ name }) => ({ label: name, value: name }),
+			}),
+	});
 	const searchProductPermissionsOptionsParams = useMemo<
 		Options<SearchProductPermissionsData>
 	>(
@@ -40,11 +68,11 @@ export function ProductPermissionDatatable({
 					ProductPermissionSearchRequest["sort_by"]
 				>(table.sortedColumn, "created_at"),
 				filter: {
-					names: debouncedName.length > 0 ? debouncedName : undefined,
+					names: names.requested,
 				},
 			},
 		}),
-		[table.request, table.sortedColumn, productId, debouncedName],
+		[table.request, table.sortedColumn, productId, names.requested],
 	);
 	const {
 		data: productPermissionData,
@@ -84,17 +112,6 @@ export function ProductPermissionDatatable({
 		[],
 	);
 
-	// Build name options from current data
-	const nameOptions = useMemo(
-		() =>
-			Array.from(
-				new Set(
-					(items as ProductPermissionResponse[]).map((item) => item.name),
-				),
-			).map((name) => ({ label: name, value: name })),
-		[items],
-	);
-
 	return (
 		<>
 			<AnchorDataTable
@@ -109,20 +126,10 @@ export function ProductPermissionDatatable({
 				total={total}
 				{...table.tableProps}
 				fullTextSearchPlaceHolder="Search permissions"
-				filters={[
-					{
-						key: "name",
-						label: "Name",
-						type: "select",
-						value: nameFilter,
-						options: nameOptions,
-						placeholder: "Filter by name",
-						multi: true,
-					},
-				]}
+				filters={[nameFilter]}
 				onFiltersChange={(filters) => {
 					table.resetPage();
-					setNameFilter(Array.isArray(filters.name) ? filters.name : []);
+					names.choose(filters.name);
 				}}
 				enableRowSelection={false}
 			/>

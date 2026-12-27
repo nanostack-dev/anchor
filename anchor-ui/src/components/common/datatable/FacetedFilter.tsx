@@ -13,19 +13,25 @@ import {
 } from "@nanostackorg/design-system";
 import { CaretDownIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import * as React from "react";
-
-type Option = { label: string; value: string };
+import { type FilterOption, matchesOption } from "./filter-choices";
 
 /** For options that come from a request of their own, made while the filter is open. */
 export interface RequestedOptions {
 	onOpenChange?: (open: boolean) => void;
 	loading?: boolean;
 	failure?: { message: string; onRetry: () => void };
+	/** Set when the API searches the options: they are the answer to the typed text, so the filter does not search them again. */
+	serverSearch?: {
+		onChange: (text: string) => void;
+		by: string;
+		shown: number;
+		total: number;
+	};
 }
 
 interface FacetedFilterProps extends RequestedOptions {
 	label: string;
-	options: Option[];
+	options: FilterOption[];
 	selected: string[];
 	onChange: (selected: string[]) => void;
 	placeholder?: string;
@@ -53,8 +59,13 @@ export function FacetedFilter({
 	onOpenChange,
 	loading = false,
 	failure,
+	serverSearch,
 }: FacetedFilterProps) {
 	const [search, setSearch] = React.useState("");
+	const changeSearch = (text: string) => {
+		setSearch(text);
+		serverSearch?.onChange(text);
+	};
 	const [menuOpen, setMenuOpen] = React.useState(false);
 
 	const labelOf = (value: string) =>
@@ -62,9 +73,11 @@ export function FacetedFilter({
 
 	const trigger = (
 		<Button variant="outline" size="sm" trailing={<CaretDownIcon />}>
-			{selected.length > 0
-				? `${label}: ${selected.map(labelOf).join(", ")}`
-				: label}
+			<span className="block max-w-[min(20rem,60vw)] truncate">
+				{selected.length > 0
+					? `${label}: ${selected.map(labelOf).join(", ")}`
+					: label}
+			</span>
 		</Button>
 	);
 
@@ -93,23 +106,24 @@ export function FacetedFilter({
 		);
 	}
 
+	const noun = label === label.toUpperCase() ? label : label.toLowerCase();
 	const isRequested = onOpenChange !== undefined;
 	// A person types at once, before requested options say how many there are.
 	const hasSearch = isRequested || options.length > SEARCH_THRESHOLD;
-	const query = search.trim().toLowerCase();
-	const matching = query
-		? options.filter(
-				(opt) =>
-					opt.label.toLowerCase().includes(query) ||
-					opt.value.toLowerCase().includes(query),
-			)
-		: options;
-	const visible = isRequested
-		? matching.filter(
-				(opt, index) =>
-					index < SHOWN_REQUESTED_OPTIONS || selected.includes(opt.value),
-			)
-		: matching;
+	const matching = serverSearch
+		? options
+		: options.filter((opt) => matchesOption(opt, search));
+	const visible =
+		isRequested && !serverSearch
+			? matching.filter(
+					(opt, index) =>
+						index < SHOWN_REQUESTED_OPTIONS || selected.includes(opt.value),
+				)
+			: matching;
+	const count = serverSearch ?? {
+		shown: visible.length,
+		total: matching.length,
+	};
 
 	const toggle = (value: string, checked: boolean) =>
 		onChange(
@@ -121,25 +135,30 @@ export function FacetedFilter({
 	return (
 		<Popover
 			trigger={trigger}
-			title={placeholder ?? `Filter by ${label.toLowerCase()}`}
+			title={placeholder ?? `Filter by ${noun}`}
 			size="sm"
 			onOpenChange={(open) => {
-				if (!open) setSearch("");
+				if (!open) changeSearch("");
 				onOpenChange?.(open);
 			}}
 		>
 			<Stack gap={3}>
-				{!failure && hasSearch && (
+				{hasSearch && (!failure || search !== "") && (
 					<Input
 						size="sm"
 						leading={<MagnifyingGlassIcon />}
-						aria-label={`Search ${label.toLowerCase()} options`}
-						placeholder="Search..."
+						aria-label={`Search ${noun} options`}
+						placeholder={
+							serverSearch
+								? serverSearch.by.charAt(0).toUpperCase() +
+									serverSearch.by.slice(1)
+								: "Search..."
+						}
 						value={search}
-						onValueChange={setSearch}
+						onValueChange={changeSearch}
 					/>
 				)}
-				{failure ? (
+				{failure && (
 					<Stack gap={2} align="start">
 						<Text tone="critical" size="sm">
 							{failure.message}
@@ -148,21 +167,15 @@ export function FacetedFilter({
 							Try again
 						</Button>
 					</Stack>
-				) : loading ? (
-					<Text tone="muted" size="sm">
-						Loading options…
-					</Text>
-				) : visible.length === 0 ? (
-					<Text tone="muted" size="sm">
-						No options found.
-					</Text>
-				) : (
+				)}
+				{visible.length > 0 && (
 					<ScrollArea label={`${label} options`} maxHeight="sm">
 						<Stack gap={2}>
 							{visible.map((opt) => (
 								<Checkbox
 									key={opt.value}
 									label={opt.label}
+									description={opt.description}
 									checked={selected.includes(opt.value)}
 									onCheckedChange={(checked) => toggle(opt.value, checked)}
 								/>
@@ -170,9 +183,26 @@ export function FacetedFilter({
 						</Stack>
 					</ScrollArea>
 				)}
-				{!loading && !failure && visible.length < matching.length && (
+				{loading && (
 					<Text tone="muted" size="sm">
-						{`Showing ${visible.length} of ${matching.length}. Search to find the others.`}
+						Loading options…
+					</Text>
+				)}
+				{!loading && !failure && visible.length === 0 && (
+					<>
+						<Text tone="muted" size="sm">
+							No options found.
+						</Text>
+						{serverSearch && search.trim() !== "" && (
+							<Text tone="muted" size="sm">
+								{`Search by ${serverSearch.by}.`}
+							</Text>
+						)}
+					</>
+				)}
+				{!loading && !failure && count.shown < count.total && (
+					<Text tone="muted" size="sm">
+						{`Showing ${count.shown} of ${count.total}. Search to find the others.`}
 					</Text>
 				)}
 			</Stack>

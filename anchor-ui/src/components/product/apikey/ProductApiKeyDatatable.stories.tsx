@@ -1,7 +1,9 @@
 import { type ProductApiKeyResponse, ProductApiKeyStatus } from "@/client";
 import { client } from "@/client/client.gen";
+import { searchAnswer } from "@/lib/storybook/search-answer";
 import { StoryQuery } from "@/lib/storybook/story-query";
 import { StoryRouter } from "@/lib/storybook/story-router";
+import { chooseTwo } from "@/lib/storybook/table-filter";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
@@ -32,10 +34,9 @@ function installApiKeyBackend(keys: ProductApiKeyResponse[]) {
 			if (!(input instanceof Request)) throw new Error("Expected a Request");
 			const path = new URL(input.url).pathname;
 			if (path.endsWith("/api-keys/search"))
-				return Response.json({
-					items: stored,
-					total: stored.length,
-					count: stored.length,
+				return searchAnswer(stored, await input.json(), {
+					text: (key) => [key.name, key.description],
+					filters: { names: (key) => key.name, status: (key) => key.status },
 				});
 			const single = path.match(/\/api-keys\/([^/]+)$/);
 			if (single && input.method === "DELETE") {
@@ -109,5 +110,24 @@ export const DeletingAKeyRemovesItsRow: Story = {
 		await expect(
 			canvas.getByRole("row", { name: /audit-export/ }),
 		).toBeVisible();
+	},
+};
+
+/** The Name filter keeps every name after a choice, so a person can choose a second one. */
+export const ASecondName: Story = {
+	beforeEach: () =>
+		installApiKeyBackend(
+			Array.from({ length: 130 }, (_, index) =>
+				apiKey(`pak_${index + 1}`, `key-${String(index + 1).padStart(3, "0")}`),
+			),
+		),
+	play: async ({ canvasElement }) => {
+		await within(canvasElement).findByText("130 total");
+		await chooseTwo(canvasElement, "Name", {
+			first: "key-002",
+			neighbour: "key-003",
+			typed: "KEY-13",
+			second: "key-130",
+		});
 	},
 };

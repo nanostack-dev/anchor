@@ -66,6 +66,7 @@ import {
 
 import { BulkActions, type DataTableBulkAction } from "./BulkActions";
 import { FacetedFilter, type RequestedOptions } from "./FacetedFilter";
+import type { FilterOption } from "./filter-choices";
 
 /**
  * How the current selection came to be.
@@ -81,7 +82,7 @@ type FilterDef = {
 	label: string;
 	type: "select";
 	value: string[];
-	options: { label: string; value: string }[];
+	options: FilterOption[];
 	placeholder?: string;
 	multi?: boolean;
 } & RequestedOptions;
@@ -311,6 +312,7 @@ export function AnchorDataTable<
 						onOpenChange={filter.onOpenChange}
 						loading={filter.loading}
 						failure={filter.failure}
+						serverSearch={filter.serverSearch}
 						onChange={(selected) => {
 							onPaginationChange({ ...pagination, pageIndex: 0 });
 							onFiltersChange({
