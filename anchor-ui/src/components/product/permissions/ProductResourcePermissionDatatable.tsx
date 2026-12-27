@@ -8,7 +8,10 @@ import { searchProductResourcePermissionsOptions } from "@/client/@tanstack/reac
 import { DeleteProductResourcePermissionDialog } from "@/components/product/permissions/DeleteProductResourcePermissionDialog";
 import { typeName } from "@/components/product/resource-types/resource-type-scope";
 import { useNameAndTypeFilters } from "@/components/product/resource-types/useNameAndTypeFilters";
-import { useRolesHolding } from "@/components/product/roles/role-queries";
+import {
+	scopedPermissionsOptions,
+	useRolesHolding,
+} from "@/components/product/roles/role-queries";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { mapSortingToApiField } from "@/utils/datatable-sorting";
 import {
@@ -112,8 +115,15 @@ export function ProductResourcePermissionDatatable({
 }: ProductResourcePermissionDatatableProps) {
 	const navigate = useNavigate();
 	const table = useTableSearch();
-	const { types, requestFilter, filtersFor, applyFilters } =
-		useNameAndTypeFilters({ productId, resourceTypes, onResourceTypesChange });
+	const { types, requestFilter, filters, applyFilters } = useNameAndTypeFilters(
+		{
+			productId,
+			resourceTypes,
+			onResourceTypesChange,
+			fullTextSearch: table.request.full_text_search,
+			everyItemOptions: scopedPermissionsOptions,
+		},
+	);
 	const typesRef = useRef(types);
 	typesRef.current = types;
 	const [pendingDelete, setPendingDelete] =
@@ -279,10 +289,10 @@ export function ProductResourcePermissionDatatable({
 				total={total}
 				{...table.tableProps}
 				fullTextSearchPlaceHolder="Search permissions"
-				filters={filtersFor(items)}
-				onFiltersChange={(filters) => {
+				filters={filters}
+				onFiltersChange={(chosen) => {
 					table.resetPage();
-					applyFilters(filters);
+					applyFilters(chosen);
 				}}
 				getRowId={(row) => row.name}
 				getRowLabel={(row) => row.name}

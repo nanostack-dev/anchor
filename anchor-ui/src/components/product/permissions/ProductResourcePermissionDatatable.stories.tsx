@@ -1,3 +1,4 @@
+import { client } from "@/client/client.gen";
 import {
 	type AccessBackend,
 	DOCUMENT_PERMISSIONS,
@@ -98,6 +99,75 @@ export const FilteredByType: Story = {
 		const canvas = within(canvasElement);
 		await expect(await canvas.findByText("folder:view")).toBeVisible();
 		await expect(canvas.queryByText("billing:read")).toBeNull();
+	},
+};
+
+/** The Name filter keeps every name after a choice, so a person can choose a second one, also one that is on no page of the table yet. */
+export const ASecondName: Story = {
+	parameters: {
+		backend: {
+			types: DOCUMENT_TREE,
+			permissions: Array.from({ length: 130 }, (_, index) =>
+				storyPermission(
+					`report:action-${String(index + 1).padStart(3, "0")}`,
+					"organization",
+				),
+			),
+			roles: [],
+		} satisfies AccessBackend,
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByText("130 total");
+		const [filter] = canvas.getAllByRole("button", { name: "Name" });
+		await userEvent.click(filter);
+		const names = within(
+			await screen.findByRole("dialog", { name: "Filter by name" }),
+		);
+		await userEvent.click(
+			await names.findByRole("checkbox", { name: "report:action-002" }),
+		);
+		await canvas.findByText("1 total");
+		await expect(
+			names.getByRole("checkbox", { name: "report:action-003" }),
+		).toBeVisible();
+		await userEvent.type(
+			names.getByRole("textbox", { name: "Search name options" }),
+			"130",
+		);
+		await userEvent.click(
+			await names.findByRole("checkbox", { name: "report:action-130" }),
+		);
+		await canvas.findByText("2 total");
+		await expect(
+			canvas.getByRole("button", {
+				name: "Name: report:action-002, report:action-130",
+			}),
+		).toBeVisible();
+	},
+};
+
+/** Names that did not load are not the same as none, and a person can ask again. */
+export const NamesFail: Story = {
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByText("folder:view");
+		const { fetch: answer } = client.getConfig();
+		failReads("/resource-permissions/search");
+		const [filter] = canvas.getAllByRole("button", { name: "Name" });
+		await userEvent.click(filter);
+		const names = within(
+			await screen.findByRole("dialog", { name: "Filter by name" }),
+		);
+		await expect(
+			await names.findByText("The names did not load."),
+		).toBeVisible();
+		await expect(names.queryByText("No options found.")).toBeNull();
+		client.setConfig({ fetch: answer });
+		await userEvent.click(names.getByRole("button", { name: "Try again" }));
+		await expect(
+			await names.findByRole("checkbox", { name: "folder:view" }),
+		).toBeVisible();
 	},
 };
 

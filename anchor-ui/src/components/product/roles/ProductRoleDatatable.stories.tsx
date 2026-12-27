@@ -57,6 +57,14 @@ const rowOf = (canvasElement: HTMLElement, name: string) =>
 			(row) => within(row).queryAllByText(name, { exact: true }).length > 0,
 		) as HTMLElement;
 
+async function openNameFilter(canvasElement: HTMLElement) {
+	const [filter] = await within(canvasElement).findAllByRole("button", {
+		name: /^Name/,
+	});
+	await userEvent.click(filter);
+	return within(await screen.findByRole("dialog", { name: "Filter by name" }));
+}
+
 /** Each role shows its scope and how many permissions it holds. */
 export const Scopes: Story = {
 	play: async ({ canvasElement }) => {
@@ -157,6 +165,87 @@ export const FilteredByType: Story = {
 			(await canvas.findAllByText("folder-viewer"))[0],
 		).toBeVisible();
 		await expect(canvas.queryByText("project-admin")).toBeNull();
+	},
+};
+
+/** The Name filter keeps every name after a choice, so a person can choose a second one, also one that is on no page of the table yet. */
+export const ASecondName: Story = {
+	parameters: {
+		backend: {
+			types: DOCUMENT_TREE,
+			roles: Array.from({ length: 130 }, (_, index) =>
+				storyRole(
+					`role-${String(index + 1).padStart(3, "0")}`,
+					"organization",
+					[],
+				),
+			),
+		} satisfies AccessBackend,
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByText("130 total");
+		const names = await openNameFilter(canvasElement);
+		await userEvent.click(
+			await names.findByRole("checkbox", { name: "role-002" }),
+		);
+		await canvas.findByText("1 total");
+		await expect(
+			names.getByRole("checkbox", { name: "role-003" }),
+		).toBeVisible();
+		await expect(
+			names.getByText("Showing 100 of 130. Search to find the others."),
+		).toBeVisible();
+		await userEvent.type(
+			names.getByRole("textbox", { name: "Search name options" }),
+			"ROLE-13",
+		);
+		await userEvent.click(
+			await names.findByRole("checkbox", { name: "role-130" }),
+		);
+		await canvas.findByText("2 total");
+		await expect(rowOf(canvasElement, "role-002")).toBeVisible();
+		await expect(rowOf(canvasElement, "role-130")).toBeVisible();
+		await expect(
+			canvas.getByRole("button", { name: "Name: role-002, role-130" }),
+		).toBeVisible();
+	},
+};
+
+/** The Name filter offers the names that the search and the type filter leave, and keeps a chosen one so it can be cleared. */
+export const NamesFollowTheOtherFilters: Story = {
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByText("5 total");
+		await userEvent.type(
+			canvas.getByRole("textbox", { name: "Search roles" }),
+			"viewer",
+		);
+		await canvas.findByText("2 total");
+		let names = await openNameFilter(canvasElement);
+		await names.findByRole("checkbox", { name: "document-viewer" });
+		await expect(names.getAllByRole("checkbox")).toHaveLength(2);
+		await userEvent.click(
+			names.getByRole("checkbox", { name: "folder-viewer" }),
+		);
+		await userEvent.keyboard("{Escape}");
+		await userEvent.clear(
+			canvas.getByRole("textbox", { name: "Search roles" }),
+		);
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Resource type" }),
+		);
+		await userEvent.click(
+			await screen.findByRole("checkbox", { name: "Project" }),
+		);
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		names = await openNameFilter(canvasElement);
+		await names.findByRole("checkbox", { name: "project-admin" });
+		await expect(names.getAllByRole("checkbox")).toHaveLength(2);
+		await expect(
+			names.getByRole("checkbox", { name: "folder-viewer" }),
+		).toBeChecked();
 	},
 };
 

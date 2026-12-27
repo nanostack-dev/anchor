@@ -29,6 +29,7 @@ import { AnchorDataTable } from "../../common/datatable/AnchorDataTable";
 import { createdAtColumn } from "../../common/datatable/dateColumns";
 import { useTableSearch } from "../../common/datatable/useTableSearch";
 import { DeleteProductRoleDialog } from "./DeleteProductRoleDialog";
+import { scopedRolesOptions } from "./role-queries";
 
 const columnHelper = createColumnHelper<ProductRoleResponse>();
 
@@ -46,8 +47,15 @@ export function ProductRoleDatatable({
 	const navigate = useNavigate();
 	const toast = useToast();
 	const table = useTableSearch();
-	const { types, requestFilter, filtersFor, applyFilters } =
-		useNameAndTypeFilters({ productId, resourceTypes, onResourceTypesChange });
+	const { types, requestFilter, filters, applyFilters } = useNameAndTypeFilters(
+		{
+			productId,
+			resourceTypes,
+			onResourceTypesChange,
+			fullTextSearch: table.request.full_text_search,
+			everyItemOptions: scopedRolesOptions,
+		},
+	);
 	const typesRef = useRef(types);
 	typesRef.current = types;
 	const [pendingDelete, setPendingDelete] =
@@ -209,10 +217,10 @@ export function ProductRoleDatatable({
 				total={total}
 				{...table.tableProps}
 				fullTextSearchPlaceHolder="Search roles"
-				filters={filtersFor(items)}
-				onFiltersChange={(filters) => {
+				filters={filters}
+				onFiltersChange={(chosen) => {
 					table.resetPage();
-					applyFilters(filters);
+					applyFilters(chosen);
 				}}
 				getRowId={(row) => row.id}
 				getRowLabel={(row) => row.name}

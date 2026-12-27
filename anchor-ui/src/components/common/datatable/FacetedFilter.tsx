@@ -16,7 +16,14 @@ import * as React from "react";
 
 type Option = { label: string; value: string };
 
-interface FacetedFilterProps {
+/** For options that come from a request of their own, made while the filter is open. */
+export interface RequestedOptions {
+	onOpenChange?: (open: boolean) => void;
+	loading?: boolean;
+	failure?: { message: string; onRetry: () => void };
+}
+
+interface FacetedFilterProps extends RequestedOptions {
 	label: string;
 	options: Option[];
 	selected: string[];
@@ -27,6 +34,9 @@ interface FacetedFilterProps {
 
 /** Above this many options the filter offers a search box. */
 const SEARCH_THRESHOLD = 8;
+
+/** More checkboxes than this are slow to draw and to read: the search box finds the rest. */
+const SHOWN_OPTIONS = 100;
 
 /**
  * One filter of a data table. A single value from a short list opens a `Menu`
@@ -40,6 +50,9 @@ export function FacetedFilter({
 	onChange,
 	placeholder,
 	multi = true,
+	onOpenChange,
+	loading = false,
+	failure,
 }: FacetedFilterProps) {
 	const [search, setSearch] = React.useState("");
 	const [menuOpen, setMenuOpen] = React.useState(false);
@@ -81,13 +94,16 @@ export function FacetedFilter({
 	}
 
 	const query = search.trim().toLowerCase();
-	const visible = query
+	const matching = query
 		? options.filter(
 				(opt) =>
 					opt.label.toLowerCase().includes(query) ||
 					opt.value.toLowerCase().includes(query),
 			)
 		: options;
+	const visible = matching.filter(
+		(opt, index) => index < SHOWN_OPTIONS || selected.includes(opt.value),
+	);
 
 	const toggle = (value: string, checked: boolean) =>
 		onChange(
@@ -103,10 +119,11 @@ export function FacetedFilter({
 			size="sm"
 			onOpenChange={(open) => {
 				if (!open) setSearch("");
+				onOpenChange?.(open);
 			}}
 		>
 			<Stack gap={3}>
-				{options.length > SEARCH_THRESHOLD && (
+				{!loading && !failure && options.length > SEARCH_THRESHOLD && (
 					<Input
 						size="sm"
 						leading={<MagnifyingGlassIcon />}
@@ -116,7 +133,20 @@ export function FacetedFilter({
 						onValueChange={setSearch}
 					/>
 				)}
-				{visible.length === 0 ? (
+				{failure ? (
+					<Stack gap={2} align="start">
+						<Text tone="critical" size="sm">
+							{failure.message}
+						</Text>
+						<Button size="sm" onClick={failure.onRetry}>
+							Try again
+						</Button>
+					</Stack>
+				) : loading ? (
+					<Text tone="muted" size="sm">
+						Loading options…
+					</Text>
+				) : visible.length === 0 ? (
 					<Text tone="muted" size="sm">
 						No options found.
 					</Text>
@@ -133,6 +163,11 @@ export function FacetedFilter({
 							))}
 						</Stack>
 					</ScrollArea>
+				)}
+				{!loading && !failure && visible.length < matching.length && (
+					<Text tone="muted" size="sm">
+						{`Showing ${visible.length} of ${matching.length}. Search to find the others.`}
+					</Text>
 				)}
 			</Stack>
 		</Popover>

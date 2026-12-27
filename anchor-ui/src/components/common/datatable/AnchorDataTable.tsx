@@ -65,7 +65,7 @@ import {
 } from "react";
 
 import { BulkActions, type DataTableBulkAction } from "./BulkActions";
-import { FacetedFilter } from "./FacetedFilter";
+import { FacetedFilter, type RequestedOptions } from "./FacetedFilter";
 
 /**
  * How the current selection came to be.
@@ -84,7 +84,7 @@ type FilterDef = {
 	options: { label: string; value: string }[];
 	placeholder?: string;
 	multi?: boolean;
-};
+} & RequestedOptions;
 
 // biome-ignore lint/suspicious/noExplicitAny: TanStack ColumnDef is invariant in TValue; the shared table must accept mixed accessor value types.
 type DataTableColumnDef<TData> = ColumnDef<TData, any>;
@@ -308,6 +308,9 @@ export function AnchorDataTable<
 						selected={filter.value}
 						multi={filter.multi !== false}
 						placeholder={filter.placeholder}
+						onOpenChange={filter.onOpenChange}
+						loading={filter.loading}
+						failure={filter.failure}
 						onChange={(selected) => {
 							onPaginationChange({ ...pagination, pageIndex: 0 });
 							onFiltersChange({
