@@ -1565,16 +1565,16 @@ function isSameDraft(
 	one: EmailTemplateDraftUpdateRequest,
 	other: EmailTemplateDraftUpdateRequest,
 ): boolean {
-	// The API leaves `required` out of a variable that is not required.
-	const [key, otherKey] = [one, other].map((draft) =>
-		hashKey([
-			draft.subject,
-			draft.body_html,
-			(draft.variables ?? []).map((variable) => ({
-				...variable,
-				required: variable.required || undefined,
-			})),
-		]),
+	// The API leaves out what is false or empty in a variable, such as `required` or `properties`.
+	const [key, otherKey] = [one, other].map(
+		({ subject, body_html, variables }) =>
+			hashKey(
+				JSON.parse(
+					JSON.stringify({ subject, body_html, variables }, (_, field) =>
+						field === false || field?.length === 0 ? undefined : field,
+					),
+				),
+			),
 	);
 	return key === otherKey;
 }
@@ -1654,11 +1654,6 @@ export function EmailTemplateBuilder({
 		if (template && !nameEdited.current) showStoredName(template);
 	}, [template]);
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: only a new answer is copied
-	useEffect(() => {
-		if (draft && !draftEdited.current) showStoredDraft(draft);
-	}, [draft]);
-
 	const nameScope = `email-name-${templateId}`;
 	const draftScope = `email-draft-${templateId}`;
 	const isSavingIn = (scope: string) => ({
@@ -1666,6 +1661,15 @@ export function EmailTemplateBuilder({
 	});
 	const isSavingName = useIsMutating(isSavingIn(nameScope)) > 0;
 	const isSavingDraft = useIsMutating(isSavingIn(draftScope)) > 0;
+
+	// The save made on leaving can still be on its way. A read that answers before it holds the text from before it.
+	const isDraftBeforeOwnSave = isSavingDraft && !!seenDraft;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: only a new answer is copied
+	useEffect(() => {
+		if (draft && !draftEdited.current && !isDraftBeforeOwnSave)
+			showStoredDraft(draft);
+	}, [draft, isDraftBeforeOwnSave]);
+
 	const isNameChangedElsewhere =
 		nameEdited.current &&
 		!isSavingName &&

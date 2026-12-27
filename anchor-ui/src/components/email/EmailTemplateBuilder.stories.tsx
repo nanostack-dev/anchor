@@ -45,10 +45,20 @@ const draft: EmailTemplateVersionResponse = {
 		{ name: "name", type: EmailVariableType.STRING, required: false },
 	],
 };
+/** The API leaves out what is false or empty in a variable. */
+const asStored = (
+	changes: EmailTemplateDraftUpdateRequest,
+): EmailTemplateDraftUpdateRequest =>
+	JSON.parse(
+		JSON.stringify(changes, (_, field) =>
+			field === false || field?.length === 0 ? undefined : field,
+		),
+	);
 const saveRequest = fn();
 const publishRequest = fn();
 const renameRequest = fn();
 let renameAnswer = Promise.resolve();
+let saveAnswer = Promise.resolve();
 const saveExamplesRequest = fn();
 const examplesRequest = fn();
 const widthChanges = new EventTarget();
@@ -120,11 +130,12 @@ const meta = {
 		publishRequest.mockClear();
 		renameRequest.mockClear();
 		renameAnswer = Promise.resolve();
+		saveAnswer = Promise.resolve();
 		saveExamplesRequest.mockClear();
 		examplesRequest.mockClear();
 		releaseExamples.mockReset();
 		let examples: TemplateExample[] = parameters.initialExamples ?? [];
-		let storedDraft = draft;
+		let storedDraft = { ...draft, ...parameters.initialDraft };
 		let storedTemplate = template;
 		let isDeleted = false;
 		changeElsewhere = (changes) => {
@@ -173,7 +184,8 @@ const meta = {
 								},
 								{ status: 503 },
 							);
-						storedDraft = { ...storedDraft, ...changes };
+						await saveAnswer;
+						storedDraft = { ...storedDraft, ...asStored(changes) };
 						return Response.json(storedDraft);
 					}
 					return refusedRead("draft") || Response.json(storedDraft);
@@ -881,6 +893,48 @@ export const LeavingBeforeTheReloadAsksAboutTheEdit: Story = {
 		);
 		await afterTheDelayedSave();
 		await expect(saveRequest).not.toHaveBeenCalled();
+	},
+};
+
+/** Opened again while the save made on leaving is still sent, the page keeps that text and calls it no change from elsewhere. */
+export const AnEditWhileTheSaveOnLeavingIsSent: Story = {
+	args: { leavable: true },
+	parameters: {
+		initialDraft: {
+			variables: [
+				{
+					name: "items",
+					type: EmailVariableType.LIST,
+					items: { type: EmailVariableType.OBJECT, properties: [] },
+				},
+			],
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		let answerSave = () => {};
+		saveAnswer = new Promise((resolve) => {
+			answerSave = resolve;
+		});
+		await userEvent.type(
+			await canvas.findByRole("textbox", { name: "Subject" }),
+			"!",
+		);
+		await leaveAndReturn(canvas);
+		await waitFor(() =>
+			expect(canvas.getByRole("button", { name: "Publish" })).toBeEnabled(),
+		);
+		const subject = canvas.getByRole("textbox", { name: "Subject" });
+		await expect(subject).toHaveValue(`${draft.subject}!`);
+		await userEvent.type(subject, "?");
+		answerSave();
+		await waitFor(() => expect(saveRequest).toHaveBeenCalledTimes(2), {
+			timeout: 3000,
+		});
+		await expect(saveRequest).toHaveBeenLastCalledWith(
+			expect.objectContaining({ subject: `${draft.subject}!?` }),
+		);
+		await expect(canvas.queryByText(CHANGED_ELSEWHERE)).toBeNull();
 	},
 };
 
