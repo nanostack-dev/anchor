@@ -59,10 +59,12 @@ func New(cfg log.Config) Loggers {
 		}
 		return attrs
 	}
-	handler := cancellationHandler{inner: log.NewHandler(cfg)}
+	handler := log.NewHandler(cfg)
 	return Loggers{
-		Scoped:    Scoped{slog.New(handler)},
-		Component: slog.New(detachedHandler{handler}),
+		Scoped: Scoped{slog.New(cancellationHandler{inner: handler})},
+		// The cancellation rule reads the context, so it comes before the
+		// handler that detaches it.
+		Component: slog.New(cancellationHandler{inner: detachedHandler{handler}}),
 		Identity:  identity,
 	}
 }

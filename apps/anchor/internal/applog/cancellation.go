@@ -7,9 +7,10 @@ import (
 	"github.com/nanostack-dev/nanostack-framework/core/log"
 )
 
-// cancellationHandler writes an error line whose error is a cancellation at
-// warn, the level core/log's log.LevelFor gives it: the caller went away, the
-// service did not fail.
+// cancellationHandler lowers a line whose error is a cancellation to the level
+// core/log's log.ErrorTo gives it: info when the client left and so cancelled
+// the line's own context (log.ClientLeft), warn for any other cancellation or
+// deadline. The caller went away, the service did not fail.
 //
 // log.ErrorTo already picks that level, but a call site that logs with
 // logger.Error or logger.ErrorContext and log.Err(err) fixes the level at
@@ -24,9 +25,9 @@ import (
 // fault it means to report.
 type cancellationHandler struct {
 	inner slog.Handler
-	// cancelled is true when the With attributes carry a cancellation under
-	// log.KeyError.
-	cancelled bool
+	// cancellation is the cancellation the With attributes carry under
+	// log.KeyError, or nil.
+	cancellation error
 }
 
 func (h cancellationHandler) Enabled(ctx context.Context, level slog.Level) bool {
@@ -34,42 +35,68 @@ func (h cancellationHandler) Enabled(ctx context.Context, level slog.Level) bool
 }
 
 func (h cancellationHandler) Handle(ctx context.Context, r slog.Record) error {
-	cancelled := r.Level == slog.LevelError && (h.cancelled || recordCancelled(r))
-	if !cancelled {
+	level := h.level(ctx, r)
+	if level == r.Level {
 		return h.inner.Handle(ctx, r)
 	}
-	if !h.inner.Enabled(ctx, slog.LevelWarn) {
+	if !h.inner.Enabled(ctx, level) {
 		return nil
 	}
-	r.Level = slog.LevelWarn
+	r.Level = level
 	return h.inner.Handle(ctx, r)
 }
 
-func (h cancellationHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
-	cancelled := h.cancelled
-	for _, a := range attrs {
-		cancelled = cancelled || isCancellation(a)
+// level is the level of r after the cancellation rule. It never raises one.
+func (h cancellationHandler) level(ctx context.Context, r slog.Record) slog.Level {
+	if r.Level != slog.LevelError && r.Level != slog.LevelWarn {
+		return r.Level
 	}
-	return cancellationHandler{inner: h.inner.WithAttrs(attrs), cancelled: cancelled}
+	err := h.cancellation
+	if err == nil {
+		err = recordCancellation(r)
+	}
+	switch {
+	case err == nil:
+		return r.Level
+	case log.ClientLeft(ctx, err):
+		return slog.LevelInfo
+	default:
+		return slog.LevelWarn
+	}
+}
+
+func (h cancellationHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	err := h.cancellation
+	for _, a := range attrs {
+		if err == nil {
+			err = cancellation(a)
+		}
+	}
+	return cancellationHandler{inner: h.inner.WithAttrs(attrs), cancellation: err}
 }
 
 func (h cancellationHandler) WithGroup(name string) slog.Handler {
-	return cancellationHandler{inner: h.inner.WithGroup(name), cancelled: h.cancelled}
+	return cancellationHandler{inner: h.inner.WithGroup(name), cancellation: h.cancellation}
 }
 
-func recordCancelled(r slog.Record) bool {
-	cancelled := false
+// recordCancellation returns the cancellation r carries, or nil.
+func recordCancellation(r slog.Record) error {
+	var err error
 	r.Attrs(func(a slog.Attr) bool {
-		cancelled = isCancellation(a)
-		return !cancelled
+		err = cancellation(a)
+		return err == nil
 	})
-	return cancelled
+	return err
 }
 
-func isCancellation(a slog.Attr) bool {
+// cancellation returns the error of a when it is a cancellation or a deadline,
+// or nil.
+func cancellation(a slog.Attr) error {
 	if a.Key != log.KeyError {
-		return false
+		return nil
 	}
-	err, ok := a.Value.Resolve().Any().(error)
-	return ok && log.IsContextError(err)
+	if err, ok := a.Value.Resolve().Any().(error); ok && log.IsContextError(err) {
+		return err
+	}
+	return nil
 }

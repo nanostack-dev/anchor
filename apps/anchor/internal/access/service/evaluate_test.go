@@ -1,8 +1,10 @@
 package service_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"testing"
 
@@ -119,6 +121,35 @@ func TestEvaluateExplains(t *testing.T) {
 		assert.True(t, decision.Items[0].Allowed)
 		assert.Nil(t, decision.Items[0].GrantedBy)
 	})
+}
+
+// leftClient fails as OpenFGA's client does when the caller leaves: it reports
+// the cancellation without wrapping context.Canceled.
+type leftClient struct{ leave context.CancelFunc }
+
+func (c leftClient) Holds(context.Context, accesssvc.PermissionCheck) (map[string]bool, error) {
+	c.leave()
+	return nil, fmt.Errorf("%w: openfga could not answer a check: context canceled",
+		accesssvc.ErrPermissionStoreUnavailable)
+}
+
+func TestEvaluateReportsAClientThatLeftAsACancellation(t *testing.T) {
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logs, nil))
+	evaluate := func(ctx context.Context, leave context.CancelFunc) error {
+		evaluator := accesssvc.NewEvaluator(nil, nil, organizations{status: organization.StatusActive}, keyService{},
+			leftClient{leave: leave}, documentTypes{}, registry{}, nil, logger, applog.Scoped{Logger: logger})
+		_, err := evaluator.Evaluate(ctx, explained())
+		return err
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	require.ErrorIs(t, evaluate(ctx, cancel), context.Canceled)
+	assert.Empty(t, logs.String(), "a client that left does not make the store unavailable")
+
+	require.ErrorIs(t, evaluate(t.Context(), func() {}), accesssvc.ErrDecisionsUnavailable)
+	assert.Contains(t, logs.String(), "access decisions unavailable")
 }
 
 func TestRequestBuilderKeepsTheParent(t *testing.T) {
