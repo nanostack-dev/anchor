@@ -1,0 +1,51 @@
+# The API suite calls the stored function too, so a change of this file touches its flows.
+name: Login
+id: eac266b3-2f3f-41b4-b061-f63b92b7b80e
+role: function
+nodes:
+  input:
+    display_name: Input
+    input:
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          description: Account email
+        password:
+          type: string
+          description: Account password
+          secret: true
+    next: 019e8f1a-6974-7e49-8ea0-a01f65d94917
+  019e8f1a-6974-7e49-8ea0-a01f65d94917:
+    display_name: login
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/auth/login"
+      headers:
+        Content-Type: application/json
+      body: "{\"email\":\"{{email}}\",\"password\":\"{{password}}\"}"
+    outputs:
+      accessToken:
+        path: $.accessToken
+        secret: true
+      refreshToken:
+        path: $.refreshToken
+        secret: true
+    expect:
+      - "status: 200"
+      - $.accessToken not_empty
+    next: output
+  output:
+    display_name: Output
+    output:
+      properties:
+        accessToken:
+          type: string
+          value: "{{019e8f1a-6974-7e49-8ea0-a01f65d94917.accessToken}}"
+          secret: true
+        refreshToken:
+          type: string
+          value: "{{019e8f1a-6974-7e49-8ea0-a01f65d94917.refreshToken}}"
+          secret: true

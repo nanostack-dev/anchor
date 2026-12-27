@@ -1,0 +1,183 @@
+# covers: anchor-ui/src/components/common/datatable/**, anchor-ui/src/components/product/roles/ProductRoleDatatable.tsx, anchor-ui/src/components/email/EmailSendsDatatable.tsx
+# covers: anchor-ui/src/{pages,routes/products}/email-sends.tsx, anchor-ui/src/utils/datatable-sorting.ts
+# covers: apps/anchor/internal/api/search_*.go, apps/anchor/internal/{searchvalid,searchcontains}/**, apps/anchor/internal/repository/product_role_repository.go, apps/anchor/internal/mapper/email_send_record_mapper.go
+name: "Web app: tables"
+id: bd3f51fa-ed87-4561-a3f0-c7c5b51e1fd2
+description: "Browser test of the web app. Covers TABLE-01 to 11 on Roles, Send history and Organizations. Twelve roles: search in any case and with plain % and _, a search without a match and Clear search, sorting both ways, a filter with a search box and two values, Clear all, pages, 20 rows, a hidden column that is back after a new load, and opening a row. Send history has a filter with one value; Organizations is empty. Makes its own administrator and product, and deletes them always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/tables.flow.yaml. Change it there."
+tags: [anchor-browser]
+nodes:
+  admin:
+    display_name: "Make an administrator with a product"
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs: {area: tables}
+    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, adminId: out.adminId, adminEmail: out.adminEmail, adminPassword: out.adminPassword, authToken: out.authToken}
+    next: roles
+  roles:
+    display_name: "Create twelve roles"
+    loop:
+      items: [{"place":"{{admin.productId}}/roles","name":"Alpha 100%"},{"place":"{{admin.productId}}/roles","name":"alpha 100x"},{"place":"{{admin.productId}}/roles","name":"beta_1"},{"place":"{{admin.productId}}/roles","name":"betax1"},{"place":"{{admin.productId}}/roles","name":"gamma-01"},{"place":"{{admin.productId}}/roles","name":"gamma-02"},{"place":"{{admin.productId}}/roles","name":"gamma-03"},{"place":"{{admin.productId}}/roles","name":"gamma-04"},{"place":"{{admin.productId}}/roles","name":"gamma-05"},{"place":"{{admin.productId}}/roles","name":"gamma-06"},{"place":"{{admin.productId}}/roles","name":"gamma-07"},{"place":"{{admin.productId}}/roles","name":"gamma-08"}]
+      item_var: role
+      max_iterations: 12
+      continue_on_error: false
+      body:
+        nodes:
+          token:
+            module: eac266b3-2f3f-41b4-b061-f63b92b7b80e
+            outputs: {authToken: 019e8f1a-6974-7e49-8ea0-a01f65d94917.accessToken}
+            next: make
+          make:
+            display_name: "Create a role (201)"
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/products/{{role.place}}"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+              body: {name: "{{role.name}}", resource_type: organization, permissions: []}
+            expect: ["status: 201"]
+    next: tables
+  tables:
+    display_name: "Search, filter, sort, pages, columns, open a row"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: "/products/resources/roles"
+        - expect: heading "Roles"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: 12 total}
+        # TABLE-01
+        - fill: textbox "Search roles"
+          value: ALPHA
+        - expect: {text: 2 total}
+        - fill: textbox "Search roles"
+          value: "100%"
+        - expect: {text: 1 total}
+        - expect: {role: row, has_text: "Alpha 100%"}
+        - fill: textbox "Search roles"
+          value: beta_
+        - expect: {text: 1 total}
+        - expect: {role: row, has_text: "beta_1"}
+        - expect: {role: row, has_text: "betax1"}
+          count: 0
+        # TABLE-06
+        - fill: textbox "Search roles"
+          value: no-such-role
+        - expect: {text: No roles match your search}
+        - click: button "Clear search"
+        - expect: {text: 12 total}
+        - expect: textbox "Search roles"
+          value: ""
+        # TABLE-08
+        - click: button "Name"
+          within: columnheader "Name"
+        - expect: {css: "th[aria-sort='ascending']"}
+          text: Name
+        - expect: {role: row, nth: 1}
+          contains: lpha 100
+        - click: button "Name"
+          within: columnheader "Name"
+        - expect: {css: "th[aria-sort='descending']"}
+          text: Name
+        - expect: {role: row, nth: 1}
+          contains: gamma-08
+        # TABLE-03, TABLE-02
+        - click: {role: button, name: Name, nth: 0}
+        - fill: textbox "Search name options"
+          value: zzz
+        - expect: {text: No options found.}
+        - fill: textbox "Search name options"
+          value: GAMMA-0
+        - expect: checkbox
+          within: dialog "Filter by name"
+          count: 8
+        # The options are the names in the table, so the first choice takes the other
+        # names away. The late answer leaves time for the second choice.
+        - mock: {url: "**/roles/search", delay: "4s", times: 1}
+        - check: checkbox "gamma-08"
+          within: dialog "Filter by name"
+        - check: checkbox "gamma-03"
+          within: dialog "Filter by name"
+        - press: Escape
+        - expect: 'button "Name: gamma-08, gamma-03"'
+        - expect: {text: 2 total}
+          timeout_ms: 15000
+        - expect: row
+          count: 3
+        - expect: {role: row, has_text: "gamma-03"}
+        # TABLE-05
+        - click: button "Clear all"
+        - expect: {text: 12 total}
+        # TABLE-09
+        - expect: row
+          count: 11
+        - click: button "Next page"
+        - expect: row
+          count: 3
+        - expect: {text: 12 total}
+        - expect: button "Next page"
+          state: disabled
+        - click: button "Previous page"
+        - expect: row
+          count: 11
+        - click: combobox "Rows per page"
+        - click: option "Show 20"
+        - expect: row
+          count: 13
+        - expect: {text: 12 total}
+        # TABLE-10
+        - click: button "Columns"
+        - click: menuitemcheckbox "Permissions"
+        - press: Escape
+        - expect: columnheader "Permissions"
+          count: 0
+        - expect: columnheader "Resource type"
+        - goto: "/products/resources/roles"
+        - expect: heading "Roles"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: columnheader "Permissions"
+        - expect: row
+          count: 11
+        # TABLE-11
+        - fill: textbox "Search roles"
+          value: gamma-05
+        - expect: {text: 1 total}
+        - click: {role: row, has_text: "gamma-05"}
+        - expect: heading "Edit gamma-05"
+        - expect: page
+          url: {matches: '/products/resources/roles/[^/]+$'}
+        # TABLE-04
+        - goto: "/products/email/sends"
+        - expect: heading "Send history"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: No sends yet}
+        - click: {role: button, name: Status, nth: 0}
+        - click: menuitemradio "Failed"
+        - expect: 'button "Status: Failed"'
+        - expect: menuitemradio "Failed"
+          state: hidden
+        - expect: {text: No sends match your filters}
+        - click: button "Clear filters"
+        - expect: {text: No sends yet}
+        # TABLE-07
+        - goto: "/organizations"
+        - expect: heading "Organizations"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: No organizations yet}
+        - screenshot: empty-table
+    next: cleanup
+  cleanup:
+    display_name: "Delete the administrator and the product"
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

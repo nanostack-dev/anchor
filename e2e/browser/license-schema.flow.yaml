@@ -1,0 +1,453 @@
+# covers: anchor-ui/src/components/license/{LicenseSchema*,LicenseFieldRulesEditor}.tsx, anchor-ui/src/components/license/*license-schema*.ts, anchor-ui/src/{pages,routes/products}/license-schema.tsx
+# covers: apps/anchor/internal/license/**, apps/anchor/internal/domain/license/**, apps/anchor/internal/api/license_schema_api.go, apps/anchor/internal/mapper/license_schema_mapper.go
+name: "Web app: license schema"
+id: 0eae514f-ee2d-4897-84d5-4c9a3914bbf5
+description: "Browser test of the web app. Covers SCHEMA-01 to 08 and SCHEMA-10. Without a schema, Templates and Licenses lead to the page of the schema. A schema without a field, a field without a name, a limit without a shape, a range the wrong way round and a double name are refused. As text, a wrong line is named and blocks saving; the corrected text shows the same fields in the form. Then a field of each kind is made in the form, with its rules and with Enter for the next one; a change of the type drops the rules of the old one. After a new load the table has every field and rule. Later one field is added, one removed and one rule changed. Makes its own administrator and product, and deletes them always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/license-schema.flow.yaml. Change it there."
+tags:
+  - anchor-browser
+version: "1.0"
+nodes:
+  admin:
+    display_name: Make an administrator with a product
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs:
+      area: schema
+    outputs:
+      adminEmail: out.adminEmail
+      adminPassword: out.adminPassword
+      appUrl: out.appUrl
+      authToken: out.authToken
+      productId: out.productId
+      productKey: out.productKey
+      productName: out.productName
+    next: mistakes
+  mistakes:
+    display_name: "Find the page; every mistake once; write it as text"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        # SCHEMA-01
+        - goto: /products/licensing/templates
+        - expect: heading "License templates"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: No license schema declared yet}
+        - goto: /organizations/license
+        - expect: heading "Organization licenses"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: No license schema declared yet}
+        - click: link "Go to license schema"
+        - expect: heading "License schema"
+        - expect: {text: No license schema declared}
+        # SCHEMA-10
+        - click: button "Create schema"
+        - expect: dialog "Create license schema"
+        - click: button "Remove new field"
+          within: dialog "Create license schema"
+        - expect: {text: 0 fields}
+        - click: button "Create schema"
+          within: dialog "Create license schema"
+        - expect: {text: Add at least one field to declare a schema.}
+        # SCHEMA-06
+        - click: button "Add field"
+          within: dialog "Create license schema"
+        - expect: {text: 1 field}
+        - click: button "Create schema"
+          within: dialog "Create license schema"
+        - expect: {text: Name is required.}
+        - fill: textbox "Name"
+          value: max_flows
+          within: group "Field New field"
+        - expect: group "Field max_flows"
+        - click: combobox "Type"
+          within: group "Field max_flows"
+        - click: option "Limit"
+        - expect: combobox "Type"
+          text: Limit
+          within: group "Field max_flows"
+        - click: button "Create schema"
+          within: dialog "Create license schema"
+        - expect: {text: Choose a usage shape for this limit.}
+        - click: combobox "Usage shape"
+          within: group "Field max_flows"
+        - click: option "Gauge"
+        - expect: combobox "Usage shape"
+          text: Gauge
+          within: group "Field max_flows"
+        - fill: spinbutton "Min"
+          value: "10"
+          within: group "Field max_flows"
+        - fill: spinbutton "Max"
+          value: "1"
+          within: group "Field max_flows"
+        - click: button "Create schema"
+          within: dialog "Create license schema"
+        - expect: {text: Min must not exceed max.}
+        - fill: spinbutton "Max"
+          value: "20"
+          within: group "Field max_flows"
+        - click: button "Add field"
+          within: dialog "Create license schema"
+        - fill: textbox "Name"
+          value: max_flows
+          within: group "Field New field"
+        - click: button "Create schema"
+          within: dialog "Create license schema"
+        - expect: {text: This field name is used more than once.}
+          within: group "Field max_flows"
+        - expect: dialog "Create license schema"
+        # SCHEMA-05
+        - click: button "Text"
+          within: dialog "Create license schema"
+        - fill: textbox "Fields"
+          value: "seats: number 1..100\nmax_flows: limit 0..100"
+        - expect: {role: button, name: {matches: "^2 ?A limit needs"}}
+        - expect: button "Create schema"
+          state: disabled
+          within: dialog "Create license schema"
+        - expect: button "Visual"
+          state: disabled
+        - click: {role: button, name: {matches: "^2 ?A limit needs"}}
+        - expect: textbox "Fields"
+          state: focused
+        # SCHEMA-04
+        - fill: textbox "Fields"
+          value: "seats: number 1..100\nmax_flows: limit gauge 0..100  # Flows in use\ntier: enum free | pro"
+        - expect: {text: 3 fields parsed.}
+        - expect: button "Create schema"
+          state: enabled
+          within: dialog "Create license schema"
+        - click: button "Visual"
+          within: dialog "Create license schema"
+        - expect: {text: 3 fields}
+        - click: {role: button, name: {matches: "^max_flows Limit"}}
+        - expect: combobox "Usage shape"
+          text: Gauge
+          within: group "Field max_flows"
+        - expect: spinbutton "Max"
+          value: "100"
+          within: group "Field max_flows"
+        - expect: textbox "Description (optional)"
+          value: Flows in use
+          within: group "Field max_flows"
+        - expect: {role: button, name: {matches: "^tier Enum"}}
+        - click: button "Cancel"
+          within: dialog "Create license schema"
+        - expect: dialog "Create license schema"
+          state: hidden
+        - goto: /products/licensing/schema
+        - expect: heading "License schema"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: No license schema declared}
+    next: nothing
+  nothing:
+    display_name: "Nothing was stored (404)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/schema"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+    expect: ["status: 404"]
+    next: create
+  create:
+    display_name: "Make a field of each kind"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/licensing/schema
+        - expect: heading "License schema"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        # SCHEMA-02, SCHEMA-03
+        - click: button "Create schema"
+        - fill: textbox "Schema description (optional)"
+          value: Made in the browser {{$runId}}
+        - fill: textbox "Name"
+          value: max_flows
+          within: group "Field New field"
+        - expect: group "Field max_flows"
+        - click: combobox "Type"
+          within: group "Field max_flows"
+        - click: option "Limit"
+        - expect: combobox "Type"
+          text: Limit
+          within: group "Field max_flows"
+        - click: combobox "Usage shape"
+          within: group "Field max_flows"
+        - click: option "Gauge"
+        - expect: combobox "Usage shape"
+          text: Gauge
+          within: group "Field max_flows"
+        - fill: spinbutton "Min"
+          value: "0"
+          within: group "Field max_flows"
+        - fill: spinbutton "Max"
+          value: "1000"
+          within: group "Field max_flows"
+        # SCHEMA-08
+        - press: Enter
+          on: textbox "Name"
+          within: group "Field max_flows"
+        - expect: {text: 2 fields}
+        - fill: textbox "Name"
+          value: seats
+          within: group "Field New field"
+        - expect: group "Field seats"
+        - click: combobox "Type"
+          within: group "Field seats"
+        - click: option "Number"
+        - expect: combobox "Type"
+          text: Number
+          within: group "Field seats"
+        - fill: spinbutton "Min"
+          value: "1"
+          within: group "Field seats"
+        - fill: spinbutton "Max"
+          value: "100"
+          within: group "Field seats"
+        - click: button "Add field"
+          within: dialog "Create license schema"
+        - fill: textbox "Name"
+          value: sso
+          within: group "Field New field"
+        - expect: group "Field sso"
+        - click: combobox "Type"
+          within: group "Field sso"
+        - click: option "Boolean"
+        - expect: combobox "Type"
+          text: Boolean
+          within: group "Field sso"
+        - click: button "Add field"
+          within: dialog "Create license schema"
+        - fill: textbox "Name"
+          value: tier
+          within: group "Field New field"
+        - expect: group "Field tier"
+        - click: combobox "Type"
+          within: group "Field tier"
+        - click: option "Enum"
+        - expect: combobox "Type"
+          text: Enum
+          within: group "Field tier"
+        - fill: textbox "Allowed values (comma-separated)"
+          value: "free, pro"
+          within: group "Field tier"
+        - click: button "Add field"
+          within: dialog "Create license schema"
+        - fill: textbox "Name"
+          value: webhook_url
+          within: group "Field New field"
+        - expect: group "Field webhook_url"
+        # SCHEMA-10: the rules of a number go with its type
+        - click: combobox "Type"
+          within: group "Field webhook_url"
+        - click: option "Number"
+        - expect: combobox "Type"
+          text: Number
+          within: group "Field webhook_url"
+        - fill: spinbutton "Min"
+          value: "7"
+          within: group "Field webhook_url"
+        - click: combobox "Type"
+          within: group "Field webhook_url"
+        - click: option "String"
+        - expect: combobox "Type"
+          text: String
+          within: group "Field webhook_url"
+        - expect: spinbutton "Min"
+          count: 0
+          within: group "Field webhook_url"
+        - click: combobox "Type"
+          within: group "Field webhook_url"
+        - click: option "Number"
+        - expect: combobox "Type"
+          text: Number
+          within: group "Field webhook_url"
+        - expect: spinbutton "Min"
+          value: ""
+          within: group "Field webhook_url"
+        - click: combobox "Type"
+          within: group "Field webhook_url"
+        - click: option "String"
+        - expect: combobox "Type"
+          text: String
+          within: group "Field webhook_url"
+        - fill: textbox "Pattern (regular expression)"
+          value: "^https://.*$"
+          within: group "Field webhook_url"
+        - fill: spinbutton "Min length"
+          value: "1"
+          within: group "Field webhook_url"
+        - fill: spinbutton "Max length"
+          value: "2048"
+          within: group "Field webhook_url"
+        - click: button "Add field"
+          within: dialog "Create license schema"
+        - fill: textbox "Name"
+          value: monthly_runs
+          within: group "Field New field"
+        - expect: group "Field monthly_runs"
+        - click: combobox "Type"
+          within: group "Field monthly_runs"
+        - click: option "Limit"
+        - expect: combobox "Type"
+          text: Limit
+          within: group "Field monthly_runs"
+        - click: combobox "Usage shape"
+          within: group "Field monthly_runs"
+        - click: option "Windowed counter"
+        - expect: combobox "Usage shape"
+          text: Windowed counter
+          within: group "Field monthly_runs"
+        - expect: {text: 6 fields}
+        - click: button "Text"
+          within: dialog "Create license schema"
+        - read: textbox "Fields"
+          matches: 'max_flows: +(limit gauge 0\.\.1000)'
+          save_as: limit
+        - read: textbox "Fields"
+          matches: 'webhook_url: +(string .*len 1\.\.2048)'
+          save_as: webhook
+        - read: textbox "Fields"
+          matches: 'monthly_runs: +(limit windowed_counter)'
+          save_as: runs
+        - click: button "Visual"
+          within: dialog "Create license schema"
+        - click: button "Create schema"
+          within: dialog "Create license schema"
+        - expect: region "Notifications"
+          contains: "License schema created"
+          timeout_ms: 15000
+        - goto: /products/licensing/schema
+        - expect: heading "License schema"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: row
+          count: 7
+        - expect: {text: "Made in the browser {{$runId}}"}
+        - expect: {role: row, has_text: "max_flows"}
+          contains: "Limit"
+        - expect: {role: row, has_text: "max_flows"}
+          contains: "min 0 · max 1,000"
+        - expect: {role: row, has_text: "seats"}
+          contains: "min 1 · max 100"
+        - expect: {role: row, has_text: "sso"}
+          contains: "No rules apply"
+        - expect: {role: row, has_text: "tier"}
+          contains: "values: free, pro"
+        - expect: {role: row, has_text: "webhook_url"}
+          contains: "min length 1 · max length 2,048 · pattern ^https://.*$"
+        - expect: {role: row, has_text: "monthly_runs"}
+          contains: "No constraints"
+        - screenshot: schema
+    next: stored
+  stored:
+    display_name: "The schema is stored (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/schema"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+    expect: ["status: 200","$.fields[*].name contains max_flows","$.fields[*].name contains monthly_runs","$.fields[?(@.name==\"max_flows\")].usage_shape contains GAUGE","$.fields[?(@.name==\"monthly_runs\")].usage_shape contains WINDOWED_COUNTER","$.fields[?(@.name==\"webhook_url\")].rules.max_length contains 2048"]
+    next: edit
+  edit:
+    display_name: "Add a field, remove one, change a rule"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/licensing/schema
+        - expect: heading "License schema"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        # SCHEMA-07
+        - click: button "Edit schema"
+        - expect: dialog "Edit license schema"
+        - expect: textbox "Schema description (optional)"
+          value: "Made in the browser {{$runId}}"
+        - click: {role: button, name: {matches: "^seats Number"}}
+        - fill: spinbutton "Max"
+          value: "500"
+          within: group "Field seats"
+        - click: button "Remove sso"
+          within: dialog "Edit license schema"
+        - expect: {text: 5 fields}
+        - click: button "Add field"
+          within: dialog "Edit license schema"
+        - fill: textbox "Name"
+          value: region
+          within: group "Field New field"
+        - expect: group "Field region"
+        - click: combobox "Type"
+          within: group "Field region"
+        - click: option "String"
+        - expect: combobox "Type"
+          text: String
+          within: group "Field region"
+        - expect: {text: 6 fields}
+        - click: button "Save schema"
+          within: dialog "Edit license schema"
+        - expect: region "Notifications"
+          contains: "License schema updated"
+          timeout_ms: 15000
+        - goto: /products/licensing/schema
+        - expect: heading "License schema"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: row
+          count: 7
+        - expect: {role: row, has_text: "region"}
+          contains: "No constraints"
+        - expect: {role: row, has_text: "seats"}
+          contains: "min 1 · max 500"
+        - expect: {role: row, has_text: "max_flows"}
+          contains: "min 0 · max 1,000"
+        - expect: {role: row, has_text: "webhook_url"}
+          contains: "pattern ^https://.*$"
+        - expect: {role: row, has_text: "sso"}
+          count: 0
+    next: changed
+  changed:
+    display_name: "The change is stored (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/schema"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+    expect: ["status: 200","$.fields[*].name contains region","$.fields[*].name not_contains sso","$.fields[?(@.name==\"seats\")].rules.max contains 500"]
+    next: cleanup
+  cleanup:
+    display_name: Delete the administrator and the product
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

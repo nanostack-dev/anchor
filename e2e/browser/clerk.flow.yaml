@@ -1,0 +1,392 @@
+# covers: anchor-ui/src/components/integration/{Clerk*,Integration*}.tsx, anchor-ui/src/components/integration/*.ts, anchor-ui/src/pages/{integration-clerk,platform-integrations}.tsx
+# covers: anchor-ui/src/routes/platform/*integration*.tsx, anchor-ui/src/components/product/ProductNotFound.tsx, anchor-ui/src/components/common/ProductRedirect.tsx
+# covers: apps/anchor/internal/integration/provider/{*,clerk/**}, apps/anchor/internal/domain/integration/**, apps/anchor/internal/api/integration_api.go, apps/anchor/internal/service/integration_service.go
+# covers: apps/anchor/internal/repository/{integration_audit_log_repository,integration_instance_repository}.go, apps/anchor/internal/mapper/{integration_audit_log_mapper,integration_instance_mapper}.go
+name: "Web app: Clerk"
+id: fb0270c8-eaf3-43d2-b753-739dde2b7942
+description: "Browser test of the web app. Two branches, each with its own product. 1: Set up Clerk opens the new instance; a made-up webhook secret is typed, reset, saved and then hidden; Paused and Live stay, and the overview follows; the activity shows the newest 50 of 52 and loads the older ones; the ID and the webhook address are copied, on both pages; old addresses lead to the chosen product, an unknown product is not found; Delete asks first. 2, with answers made up in the browser: Clerk is not created and its settings are not saved: the page says so, keeps what was typed, and the same again is stored; a failure that Clerk reported shows on both pages. No real Clerk key is used. Covers INT-01 to 04, CLERK-01 to 04, 07 to 09. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/clerk.flow.yaml. Change it there."
+tags: [anchor-browser]
+nodes:
+  admin:
+    display_name: "Make an administrator with a product"
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs: {area: clerk}
+    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, adminId: out.adminId, adminEmail: out.adminEmail, adminPassword: out.adminPassword, authToken: out.authToken}
+    next: [setup, second]
+  setup:
+    display_name: "Overview, set up Clerk, secret, reset, pause, go on"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        # INT-01
+        - expect: heading "Integrations"
+        - expect: {text: Set up Clerk}
+        - expect: {css: ".ns-stat", has_text: {matches: '^Configured'}}
+          matches: 'Configured ?0$'
+        - expect: {css: ".ns-stat", has_text: {matches: '^Live'}}
+          matches: 'Live ?0$'
+        - expect: link "Set up SMTP"
+        # CLERK-01
+        - click: button "Set up Clerk"
+        - expect: heading "Clerk authentication"
+        - expect: page
+          url: "/platform/{{admin.productId}}/integration-clerk"
+        - expect: {text: "/v1/products/{{admin.productId}}/integrations/webhooks/CLERK", exact: false}
+        - expect: button "Copy webhook URL"
+        - expect: button "Copy Clerk instance ID"
+        - expect: button "Update configuration"
+          state: disabled
+        # CLERK-03
+        - fill: textbox "Webhook secret"
+          value: "whsec_TWFkZVVwU2VjcmV0Rm9yQUJyb3dzZXJUZXN0MTIz"
+        - expect: button "Update configuration"
+          state: enabled
+        - click: button "Reset"
+        - expect: textbox "Webhook secret"
+          value: ""
+        - expect: button "Update configuration"
+          state: disabled
+        - expect: {text: "Current secret:", exact: false}
+          count: 0
+        # CLERK-02
+        - fill: textbox "Webhook secret"
+          value: "whsec_TWFkZVVwU2VjcmV0Rm9yQUJyb3dzZXJUZXN0MTIz"
+        - click: button "Update configuration"
+        - expect: {text: "Current secret:", exact: false}
+        - goto: "/platform/{{admin.productId}}/integration-clerk"
+        - expect: heading "Clerk authentication"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: button "Delete instance"
+        - expect: textbox "Webhook secret"
+          value: ""
+        - expect: {text: "Current secret:", exact: false}
+        - expect: {text: "TWFkZVVwU2VjcmV0Rm9yQUJyb3dzZXJUZXN0MTIz", exact: false}
+          count: 0
+        # CLERK-04
+        - uncheck: switch "Enabled"
+        - click: button "Update configuration"
+        - expect: {css: ".ns-stat", has_text: {matches: '^Connection'}}
+          contains: Paused
+        - goto: "/platform/{{admin.productId}}/integration-clerk"
+        - expect: heading "Clerk authentication"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: button "Delete instance"
+        - expect: switch "Enabled"
+          state: unchecked
+        - expect: {css: ".ns-stat", has_text: {matches: '^Connection'}}
+          contains: Paused
+        - goto: "/platform/{{admin.productId}}/integrations"
+        - expect: {text: Disabled}
+          timeout_ms: 30000
+        - goto: "/platform/{{admin.productId}}/integration-clerk"
+        - expect: heading "Clerk authentication"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: button "Delete instance"
+        - check: switch "Enabled"
+        - click: button "Update configuration"
+        - expect: {css: ".ns-stat", has_text: {matches: '^Connection'}}
+          contains: Live
+        - goto: "/platform/{{admin.productId}}/integration-clerk"
+        - expect: heading "Clerk authentication"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: button "Delete instance"
+        - expect: switch "Enabled"
+          state: checked
+        - goto: "/platform/{{admin.productId}}/integrations"
+        - expect: link "Clerk"
+          timeout_ms: 30000
+        - expect: {css: ".ns-stat", has_text: {matches: '^Configured'}}
+          matches: 'Configured ?1$'
+        - screenshot: clerk-set-up
+    next: instance
+  instance:
+    display_name: "Read the id of the instance; the secret is hidden (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/integrations"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+    outputs: {"id":"$.items[0].id"}
+    expect: ["status: 200","$.items[0].provider_type equals CLERK","$.items[0].is_enabled equals true","body not_contains TWFkZVVwU2VjcmV0"]
+    next: updates
+  updates:
+    display_name: "Save the instance 51 times"
+    loop:
+      items: ["{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}", "{{admin.productId}}/integrations/{{instance.id}}"]
+      item_var: place
+      max_iterations: 51
+      continue_on_error: false
+      body:
+        nodes:
+          token:
+            module: eac266b3-2f3f-41b4-b061-f63b92b7b80e
+            outputs: {authToken: 019e8f1a-6974-7e49-8ea0-a01f65d94917.accessToken}
+            next: save
+          save:
+            display_name: "Save (200)"
+            request:
+              method: PUT
+              url: "{{nanostackBaseUrl}}/v1/products/{{place}}"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+              body: {is_enabled: true}
+            expect: ["status: 200"]
+    next: activity
+  activity:
+    display_name: "Activity, old addresses, unknown product, delete"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      permissions: [clipboard-write]
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: "/platform/{{admin.productId}}/integration-clerk"
+        - expect: heading "Clerk authentication"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: button "Delete instance"
+        # CLERK-01: the id and the address, on the page of Clerk
+        - click: button "Copy Clerk instance ID"
+        - expect: {text: "Copied"}
+        - press: "ControlOrMeta+V"
+          on: textbox "Webhook secret"
+        - expect: textbox "Webhook secret"
+          value: "{{instance.id}}"
+        - fill: textbox "Webhook secret"
+          value: ""
+        - read: {text: {matches: "^https?://[^/]+/v1/products/{{admin.productId}}/integrations/webhooks/CLERK$"}}
+          save_as: "webhookUrl"
+        - click: button "Copy webhook URL"
+        - press: "ControlOrMeta+V"
+          on: textbox "Webhook secret"
+        - expect: textbox "Webhook secret"
+          value: "{{steps.webhookUrl}}"
+        - fill: textbox "Webhook secret"
+          value: ""
+        # CLERK-01: the id on the overview
+        - goto: "/platform/{{admin.productId}}/integrations"
+        - click: button "Copy Clerk instance ID"
+          timeout_ms: 30000
+        - expect: {text: "Copied"}
+        - expect: page
+          url: "/platform/{{admin.productId}}/integrations"
+        - goto: "/platform/{{admin.productId}}/integration-smtp"
+        - expect: button "Create SMTP integration"
+          timeout_ms: 30000
+        - press: "ControlOrMeta+V"
+          on: textbox "Password"
+        - expect: textbox "Password"
+          value: "{{instance.id}}"
+        - fill: textbox "Password"
+          value: ""
+        - goto: "/platform/{{admin.productId}}/integration-clerk"
+        - expect: heading "Clerk authentication"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: button "Delete instance"
+        # INT-04
+        - expect: heading "Integration audit"
+        - expect: {text: {matches: '^Showing 50 of 5[0-9]$'}}
+        - expect: {text: Integration created}
+          count: 0
+        - expect: {text: Config updated}
+          count: 50
+        - click: button "Load older activity"
+        - expect: {text: Integration created}
+        - expect: {role: listitem, nth: -1}
+          contains: Integration created
+        - expect: button "Load older activity"
+          state: hidden
+        # INT-02
+        - goto: /platform/integrations
+        - expect: page
+          url: "/platform/{{admin.productId}}/integrations"
+          timeout_ms: 30000
+        - expect: heading "Integrations"
+        - goto: /platform/integration-clerk
+        - expect: page
+          url: "/platform/{{admin.productId}}/integration-clerk"
+          timeout_ms: 30000
+        - expect: heading "Clerk authentication"
+        # INT-03
+        - goto: /platform/prd_unknown/integrations
+        - expect: {text: Product not found}
+          timeout_ms: 30000
+        - goto: /platform/prd_unknown/integration-clerk
+        - expect: {text: Product not found}
+          timeout_ms: 30000
+        - goto: /platform/prd_unknown/integration-smtp
+        - expect: {text: Product not found}
+          timeout_ms: 30000
+        # CLERK-08
+        - goto: "/platform/{{admin.productId}}/integration-clerk"
+        - expect: heading "Clerk authentication"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: button "Delete instance"
+        - click: button "Delete instance"
+        - click: button "Delete instance"
+          within: alertdialog "Delete Clerk integration instance?"
+        - expect: {text: No Clerk instance configured}
+        - goto: "/platform/{{admin.productId}}/integrations"
+        - expect: button "Set up Clerk"
+          timeout_ms: 30000
+        - expect: {css: ".ns-stat", has_text: {matches: '^Configured'}}
+          matches: 'Configured ?0$'
+        - screenshot: clerk-deleted
+    next: gone
+  gone:
+    display_name: "The API has no integration (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/integrations"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+    expect: ["status: 200","body not_contains CLERK"]
+    next: cleanup
+  second:
+    display_name: "Create the product of the refusals (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"name": "0-ui-second-{{$runId}}", "description": "Browser test, deleted at its end"}
+    outputs: {id: "$.id", name: "$.name"}
+    expect: ["status: 201"]
+    next: failures
+  failures:
+    display_name: "Not created, not saved, and a failure that Clerk reported"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 120000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{second.id}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{second.name}}"'
+          timeout_ms: 30000
+        - expect: button "Set up Clerk"
+        # CLERK-09: not created, from the overview
+        - mock: {url: "**/v1/products/{{second.id}}/integrations", method: POST, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 1}
+        - click: button "Set up Clerk"
+          responds: {url: "**/integrations", method: POST, status: 500}
+        - expect: alert
+          text: "Clerk was not set up. Try again."
+        - expect: page
+          url: "/platform/{{second.id}}/integrations"
+        - expect: {css: ".ns-stat", has_text: {matches: "^Configured"}}
+          matches: "Configured ?0$"
+        - goto: "/platform/{{second.id}}/integration-clerk"
+        - expect: heading "No Clerk instance configured"
+          timeout_ms: 30000
+        # CLERK-09: not created, from its own page
+        - mock: {url: "**/v1/products/{{second.id}}/integrations", method: POST, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 1}
+        - click: button "Create Clerk instance"
+          responds: {url: "**/integrations", method: POST, status: 500}
+        - expect: alert
+          text: "Failed to create instance. It may already exist."
+        - expect: heading "No Clerk instance configured"
+          timeout_ms: 30000
+        # After the mock: created
+        - click: button "Create Clerk instance"
+          responds: {url: "**/integrations", method: POST, status: 201}
+        - expect: button "Delete instance"
+          timeout_ms: 30000
+        - expect: {text: "Failed to create instance.", exact: false}
+          count: 0
+        # CLERK-09: the settings are not saved
+        - mock: {url: "**/v1/products/{{second.id}}/integrations/*", method: PUT, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 1}
+        - fill: textbox "Webhook secret"
+          value: "whsec_TWFkZVVwU2VjcmV0Rm9yQUJyb3dzZXJUZXN0MTIz"
+        - uncheck: switch "Enabled"
+        - click: button "Update configuration"
+          responds: {url: "**/integrations/*", method: PUT, status: 500}
+        - expect: alert
+          contains: "The Clerk settings were not saved"
+        - expect: switch "Enabled"
+          state: unchecked
+        - expect: textbox "Webhook secret"
+          value: "whsec_TWFkZVVwU2VjcmV0Rm9yQUJyb3dzZXJUZXN0MTIz"
+        - expect: button "Update configuration"
+          state: enabled
+        - screenshot: "clerk-not-saved"
+        # Nothing was stored; the same again is
+        - goto: "/platform/{{second.id}}/integration-clerk"
+        - expect: button "Delete instance"
+          timeout_ms: 30000
+        - expect: switch "Enabled"
+          state: checked
+        - expect: {text: "Current secret:", exact: false}
+          count: 0
+        - fill: textbox "Webhook secret"
+          value: "whsec_TWFkZVVwU2VjcmV0Rm9yQUJyb3dzZXJUZXN0MTIz"
+        - uncheck: switch "Enabled"
+        - click: button "Update configuration"
+          responds: {url: "**/integrations/*", method: PUT, status: 200}
+        - expect: {text: "Current secret:", exact: false}
+        - expect: {text: "The Clerk settings were not saved"}
+          count: 0
+        - goto: "/platform/{{second.id}}/integration-clerk"
+        - expect: button "Delete instance"
+          timeout_ms: 30000
+        - expect: switch "Enabled"
+          state: unchecked
+        - expect: {text: "Current secret:", exact: false}
+        # CLERK-07: a failure that Clerk reported, on its page
+        - mock: {url: "**/v1/products/{{second.id}}/integrations", method: GET, status: 200, json: {count: 1, items: [{id: iin_made_up, status: "ERROR", created_at: "2026-12-26T12:00:00Z", is_enabled: true, last_error: "Clerk refused the key of this product", product_id: "{{second.id}}", updated_at: "2026-12-26T12:00:00Z", provider_type: "CLERK", config_version: 1}]}, times: 1}
+        - goto: "/platform/{{second.id}}/integration-clerk"
+        - expect: {text: "Clerk reported a recent failure"}
+          timeout_ms: 30000
+        - expect: {text: "Clerk refused the key of this product"}
+        - screenshot: "clerk-failure"
+        - goto: "/platform/{{second.id}}/integration-clerk"
+        - expect: button "Delete instance"
+          timeout_ms: 30000
+        - expect: {css: ".ns-stat", has_text: {matches: "^Connection"}}
+          contains: "Paused"
+        - expect: {text: "Clerk reported a recent failure"}
+          count: 0
+        # CLERK-07: on the overview
+        - mock: {url: "**/v1/products/{{second.id}}/integrations", method: GET, status: 200, json: {count: 1, items: [{id: iin_made_up, status: "ERROR", created_at: "2026-12-26T12:00:00Z", is_enabled: true, last_error: "Clerk refused the key of this product", product_id: "{{second.id}}", updated_at: "2026-12-26T12:00:00Z", provider_type: "CLERK", config_version: 1}]}, times: 1}
+        - goto: "/platform/{{second.id}}/integrations"
+        - expect: {text: "Clerk reported a failure"}
+          timeout_ms: 30000
+        - expect: {text: "Clerk refused the key of this product"}
+        - expect: {text: "Needs attention"}
+        - expect: {css: ".ns-stat", has_text: {matches: "^Live"}}
+          matches: "Live ?0$"
+        - goto: "/platform/{{second.id}}/integrations"
+        - expect: {text: "Disabled"}
+          timeout_ms: 30000
+        - expect: {text: "Clerk reported a failure"}
+          count: 0
+        - expect: {text: "Needs attention"}
+          count: 0
+    next: cleanup
+  cleanup:
+    display_name: "Delete the administrator and the product"
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

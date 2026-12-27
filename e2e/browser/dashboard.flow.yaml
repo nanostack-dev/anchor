@@ -1,0 +1,204 @@
+# covers: anchor-ui/src/components/layout/Dashboard.tsx, anchor-ui/src/pages/index.tsx, anchor-ui/src/routes/index.tsx
+# covers: apps/anchor/internal/api/{product_api,platform_user_api,product_api_key_api,organization_api}.go
+name: "Web app: dashboard"
+id: 63246862-8902-4658-9282-c122e6b5f642
+description: "Browser test of the web app. Three branches. 1: the numbers of the chosen product are exact (2 users, 1 key, 1 organization), the platform has numbers, and each opens its list. 2: a product and an administrator of a run are in the lists of recent ones, and View all opens the lists. 3, with answers made up in the browser: without a product the page says so; a number that fails is a dash with Did not load, never 0, the others stay, and Try again brings it. All runs share the numbers of the platform, so only that they show is checked, and not the order of the recent ones. The greeting is in the test sign-in. Covers DASH-02 to 06. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/dashboard.flow.yaml. Change it there."
+tags: [anchor-browser]
+nodes:
+  admin:
+    display_name: "Make an administrator with a product"
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs: {area: dash}
+    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, adminId: out.adminId, adminEmail: out.adminEmail, adminPassword: out.adminPassword, authToken: out.authToken}
+    next: org
+  org:
+    display_name: "Create an organization (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"name":"ui-shell-{{$runId}}"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: ua
+  ua:
+    display_name: "Create a user (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/product-users"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"email":"garbage+ui-a-{{$runId}}@nanostack.dev","name":"Ada"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: ub
+  ub:
+    display_name: "Create another user (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/product-users"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"email":"garbage+ui-b-{{$runId}}@nanostack.dev","name":"Bo"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: [numbers, recent, failed]
+  numbers:
+    display_name: "The numbers are right, and each opens its list"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        # DASH-03
+        - goto: /
+        - expect: 'heading "Current product · {{admin.productName}}"'
+          timeout_ms: 30000
+        - expect: 'link "Users: view all"'
+          matches: 'Users ?2$'
+        - expect: 'link "API keys: view all"'
+          matches: 'API keys ?1$'
+        - expect: 'link "Organizations: view all"'
+          matches: 'Organizations ?1$'
+        # DASH-02
+        - expect: 'link "Products: view all"'
+          matches: 'Products ?[1-9][0-9,]*$'
+        - expect: 'link "Platform users: view all"'
+          matches: 'Platform users ?[1-9][0-9,]*$'
+        - expect: 'link "Invitations: view all"'
+          matches: 'Invitations ?[0-9][0-9,]*$'
+        - goto: /
+        - click: 'link "Products: view all"'
+          timeout_ms: 30000
+        - expect: heading "Products"
+        - goto: /
+        - click: 'link "Platform users: view all"'
+          timeout_ms: 30000
+        - expect: heading "Platform users"
+        - goto: /
+        - click: 'link "Invitations: view all"'
+          timeout_ms: 30000
+        - expect: heading "Invitations"
+        - goto: /
+        - click: 'link "Users: view all"'
+          timeout_ms: 30000
+        - expect: heading "Product users"
+        - goto: /
+        - click: 'link "API keys: view all"'
+          timeout_ms: 30000
+        - expect: heading "Product API keys"
+        - goto: /
+        - click: 'link "Organizations: view all"'
+          timeout_ms: 30000
+        - expect: heading "Organizations"
+    next: cleanup
+  recent:
+    display_name: "Recent products and administrators, and View all"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        # DASH-04
+        - goto: /
+        # The gray rows that show while a list loads are list items too: they stand in a list with aria-busy.
+        - expect: {css: "ul:not([aria-busy]) > li", has_text: {matches: "0-ui-"}, nth: 0}
+          timeout_ms: 30000
+        - expect: {css: "ul:not([aria-busy]) > li", has_text: {matches: "garbage\\+.*ui-.*Admin"}, nth: 0}
+        - click: {role: link, name: View all, nth: 0}
+        - expect: heading "Products"
+        - expect: page
+          url: {matches: '/products$'}
+        - goto: /
+        - click: {role: link, name: View all, nth: 1}
+          timeout_ms: 30000
+        - expect: page
+          url: {matches: '/platform/users$'}
+    next: cleanup
+  failed:
+    display_name: "No product, and numbers that do not load"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 150000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        # DASH-05: the Dashboard asks for the products three times: chosen one, number, newest
+        - mock: {url: "**/v1/products/search", method: POST, json: {count: 0, items: [], total: 0}, times: 3}
+        - goto: "/"
+        - expect: {text: "No product selected"}
+          timeout_ms: 30000
+        - expect: {text: "No products yet."}
+        - expect: 'link "Products: view all"'
+          matches: "Products ?0$"
+        - expect: 'link "Organizations: view all"'
+          count: 0
+        - expect: {text: "Part of the Dashboard did not load"}
+          count: 0
+        # DASH-06: the products fail
+        - mock: {url: "**/v1/products/search", method: POST, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 12}
+        - goto: "/"
+        - expect: {text: "The products did not load"}
+          count: 2
+          timeout_ms: 30000
+        - expect: 'link "Products: view all"'
+          matches: "Products ?– ?Did not load$"
+        - expect: {text: "Part of the Dashboard did not load"}
+        - expect: {text: "No product selected"}
+          count: 0
+        - expect: {text: "No products yet."}
+          count: 0
+        - click: button "Try again"
+          responds: {url: "**/v1/products/search", method: POST, status: 200}
+        - expect: heading "Current product · {{admin.productName}}"
+        - expect: 'link "Products: view all"'
+          matches: "Products ?[1-9][0-9,]*$"
+        - expect: 'link "Organizations: view all"'
+          matches: "Organizations ?1$"
+        - expect: {text: "The products did not load"}
+          count: 0
+        - expect: {text: "Part of the Dashboard did not load"}
+          count: 0
+        # DASH-06: a number of the product fails
+        - mock: {url: "**/v1/products/*/organizations/search", method: POST, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 4}
+        - goto: "/"
+        - expect: 'link "Organizations: view all"'
+          matches: "Organizations ?– ?Did not load$"
+          timeout_ms: 30000
+        - expect: {text: "Part of the Dashboard did not load"}
+        # A number that did load is still there
+        - expect: 'link "Users: view all"'
+          matches: "Users ?2$"
+        - screenshot: "numbers-did-not-load"
+        - click: button "Try again"
+          responds: {url: "**/v1/products/*/organizations/search", method: POST, status: 200}
+        - expect: 'link "Organizations: view all"'
+          matches: "Organizations ?1$"
+        - expect: {text: "Part of the Dashboard did not load"}
+          count: 0
+    next: cleanup
+  cleanup:
+    display_name: "Delete the administrator and the product"
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

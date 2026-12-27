@@ -6,7 +6,9 @@ import { preview } from "vite";
 import { frontendFingerprint } from "../e2e/support/fingerprint.ts";
 import { startRuntime, stopRuntime } from "./e2e-runtime.mjs";
 
-const frontendURL = "http://127.0.0.1:3015";
+// Playwright uses 3015. e2e/browser/run.mjs takes a free port.
+const port = Number(process.env.E2E_PORT || 3015);
+const frontendURL = `http://127.0.0.1:${port}`;
 const launchedAt = performance.now();
 const cancellation = new AbortController();
 let runtime;
@@ -107,10 +109,12 @@ try {
 		],
 		preview: {
 			host: "127.0.0.1",
-			port: 3015,
+			port,
 			strictPort: true,
 			proxy: {
 				"/health": { target: runtime.apiURL, changeOrigin: true },
+				"/docs": { target: runtime.apiURL, changeOrigin: true },
+				"/openapi.yaml": { target: runtime.apiURL, changeOrigin: true },
 				"/v1": {
 					target: runtime.apiURL,
 					changeOrigin: true,

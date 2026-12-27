@@ -1,0 +1,546 @@
+# covers: anchor-ui/src/components/product/*, anchor-ui/src/components/layout/ScopeSwitcher.tsx, anchor-ui/src/context/product/**, anchor-ui/src/hooks/{useAllProducts,useProductSwitch,useFormEdits}.ts
+# covers: anchor-ui/src/pages/{products,product-edit}.tsx, anchor-ui/src/routes/products/{products,$productId.edit}.tsx, anchor-ui/src/components/common/datatable/**
+# covers: apps/anchor/internal/domain/product/*, apps/anchor/internal/api/product_api.go, apps/anchor/internal/service/product_service.go, apps/anchor/internal/repository/product_repository.go, apps/anchor/internal/mapper/product_mapper.go
+name: "Web app: products and the switcher"
+id: 9e1903b1-1609-47dd-85fb-188f4891151d
+description: "Browser test of the web app. Three branches on products of their own. 1: create a product on the page and one from the switcher (one letter and a double name are refused), switch between two, search, sort, pages and filter, All products closes the menu, change name, description and prefix (a bad prefix is refused and the field says the rule), protect it so that Delete is off, delete one by its menu and two by ticking them; the API has the values, and an organization key starts with the new prefix. 2: an edit that was not saved stays with its product when the person switches. 3: a saved name is in the switcher at once, and an unknown product says that it is not found. Rows are ticked by name only. Covers PROD-01 to 11, SHELL-05, 08 and 09, TABLE-12 and 13. Makes its own administrator and products, and deletes them always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/products.flow.yaml. Change it there."
+tags: [anchor-browser]
+nodes:
+  admin:
+    display_name: Make an administrator with a product
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs:
+      area: products
+    outputs:
+      adminEmail: out.adminEmail
+      adminPassword: out.adminPassword
+      appUrl: out.appUrl
+      authToken: out.authToken
+      productId: out.productId
+      productKey: out.productKey
+      productName: out.productName
+    next: pair
+  pair:
+    display_name: "Create a product for the edit that is not saved (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {name: "0-ui-pair-1-{{$runId}}", description: "Browser test, deleted at its end"}
+    outputs: {id: $.id, name: $.name}
+    expect: ["status: 201"]
+    next: second
+  second:
+    display_name: "Create the product to switch to (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {name: "0-ui-pair-2-{{$runId}}", description: "Browser test, deleted at its end"}
+    outputs: {id: $.id, name: $.name}
+    expect: ["status: 201"]
+    next: named
+  named:
+    display_name: "Create the product that gets another name (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {name: "0-ui-name-old-{{$runId}}", description: "Browser test, deleted at its end"}
+    outputs: {id: $.id, name: $.name}
+    expect: ["status: 201"]
+    next: [org, edit, rename]
+  org:
+    display_name: Create an organization in the first product (201)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body:
+        name: "ui-org-{{$runId}}"
+    outputs:
+      id: $.id
+    expect: "status: 201"
+    next: keys
+  keys:
+    display_name: "Find the key of the first product, for a page with details (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/api-keys/search"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body:
+        pagination:
+          limit: 10
+          offset: 0
+    outputs:
+      id: "$.items[0].id"
+    expect:
+      - "status: 200"
+      - $.total equals 1
+    next: rows
+  rows:
+    display_name: Create ten more products
+    loop:
+      items:
+        - "01"
+        - "02"
+        - "03"
+        - "04"
+        - "05"
+        - "06"
+        - "07"
+        - "08"
+        - "09"
+        - "10"
+      item_var: n
+      index_var: index
+      max_iterations: 10
+      continue_on_error: false
+      body:
+        nodes:
+          token:
+            module: eac266b3-2f3f-41b4-b061-f63b92b7b80e
+            outputs:
+              authToken: 019e8f1a-6974-7e49-8ea0-a01f65d94917.accessToken
+            next: make
+          make:
+            display_name: Create a product (201)
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/products"
+              headers:
+                Authorization: "Bearer {{token.authToken}}"
+              body:
+                description: "Browser test, deleted at its end"
+                name: "0-ui-row-{{n}}-{{$runId}}"
+            expect: "status: 201"
+    next: create
+  create:
+    display_name: "Create, list, switch, change and protect"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fproducts
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: heading "Products"
+          timeout_ms: 30000
+        # PROD-02
+        - click: button "Create product"
+        - expect: button "Create product"
+          state: disabled
+          within: dialog "Create product"
+        - fill: textbox "Product name"
+          value: x
+          within: dialog "Create product"
+        - expect: {text: Product name must be at least 2 characters}
+        - expect: button "Create product"
+          state: disabled
+          within: dialog "Create product"
+        - click: button "Cancel"
+          within: dialog "Create product"
+        - expect: dialog "Create product"
+          state: hidden
+        - click: button "Create product"
+        - expect: textbox "Product name"
+          value: ""
+          within: dialog "Create product"
+        - fill: textbox "Product name"
+          value: "{{admin.productName}}"
+          within: dialog "Create product"
+        - click: button "Create product"
+          within: dialog "Create product"
+        - expect: region "Notifications"
+          contains: The product was not created
+          timeout_ms: 15000
+        - expect: region "Notifications"
+          contains: A product with this name already exists
+          timeout_ms: 15000
+        - fill: textbox "Product name"
+          value: "0-ui-made-{{$runId}}"
+          within: dialog "Create product"
+        - fill: textbox "Description (optional)"
+          value: Made in the browser {{$runId}}
+          within: dialog "Create product"
+        - click: button "Create product"
+          within: dialog "Create product"
+        - expect: region "Notifications"
+          contains: "0-ui-made-{{$runId}} created"
+          timeout_ms: 15000
+        - expect: dialog "Create product"
+          state: hidden
+        # PROD-01: proof after a load
+        - goto: /products
+        - expect: heading "Products"
+          timeout_ms: 30000
+        - fill: textbox "Search products"
+          value: "0-ui-made-{{$runId}}"
+        - expect: {text: "1 total"}
+        - expect: {role: row, has_text: "0-ui-made-{{$runId}}"}
+          contains: Made in the browser {{$runId}}
+        - click: {role: button, name: {matches: "^Switch product, current: "}}
+        - click: menuitem "Create product"
+        - fill: textbox "Product name"
+          value: "0-ui-switch-{{$runId}}"
+          within: dialog "Create product"
+        - click: button "Create product"
+          within: dialog "Create product"
+        - expect: 'button "Switch product, current: Platform, 0-ui-switch-{{$runId}}"'
+        # SHELL-08 above (chosen at once), SHELL-05 from here
+        - goto: /organizations
+        - expect: {text: No organizations yet}
+          timeout_ms: 30000
+        - click: 'button "Switch product, current: Platform, 0-ui-switch-{{$runId}}"'
+        - click: {role: menuitemradio, has_text: "{{admin.productName}}"}
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {role: row, has_text: "ui-org-{{$runId}}"}
+        - goto: /products/product-api-keys/{{keys.id}}/edit
+        - expect: {text: Permissions are locked}
+          timeout_ms: 30000
+        - click: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - click: {role: menuitemradio, has_text: "0-ui-switch-{{$runId}}"}
+        - expect: 'button "Switch product, current: Platform, 0-ui-switch-{{$runId}}"'
+        - expect: page
+          url: {matches: "/products/product-api-keys$"}
+        - expect: {text: No API keys yet}
+        - click: 'button "Switch product, current: Platform, 0-ui-switch-{{$runId}}"'
+        # SHELL-09: the page opens, and the menu closes
+        - expect: menuitem "All products"
+        - click: menuitem "All products"
+        - expect: heading "Products"
+        - expect: page
+          url: {matches: "/products$"}
+        - expect: menuitem "All products"
+          state: hidden
+          timeout_ms: 10000
+        - fill: textbox "Search products"
+          value: "{{$runId}}"
+        # PROD-03: search, sort, pages, filter
+        - expect: {text: "16 total"}
+        - click: button "Name"
+          within: columnheader "Name"
+        - expect: {role: row, nth: 1}
+          contains: "0-ui-made-{{$runId}}"
+        - click: button "Name"
+          within: columnheader "Name"
+        - expect: {role: row, nth: 1}
+          contains: "0-ui-switch-{{$runId}}"
+        - expect: row
+          count: 11
+        - click: button "Next page"
+        - expect: row
+          count: 7
+        - expect: {role: row, nth: -1}
+          contains: "0-ui-made-{{$runId}}"
+        - click: button "Previous page"
+        - expect: row
+          count: 11
+        - click: {role: button, name: Name, nth: 0}
+        - check: checkbox "0-ui-row-07-{{$runId}}"
+          within: dialog "Filter by name"
+        - press: Escape
+        - expect: {text: "1 total"}
+        - expect: {role: row, has_text: "0-ui-row-07-{{$runId}}"}
+        - click: button "Clear all"
+        - expect: {text: "16 total"}
+        # PROD-10
+        - goto: /products/{{admin.productId}}/edit
+        - expect: heading "General"
+          timeout_ms: 30000
+        - expect: textbox "Product name"
+          value: "{{admin.productName}}"
+        - expect: textbox "Organization API key prefix"
+          value: anchor
+        - fill: textbox "Organization API key prefix"
+          value: Bad Prefix
+        - expect: button "Update product"
+          state: disabled
+        - expect: {text: "Use 2 to 32 lowercase letters, digits and underscores.", exact: false}
+        - expect: {text: Invalid input}
+          state: hidden
+          timeout_ms: 5000
+        - fill: textbox "Organization API key prefix"
+          value: uitest
+        - fill: textbox "Product name"
+          value: "0-ui-made-{{$runId}}"
+        - click: button "Update product"
+        - expect: region "Notifications"
+          contains: The product was not updated
+          timeout_ms: 15000
+        # PROD-10: the old values stay, then PROD-04, 05, 06
+        - goto: /products/{{admin.productId}}/edit
+        - expect: textbox "Organization API key prefix"
+          value: anchor
+          timeout_ms: 30000
+        - expect: textbox "Product name"
+          value: "{{admin.productName}}"
+        - fill: textbox "Product name"
+          value: "0-ui-renamed-{{$runId}}"
+        - fill: textbox "Description (optional)"
+          value: Changed in the browser {{$runId}}
+        - fill: textbox "Organization API key prefix"
+          value: uitest
+        - check: switch "Protected product"
+        - click: button "Update product"
+        - expect: region "Notifications"
+          contains: Product updated
+          timeout_ms: 15000
+        - expect: page
+          url: {matches: "/products$"}
+        - goto: /products/{{admin.productId}}/edit
+        - expect: textbox "Product name"
+          value: "0-ui-renamed-{{$runId}}"
+          timeout_ms: 30000
+        - expect: textbox "Description (optional)"
+          value: Changed in the browser {{$runId}}
+        - expect: textbox "Organization API key prefix"
+          value: uitest
+        - expect: switch "Protected product"
+          state: checked
+        - screenshot: changed-product
+    next: stored
+  stored:
+    display_name: The API has the new values (200)
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+    expect:
+      - "status: 200"
+      - "$.name equals 0-ui-renamed-{{$runId}}"
+      - "$.description equals Changed in the browser {{$runId}}"
+      - $.config.protected equals true
+      - $.config.organization_api_keys.prefix equals uitest
+    next: perm
+  perm:
+    display_name: Create a permission for the key (201)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-permissions"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body:
+        name: "ui:read"
+        resource_type: organization
+    expect: "status: 201"
+    next: orgkey
+  orgkey:
+    display_name: A new organization key starts with the new prefix (201)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{org.id}}/api-keys"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body:
+        name: ui-org-key
+        permissions:
+          - "ui:read"
+    outputs:
+      value:
+        path: $.value
+        secret: true
+    expect:
+      - "status: 201"
+      - $.value starts_with uitest_org_
+    next: delete
+  delete:
+    display_name: "Protection stops Delete; delete one, then two"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: /login?redirect=%2Fproducts
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: heading "Products"
+          timeout_ms: 30000
+        - fill: textbox "Search products"
+          value: "0-ui-renamed-{{$runId}}"
+        - expect: {text: "1 total"}
+        - click: button "Actions for 0-ui-renamed-{{$runId}}"
+        - expect: {role: menuitem, name: {matches: "^Delete product"}}
+          state: disabled
+        - expect: {role: menuitem, name: {matches: "^Delete product"}}
+          contains: Turn off protection first
+        - click: menuitem "Edit product"
+        - expect: heading "General"
+        # PROD-06
+        - uncheck: switch "Protected product"
+        - click: button "Update product"
+        - expect: region "Notifications"
+          contains: Product updated
+          timeout_ms: 15000
+        - goto: /products
+        - expect: heading "Products"
+          timeout_ms: 30000
+        - fill: textbox "Search products"
+          value: "0-ui-renamed-{{$runId}}"
+        - expect: {text: "1 total"}
+        - click: button "Actions for 0-ui-renamed-{{$runId}}"
+        - expect: menuitem "Delete product"
+          state: enabled
+        - press: Escape
+        - fill: textbox "Search products"
+          value: "{{$runId}}"
+        - expect: {text: "16 total"}
+        - click: button "Name"
+          within: columnheader "Name"
+        - expect: {role: row, nth: 1}
+          contains: "0-ui-made-{{$runId}}"
+        - click: button "Actions for 0-ui-row-01-{{$runId}}"
+        # PROD-07
+        - click: menuitem "Delete product"
+        - click: button "Cancel"
+          within: alertdialog "Delete 0-ui-row-01-{{$runId}}?"
+        - expect: {role: row, has_text: "0-ui-row-01-{{$runId}}"}
+        - click: button "Actions for 0-ui-row-01-{{$runId}}"
+        - click: menuitem "Delete product"
+        - click: button "Delete product"
+          within: alertdialog "Delete 0-ui-row-01-{{$runId}}?"
+        - expect: region "Notifications"
+          contains: "0-ui-row-01-{{$runId}} deleted"
+          timeout_ms: 15000
+        - expect: {text: "15 total"}
+        # TABLE-12: by name, never Select all
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "0-ui-row-04-{{$runId}}"}
+        - expect: {text: "1 selected on this page"}
+        - click: button "Selection options"
+        - click: menuitem "None"
+        - expect: {text: "0 selected on this page"}
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "0-ui-row-02-{{$runId}}"}
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "0-ui-row-03-{{$runId}}"}
+        - expect: {text: "2 selected on this page"}
+        # TABLE-13, PROD-08
+        - click: button "Bulk actions"
+        - click: menuitem "Delete selected"
+        - expect: listitem
+          count: 2
+          within: alertdialog "Delete selected (2)?"
+        - expect: {role: listitem, nth: 0}
+          text: "0-ui-row-02-{{$runId}}"
+          within: alertdialog "Delete selected (2)?"
+        - expect: {role: listitem, nth: 1}
+          text: "0-ui-row-03-{{$runId}}"
+          within: alertdialog "Delete selected (2)?"
+        - click: button "Delete selected"
+          within: alertdialog "Delete selected (2)?"
+        - expect: {text: "2 succeeded. 0 failed."}
+          timeout_ms: 15000
+        - goto: /products
+        - expect: heading "Products"
+          timeout_ms: 30000
+        - fill: textbox "Search products"
+          value: "{{$runId}}"
+        - expect: {text: "13 total"}
+        # by name the first page would hold rows 01 to 03, if they were still there
+        - click: button "Name"
+          within: columnheader "Name"
+        - expect: {role: row, nth: 1}
+          contains: "0-ui-made-{{$runId}}"
+        - expect: row
+          count: 11
+        - expect: {role: row, has_text: "0-ui-row-04-{{$runId}}"}
+        - expect: {role: row, has_text: "0-ui-row-01-{{$runId}}"}
+          count: 0
+        - expect: {role: row, has_text: "0-ui-row-02-{{$runId}}"}
+          count: 0
+        - expect: {role: row, has_text: "0-ui-row-03-{{$runId}}"}
+          count: 0
+        - screenshot: products-left
+    next: cleanup
+  edit:
+    display_name: "An edit that was not saved stays with its product"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 120000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{second.id}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{second.name}}"'
+          timeout_ms: 30000
+        - goto: "/products/{{second.id}}/edit"
+        - expect: textbox "Product name"
+          value: "{{second.name}}"
+          timeout_ms: 30000
+        - fill: textbox "Product name"
+          value: "0-ui-unsaved-{{$runId}}"
+        - expect: button "Update product"
+          state: enabled
+        - click: 'button "Switch product, current: Platform, {{second.name}}"'
+        - click: {role: menuitemradio, has_text: "{{pair.name}}"}
+        - expect: page
+          url: {contains: "/products/{{pair.id}}/edit"}
+        - expect: textbox "Product name"
+          value: "{{pair.name}}"
+        - click: 'button "Switch product, current: Platform, {{pair.name}}"'
+        - click: {role: menuitemradio, has_text: "{{second.name}}"}
+        - expect: page
+          url: {contains: "/products/{{second.id}}/edit"}
+        - expect: textbox "Product name"
+          value: "{{second.name}}"
+    next: unchanged
+  unchanged:
+    display_name: "The first product was not changed (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{pair.id}}"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+    expect: ["status: 200", "$.name equals {{pair.name}}"]
+    next: cleanup
+  rename:
+    display_name: "A saved name reaches the switcher; an unknown product is not found"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{named.id}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{named.name}}"'
+          timeout_ms: 30000
+        # PROD-11
+        - goto: "/products/{{named.id}}/edit"
+        - expect: textbox "Product name"
+          value: "{{named.name}}"
+          timeout_ms: 30000
+        - fill: textbox "Product name"
+          value: "0-ui-name-new-{{$runId}}"
+        - click: button "Update product"
+        - expect: region "Notifications"
+          contains: Product updated
+          timeout_ms: 15000
+        - expect: 'button "Switch product, current: Platform, 0-ui-name-new-{{$runId}}"'
+          timeout_ms: 10000
+        # PROD-09
+        - goto: /products/WRONG/edit
+        - expect: {text: Product not found}
+          timeout_ms: 15000
+    next: cleanup
+  cleanup:
+    display_name: Delete the administrator and the products
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

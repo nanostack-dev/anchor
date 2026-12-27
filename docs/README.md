@@ -7,7 +7,7 @@ Start with [AGENTS.md](../AGENTS.md) for task-specific pointers and [CONTEXT.md]
 | Current system and dependency boundaries | [Architecture](technical/architecture.md), [dependency ownership](technical/dependencies.md) |
 | Consequential decisions and rationale | [Designs](design/), [existing ADR history](adr/) |
 | Local prerequisites/runtime and native agent discovery | [Setup](development/setup.md) |
-| Test selection, generators and CI | [Testing](development/testing.md), [CI speed and layout](development/ci.md), [deployed flow suites](development/flow-suite-testing.md) |
+| Test selection, generators and CI | [Testing](development/testing.md), [browser tests of a pull request](development/browser-tests.md), [CI speed and layout](development/ci.md), [deployed flow suites](development/flow-suite-testing.md) |
 | Rules no check catches | [AGENTS.md](../AGENTS.md) |
 | Verified developer repairs | [Troubleshooting](development/troubleshooting.md) |
 | Release and recovery | [Deployment](runbooks/deployment.md), [rollback](runbooks/rollback.md) |

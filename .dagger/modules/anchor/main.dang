@@ -41,7 +41,8 @@ type Anchor {
   }
 
   """
-  The repository minus dependencies and build output.
+  The repository minus dependencies, build output and the browser flow files
+  (e2e), which no check reads: a new one runs no check again.
   """
   pub source(ws: Workspace!): Directory! {
     ws.directory(
@@ -55,6 +56,7 @@ type Anchor {
         "anchor-ui/dist",
         "anchor-ui/storybook-static",
         "anchor-ui/test-results",
+        "e2e",
       ],
     )
   }

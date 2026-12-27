@@ -1,0 +1,343 @@
+# covers: anchor-ui/src/components/organization/{OrganizationDatatable,OrganizationSuspensionDialog}.tsx, anchor-ui/src/components/suspension/**
+# covers: anchor-ui/src/{pages,routes/organizations}/organizations.tsx, anchor-ui/src/lib/clipboard.ts
+# covers: apps/anchor/internal/domain/{organization/*,suspension/**}, apps/anchor/internal/api/{organization_api,suspension_api,access_api}.go, apps/anchor/internal/access/**
+# covers: apps/anchor/internal/mapper/organization_mapper.go, apps/anchor/internal/service/{organization_service,suspension_service}.go, apps/anchor/internal/repository/{organization_repository,suspension_record_repository}.go
+# main: true
+name: "Web app: organizations"
+id: a42f0079-0011-4e53-9d8b-633c4215e0e9
+description: "Browser test of the web app. An administrator finds an organization by search, by its ID and by sorting, and the list offers no way to create, delete or tick one. Its ID is copied; a browser that refuses the clipboard is told so. A suspension that the server refuses (made up in the browser) says so, keeps the reason and changes nothing. Suspend without a reason is refused; with one the row says Suspended with the reason and the person, also after a new load, and the key of the organization is refused. Reactivate shows who suspended it and why, and the key works again. Another organization stays Active. Covers ORG-01 to 06. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/organizations.flow.yaml. Change it there."
+tags:
+  - anchor-browser
+version: "1.0"
+nodes:
+  admin:
+    display_name: Make an administrator with a product
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs:
+      area: orgs
+    outputs:
+      adminEmail: out.adminEmail
+      adminPassword: out.adminPassword
+      appUrl: out.appUrl
+      authToken: out.authToken
+      productId: out.productId
+      productKey: out.productKey
+      productName: out.productName
+    next: perm
+  perm:
+    display_name: Create a permission (201)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-permissions"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body:
+        name: "ui:read"
+        resource_type: organization
+    expect: "status: 201"
+    next: orga
+  orga:
+    display_name: Create the organization to suspend (201)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body:
+        name: "ui-lock-{{$runId}}"
+    outputs:
+      id: $.id
+    expect:
+      - "status: 201"
+      - $.status equals active
+    next: orgb
+  orgb:
+    display_name: Create the organization that stays active (201)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body:
+        name: "ui-open-{{$runId}}"
+    outputs:
+      id: $.id
+    expect:
+      - "status: 201"
+      - $.status equals active
+    next: orgkey
+  orgkey:
+    display_name: Create a key of the first organization (201)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{orga.id}}/api-keys"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body:
+        name: ui-org-key
+        permissions:
+          - "ui:read"
+    outputs:
+      value:
+        path: $.value
+        secret: true
+    expect: "status: 201"
+    next: before
+  before:
+    display_name: The key works (200)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/access/v1/evaluation"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body:
+        action:
+          name: "ui:read"
+        resource:
+          type: organization
+        subject:
+          id: "{{orgkey.value}}"
+          type: organization_api_key
+    expect:
+      - "status: 200"
+      - $.decision equals true
+    next: suspend
+  suspend:
+    display_name: "Find it, suspend it with a reason"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      permissions: [clipboard-write]
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /organizations
+        - expect: heading "Organizations"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        # ORG-01
+        - expect: {text: "2 total"}
+        - expect: {role: button, name: {matches: "^(Create|Delete|Edit) "}}
+          count: 0
+        - expect: checkbox
+          count: 0
+        - click: button "Name"
+          within: columnheader "Name"
+        - expect: {role: row, nth: 1}
+          contains: ui-lock-{{$runId}}
+        - click: button "Name"
+          within: columnheader "Name"
+        - expect: {role: row, nth: 1}
+          contains: ui-open-{{$runId}}
+        - fill: textbox "Search organizations"
+          value: ui-lock-{{$runId}}
+        - expect: {text: "1 total"}
+        - expect: {role: row, has_text: "ui-lock-{{$runId}}"}
+        - expect: {role: row, has_text: "ui-open-{{$runId}}"}
+          count: 0
+        - fill: textbox "Search organizations"
+          value: ""
+        - expect: {text: "2 total"}
+        - click: {role: button, name: ID, nth: 0}
+        - check: checkbox "{{orga.id}}"
+          within: dialog "Filter by ID"
+        - press: Escape
+        - expect: {text: "1 total"}
+        - expect: {role: row, has_text: "ui-lock-{{$runId}}"}
+        - click: button "Clear all"
+        - expect: {text: "2 total"}
+        - expect: {text: Active}
+          within: {role: row, has_text: "ui-lock-{{$runId}}"}
+        # ORG-02
+        - click: button "Copy the ID of ui-lock-{{$runId}}"
+        - expect: {text: "Copied"}
+        - press: "ControlOrMeta+V"
+          on: textbox "Search organizations"
+        - expect: textbox "Search organizations"
+          value: "{{orga.id}}"
+        - fill: textbox "Search organizations"
+          value: ""
+        - goto: "/organizations"
+        - expect: heading "Organizations"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "2 total"}
+        # ORG-06: refused by the server, the reason stays
+        - mock: {url: "**/v1/products/{{admin.productId}}/organizations/{{orga.id}}/suspend", method: POST, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 1}
+        - click: button "Actions for ui-lock-{{$runId}}"
+        - click: menuitem "Suspend organization"
+        - fill: textbox "Reason"
+          value: "Not stored {{$runId}}"
+          within: dialog "Suspend ui-lock-{{$runId}}"
+        - click: button "Suspend organization"
+          within: dialog "Suspend ui-lock-{{$runId}}"
+          responds: {url: "**/organizations/{{orga.id}}/suspend", method: POST, status: 500}
+        - expect: alert
+          contains: "The organization was not suspended."
+          within: dialog "Suspend ui-lock-{{$runId}}"
+        - expect: alert
+          contains: "Unexpected error"
+          within: dialog "Suspend ui-lock-{{$runId}}"
+        - expect: textbox "Reason"
+          value: "Not stored {{$runId}}"
+          within: dialog "Suspend ui-lock-{{$runId}}"
+        - expect: region "Notifications"
+          state: hidden
+        - screenshot: "organization-not-suspended"
+        # After the mock: the organization is still active
+        - goto: "/organizations"
+        - expect: heading "Organizations"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "2 total"}
+        - expect: {text: "Active"}
+          within: {role: row, has_text: "ui-lock-{{$runId}}"}
+        - click: button "Actions for ui-lock-{{$runId}}"
+        # ORG-04, then ORG-03
+        - click: menuitem "Suspend organization"
+        - expect: {text: "0 of 500 characters", exact: false}
+          within: dialog "Suspend ui-lock-{{$runId}}"
+        - click: button "Suspend organization"
+          within: dialog "Suspend ui-lock-{{$runId}}"
+        - expect: {text: Enter a reason.}
+          within: dialog "Suspend ui-lock-{{$runId}}"
+        - fill: textbox "Reason"
+          value: Unpaid
+          within: dialog "Suspend ui-lock-{{$runId}}"
+        - expect: {text: "6 of 500 characters", exact: false}
+          within: dialog "Suspend ui-lock-{{$runId}}"
+        - expect: {text: Enter a reason.}
+          state: hidden
+          within: dialog "Suspend ui-lock-{{$runId}}"
+        - fill: textbox "Reason"
+          value: Unpaid invoices {{$runId}}
+          within: dialog "Suspend ui-lock-{{$runId}}"
+        - click: button "Suspend organization"
+          within: dialog "Suspend ui-lock-{{$runId}}"
+        - expect: region "Notifications"
+          contains: Organization suspended
+          timeout_ms: 15000
+        - expect: dialog "Suspend ui-lock-{{$runId}}"
+          state: hidden
+        - goto: /organizations
+        - expect: heading "Organizations"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "2 total"}
+        - expect: {text: Suspended}
+          within: {role: row, has_text: "ui-lock-{{$runId}}"}
+        - expect: {text: "Unpaid invoices {{$runId}}"}
+          within: {role: row, has_text: "ui-lock-{{$runId}}"}
+        - expect: {text: "{{admin.adminEmail}}"}
+          within: {role: row, has_text: "ui-lock-{{$runId}}"}
+        - expect: {text: Active}
+          within: {role: row, has_text: "ui-open-{{$runId}}"}
+        - expect: {text: Suspended}
+          count: 0
+          within: {role: row, has_text: "ui-open-{{$runId}}"}
+        - screenshot: suspended
+    next: denied
+  denied:
+    display_name: The key is refused (200)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/access/v1/evaluation"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body:
+        action:
+          name: "ui:read"
+        resource:
+          type: organization
+        subject:
+          id: "{{orgkey.value}}"
+          type: organization_api_key
+    expect:
+      - "status: 200"
+      - $.decision equals false
+      - $.context.reason equals ORGANIZATION_SUSPENDED
+    next: reactivate
+  reactivate:
+    display_name: "Read who suspended it, reactivate it"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /organizations
+        - expect: heading "Organizations"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - click: button "Actions for ui-lock-{{$runId}}"
+        # ORG-05
+        - click: menuitem "Reactivate organization"
+        - expect: {text: "Unpaid invoices {{$runId}}"}
+          within: dialog "Reactivate ui-lock-{{$runId}}"
+        - expect: {text: "{{admin.adminEmail}}"}
+          within: dialog "Reactivate ui-lock-{{$runId}}"
+        - fill: textbox "Reason"
+          value: Paid in full {{$runId}}
+          within: dialog "Reactivate ui-lock-{{$runId}}"
+        - click: button "Reactivate organization"
+          within: dialog "Reactivate ui-lock-{{$runId}}"
+        - expect: region "Notifications"
+          contains: Organization reactivated
+          timeout_ms: 15000
+        - expect: dialog "Reactivate ui-lock-{{$runId}}"
+          state: hidden
+        - goto: /organizations
+        - expect: heading "Organizations"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "2 total"}
+        - expect: {text: Active}
+          within: {role: row, has_text: "ui-lock-{{$runId}}"}
+        - expect: {text: "Unpaid invoices {{$runId}}"}
+          count: 0
+          within: {role: row, has_text: "ui-lock-{{$runId}}"}
+        - expect: {text: Active}
+          within: {role: row, has_text: "ui-open-{{$runId}}"}
+        # ORG-02 when the browser refuses: this step has no permission for the clipboard
+        - click: button "Copy the ID of ui-lock-{{$runId}}"
+        - expect: {text: "Copy failed"}
+        - expect: {text: "Copied"}
+          count: 0
+    next: after
+  after:
+    display_name: The key works again (200)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/access/v1/evaluation"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body:
+        action:
+          name: "ui:read"
+        resource:
+          type: organization
+        subject:
+          id: "{{orgkey.value}}"
+          type: organization_api_key
+    expect:
+      - "status: 200"
+      - $.decision equals true
+    next: cleanup
+  cleanup:
+    display_name: Delete the administrator and the product
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

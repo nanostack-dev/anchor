@@ -1,0 +1,666 @@
+# covers: anchor-ui/src/components/license/**, anchor-ui/src/pages/organization-license*.tsx, anchor-ui/src/routes/organizations/organization-license*.tsx
+# covers: apps/anchor/internal/license/**, apps/anchor/internal/domain/license/**, apps/anchor/internal/api/{organization_license_api,organization_license_search_api,usage_api,license_mappers}.go
+# covers: apps/anchor/internal/mapper/{organization_license_mapper,organization_license_change_mapper,usage_observation_mapper}.go
+name: "Web app: license of a customer and its usage"
+id: 1c7a6a3b-8a04-4c85-97a4-8c9f97a0dd0b
+description: "Browser test of the web app. Three branches. 1: the page names the tier; a number out of range and a refused address are not saved; one limit is refused by the server (made up in the browser), kept, and then saved; leaving with a change asks, inside the page and for a new load: no keeps it, yes drops it; after a move and a change of the tier the page has the new values, keeps the own one and lists every change; Reset goes back to the tier. 2: no license and an unknown organization say so; a long history loads its older half. 3, own product: four limits of 10, with 12, 10 and 5 used and one never reported, fullest first; the history of a limit by range and address, and one that does not load (made up). New usage is in its history at once. The chart line is not checked. Covers LIC-07 to 17, 19. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/license.flow.yaml. Change it there."
+tags: [anchor-browser]
+nodes:
+  admin:
+    display_name: Make an administrator with a product
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs:
+      area: license
+    outputs:
+      adminEmail: out.adminEmail
+      adminPassword: out.adminPassword
+      appUrl: out.appUrl
+      authToken: out.authToken
+      productId: out.productId
+      productKey: out.productKey
+      productName: out.productName
+    next: [schema, used]
+  schema:
+    display_name: "Declare the license schema (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/schema"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"description":"Browser test","fields":[{"name":"max_flows","type":"LIMIT","usage_shape":"GAUGE","rules":{"min":0,"max":1000}},{"name":"seats","type":"NUMBER","rules":{"min":1,"max":1000}},{"name":"sso","type":"BOOLEAN"},{"name":"webhook_url","type":"STRING","rules":{"pattern":"^https://.*$","min_length":1,"max_length":2048}},{"name":"extra_01","type":"NUMBER"},{"name":"extra_02","type":"NUMBER"},{"name":"extra_03","type":"NUMBER"},{"name":"extra_04","type":"NUMBER"},{"name":"extra_05","type":"NUMBER"},{"name":"extra_06","type":"NUMBER"},{"name":"extra_07","type":"NUMBER"},{"name":"extra_08","type":"NUMBER"},{"name":"extra_09","type":"NUMBER"},{"name":"extra_10","type":"NUMBER"}]}
+    expect: ["status: 201"]
+    next: starter
+  starter:
+    display_name: "Create the tier Starter (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/templates"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"ui-starter-{{$runId}}","values":{"max_flows":10,"seats":5,"sso":false,"webhook_url":"https://example.com","extra_01":1,"extra_02":1,"extra_03":1,"extra_04":1,"extra_05":1,"extra_06":1,"extra_07":1,"extra_08":1,"extra_09":1,"extra_10":1}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: pro
+  pro:
+    display_name: "Create the tier Pro (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/templates"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"ui-pro-{{$runId}}","values":{"max_flows":50,"seats":20,"sso":false,"webhook_url":"https://example.com","extra_01":1,"extra_02":1,"extra_03":1,"extra_04":1,"extra_05":1,"extra_06":1,"extra_07":1,"extra_08":1,"extra_09":1,"extra_10":1}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: one
+  one:
+    display_name: "Create the organization ui-one (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"ui-one-{{$runId}}","license":{"template_id":"{{starter.id}}"}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: none
+  none:
+    display_name: "Create the organization ui-none (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"ui-none-{{$runId}}"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: old
+  old:
+    display_name: "Create the organization ui-old (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"ui-old-{{$runId}}","license":{"template_id":"{{starter.id}}"}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: [change, h2]
+  h2:
+    display_name: "Change ten fields of the third organization to 2 (200)"
+    request:
+      method: PATCH
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{old.id}}/license"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"values":{"extra_01":2,"extra_02":2,"extra_03":2,"extra_04":2,"extra_05":2,"extra_06":2,"extra_07":2,"extra_08":2,"extra_09":2,"extra_10":2}}
+    expect: ["status: 200"]
+    next: h3
+  h3:
+    display_name: "Change ten fields of the third organization to 3 (200)"
+    request:
+      method: PATCH
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{old.id}}/license"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"values":{"extra_01":3,"extra_02":3,"extra_03":3,"extra_04":3,"extra_05":3,"extra_06":3,"extra_07":3,"extra_08":3,"extra_09":3,"extra_10":3}}
+    expect: ["status: 200"]
+    next: h4
+  h4:
+    display_name: "Change ten fields of the third organization to 4 (200)"
+    request:
+      method: PATCH
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{old.id}}/license"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"values":{"extra_01":4,"extra_02":4,"extra_03":4,"extra_04":4,"extra_05":4,"extra_06":4,"extra_07":4,"extra_08":4,"extra_09":4,"extra_10":4}}
+    expect: ["status: 200"]
+    next: h5
+  h5:
+    display_name: "Change ten fields of the third organization to 5 (200)"
+    request:
+      method: PATCH
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{old.id}}/license"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"values":{"extra_01":5,"extra_02":5,"extra_03":5,"extra_04":5,"extra_05":5,"extra_06":5,"extra_07":5,"extra_08":5,"extra_09":5,"extra_10":5}}
+    expect: ["status: 200"]
+    next: h6
+  h6:
+    display_name: "Change ten fields of the third organization to 6 (200)"
+    request:
+      method: PATCH
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{old.id}}/license"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"values":{"extra_01":6,"extra_02":6,"extra_03":6,"extra_04":6,"extra_05":6,"extra_06":6,"extra_07":6,"extra_08":6,"extra_09":6,"extra_10":6}}
+    expect: ["status: 200"]
+    next: h7
+  h7:
+    display_name: "Change ten fields of the third organization to 7 (200)"
+    request:
+      method: PATCH
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{old.id}}/license"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"values":{"extra_01":7,"extra_02":7,"extra_03":7,"extra_04":7,"extra_05":7,"extra_06":7,"extra_07":7,"extra_08":7,"extra_09":7,"extra_10":7}}
+    expect: ["status: 200"]
+    next: others
+  change:
+    display_name: "Change one limit; leave with a change"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /organizations/license
+        - expect: heading "Organization licenses"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "3 total"}
+        # LIC-07
+        - click: button "Actions for ui-one-{{$runId}}"
+        - click: menuitem "View license"
+        - expect: heading "ui-one-{{$runId}}"
+        - expect: {text: "On ui-starter-{{$runId}} since", exact: false}
+        - expect: textbox "Flows limit"
+          value: "10"
+        - expect: textbox "Seats"
+          value: "5"
+        - expect: region "Unsaved changes"
+          count: 0
+        - click: link "Licenses"
+          within: navigation "Breadcrumb"
+        - expect: heading "Organization licenses"
+        - goto: /organizations/license/{{one.id}}
+        - expect: heading "ui-one-{{$runId}}"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        # LIC-13
+        - fill: textbox "Flows limit"
+          value: "1001"
+        - expect: {text: "Enter a number from 0 to 1,000."}
+        - click: button "Save 1 change"
+        - expect: textbox "Flows limit"
+          state: focused
+        - expect: region "Unsaved changes"
+          contains: "needs a valid value"
+        - fill: textbox "Flows limit"
+          value: "25"
+        - expect: {text: "Enter a number from 0 to 1,000."}
+          state: hidden
+        - fill: textbox "Webhook URL"
+          value: http://insecure.example.com
+        - click: button "Save 2 changes"
+        - expect: {text: "This doesn’t match the format the field accepts: ^https://.*$"}
+        - expect: textbox "Webhook URL"
+          value: http://insecure.example.com
+        - expect: button "Save 2 changes"
+        - click: button "Discard"
+        - expect: textbox "Flows limit"
+          value: "10"
+        - goto: /organizations/license/{{one.id}}
+        - expect: heading "ui-one-{{$runId}}"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: textbox "Flows limit"
+          value: "10"
+        - expect: textbox "Webhook URL"
+          value: https://example.com
+        # LIC-12
+        - fill: textbox "Flows limit"
+          value: "25"
+        - expect: region "Unsaved changes"
+          contains: "Flows"
+        # LIC-19: a refused save keeps the value
+        - mock: {url: "**/v1/products/{{admin.productId}}/organizations/{{one.id}}/license", method: PATCH, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 1}
+        - click: button "Save 1 change"
+          responds: {url: "**/organizations/{{one.id}}/license", method: PATCH, status: 500}
+        - expect: alert
+          contains: "Couldn’t save"
+        - expect: textbox "Flows limit"
+          value: "25"
+        - expect: button "Save 1 change"
+        - screenshot: "not-saved"
+        - click: button "Save 1 change"
+        - expect: region "Notifications"
+          contains: "Change saved"
+          timeout_ms: 15000
+        - goto: /organizations/license/{{one.id}}
+        - expect: heading "ui-one-{{$runId}}"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: textbox "Flows limit"
+          value: "25"
+        - expect: {text: "ui-starter-{{$runId}} gives 10"}
+        - expect: button "Reset Flows to ui-starter-{{$runId}}"
+        - screenshot: adjusted-license
+        # LIC-14
+        - fill: textbox "Seats"
+          value: "9"
+        - click: link "Roles"
+          within: navigation "Organization sections"
+        - expect: alertdialog "Leave without saving?"
+          contains: 1 change
+        - click: button "Stay"
+          within: alertdialog "Leave without saving?"
+        - expect: textbox "Seats"
+          value: "9"
+        - click: link "Roles"
+          within: navigation "Organization sections"
+        - click: button "Discard and leave"
+          within: alertdialog "Leave without saving?"
+        - expect: page
+          url: {matches: "/roles$"}
+        - click: link "License"
+          within: navigation "Organization sections"
+        - expect: textbox "Seats"
+          value: "5"
+        - expect: textbox "Flows limit"
+          value: "25"
+        # LIC-19: no to the question of the browser keeps the value
+        - click: textbox "Seats"
+        - fill: textbox "Seats"
+          value: "9"
+        - expect: button "Save 1 change"
+        - goto: "/organizations/license/{{one.id}}"
+          dialog: dismiss
+        - expect: textbox "Seats"
+          value: "9"
+        - expect: button "Save 1 change"
+        # Yes drops it
+        - goto: "/organizations/license/{{one.id}}"
+          dialog: accept
+        - expect: heading "ui-one-{{$runId}}"
+          timeout_ms: 30000
+        - expect: textbox "Seats"
+          value: "5"
+        - expect: textbox "Flows limit"
+          value: "25"
+        - expect: region "Unsaved changes"
+          count: 0
+    next: stored
+  stored:
+    display_name: "Only the changed limit is stored (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{one.id}}/license"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+    expect: ["status: 200","$.values.max_flows equals 25","$.values.seats equals 5","$.values.webhook_url equals https://example.com","$.adjusted_fields contains max_flows","$.adjusted_fields not_contains seats"]
+    next: move
+  move:
+    display_name: "Move the organization to Pro (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/organization-licenses/migrate"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"template_id":"{{pro.id}}","organization_ids":["{{one.id}}"]}
+    expect: ["status: 200","$.changed equals 1"]
+    next: raise
+  raise:
+    display_name: "Pro gives 30 seats now (200)"
+    request:
+      method: PUT
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/licensing/templates/{{pro.id}}"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"ui-pro-{{$runId}}","values":{"max_flows":50,"seats":30,"sso":false,"webhook_url":"https://example.com","extra_01":1,"extra_02":1,"extra_03":1,"extra_04":1,"extra_05":1,"extra_06":1,"extra_07":1,"extra_08":1,"extra_09":1,"extra_10":1}}
+    expect: ["status: 200"]
+    next: synced
+  synced:
+    # The license follows its template through a queue: wait for it here.
+    display_name: Wait until the license has followed its template
+    poll:
+      max_attempts: 20
+      interval_ms: 1000
+      timeout_ms: 40000
+      body:
+        nodes:
+          token:
+            module: eac266b3-2f3f-41b4-b061-f63b92b7b80e
+            outputs:
+              authToken: 019e8f1a-6974-7e49-8ea0-a01f65d94917.accessToken
+            next: product
+          product:
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/products/search"
+              headers:
+                Authorization: "Bearer {{token.authToken}}"
+              body: {full_text_search: "0-ui-license-{{$runId}}", pagination: {limit: 1, offset: 0}}
+            outputs:
+              id: $.items[0].id
+            expect: ["status: 200"]
+            next: license
+          license:
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/products/{{product.id}}/licensing/organization-licenses/search"
+              headers:
+                Authorization: "Bearer {{token.authToken}}"
+              body: {full_text_search: "ui-one-{{$runId}}", pagination: {limit: 1, offset: 0}}
+            outputs:
+              seats: $.items[0].license.values.seats
+            expect: ["status: 200"]
+    expect: '$["license.seats"] equals 30'
+    next: read
+  read:
+    display_name: "Read the changes, go back to the tier"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /organizations/license/{{one.id}}
+        - expect: heading "ui-one-{{$runId}}"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "On ui-pro-{{$runId}} since", exact: false}
+        - expect: textbox "Seats"
+          value: "30"
+        - expect: textbox "Flows limit"
+          value: "25"
+        # LIC-15
+        - expect: region "Changes"
+          contains: "Put on ui-starter-{{$runId}}"
+        - expect: region "Changes"
+          contains: "Flows 10 25"
+        - expect: region "Changes"
+          contains: "Moved from ui-starter-{{$runId}} to ui-pro-{{$runId}}"
+        - expect: region "Changes"
+          contains: "ui-pro-{{$runId}} changed and this license followed"
+        - expect: region "Changes"
+          contains: "Seats 20 30"
+        - click: button "Reset Flows to ui-pro-{{$runId}}"
+        - expect: textbox "Flows limit"
+          value: "50"
+        - expect: region "Unsaved changes"
+          contains: "follows ui-pro-{{$runId}}"
+        - click: button "Save 1 change"
+        - expect: region "Notifications"
+          contains: "Change saved"
+          timeout_ms: 15000
+        - goto: /organizations/license/{{one.id}}
+        - expect: heading "ui-one-{{$runId}}"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: textbox "Flows limit"
+          value: "50"
+        - expect: button "Reset Flows to ui-pro-{{$runId}}"
+          count: 0
+        - expect: region "Changes"
+          contains: "Flows 25 50"
+    next: back
+  back:
+    display_name: "Nothing is set for this customer any more (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{one.id}}/license"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+    expect: ["status: 200","$.values.max_flows equals 50","$.values.seats equals 30","$.adjusted_fields empty"]
+    next: cleanup
+  others:
+    display_name: "No license, no such organization, and a long history"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        # LIC-08
+        - goto: /organizations/license/{{none.id}}
+        - expect: heading "ui-none-{{$runId}}"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "This organization is not on a tier yet.", exact: false}
+        - expect: {text: No license, nth: 0}
+        - expect: textbox
+          count: 0
+        # LIC-09
+        - goto: /organizations/license/missing-organization
+        - expect: {text: No such organization}
+          timeout_ms: 30000
+        - click: link "All licenses"
+        - expect: heading "Organization licenses"
+        # LIC-16
+        - goto: /organizations/license/{{old.id}}
+        - expect: heading "ui-old-{{$runId}}"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: Showing 50 of 61}
+        - expect: {text: "Put on ui-starter-{{$runId}}"}
+          count: 0
+        - click: button "Load older changes"
+        - expect: {text: "Put on ui-starter-{{$runId}}"}
+        - expect: button "Load older changes"
+          count: 0
+        - expect: region "Changes"
+          contains: "Extra 01 1 2"
+    next: cleanup
+  used:
+    display_name: "Create the product of the usage (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {name: "0-ui-usage-{{$runId}}", description: "Browser test, deleted at its end"}
+    outputs: {id: $.id, name: $.name}
+    expect: ["status: 201"]
+    next: usednames
+  usednames:
+    display_name: "Read the names of all product key permissions (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{used.id}}/permissions/search"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {pagination: {limit: 1000, offset: 0}}
+    outputs: {names: "$.items[*].name"}
+    expect: ["status: 200", "$.total greater_than 0"]
+    next: usedkey
+  usedkey:
+    display_name: "Create a key of this product (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{used.id}}/api-keys"
+      headers: {Authorization: "Bearer {{admin.authToken}}", Content-Type: application/json}
+      body: '{"name":"ui-setup","mutable":false,"permissions":{{usednames.names}}}'
+    outputs: {value: {path: $.value, secret: true}}
+    expect: ["status: 201"]
+    next: uschema
+  uschema:
+    display_name: "Declare the four limits (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{used.id}}/licensing/schema"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"description":"Browser test","fields":[{"name":"within","type":"LIMIT","usage_shape":"GAUGE"},{"name":"at","type":"LIMIT","usage_shape":"GAUGE"},{"name":"exceeded","type":"LIMIT","usage_shape":"WINDOWED_COUNTER"},{"name":"never","type":"LIMIT","usage_shape":"GAUGE"}]}
+    expect: ["status: 201"]
+    next: utier
+  utier:
+    display_name: "Create a tier (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{used.id}}/licensing/templates"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"name":"ui-tier-{{$runId}}","values":{"within":10,"at":10,"exceeded":10,"never":10}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: uorg
+  uorg:
+    display_name: "Create an organization on this tier (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{used.id}}/organizations"
+      headers: {X-Product-Api-Key: "{{usedkey.value}}"}
+      body: {"name":"ui-usage-{{$runId}}","license":{"template_id":"{{utier.id}}"}}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: u1
+  u1:
+    display_name: "Report 5 used (2xx)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{used.id}}/organizations/{{uorg.id}}/license/usage"
+      headers: {X-Product-Api-Key: "{{usedkey.value}}"}
+      body: {"key":"within","value":5}
+    expect: ["status between 200 299"]
+    next: u2
+  u2:
+    display_name: "Report 10 used (2xx)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{used.id}}/organizations/{{uorg.id}}/license/usage"
+      headers: {X-Product-Api-Key: "{{usedkey.value}}"}
+      body: {"key":"at","value":10}
+    expect: ["status between 200 299"]
+    next: u3
+  u3:
+    display_name: "Report 12 used (2xx)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{used.id}}/organizations/{{uorg.id}}/license/usage"
+      headers: {X-Product-Api-Key: "{{usedkey.value}}"}
+      body: {"key":"exceeded","value":12,"from":"{{$isoTimestamp:-1m}}","to":"{{$isoTimestamp:+1m}}"}
+    expect: ["status between 200 299"]
+    next: [usage, fresh]
+  usage:
+    display_name: "Limits, fullest first, and their history"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{used.id}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{used.name}}"'
+          timeout_ms: 30000
+        - goto: "/organizations/license/{{uorg.id}}"
+        - expect: heading "ui-usage-{{$runId}}"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{used.name}}"'
+        # LIC-10
+        - expect: region "Limits"
+          contains: 2 of 4 limits are used up or nearly so.
+        - expect: {css: h3, nth: 0}
+          within: region "Limits"
+          text: Exceeded
+        - expect: {css: h3, nth: 1}
+          within: region "Limits"
+          text: At
+        - expect: {css: h3, nth: 2}
+          within: region "Limits"
+          text: Within
+        - expect: {css: h3, nth: 3}
+          within: region "Limits"
+          text: Never
+        - expect: {text: "12 used, 2 over"}
+        - expect: {text: "10 used, none left"}
+        - expect: {text: "5 used, 5 left"}
+        - expect: {text: No usage reported}
+        - screenshot: limits
+        # LIC-11
+        # LIC-17: the history of a limit does not load
+        - mock: {url: "**/v1/products/{{used.id}}/organizations/{{uorg.id}}/license/usage/series**", method: GET, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 1}
+        - click: button "Usage history for Never"
+          responds: {url: "**/organizations/{{uorg.id}}/license/usage/series**", method: GET, status: 500}
+        - expect: {text: "Couldn’t load usage history"}
+          within: region "Never usage history"
+        - expect: region "Never usage history"
+          contains: Unexpected error
+        - expect: {text: Nothing reported in this range}
+          count: 0
+        - screenshot: usage-did-not-load
+        - click: button "Try again"
+          within: region "Never usage history"
+          responds: {url: "**/organizations/{{uorg.id}}/license/usage/series**", method: GET, status: 200}
+        - expect: {text: Nothing reported in this range}
+          within: region "Never usage history"
+        - expect: {text: "Couldn’t load usage history"}
+          count: 0
+        - expect: page
+          url: "/organizations/license/{{uorg.id}}?field=never"
+        - click: button "Last 90 days"
+        - expect: {css: "[aria-label='Time range'] [aria-pressed='true']"}
+          text: 90 days
+        - expect: {text: Nothing reported in this range}
+        - goto: "/organizations/license/{{uorg.id}}?field=within"
+        - expect: region "Within usage history"
+          contains: Latest report
+          timeout_ms: 30000
+        - expect: region "Never usage history"
+          count: 0
+        - click: button "Last 24h"
+        - expect: {css: "[aria-label='Time range'] [aria-pressed='true']"}
+          text: 24h
+        - expect: region "Within usage history"
+          contains: each minute
+        - click: button "Last 7 days"
+        - expect: {css: "[aria-label='Time range'] [aria-pressed='true']"}
+          text: 7 days
+        - expect: region "Within usage history"
+          contains: each hour
+        - screenshot: history
+    next: cleanup
+  fresh:
+    display_name: "Usage just reported is in its history of 7 days"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 90000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{used.id}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{used.name}}"'
+          timeout_ms: 30000
+        - goto: "/organizations/license/{{uorg.id}}?field=within"
+          responds: {url: "**/organizations/{{uorg.id}}/license/usage/series**", method: GET, status: 200}
+        - expect: region "Within usage history"
+          contains: Latest report
+          timeout_ms: 30000
+        - expect: {css: "[aria-label='Time range'] [aria-pressed='true']"}
+          text: "7 days"
+        # First wait for the answer: while the history loads, the text below is never there
+        - expect: {css: "[data-slot=skeleton]"}
+          within: region "Within usage history"
+          count: 0
+        # 5 was reported a moment ago (repaired in anchor#480)
+        - expect: {text: Nothing reported in this range}
+          count: 0
+    next: cleanup
+  cleanup:
+    display_name: Delete the administrator and the product
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

@@ -4,6 +4,9 @@ Read this before adding, repairing or tuning browser tests. The suite exercises
 Anchor's real browser and local API. Feature coverage and runnable tests are the
 completion criteria, not the number of test files.
 
+A new browser-visible change also ships with a flow file that runs on its pull
+request: [add a browser test to a pull request](../../../docs/development/browser-tests.md).
+
 Showing tests: follow the [UI handoff](../README.md). Use `pnpm test:e2e:status`
 for read-only worktree, runtime and inventory diagnostics. Reviewing changes:
 use the [review criteria](review.md). Inspecting CI failures: use

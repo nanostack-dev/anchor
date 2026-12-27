@@ -1,0 +1,615 @@
+# covers: anchor-ui/src/components/platform/**, anchor-ui/src/components/auth/SignupForm.tsx, anchor-ui/src/pages/platform-users/**, anchor-ui/src/routes/platform/{invitations,platform-users,register}.tsx, anchor-ui/src/pages/register.tsx
+# covers: apps/anchor/internal/invitation/**, apps/anchor/internal/domain/{invitation,platform}/**, apps/anchor/internal/api/{platform_invitation_api,platform_user_api,auth_api}.go
+# covers: apps/anchor/internal/mapper/{platform_user_mapper,invitation_mapper}.go, apps/anchor/internal/service/{invitation_service,platform_user_service,auth_service}.go, apps/anchor/internal/repository/{platform_invitation_repository,platform_tenant_user_repository}.go
+name: "Web app: administrators"
+id: af3c3938-9efd-4c95-ac97-98b1cbc31a3d
+description: "Browser test of the web app. Three branches. 1: a person is invited (a bad and an invited address are refused); the link is copied from the message and from the list, both the same; in a new browser the email is locked, weak or different passwords are refused, then sign-up and a new log-in; the used link and a sign-up without one are refused. 2: the list is searched, filtered and sorted; the owner and the own account cannot be deleted, one is by the menu, two by ticking; a deleted one cannot log in. 3: a browser that refuses the clipboard is told so; one invitation is deleted after a Cancel, two by ticking; a deleted one cannot be used. Never Select all. The link is a secret. Left out: the open page of a deleted person. Covers PINV-01 to 05, PLAT-01 to 05, AUTH-11 to 13, 20. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/administrators.flow.yaml. Change it there."
+tags: [anchor-browser]
+nodes:
+  admin:
+    display_name: "Make an administrator with a product"
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs: {area: people}
+    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, adminId: out.adminId, adminEmail: out.adminEmail, adminPassword: out.adminPassword, authToken: out.authToken}
+    next: [ione, newlink]
+  ione:
+    display_name: "Invite the administrator who is deleted first (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/platform-invitations"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"email":"garbage+a-ui-{{$runId}}@nanostack.dev"}
+    outputs: {"code":{"path":"$.code","secret":true}}
+    expect: ["status: 201"]
+    next: one
+  one:
+    display_name: "Register this administrator (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/auth/register"
+      body: {"email":"garbage+a-ui-{{$runId}}@nanostack.dev","password":"Aa1!{{ione.code}}","invitation_code":"{{ione.code}}"}
+    outputs: {"token":{"path":"$.accessToken","secret":true},"refresh":{"path":"$.refreshToken","secret":true}}
+    expect: ["status: 200"]
+    next: works
+  works:
+    display_name: "This administrator can log in (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/auth/login"
+      body: {"email":"garbage+a-ui-{{$runId}}@nanostack.dev","password":"Aa1!{{ione.code}}"}
+    outputs: {"token":{"path":"$.accessToken","secret":true},"refresh":{"path":"$.refreshToken","secret":true}}
+    expect: ["status: 200"]
+    next: more
+  more:
+    display_name: "Make two more administrators"
+    loop:
+      items: ["m", "z"]
+      item_var: n
+      max_iterations: 2
+      continue_on_error: false
+      body:
+        nodes:
+          token:
+            module: eac266b3-2f3f-41b4-b061-f63b92b7b80e
+            outputs: {authToken: 019e8f1a-6974-7e49-8ea0-a01f65d94917.accessToken}
+            next: invite
+          invite:
+            display_name: "Invite (201)"
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/platform-invitations"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+              body: {email: "garbage+{{n}}-ui-{{$runId}}@nanostack.dev"}
+            outputs: {code: {path: $.code, secret: true}}
+            expect: ["status: 201"]
+            next: register
+          register:
+            display_name: "Register (200)"
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/auth/register"
+              body: {email: "garbage+{{n}}-ui-{{$runId}}@nanostack.dev", password: "Aa1!{{invite.code}}", invitation_code: "{{invite.code}}"}
+            outputs: {token: {path: $.accessToken, secret: true}, refresh: {path: $.refreshToken, secret: true}}
+            expect: ["status: 200"]
+    next: invx
+  invx:
+    display_name: "Create the invitation that is deleted first (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/platform-invitations"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"email":"garbage+i1-ui-{{$runId}}@nanostack.dev"}
+    outputs: {"code":{"path":"$.code","secret":true}}
+    expect: ["status: 201"]
+    next: moreinv
+  moreinv:
+    display_name: "Create two more invitations"
+    loop:
+      items: ["i2", "i3"]
+      item_var: n
+      max_iterations: 2
+      continue_on_error: false
+      body:
+        nodes:
+          token:
+            module: eac266b3-2f3f-41b4-b061-f63b92b7b80e
+            outputs: {authToken: 019e8f1a-6974-7e49-8ea0-a01f65d94917.accessToken}
+            next: invite
+          invite:
+            display_name: "Invite (201)"
+            request:
+              method: POST
+              url: "{{nanostackBaseUrl}}/v1/platform-invitations"
+              headers: {Authorization: "Bearer {{token.authToken}}"}
+              body: {email: "garbage+{{n}}-ui-{{$runId}}@nanostack.dev"}
+            outputs: {code: {path: $.code, secret: true}}
+            expect: ["status: 201"]
+    next: [people, invitations]
+  people:
+    display_name: "Find, filter and sort the administrators; delete one, then two"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /platform/users
+        - expect: heading "Platform users"
+          timeout_ms: 30000
+        # PLAT-03: only looked at, never pressed. Sorted by role, the owner is the first row
+        - expect: {text: {matches: '^[0-9]+ total$'}}
+        - click: button "Role"
+          within: columnheader "Role"
+        - expect: {css: "th[aria-sort='ascending']"}
+          text: Role
+        - click: button "Role"
+          within: columnheader "Role"
+        - expect: {css: "th[aria-sort='descending']"}
+          text: Role
+        - expect: {role: row, nth: 1}
+          contains: Owner
+        - click: {role: button, name: {matches: '^Actions for '}}
+          within: {role: row, nth: 1}
+        - expect: {role: menuitem, name: {matches: '^Delete platform user'}}
+          state: disabled
+        - expect: {role: menuitem, name: {matches: '^Delete platform user'}}
+          contains: The owner can't be deleted
+        - press: Escape
+        # PLAT-01: filter by role, then search, filter by email, sort
+        - click: {role: button, name: Role, nth: 0}
+        - check: checkbox "Owner"
+          within: dialog "Filter by role"
+        - press: Escape
+        - expect: 'button "Role: Owner"'
+        - fill: textbox "Search users"
+          value: "ui-{{$runId}}"
+        - expect: {text: No users match your search and filters}
+        - click: button "Clear all"
+        - expect: {text: 4 total}
+        - click: {role: button, name: Email, nth: 0}
+        - check: checkbox "garbage+m-ui-{{$runId}}@nanostack.dev"
+          within: dialog "Filter by email"
+        - press: Escape
+        - expect: {text: 1 total}
+        - expect: {role: row, has_text: "garbage+m-ui-{{$runId}}@nanostack.dev"}
+        - expect: {role: row, has_text: "{{admin.adminEmail}}"}
+          count: 0
+        - click: button "Clear all"
+        - expect: {text: 4 total}
+        - click: button "Email"
+          within: columnheader "Email"
+        - expect: {role: row, nth: 1}
+          contains: "garbage+a-ui-{{$runId}}@nanostack.dev"
+        - click: button "Email"
+          within: columnheader "Email"
+        - expect: {role: row, nth: 1}
+          contains: "garbage+z-ui-{{$runId}}@nanostack.dev"
+        - expect: {text: Admin}
+          within: {role: row, has_text: "garbage+z-ui-{{$runId}}@nanostack.dev"}
+        # PLAT-04
+        - click: button "Actions for {{admin.adminEmail}}"
+        - click: menuitem "Delete platform user"
+        - click: button "Delete platform user"
+          within: alertdialog "Delete platform user {{admin.adminEmail}}?"
+        - expect: alertdialog "Delete platform user {{admin.adminEmail}}?"
+          contains: You cannot delete your own platform user account.
+        - click: button "Cancel"
+          within: alertdialog "Delete platform user {{admin.adminEmail}}?"
+        - goto: /platform/users
+        - fill: textbox "Search users"
+          value: "ui-{{$runId}}"
+        - expect: {text: 4 total}
+        - expect: {role: row, has_text: "{{admin.adminEmail}}"}
+        # PLAT-02
+        - click: button "Actions for garbage+a-ui-{{$runId}}@nanostack.dev"
+        - click: menuitem "Delete platform user"
+        - click: button "Delete platform user"
+          within: alertdialog "Delete platform user garbage+a-ui-{{$runId}}@nanostack.dev?"
+        - expect: region "Notifications"
+          contains: "garbage+a-ui-{{$runId}}@nanostack.dev deleted"
+          timeout_ms: 15000
+        - expect: {text: 3 total}
+        # PLAT-05: by name, never Select all
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "garbage+m-ui-{{$runId}}@nanostack.dev"}
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "garbage+z-ui-{{$runId}}@nanostack.dev"}
+        - expect: {text: 2 selected on this page}
+        - click: button "Bulk actions"
+        - click: menuitem "Delete selected"
+        - expect: listitem
+          within: alertdialog "Delete selected (2)?"
+          count: 2
+        - expect: alertdialog "Delete selected (2)?"
+          contains: "garbage+m-ui-{{$runId}}@nanostack.dev"
+        - expect: alertdialog "Delete selected (2)?"
+          contains: "garbage+z-ui-{{$runId}}@nanostack.dev"
+        - click: button "Delete selected"
+          within: alertdialog "Delete selected (2)?"
+        - expect: {text: 2 succeeded. 0 failed.}
+          timeout_ms: 15000
+        - goto: /platform/users
+        - expect: heading "Platform users"
+          timeout_ms: 30000
+        - fill: textbox "Search users"
+          value: "ui-{{$runId}}"
+        - expect: {text: 1 total}
+        - expect: row
+          count: 2
+        - expect: {role: row, has_text: "{{admin.adminEmail}}"}
+        - screenshot: people-left
+    next: gone
+  gone:
+    display_name: "A new browser: the deleted administrator cannot log in"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        # AUTH-20: the same address and password logged in before
+        - goto: /login
+        - fill: textbox "Email"
+          value: "garbage+a-ui-{{$runId}}@nanostack.dev"
+        - fill: textbox "Password"
+          value: "Aa1!{{ione.code}}"
+        - click: button "Log in"
+        - expect: region "Notifications"
+          contains: The email or the password is incorrect.
+          timeout_ms: 15000
+        - goto: /
+        - expect: heading "Log in to your account"
+          timeout_ms: 30000
+    next: cleanup
+  invitations:
+    display_name: "Delete one invitation, then two"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: "/platform/users/invitations"
+        - expect: heading "Invitations"
+          timeout_ms: 30000
+        # The list can show the same total before the search starts, and the rows that
+        # come then close an open menu. So a search without a match goes first.
+        - fill: textbox "Search invitations"
+          value: "none-{{$runId}}"
+        - expect: {text: No invitations match your search}
+        - fill: textbox "Search invitations"
+          value: "ui-{{$runId}}"
+        - expect: {text: "3 total"}
+        # PINV-03 when the browser refuses: this step has no permission for the clipboard
+        - click: button "Actions for garbage+i2-ui-{{$runId}}@nanostack.dev"
+        - click: menuitem "Copy invitation link"
+        - expect: region "Notifications"
+          contains: "The invitation link was not copied"
+          timeout_ms: 15000
+        - expect: {text: "Invitation link copied"}
+          count: 0
+        - goto: /platform/users/invitations
+        - expect: heading "Invitations"
+          timeout_ms: 30000
+        - fill: textbox "Search invitations"
+          value: "none-{{$runId}}"
+        - expect: {text: No invitations match your search}
+        - fill: textbox "Search invitations"
+          value: "ui-{{$runId}}"
+        - expect: {text: 3 total}
+        # PINV-04
+        - click: button "Actions for garbage+i1-ui-{{$runId}}@nanostack.dev"
+        - click: menuitem "Delete invitation"
+        - click: button "Cancel"
+          within: alertdialog "Delete this platform invitation?"
+        # A new load: a menu opened right after Cancel closes with the question
+        - goto: /platform/users/invitations
+        - fill: textbox "Search invitations"
+          value: "none-{{$runId}}"
+        - expect: {text: No invitations match your search}
+        - fill: textbox "Search invitations"
+          value: "ui-{{$runId}}"
+        - expect: {text: 3 total}
+        - expect: {role: row, has_text: "garbage+i1-ui-{{$runId}}@nanostack.dev"}
+        - click: button "Actions for garbage+i1-ui-{{$runId}}@nanostack.dev"
+        - click: menuitem "Delete invitation"
+        - click: button "Delete"
+          within: alertdialog "Delete this platform invitation?"
+        - expect: region "Notifications"
+          contains: Invitation deleted
+          timeout_ms: 15000
+        - expect: {text: 2 total}
+        - expect: {role: row, has_text: "garbage+i1-ui-{{$runId}}@nanostack.dev"}
+          count: 0
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "garbage+i2-ui-{{$runId}}@nanostack.dev"}
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "garbage+i3-ui-{{$runId}}@nanostack.dev"}
+        - expect: {text: 2 selected on this page}
+        - click: button "Bulk actions"
+        - click: menuitem "Delete selected"
+        - expect: listitem
+          within: alertdialog "Delete selected (2)?"
+          count: 2
+        - expect: alertdialog "Delete selected (2)?"
+          contains: "garbage+i2-ui-{{$runId}}@nanostack.dev"
+        - expect: alertdialog "Delete selected (2)?"
+          contains: "garbage+i3-ui-{{$runId}}@nanostack.dev"
+        - click: button "Delete selected"
+          within: alertdialog "Delete selected (2)?"
+        - expect: {text: 2 succeeded. 0 failed.}
+          timeout_ms: 15000
+        - goto: /platform/users/invitations
+        - expect: heading "Invitations"
+          timeout_ms: 30000
+        - fill: textbox "Search invitations"
+          value: "ui-{{$runId}}"
+        - expect: {text: No invitations match your search}
+        - screenshot: no-invitations
+    next: deadlink
+  deadlink:
+    display_name: "The deleted invitation cannot be used (400)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/auth/register"
+      body: {"email":"garbage+i1-ui-{{$runId}}@nanostack.dev","password":"Aa1!{{invx.code}}","invitation_code":"{{invx.code}}"}
+    expect: ["status: 400","$.errors[0].code equals INVITATION_CODE_IS_INVALID"]
+    next: cleanup
+  newlink:
+    display_name: "Create the invitation and read its link"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      permissions: [clipboard-write]
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /platform/users/invitations
+        - expect: heading "Invitations"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        # PINV-02: a bad address
+        - click: button "Create invitation"
+        - expect: button "Create invitation"
+          within: dialog "Create invitation"
+          state: disabled
+        - fill: textbox "Email"
+          within: dialog "Create invitation"
+          value: garbage+ui2
+        - expect: {text: Please enter a valid email address}
+        - expect: button "Create invitation"
+          within: dialog "Create invitation"
+          state: disabled
+        - fill: textbox "Email"
+          within: dialog "Create invitation"
+          value: "garbage+ui2-{{$runId}}@nanostack.dev"
+        - click: button "Create invitation"
+          within: dialog "Create invitation"
+        # PINV-01: read at once, no picture before or while it shows
+        - read: textbox "Invitation link"
+          save_as: link
+          secret: true
+        - read: textbox "Invitation link"
+          matches: 'invitationCode=([^&]+)'
+          save_as: code
+          secret: true
+        - expect: dialog "Invitation link"
+        - expect: region "Notifications"
+          contains: Invitation created
+          timeout_ms: 15000
+        # PINV-01: the link right after the invitation was made, compared in a password field that is never sent
+        - click: button "Copy"
+          within: dialog "Invitation link"
+        - expect: {text: "Copied"}
+          within: dialog "Invitation link"
+        - click: button "Done"
+          within: dialog "Invitation link"
+        - expect: dialog "Invitation link"
+          state: hidden
+        - goto: "/platform/{{admin.productId}}/integration-smtp"
+        - expect: button "Create SMTP integration"
+          timeout_ms: 30000
+        - press: "ControlOrMeta+V"
+          on: textbox "Password"
+        - expect: textbox "Password"
+          value: "{{steps.link}}"
+        - fill: textbox "Password"
+          value: ""
+        # Another value is copied first, so the next copy is a new one
+        - fill: textbox "Host"
+          value: "another-value"
+        - press: "ControlOrMeta+A"
+          on: textbox "Host"
+        - press: "ControlOrMeta+C"
+          on: textbox "Host"
+        - press: "ControlOrMeta+V"
+          on: textbox "Password"
+        - expect: textbox "Password"
+          value: "another-value"
+        - fill: textbox "Password"
+          value: ""
+        - goto: "/platform/users/invitations"
+        - expect: heading "Invitations"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        # PINV-02: the same address again
+        - click: button "Create invitation"
+        - fill: textbox "Email"
+          within: dialog "Create invitation"
+          value: "garbage+ui2-{{$runId}}@nanostack.dev"
+        - click: button "Create invitation"
+          within: dialog "Create invitation"
+        - expect: region "Notifications"
+          contains: The invitation was not created
+          timeout_ms: 15000
+        - expect: region "Notifications"
+          contains: This email address already has an invitation.
+          timeout_ms: 15000
+        - click: button "Cancel"
+          within: dialog "Create invitation"
+        # PINV-03: the list has it after a new load
+        - goto: /platform/users/invitations
+        - expect: heading "Invitations"
+          timeout_ms: 30000
+        - fill: textbox "Search invitations"
+          value: "none-{{$runId}}"
+        - expect: {text: No invitations match your search}
+        - fill: textbox "Search invitations"
+          value: "ui2-{{$runId}}"
+        - expect: {text: 1 total}
+        - expect: {role: row, has_text: "garbage+ui2-{{$runId}}@nanostack.dev"}
+        - click: button "Actions for garbage+ui2-{{$runId}}@nanostack.dev"
+        - expect: menuitem "Copy invitation link"
+          state: enabled
+        - press: Escape
+        - screenshot: invited
+        # PINV-03: the same link from the list
+        - click: button "Actions for garbage+ui2-{{$runId}}@nanostack.dev"
+        - click: menuitem "Copy invitation link"
+        - expect: region "Notifications"
+          contains: "Invitation link copied"
+          timeout_ms: 15000
+        - goto: "/platform/{{admin.productId}}/integration-smtp"
+        - expect: button "Create SMTP integration"
+          timeout_ms: 30000
+        - press: "ControlOrMeta+V"
+          on: textbox "Password"
+        - expect: textbox "Password"
+          value: "{{steps.link}}"
+        - fill: textbox "Password"
+          value: ""
+    next: signup
+  signup:
+    display_name: "A new browser: open the link, sign up, log in again"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        # AUTH-11: the link fills in the address and locks it
+        - goto: "{{newlink.values.link}}"
+        - expect: heading "Create an account"
+          timeout_ms: 30000
+        - expect: textbox "Email"
+          value: "garbage+ui2-{{$runId}}@nanostack.dev"
+        - expect: textbox "Email"
+          state: disabled
+        # AUTH-12
+        - expect: button "Create account"
+          state: disabled
+        - fill: textbox "Password"
+          value: Aa1!
+        - expect: {text: Password must be at least 8 characters}
+        - fill: textbox "Password"
+          value: onlysmallletters
+        - expect: {text: "Password must contain at least one uppercase letter, one lowercase letter, one digit, and one special character"}
+        - fill: textbox "Password"
+          value: "Aa1!{{newlink.values.code}}"
+        - fill: textbox "Confirm password"
+          value: another-password
+        - expect: {text: Passwords do not match}
+        - expect: button "Create account"
+          state: disabled
+        - fill: textbox "Confirm password"
+          value: "Aa1!{{newlink.values.code}}"
+        - expect: {text: Passwords do not match}
+          state: hidden
+        - click: button "Create account"
+        # PINV-05
+        - expect: heading "Dashboard"
+          timeout_ms: 30000
+        - expect: region "Notifications"
+          contains: Registration successful!
+          timeout_ms: 15000
+        - goto: /
+        - expect: {text: "Welcome back, garbage+ui2-{{$runId}}@nanostack.dev"}
+          timeout_ms: 30000
+        - click: button "Open account menu"
+        - click: menuitem "Log out"
+        - expect: heading "Log in to your account"
+          timeout_ms: 15000
+        - fill: textbox "Email"
+          value: "garbage+ui2-{{$runId}}@nanostack.dev"
+        - fill: textbox "Password"
+          value: "Aa1!{{newlink.values.code}}"
+        - click: button "Log in"
+        - expect: {text: "Welcome back, garbage+ui2-{{$runId}}@nanostack.dev"}
+          timeout_ms: 30000
+        - screenshot: signed-up
+    next: stored
+  stored:
+    display_name: "The API has the new administrator (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/platform-users/search"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"full_text_search":"garbage+ui2-{{$runId}}@nanostack.dev"}
+    expect: ["status: 200","$.total equals 1","$.items[0].role equals ADMIN"]
+    next: refused
+  refused:
+    display_name: "The used link and a sign-up without one are refused; the invitation is gone"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        # AUTH-13: the same link again
+        - goto: "{{newlink.values.link}}"
+        - expect: heading "Create an account"
+          timeout_ms: 30000
+        - fill: textbox "Password"
+          value: "Aa1!{{newlink.values.code}}"
+        - fill: textbox "Confirm password"
+          value: "Aa1!{{newlink.values.code}}"
+        - click: button "Create account"
+        - expect: region "Notifications"
+          contains: The invitation code is invalid.
+          timeout_ms: 15000
+        - expect: heading "Create an account"
+        # AUTH-13: no invitation
+        - goto: /register
+        - expect: heading "Create an account"
+          timeout_ms: 30000
+        - fill: textbox "Email"
+          value: "garbage+ui3-{{$runId}}@nanostack.dev"
+        - fill: textbox "Password"
+          value: "Aa1!{{newlink.values.code}}"
+        - fill: textbox "Confirm password"
+          value: "Aa1!{{newlink.values.code}}"
+        - click: button "Create account"
+        - expect: region "Notifications"
+          contains: The invitation code is required.
+          timeout_ms: 15000
+        - expect: heading "Create an account"
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /platform/users/invitations
+        - expect: heading "Invitations"
+          timeout_ms: 30000
+        - fill: textbox "Search invitations"
+          value: "ui2-{{$runId}}"
+        - expect: {text: No invitations match your search}
+        - goto: /platform/users
+        - expect: heading "Platform users"
+          timeout_ms: 30000
+        - fill: textbox "Search users"
+          value: "ui2-{{$runId}}"
+        - expect: {text: 1 total}
+        - expect: {role: row, has_text: "garbage+ui2-{{$runId}}@nanostack.dev"}
+          contains: Admin
+        # the refused sign-up without an invitation made no person
+        - fill: textbox "Search users"
+          value: "ui3-{{$runId}}"
+        - expect: {text: No users match your search}
+        - screenshot: new-administrator
+    next: cleanup
+  cleanup:
+    display_name: "Delete the administrator and the product"
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

@@ -1,0 +1,415 @@
+# covers: anchor-ui/src/components/product/apikey/**, anchor-ui/src/pages/{product-api-keys,product-api-key-form}.tsx, anchor-ui/src/routes/products/product-api-key*.tsx
+# covers: apps/anchor/internal/domain/product/apikey/**, apps/anchor/internal/api/product_api_key_api.go, apps/anchor/internal/service/product_api_key_service.go, apps/anchor/internal/repository/product_api_key_repository.go, apps/anchor/internal/mapper/product_api_key_mapper.go
+name: "Web app: API keys"
+id: 29379c5c-22bd-4a40-bd27-ff4fa00ca136
+description: "Browser test of the web app. The form stays off without a name or a permission; a name of one letter and a double name are refused; permissions are chosen by search, all visible, Selected, Remove and Clear all. The value shows once; Copy value gives exactly this value, pasted into a password field that is never sent. The key reads organizations (200) and may not read users (403); after a change of its permissions it may (200); after Delete it is refused (401). A key that is not mutable has locked permissions. An emptied description stays empty. The address of a deleted key says that it is not found. The value is read as a secret, and no picture is taken while it shows. Covers KEY-01 to 13. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/api-keys.flow.yaml. Change it there."
+tags:
+  - anchor-browser
+version: "1.0"
+nodes:
+  admin:
+    display_name: Make an administrator with a product
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs:
+      area: keys
+    outputs:
+      adminEmail: out.adminEmail
+      adminPassword: out.adminPassword
+      appUrl: out.appUrl
+      authToken: out.authToken
+      productId: out.productId
+      productName: out.productName
+    next: fixed
+  fixed:
+    display_name: Create a key that is not mutable (201)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/api-keys"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body:
+        mutable: false
+        name: "ui-fixed-{{$runId}}"
+        permissions:
+          - "organization:read"
+    outputs:
+      id: $.id
+      value:
+        path: $.value
+        secret: true
+    expect: "status: 201"
+    next: create
+  create:
+    display_name: "Fill the form, create the key, see it once"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      permissions: [clipboard-write]
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/product-api-keys
+        - expect: heading "Product API keys"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        # KEY-02, KEY-12
+        - click: link "Create API key"
+        - expect: heading "Create API key"
+        - expect: button "Create API key"
+          state: disabled
+        - fill: textbox "Name"
+          value: x
+        - press: Tab
+        - expect: {text: Name must be at least 2 characters}
+        - fill: textbox "Name"
+          value: ui-fixed-{{$runId}}
+        - expect: {text: Name must be at least 2 characters}
+          state: hidden
+        - expect: button "Create API key"
+          state: disabled
+        - fill: textbox "Search permissions"
+          value: organization:read
+        - check: {role: checkbox, name: {matches: "^organization:read"}}
+        - expect: {text: "1 selected"}
+        - fill: textbox "Name"
+          value: ""
+        - expect: button "Create API key"
+          state: disabled
+        - fill: textbox "Name"
+          value: ui-fixed-{{$runId}}
+        - expect: button "Create API key"
+          state: enabled
+        - click: button "Create API key"
+        - expect: region "Notifications"
+          contains: The API key was not created
+          timeout_ms: 15000
+        # KEY-03
+        - click: button "Clear all"
+        - expect: {text: "1 selected"}
+          state: hidden
+        - expect: {role: checkbox, name: {matches: "^organization:read"}}
+          state: unchecked
+        - expect: button "Create API key"
+          state: disabled
+        - fill: textbox "Search permissions"
+          value: organization:create
+        - click: button "Select all visible"
+        - expect: {text: "1 selected"}
+        - fill: textbox "Search permissions"
+          value: product_user:read
+        - click: button "Select all visible"
+        - expect: {text: "2 selected"}
+        - click: button "Deselect all visible"
+        - expect: {text: "1 selected"}
+        - fill: textbox "Search permissions"
+          value: organization:read
+        - click: button "Select all visible"
+        - expect: {text: "2 selected"}
+        - fill: textbox "Search permissions"
+          value: ""
+        - click: button "Selected"
+          within: group "Show permissions"
+        - expect: checkbox
+          count: 2
+        - click: button "All"
+          within: group "Show permissions"
+        - expect: {role: checkbox, name: {matches: "^product_user:read"}}
+          state: unchecked
+        - click: button "Remove organization:create"
+        - expect: {text: "1 selected"}
+        - expect: {role: checkbox, name: {matches: "^organization:create"}}
+          state: unchecked
+        - expect: {role: checkbox, name: {matches: "^organization:read"}}
+          state: checked
+        # KEY-04, KEY-01
+        - check: switch "Mutable permissions"
+        - fill: textbox "Name"
+          value: ui-made-{{$runId}}
+        - fill: textbox "Description (optional)"
+          value: Made in the browser {{$runId}}
+        - click: button "Create API key"
+        # KEY-05: read at once, no picture before or while it shows
+        - read: textbox "API key value"
+          save_as: key
+          secret: true
+        - expect: heading "API key created"
+        - expect: {css: "input[type='password']"}
+        - click: button "Show value"
+        - expect: {css: "input[type='text'][readonly]"}
+          value: "{{steps.key}}"
+        - click: button "Hide value"
+        - expect: {css: "input[type='password']"}
+        # KEY-05: the value of a key, compared in a password field that is never sent
+        - click: button "Copy value"
+        - expect: {text: "Copied"}
+        - expect: button "Show value"
+        - click: button "Done"
+        - expect: page
+          url: {matches: "/products/product-api-keys$"}
+        - goto: "/platform/{{admin.productId}}/integration-smtp"
+        - expect: button "Create SMTP integration"
+          timeout_ms: 30000
+        - press: "ControlOrMeta+V"
+          on: textbox "Password"
+        - expect: textbox "Password"
+          value: "{{steps.key}}"
+        - fill: textbox "Password"
+          value: ""
+        - goto: /products/product-api-keys
+        - expect: heading "Product API keys"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "3 total"}
+        - expect: {role: row, has_text: "ui-made-{{$runId}}"}
+          contains: Made in the browser {{$runId}}
+        - expect: {text: "Yes"}
+          within: {role: row, has_text: "ui-made-{{$runId}}"}
+        - expect: {text: "No"}
+          within: {role: row, has_text: "ui-fixed-{{$runId}}"}
+        - expect: {text: Never}
+          within: {role: row, has_text: "ui-made-{{$runId}}"}
+        # KEY-07
+        - fill: textbox "Search API keys"
+          value: ui-made-{{$runId}}
+        - expect: {text: "1 total"}
+        - expect: {role: row, has_text: "ui-made-{{$runId}}"}
+        - expect: {role: row, has_text: "ui-fixed-{{$runId}}"}
+          count: 0
+        - fill: textbox "Search API keys"
+          value: ""
+        - expect: {text: "3 total"}
+        - click: {role: button, name: Status, nth: 0}
+        - check: checkbox "Inactive"
+          within: dialog "Filter by status"
+        - press: Escape
+        - expect: {text: No API keys match your filters}
+        - click: 'button "Status: Inactive"'
+        - check: checkbox "Active"
+          within: dialog "Filter by status"
+        - press: Escape
+        - expect: 'button "Status: Inactive, Active"'
+        - expect: {text: "3 total"}
+        - expect: {role: row, has_text: "ui-made-{{$runId}}"}
+        - goto: /products/product-api-keys
+        - expect: heading "Product API keys"
+          timeout_ms: 30000
+        - expect: {text: "3 total"}
+        - click: button "Actions for ui-made-{{$runId}}"
+        - click: menuitem "Edit API key"
+        - expect: heading "Edit API key"
+        - expect: textbox "Name"
+          value: ui-made-{{$runId}}
+        - expect: textbox "API key value"
+          count: 0
+    next: made
+  made:
+    display_name: The key is stored with its permission (200)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/api-keys/search"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body:
+        full_text_search: "ui-made-{{$runId}}"
+        pagination:
+          limit: 10
+          offset: 0
+    outputs:
+      id: "$.items[0].id"
+    expect:
+      - "status: 200"
+      - $.total equals 1
+      - "$.items[0].mutable equals true"
+      - "body not_contains \"value\""
+    next: works
+  works:
+    display_name: The key reads organizations (200)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/search"
+      headers:
+        X-Product-Api-Key: "{{create.values.key}}"
+      body:
+        pagination:
+          limit: 10
+          offset: 0
+    expect: "status: 200"
+    next: forbidden
+  forbidden:
+    display_name: The key may not read users (403)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/product-users/search"
+      headers:
+        X-Product-Api-Key: "{{create.values.key}}"
+      body:
+        pagination:
+          limit: 10
+          offset: 0
+    expect: "status: 403"
+    next: change
+  change:
+    display_name: "Change name, description and permissions; the other key is locked"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/product-api-keys
+        - expect: heading "Product API keys"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - click: button "Actions for ui-made-{{$runId}}"
+        - click: menuitem "Edit API key"
+        - expect: textbox "Name"
+          value: ui-made-{{$runId}}
+        - expect: textbox "Description (optional)"
+          value: Made in the browser {{$runId}}
+        - fill: textbox "Name"
+          value: ui-changed-{{$runId}}
+        # KEY-08, KEY-13
+        - fill: textbox "Description (optional)"
+          value: ""
+        - fill: textbox "Search permissions"
+          value: product_user:read
+        - check: {role: checkbox, name: {matches: "^product_user:read"}}
+        - expect: {text: "2 selected"}
+        - click: button "Update API key"
+        - expect: region "Notifications"
+          contains: API key updated
+          timeout_ms: 15000
+        - expect: page
+          url: {matches: "/products/product-api-keys$"}
+        - goto: /products/product-api-keys
+        - expect: heading "Product API keys"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "3 total"}
+        - expect: {role: row, has_text: "ui-changed-{{$runId}}"}
+        - expect: {text: "Yes"}
+          within: {role: row, has_text: "ui-changed-{{$runId}}"}
+        - expect: {text: No description}
+          within: {role: row, has_text: "ui-changed-{{$runId}}"}
+        - expect: {role: row, has_text: "ui-made-{{$runId}}"}
+          count: 0
+        - goto: /products/product-api-keys/{{made.id}}/edit
+        - expect: textbox "Name"
+          value: ui-changed-{{$runId}}
+          timeout_ms: 30000
+        - expect: textbox "Description (optional)"
+          value: ""
+        - expect: {text: "2 selected"}
+        - expect: button "Remove product_user:read"
+        - goto: /products/product-api-keys
+        - expect: heading "Product API keys"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - click: button "Actions for ui-fixed-{{$runId}}"
+        - click: menuitem "Edit API key"
+        # KEY-09
+        - expect: {text: Permissions are locked}
+        - expect: textbox "Search permissions"
+          count: 0
+        - fill: textbox "Name"
+          value: ui-fixed-changed-{{$runId}}
+        - click: button "Update API key"
+        - expect: region "Notifications"
+          contains: API key updated
+          timeout_ms: 15000
+        - goto: /products/product-api-keys
+        - expect: heading "Product API keys"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {role: row, has_text: "ui-fixed-changed-{{$runId}}"}
+        - screenshot: changed-keys
+    next: allowed
+  allowed:
+    display_name: The changed key may read users (200)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/product-users/search"
+      headers:
+        X-Product-Api-Key: "{{create.values.key}}"
+      body:
+        pagination:
+          limit: 10
+          offset: 0
+    expect: "status: 200"
+    next: delete
+  delete:
+    display_name: Delete the key; its address says not found
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/product-api-keys
+        - expect: heading "Product API keys"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "3 total"}
+        - click: button "Actions for ui-changed-{{$runId}}"
+        # KEY-10
+        - click: menuitem "Delete API key"
+        - click: button "Delete API key"
+          within: alertdialog "Delete ui-changed-{{$runId}}?"
+        - expect: region "Notifications"
+          contains: API key deleted
+          timeout_ms: 15000
+        - goto: /products/product-api-keys
+        - expect: heading "Product API keys"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "2 total"}
+        - expect: {role: row, has_text: "ui-fixed-changed-{{$runId}}"}
+        - expect: {role: row, has_text: "ui-changed-{{$runId}}"}
+          count: 0
+        - goto: /products/product-api-keys/{{made.id}}/edit
+        # KEY-11
+        - expect: {text: API key not found}
+          timeout_ms: 30000
+        - click: button "Back to API keys"
+        - expect: heading "Product API keys"
+        - expect: page
+          url: {matches: "/products/product-api-keys$"}
+    next: refused
+  refused:
+    display_name: The deleted key is refused (401)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/search"
+      headers:
+        X-Product-Api-Key: "{{create.values.key}}"
+      body:
+        pagination:
+          limit: 10
+          offset: 0
+    expect: "status: 401"
+    next: cleanup
+  cleanup:
+    display_name: Delete the administrator and the product
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

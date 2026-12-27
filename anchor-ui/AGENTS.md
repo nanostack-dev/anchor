@@ -26,7 +26,7 @@ Tables page by `offset` for their page numbers, and pass the `sort_by` and `sort
 
 ## Testing
 
-Writing, extending, diagnosing, tuning or showing browser tests: read `e2e/guide/README.md` first. Reviewing browser changes or asynchronously populated forms: read `e2e/guide/review.md`.
+A browser-visible change ships with a flow file: read `../docs/development/browser-tests.md`. Writing, extending, diagnosing, tuning or showing Playwright tests: read `e2e/guide/README.md` first. Reviewing browser changes or asynchronously populated forms: read `e2e/guide/review.md`.
 
 Before implementing a browser-visible feature or behavior change, read `../.claude/skills/anchor-feature-review/SKILL.md`. It loads the repo-owned review procedure and Anchor bindings for responsive tests, screenshot inspection, independent validation and readable PR videos.
 

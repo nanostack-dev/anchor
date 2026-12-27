@@ -1,0 +1,74 @@
+# covers: anchor-ui/src/components/layout/**, anchor-ui/src/hooks/use-media-query.ts, anchor-ui/src/components/email/EmailTemplateBuilder.tsx
+name: "Web app: phone"
+id: 47e3ef3d-a6ba-46a0-89b4-ec51157f3656
+description: "Browser test of the web app in a window of 390 by 844. Covers SHELL-17 and MAIL-15. The navigation opens and closes, and an entry opens its page. In the mail editor the preview is a tab in place of the second column. Makes its own administrator and product, and deletes them always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/phone.flow.yaml. Change it there."
+tags: [anchor-browser]
+nodes:
+  admin:
+    display_name: "Make an administrator with a product"
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs: {area: phone}
+    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, adminId: out.adminId, adminEmail: out.adminEmail, adminPassword: out.adminPassword, authToken: out.authToken}
+    next: tpl
+  tpl:
+    display_name: "Create a mail template (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/email/templates"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"slug":"ui-phone-{{$runId}}","name":"ui-phone-{{$runId}}","subject":"Phone","body_html":"<h1>Hello from a phone</h1>"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: phone
+  phone:
+    display_name: "Navigation and preview on a phone"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 390x844
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        # SHELL-17
+        - expect: navigation "Main"
+          state: hidden
+        - click: button "Open navigation"
+        - expect: dialog "Navigation"
+        - click: button "Close navigation"
+        - expect: dialog "Navigation"
+          state: hidden
+        - click: button "Open navigation"
+        - click: link "Organizations"
+          within: dialog "Navigation"
+        - expect: heading "Organizations"
+        - expect: page
+          url: {matches: '/organizations$'}
+        - expect: {text: No organizations yet}
+        - expect: dialog "Navigation"
+          state: hidden
+        # MAIL-15
+        - goto: "/products/email/templates/{{tpl.id}}"
+        - expect: heading "ui-phone-{{$runId}}"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: tab "Preview"
+        - expect: {text: Live preview}
+          count: 0
+        - expect: {title: Email preview}
+          count: 0
+        - click: tab "Preview"
+        - expect: heading "Hello from a phone"
+          frame: {title: Email preview}
+          timeout_ms: 15000
+        - screenshot: phone-preview
+    next: cleanup
+  cleanup:
+    display_name: "Delete the administrator and the product"
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

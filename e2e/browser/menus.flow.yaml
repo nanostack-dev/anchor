@@ -1,0 +1,345 @@
+# covers: anchor-ui/src/components/layout/**, anchor-ui/src/components/brand/**, anchor-ui/src/lib/navigation.ts, anchor-ui/src/{App,routeTree}.tsx, anchor-ui/src/routes/**
+# covers: anchor-ui/src/pages/{not-found.tsx,settings/**}, anchor-ui/src/routes/{not-found.tsx,settings/**}, anchor-ui/src/hooks/useAllProducts.ts, anchor-ui/src/components/common/LoadError.tsx
+# covers: apps/anchor/internal/api/docs_api.go
+# main: true
+name: "Web app: menus, theme and unknown addresses"
+id: 5f605cd2-6834-43c2-aad8-057cc31f1798
+description: "Browser test of the web app. Five branches. 1: every entry of the sidebar and every tab opens its page, and the entry is the current one; the mark leads to the Dashboard, the path above a role back to the list. 2: Dark, the key d and Higher contrast stay after a new load; Account and App settings, Dismiss on a message, the API documentation. 3: signed out, an unknown address offers a way on. 4: signed in, it says that the page was not found. 5, with answers made up in the browser: a list of products that fails is not an empty one, and Try again brings it back; an empty one offers to create the first product. Covers SHELL-01 to 04, 10 to 12, 14 to 16, 18 to 20. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/menus.flow.yaml. Change it there."
+tags: [anchor-browser]
+nodes:
+  admin:
+    display_name: "Make an administrator with a product"
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs: {area: shell}
+    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, adminId: out.adminId, adminEmail: out.adminEmail, adminPassword: out.adminPassword, authToken: out.authToken}
+    next: role
+  role:
+    display_name: "Create a role (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/roles"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"name":"ui-shell-role","resource_type":"organization","permissions":[]}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: [menus, settings, guest, member, lost]
+  menus:
+    display_name: "Every entry, tab, mark and path opens its page"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        # SHELL-01
+        - click: link "Dashboard"
+          within: group "Product navigation"
+        - expect: heading "Dashboard"
+        - expect: {css: "nav[aria-label='Main'] [role='group'] a[aria-current='page']"}
+          text: Dashboard
+        - click: link "Organizations"
+          within: group "Product navigation"
+        - expect: heading "Organizations"
+        - expect: {css: "nav[aria-label='Main'] [role='group'] a[aria-current='page']"}
+          text: Organizations
+        - click: link "Product users"
+          within: group "Product navigation"
+        - expect: heading "Product users"
+        - expect: {css: "nav[aria-label='Main'] [role='group'] a[aria-current='page']"}
+          text: Product users
+        - click: link "Roles & permissions"
+          within: group "Product navigation"
+        - expect: heading "Resource types"
+        - expect: {css: "nav[aria-label='Main'] [role='group'] a[aria-current='page']"}
+          text: Roles & permissions
+        - click: link "Licensing"
+          within: group "Product navigation"
+        - expect: heading "License schema"
+        - expect: {css: "nav[aria-label='Main'] [role='group'] a[aria-current='page']"}
+          text: Licensing
+        - click: link "Email"
+          within: group "Product navigation"
+        - expect: heading "Email templates"
+        - expect: {css: "nav[aria-label='Main'] [role='group'] a[aria-current='page']"}
+          text: Email
+        - click: link "Events"
+          within: group "Product navigation"
+        - expect: heading "Events"
+        - expect: {css: "nav[aria-label='Main'] [role='group'] a[aria-current='page']"}
+          text: Events
+        - click: link "General"
+          within: group "Product navigation"
+        - expect: heading "General"
+        - expect: {css: "nav[aria-label='Main'] [role='group'] a[aria-current='page']"}
+          text: General
+        - click: link "Product API keys"
+          within: group "Product navigation"
+        - expect: heading "Product API keys"
+        - expect: {css: "nav[aria-label='Main'] [role='group'] a[aria-current='page']"}
+          text: Product API keys
+        - click: link "Anchor permissions"
+          within: group "Product navigation"
+        - expect: heading "Anchor permissions"
+        - expect: {css: "nav[aria-label='Main'] [role='group'] a[aria-current='page']"}
+          text: Anchor permissions
+        - click: link "Integrations"
+          within: group "Product navigation"
+        - expect: heading "Integrations"
+        - expect: {css: "nav[aria-label='Main'] [role='group'] a[aria-current='page']"}
+          text: Integrations
+        # SHELL-02
+        - click: link "Products"
+          within: group "Platform navigation"
+        - expect: heading "Products"
+        - expect: {css: "nav[aria-label='Main'] [role='group'] a[aria-current='page']"}
+          text: Products
+        - click: link "Platform users"
+          within: group "Platform navigation"
+        - expect: heading "Platform users"
+        - expect: {css: "nav[aria-label='Main'] [role='group'] a[aria-current='page']"}
+          text: Platform users
+        # SHELL-03
+        - click: link "Anchor"
+          within: navigation "Main"
+        - expect: heading "Dashboard"
+        # SHELL-04
+        - click: link "Organizations"
+          within: group "Product navigation"
+        - click: link "Members"
+          within: navigation "Organizations pages"
+        - expect: heading "Members"
+        - click: link "API keys"
+          within: navigation "Organizations pages"
+        - expect: heading "API keys"
+        - click: link "Licenses"
+          within: navigation "Organizations pages"
+        - expect: heading "Organization licenses"
+        - click: link "Organizations"
+          within: navigation "Organizations pages"
+        - expect: heading "Organizations"
+        - click: link "Roles & permissions"
+          within: group "Product navigation"
+        - click: link "Roles"
+          within: navigation "Roles & permissions pages"
+        - expect: heading "Roles"
+        - click: link "Permissions"
+          within: navigation "Roles & permissions pages"
+        - expect: heading "Resource permissions"
+        - click: link "Resource types"
+          within: navigation "Roles & permissions pages"
+        - expect: heading "Resource types"
+        - click: link "Licensing"
+          within: group "Product navigation"
+        - click: link "Templates"
+          within: navigation "Licensing pages"
+        - expect: heading "License templates"
+        - click: link "Schema"
+          within: navigation "Licensing pages"
+        - expect: heading "License schema"
+        - click: link "Email"
+          within: group "Product navigation"
+        - click: link "Send history"
+          within: navigation "Email pages"
+        - expect: heading "Send history"
+        - click: link "Templates"
+          within: navigation "Email pages"
+        - expect: heading "Email templates"
+        - click: link "Platform users"
+          within: group "Platform navigation"
+        - click: link "Invitations"
+          within: navigation "Platform users pages"
+        - expect: heading "Invitations"
+        - click: link "Users"
+          within: navigation "Platform users pages"
+        - expect: heading "Platform users"
+        # SHELL-16
+        - goto: "/products/resources/roles/{{role.id}}"
+        - expect: heading "ui-shell-role"
+          timeout_ms: 30000
+        - click: link "Roles"
+          within: navigation "Breadcrumb"
+        - expect: heading "Roles"
+        - expect: {text: 1 total}
+        - expect: page
+          url: {matches: '/products/resources/roles$'}
+    next: cleanup
+  settings:
+    display_name: "Theme, settings, a message and the documentation"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        # SHELL-11
+        - click: button "Theme"
+        - click: menuitemradio "Dark"
+        - goto: /products
+        - click: button "Theme"
+          timeout_ms: 30000
+        - expect: menuitemradio "Dark"
+          state: checked
+        - press: Escape
+        # SHELL-12
+        - press: d
+        - click: button "Theme"
+        - expect: menuitemradio "Light"
+          state: checked
+        - press: Escape
+        - press: d
+        - click: button "Theme"
+        - expect: menuitemradio "Dark"
+          state: checked
+        - expect: menuitemcheckbox "Higher contrast"
+          state: unchecked
+        - click: menuitemcheckbox "Higher contrast"
+        - goto: /products
+        - click: button "Theme"
+          timeout_ms: 30000
+        - expect: menuitemcheckbox "Higher contrast"
+          state: checked
+        - expect: menuitemradio "Dark"
+          state: checked
+        - screenshot: dark-and-high-contrast
+        - press: Escape
+        # SHELL-15
+        - click: button "Open account menu"
+        - click: menuitem "Account settings"
+        - expect: heading "Account settings"
+        - expect: {text: Settings are coming soon}
+        - goto: /
+        - click: button "Open account menu"
+          timeout_ms: 30000
+        - click: menuitem "App settings"
+        - expect: heading "App settings"
+        - expect: {text: Settings are coming soon}
+        # SHELL-19
+        - goto: "/products/{{admin.productId}}/edit"
+        - expect: textbox "Product name"
+          value: "{{admin.productName}}"
+          timeout_ms: 30000
+        - fill: textbox "Description (optional)"
+          value: Changed for the message
+        - click: button "Update product"
+        - expect: region "Notifications"
+          contains: Product updated
+          timeout_ms: 15000
+        - hover: {text: Product updated}
+        - click: button "Dismiss"
+          within: region "Notifications"
+        - expect: {text: Product updated}
+          state: hidden
+          timeout_ms: 1500
+        # SHELL-14
+        - goto: /products
+        - click: button "Open account menu"
+          timeout_ms: 30000
+        - click: menuitem "API documentation"
+        - expect: page
+          url: {contains: "{{nanostackBaseUrl}}/docs"}
+          timeout_ms: 30000
+        - expect: {text: Anchor, exact: false, nth: 0}
+          timeout_ms: 30000
+    next: cleanup
+  guest:
+    display_name: "Signed out, an unknown address offers a way on"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: /nothing
+        - expect: {css: "a[href], button", has_text: {matches: '([Ll]og|[Ss]ign) in|[Hh]ome|[Dd]ashboard|[Bb]ack'}, nth: 0}
+          timeout_ms: 15000
+    next: cleanup
+  member:
+    display_name: "Signed in, an unknown address says that it was not found"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /nothing
+        - expect: {text: {matches: '[Pp]age.*(not found|does not exist)'}}
+          timeout_ms: 15000
+    next: cleanup
+  lost:
+    display_name: "A list of products that fails, and one that is empty"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 120000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        # SHELL-20: a list that fails is not an empty one
+        - mock: {url: "**/v1/products/search", method: POST, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 4}
+        - goto: "/products/resources/roles"
+        - expect: {text: "Couldn’t load your products"}
+          timeout_ms: 30000
+        - expect: {text: "Unexpected error"}
+        - expect: {text: "Create your first product"}
+          count: 0
+        - expect: {text: "Select a product"}
+          count: 0
+        - screenshot: "products-did-not-load"
+        - click: button "Try again"
+          responds: {url: "**/v1/products/search", method: POST, status: 200}
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "1 total"}
+        - expect: {text: "Couldn’t load your products"}
+          count: 0
+        # SHELL-10: no product yet
+        - mock: {url: "**/v1/products/search", method: POST, json: {count: 0, items: [], total: 0}, times: 1}
+        - goto: "/products/resources/roles"
+        - expect: heading "Create your first product"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, No product"'
+        - expect: {text: "1 total"}
+          count: 0
+        - expect: {text: "Couldn’t load your products"}
+          count: 0
+        - click: button "Create product"
+        - expect: textbox "Product name"
+          within: dialog "Create product"
+        - click: button "Cancel"
+          within: dialog "Create product"
+        - goto: "/products/resources/roles"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - expect: {text: "1 total"}
+        - expect: {text: "Create your first product"}
+          count: 0
+    next: cleanup
+  cleanup:
+    display_name: "Delete the administrator and the product"
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

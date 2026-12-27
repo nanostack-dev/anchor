@@ -1,0 +1,120 @@
+name: Browser tests
+
+# Runs the browser flow files of e2e/browser that a pull request touches,
+# against the app of the branch, on the machine of the job. The rules of the
+# choice: docs/development/browser-tests.md. Not required: ci-ok does not wait
+# for it. The label browser-tests-all runs every test.
+#
+# A pull request from a fork runs here too. It gets a GitHub-hosted machine that
+# is thrown away, a token that can only read, and no secret: the job uses none.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+
+permissions: {}
+
+# Another label gets a group of its own, so it cannot cancel the tests.
+concurrency:
+  group: browser-tests-${{ (github.event_name == 'pull_request' && (!github.event.label || github.event.label.name == 'browser-tests-all') && github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  run:
+    # Another label skips this job, and a skipped `run` would hide a red `run`.
+    # GitHub does not evaluate the name of a skipped job: it shows the text of
+    # the expression. So a job that runs is `run`, and a skipped one is not.
+    name: ${{ 'run' || 'nothing to run' }}
+    if: ${{ !github.event.label || github.event.label.name == 'browser-tests-all' }}
+    # As in e2e-app.yml.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          # The merge commit and its first parent, which is the base branch.
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Test the scripts and check the flow files
+        run: |
+          set -euo pipefail
+          node --test e2e/browser/*.node-test.mjs
+          node e2e/browser/select.mjs --check
+      # The page of the job shows the choice with its reasons, also when no test
+      # is chosen. Then the job ends here, green.
+      - name: Choose the tests
+        id: choice
+        env:
+          ALL: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'browser-tests-all') }}
+        run: |
+          set -euo pipefail
+          if [ "$ALL" = true ]; then
+            choice=$(node e2e/browser/select.mjs --all)
+          else
+            choice=$(node e2e/browser/select.mjs --changed 'HEAD^1')
+          fi
+          printf '%s\n' "$choice"
+          printf 'tests=%s\n' "$(jq -c .tests <<<"$choice")" >> "$GITHUB_OUTPUT"
+      - uses: pnpm/action-setup@91ab88e2619ed1f46221f0ba42d1492c02baf788 # v6.0.6
+        if: ${{ steps.choice.outputs.tests != '[]' }}
+        with:
+          version: 11.1.0
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        if: ${{ steps.choice.outputs.tests != '[]' }}
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
+        if: ${{ steps.choice.outputs.tests != '[]' }}
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: |
+            apps/anchor/go.sum
+            clients/go/go.sum
+      - name: Install the packages of the app
+        if: ${{ steps.choice.outputs.tests != '[]' }}
+        working-directory: anchor-ui
+        run: pnpm install --frozen-lockfile
+      # The version of saltimbanque that the pinned echopoint-cli holds. Its
+      # installer checks that the browser starts.
+      - name: Install Chromium
+        if: ${{ steps.choice.outputs.tests != '[]' }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            go run github.com/nanostack-dev/saltimbanque/cmd/saltimbanque@v0.3.0 install && exit 0
+            sleep $((attempt * 5))
+          done
+          exit 1
+      - name: Install the pinned Echopoint CLI
+        if: ${{ steps.choice.outputs.tests != '[]' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node e2e/browser/cli.mjs
+      # exec: a cancelled job signals this process, which then stops the app.
+      - name: Run the tests
+        if: ${{ steps.choice.outputs.tests != '[]' }}
+        env:
+          TESTS: ${{ steps.choice.outputs.tests }}
+        run: |
+          set -euo pipefail
+          mapfile -t tests < <(jq -r '.[]' <<<"$TESTS")
+          exec node e2e/browser/run.mjs --parallel 2 "${tests[@]}"
+      # Pictures cover the secrets of the page. A video does not, so this job
+      # records none.
+      - name: Keep the pictures and logs of a red run
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: browser-tests-${{ github.run_attempt }}
+          path: e2e/browser/results
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Stop what a cancelled run left
+        if: ${{ always() && steps.choice.outputs.tests != '[]' }}
+        working-directory: anchor-ui
+        run: node scripts/e2e-runtime.mjs stop

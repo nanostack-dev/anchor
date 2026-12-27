@@ -1,0 +1,542 @@
+# covers: anchor-ui/src/components/product/roles/**, anchor-ui/src/pages/product-role*.tsx, anchor-ui/src/routes/products/product-roles-route.tsx
+# covers: apps/anchor/internal/domain/product/role/**, apps/anchor/internal/api/product_role_api.go, apps/anchor/internal/service/{product_role_service,permission_name_helpers}.go, apps/anchor/internal/repository/product_role_repository.go, apps/anchor/internal/mapper/product_role_mapper.go
+name: "Web app: roles"
+id: 09a16021-2209-4f5c-a14b-d83560da3765
+description: "Browser test of the web app. The form offers only the permissions of the chosen resource type and of those below it; a type without permissions leads to the form for one; a name of one letter and a double name are refused. A role with two permissions and one without any are made. The list is searched and filtered. Copy ID gives the ID; a browser that refuses the clipboard is told so. Name and permissions change, the type cannot. A role that a member holds stays, and the question says why; of two roles deleted at once one fails, is named and stays ticked. The address of a deleted role says that it did not load. Covers ROLE-01 to 12 and TABLE-14. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/roles.flow.yaml. Change it there."
+tags:
+  - anchor-browser
+version: "1.0"
+nodes:
+  admin:
+    display_name: Make an administrator with a product
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs:
+      area: roles
+    outputs:
+      adminEmail: out.adminEmail
+      adminPassword: out.adminPassword
+      appUrl: out.appUrl
+      authToken: out.authToken
+      productId: out.productId
+      productKey: out.productKey
+      productName: out.productName
+    next: types
+  types:
+    display_name: "Create the resource types (200)"
+    request:
+      method: PUT
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-types"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"resource_types":[{"slug":"project","name":"Project","parent_types":["organization"]},{"slug":"document","name":"Document","parent_types":["project"]},{"slug":"folder","name":"Folder","parent_types":["organization"]}]}
+    expect: ["status: 200"]
+    next: p1
+  p1:
+    display_name: "Create the permission organization:view (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-permissions"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"organization:view","resource_type":"organization"}
+    expect: ["status: 201"]
+    next: p2
+  p2:
+    display_name: "Create the permission project:read (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-permissions"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"project:read","resource_type":"project"}
+    expect: ["status: 201"]
+    next: p3
+  p3:
+    display_name: "Create the permission project:write (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-permissions"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"project:write","resource_type":"project"}
+    expect: ["status: 201"]
+    next: p4
+  p4:
+    display_name: "Create the permission document:read (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-permissions"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"document:read","resource_type":"document"}
+    expect: ["status: 201"]
+    next: p5
+  p5:
+    display_name: "Create the permission document:write (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-permissions"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"document:write","resource_type":"document"}
+    expect: ["status: 201"]
+    next: held
+  held:
+    display_name: "Create the role that a member holds (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/roles"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"ui-held-{{$runId}}","resource_type":"organization","permissions":["organization:view"]}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: spare
+  spare:
+    display_name: "Create the role to delete (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/roles"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"ui-spare-{{$runId}}","resource_type":"organization","permissions":[]}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: third
+  third:
+    display_name: "Create the role that stays (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/roles"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"ui-third-{{$runId}}","resource_type":"folder","permissions":[]}
+    expect: ["status: 201"]
+    next: org
+  org:
+    display_name: "Create an organization (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"name":"ui-org-{{$runId}}"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: user
+  user:
+    display_name: "Create a user (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/product-users"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"email":"garbage+ui-role-{{$runId}}@nanostack.dev","name":"Role holder","status":"active"}
+    outputs: {"id":"$.id"}
+    expect: ["status: 201"]
+    next: member
+  member:
+    display_name: "The user holds the first role (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{org.id}}/members"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body: {"product_user_id":"{{user.id}}","role_id":"{{held.id}}"}
+    expect: ["status: 201"]
+    next: create
+  create:
+    display_name: "Create a role with permissions and one without"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/resources/roles
+        - expect: heading "Roles"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "3 total"}
+        - click: link "Create role"
+        - expect: heading "Create role"
+        - expect: button "Create role"
+          state: disabled
+        # ROLE-03
+        - click: combobox "Resource type"
+        - click: option "Folder"
+        - expect: {text: No permissions to add}
+        - click: link "Create a permission"
+        - expect: heading "Create permission"
+        - expect: combobox "Resource type"
+          value: Folder
+        - expect: textbox "Name"
+          value: "folder:"
+        - goto: /products/resources/roles/new
+        - expect: heading "Create role"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        # ROLE-02
+        - click: combobox "Resource type"
+        - click: option "Project"
+        - expect: {text: "Not offered: Organization, Folder", exact: false}
+        - expect: {text: "0 of 4 selected"}
+        - expect: checkbox
+          count: 4
+        - expect: checkbox "organization:view"
+          count: 0
+        - fill: textbox "Search permissions"
+          value: document
+        - expect: checkbox
+          count: 2
+        - expect: checkbox "document:read"
+        - click: button "Select all Document permissions"
+        - expect: {text: "2 of 4 selected"}
+        - click: button "Clear Document permissions"
+        - expect: {text: "0 of 4 selected"}
+        - fill: textbox "Search permissions"
+          value: ""
+        - check: checkbox "project:read"
+        - check: checkbox "document:write"
+        - expect: {text: "2 of 4 selected"}
+        # ROLE-05
+        - fill: textbox "Name"
+          value: x
+        - press: Tab
+        - expect: {text: Give the role a name of at least 2 characters.}
+        - fill: textbox "Name"
+          value: ui-spare-{{$runId}}
+        - expect: {text: Give the role a name of at least 2 characters.}
+          state: hidden
+        - click: button "Create role"
+        - expect: {role: alert, has_text: "Anchor didn't create the role"}
+        # ROLE-01
+        - fill: textbox "Name"
+          value: ui-made-{{$runId}}
+        - fill: textbox "Description (optional)"
+          value: Made in the browser
+        - expect: group "Summary"
+          contains: ui-made-{{$runId}}
+        - expect: group "Summary"
+          contains: "document:write"
+        - click: button "Create role"
+        - expect: heading "ui-made-{{$runId}}"
+        - expect: region "Role details"
+          contains: Project
+        - expect: region "Role details"
+          contains: Permissions (2)
+        # ROLE-04
+        - goto: /products/resources/roles/new
+        - expect: heading "Create role"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - click: combobox "Resource type"
+        - click: option "Organization"
+        - expect: {text: "0 of 5 selected"}
+        - fill: textbox "Name"
+          value: ui-empty-{{$runId}}
+        - click: button "Create role"
+        - expect: heading "ui-empty-{{$runId}}"
+        - expect: region "Role details"
+          contains: No permissions assigned
+        - goto: /products/resources/roles
+        - expect: heading "Roles"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "5 total"}
+        - expect: {role: row, has_text: "ui-made-{{$runId}}"}
+          contains: "Made in the browser"
+        - expect: {role: row, has_text: "ui-made-{{$runId}}"}
+          contains: "Project"
+        - expect: {role: row, has_text: "ui-empty-{{$runId}}"}
+          contains: "Organization"
+    next: made
+  made:
+    display_name: "The role is stored with its two permissions (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/roles/search"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"filter":{"names":["ui-made-{{$runId}}"]},"pagination":{"limit":10,"offset":0}}
+    outputs: {"id":"$.items[0].id"}
+    expect: ["status: 200","$.total equals 1","$.items[0].resource_type equals project","$.items[0].permissions[*].permission_name contains project:read","$.items[0].permissions[*].permission_name contains document:write"]
+    next: change
+  change:
+    display_name: "Filter the list, change the role"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      permissions: [clipboard-write]
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/resources/roles
+        - expect: heading "Roles"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "5 total"}
+        # ROLE-06
+        - fill: textbox "Search roles"
+          value: UI-MADE
+        - expect: {text: "1 total"}
+        - expect: {role: row, has_text: "ui-made-{{$runId}}"}
+          contains: "Project"
+        - fill: textbox "Search roles"
+          value: ""
+        - expect: {text: "5 total"}
+        - click: {role: button, name: Name, nth: 0}
+        - check: checkbox "ui-third-{{$runId}}"
+          within: dialog "Filter by name"
+        - press: Escape
+        - expect: {text: "1 total"}
+        - expect: {role: row, has_text: "ui-third-{{$runId}}"}
+          contains: "Folder"
+        - click: button "Clear all"
+        - expect: {text: "5 total"}
+        - click: {role: button, name: Resource type, nth: 0}
+        - check: checkbox "Project"
+          within: dialog "Filter by resource type"
+        - press: Escape
+        - expect: {text: "1 total"}
+        - expect: {role: row, has_text: "ui-made-{{$runId}}"}
+          contains: "Project"
+        - expect: page
+          url: {contains: "resource_type="}
+        - goto: /products/resources/roles?resource_type=folder
+        - expect: heading "Roles"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "1 total"}
+        - expect: {role: row, has_text: "ui-third-{{$runId}}"}
+          contains: "Folder"
+        - goto: /products/resources/roles
+        - expect: heading "Roles"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "5 total"}
+        - click: button "Name"
+          within: columnheader "Name"
+        - expect: {role: row, nth: 1}
+          contains: ui-empty-{{$runId}}
+        - click: button "Name"
+          within: columnheader "Name"
+        - expect: {role: row, nth: 1}
+          contains: ui-third-{{$runId}}
+        - click: button "Actions for ui-held-{{$runId}}"
+        # ROLE-09
+        - click: menuitem "Copy ID"
+        - expect: region "Notifications"
+          contains: "ID copied"
+          timeout_ms: 15000
+        - press: "ControlOrMeta+V"
+          on: textbox "Search roles"
+        - expect: textbox "Search roles"
+          value: "{{held.id}}"
+        - fill: textbox "Search roles"
+          value: ""
+        - goto: "/products/resources/roles"
+        - expect: heading "Roles"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "5 total"}
+        # ROLE-07
+        - click: button "Actions for ui-made-{{$runId}}"
+        - click: menuitem "View role"
+        - expect: heading "ui-made-{{$runId}}"
+        - expect: region "Role details"
+          contains: "project:read"
+        - expect: region "Role details"
+          contains: "document:write"
+        - expect: region "Role details"
+          contains: Created
+        # ROLE-08
+        - click: link "Edit role"
+        - expect: heading "Edit ui-made-{{$runId}}"
+        - expect: textbox "Resource type"
+          value: Project
+        - expect: {css: "input[readonly]"}
+          value: Project
+        - expect: combobox "Resource type"
+          count: 0
+        - fill: textbox "Name"
+          value: ui-dropped-{{$runId}}
+        - click: button "Cancel"
+        - expect: heading "ui-made-{{$runId}}"
+        - click: link "Edit role"
+        - expect: textbox "Name"
+          value: ui-made-{{$runId}}
+        - fill: textbox "Name"
+          value: ui-changed-{{$runId}}
+        - uncheck: checkbox "project:read"
+        - check: checkbox "document:read"
+        - expect: {text: "2 of 4 selected"}
+        - expect: group "Summary"
+          contains: "document:read (new)"
+        - click: button "Save changes"
+        - expect: region "Notifications"
+          contains: "Role updated"
+          timeout_ms: 15000
+        - expect: heading "ui-changed-{{$runId}}"
+        - goto: /products/resources/roles/{{made.id}}
+        - expect: heading "ui-changed-{{$runId}}"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: region "Role details"
+          contains: "document:read"
+        - expect: region "Role details"
+          contains: "document:write"
+        - expect: region "Role details"
+          contains: Permissions (2)
+        - expect: {text: "project:read", exact: false}
+          count: 0
+          within: region "Role details"
+        - screenshot: changed-role
+    next: changed
+  changed:
+    display_name: "The API has the new name and permissions (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/roles/{{made.id}}"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+    expect: ["status: 200","$.name equals ui-changed-{{$runId}}","$.resource_type equals project","$.permissions[*].permission_name contains document:read","$.permissions[*].permission_name contains document:write","$.permissions[*].permission_name not_contains project:read"]
+    next: delete
+  delete:
+    display_name: "Delete roles; the one in use stays"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/resources/roles
+        - expect: heading "Roles"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "5 total"}
+        # ROLE-10
+        - click: button "Actions for ui-spare-{{$runId}}"
+        - click: menuitem "Delete role"
+        - click: button "Delete role"
+          within: alertdialog "Delete the role ui-spare-{{$runId}}?"
+        - expect: region "Notifications"
+          contains: "Role deleted"
+          timeout_ms: 15000
+        - goto: /products/resources/roles
+        - expect: heading "Roles"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "4 total"}
+        - expect: {role: row, has_text: "ui-spare-{{$runId}}"}
+          count: 0
+        # ROLE-11
+        - click: button "Actions for ui-held-{{$runId}}"
+        - click: menuitem "Delete role"
+        - click: button "Delete role"
+          within: alertdialog "Delete the role ui-held-{{$runId}}?"
+        - expect: alertdialog "Delete the role ui-held-{{$runId}}?"
+          contains: You cannot delete product role
+        - click: button "Cancel"
+          within: alertdialog "Delete the role ui-held-{{$runId}}?"
+        - expect: alertdialog
+          count: 0
+        # TABLE-14
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "ui-held-{{$runId}}"}
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "ui-empty-{{$runId}}"}
+        - expect: {text: "2 selected on this page"}
+        - click: button "Bulk actions"
+        - click: menuitem "Delete selected"
+        - expect: alertdialog "Delete selected (2)?"
+          contains: ui-held-{{$runId}}
+        - expect: alertdialog "Delete selected (2)?"
+          contains: ui-empty-{{$runId}}
+        - expect: listitem
+          count: 2
+          within: alertdialog "Delete selected (2)?"
+        - click: button "Delete selected"
+          within: alertdialog "Delete selected (2)?"
+        - expect: {text: 1 succeeded. 1 failed.}
+        - expect: {text: "ui-held-{{$runId}}: You cannot delete product role", exact: false}
+        - expect: {text: Failed rows remain selected for retry.}
+        - expect: {role: row, has_text: "ui-empty-{{$runId}}"}
+          count: 0
+        - expect: checkbox "Select row"
+          state: checked
+          within: {role: row, has_text: "ui-held-{{$runId}}"}
+        - expect: {text: "1 selected on this page"}
+        - goto: /products/resources/roles
+        - expect: heading "Roles"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "3 total"}
+        - expect: {role: row, has_text: "ui-held-{{$runId}}"}
+          contains: "Organization"
+        - expect: {role: row, has_text: "ui-changed-{{$runId}}"}
+          contains: "Project"
+        - expect: {role: row, has_text: "ui-third-{{$runId}}"}
+          contains: "Folder"
+        - expect: {role: row, has_text: "ui-empty-{{$runId}}"}
+          count: 0
+        - click: button "Actions for ui-held-{{$runId}}"
+        # ROLE-09 when the browser refuses: this step has no permission for the clipboard
+        - click: menuitem "Copy ID"
+        - expect: region "Notifications"
+          contains: "The ID was not copied"
+          timeout_ms: 15000
+        - expect: region "Notifications"
+          contains: "The browser blocked the clipboard. Allow it for this site and try again."
+          timeout_ms: 15000
+        - expect: {text: "ID copied"}
+          count: 0
+        # ROLE-12
+        - goto: /products/resources/roles/{{spare.id}}
+        - expect: heading "Could not load role"
+          timeout_ms: 30000
+        - expect: button "Try again"
+    next: held2
+  held2:
+    display_name: "The role in use is still there (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/roles/{{held.id}}"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+    expect: ["status: 200","$.name equals ui-held-{{$runId}}"]
+    next: spare2
+  spare2:
+    display_name: "The deleted role is gone (404)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/roles/{{spare.id}}"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+    expect: ["status: 404"]
+    next: cleanup
+  cleanup:
+    display_name: Delete the administrator and the product
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

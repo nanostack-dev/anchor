@@ -1,0 +1,8 @@
+{
+	"preSubject": "Hi {{ .name }}",
+	"preBody": "<h1>Hello {{ .name }}</h1>",
+	"wrongBody": "<p>Hello {{ .name</p>",
+	"madeSubject": "Order {{ .code }}",
+	"madeBody": "<h1>Order {{ .code }}</h1><p>made-in-browser</p>",
+	"varsBody": "<h1>Order {{ .count }}</h1><h2>{{ .title }}</h2><p>{{ .address.city }}</p><ul>{{ range .items }}<li>{{ .sku }}</li>{{ end }}</ul>"
+}

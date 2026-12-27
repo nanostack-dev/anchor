@@ -1,0 +1,424 @@
+# covers: anchor-ui/src/components/product/user/**, anchor-ui/src/components/suspension/**, anchor-ui/src/pages/product-users.tsx, anchor-ui/src/routes/products/product-users.tsx
+# covers: apps/anchor/internal/domain/{product/user,suspension}/**, apps/anchor/internal/api/{product_api,suspension_api,organization_membership_api}.go
+# covers: apps/anchor/internal/mapper/{product_user_mapper,user_mapper}.go, apps/anchor/internal/service/{product_user_service,suspension_service,organization_membership_service}.go, apps/anchor/internal/repository/{product_user_repository,suspension_record_repository}.go
+name: "Web app: users"
+id: a1082127-b16e-438b-a096-038a0ff0fe03
+description: "Browser test of the web app. An administrator finds a user by search, email, status and ID, and copies the ID; the list offers no way to create, delete or tick one. Suspend asks for a reason and offers the organization where the user is the only member, already ticked, and not the shared one; both are suspended, the others stay active. A user who is alone nowhere gets a text that says so. Reactivate shows the record and makes the user active again. When the user is suspended and the organization is not (made up in the browser), the page names it, and Retry 1 organization does only that part. A browser that refuses the clipboard is told so. Covers USER-01 to 07. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/users.flow.yaml. Change it there."
+tags:
+  - anchor-browser
+version: "1.0"
+nodes:
+  admin:
+    display_name: Make an administrator with a product
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs:
+      area: users
+    outputs:
+      adminEmail: out.adminEmail
+      adminPassword: out.adminPassword
+      appUrl: out.appUrl
+      authToken: out.authToken
+      productId: out.productId
+      productKey: out.productKey
+      productName: out.productName
+    next: usera
+  usera:
+    display_name: Create the user to suspend (201)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/product-users"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body:
+        email: "garbage+ui-a-{{$runId}}@nanostack.dev"
+        name: UI user A
+    outputs:
+      id: $.id
+    expect:
+      - "status: 201"
+      - $.status equals active
+    next: userb
+  userb:
+    display_name: Create the second user (201)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/product-users"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body:
+        email: "garbage+ui-b-{{$runId}}@nanostack.dev"
+        name: UI user B
+    outputs:
+      id: $.id
+    expect:
+      - "status: 201"
+      - $.status equals active
+    next: solo
+  solo:
+    display_name: Create the organization of one user (201)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body:
+        name: "ui-alone-{{$runId}}"
+    outputs:
+      id: $.id
+    expect: "status: 201"
+    next: shared
+  shared:
+    display_name: Create the organization of both (201)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body:
+        name: "ui-shared-{{$runId}}"
+    outputs:
+      id: $.id
+    expect: "status: 201"
+    next: m1
+  m1:
+    display_name: Put the first user in the first organization (201)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{solo.id}}/members"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body:
+        product_user_id: "{{usera.id}}"
+    expect: "status: 201"
+    next: m2
+  m2:
+    display_name: Put the first user in the shared one (201)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{shared.id}}/members"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body:
+        product_user_id: "{{usera.id}}"
+    expect: "status: 201"
+    next: m3
+  m3:
+    display_name: Put the second user in the shared one (201)
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{shared.id}}/members"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+      body:
+        product_user_id: "{{userb.id}}"
+    expect: "status: 201"
+    next: suspend
+  suspend:
+    display_name: "Find the user, suspend the user and the organization of one"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      permissions: [clipboard-write]
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: "/products/users"
+        - expect: heading "Product users"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "2 total"}
+        # USER-02
+        - click: button "Copy the ID of garbage+ui-a-{{$runId}}@nanostack.dev"
+        - expect: {text: "Copied"}
+        - press: "ControlOrMeta+V"
+          on: textbox "Search users"
+        - expect: textbox "Search users"
+          value: "{{usera.id}}"
+        - fill: textbox "Search users"
+          value: ""
+        - goto: /products/users
+        - expect: heading "Product users"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        # USER-01
+        - expect: {text: "2 total"}
+        - expect: {role: button, name: {matches: "^(Create|Delete|Edit) "}}
+          count: 0
+        - expect: checkbox
+          count: 0
+        - fill: textbox "Search users"
+          value: garbage+ui-a-{{$runId}}@nanostack.dev
+        - expect: {text: "1 total"}
+        - expect: {role: row, has_text: "garbage+ui-a-{{$runId}}@nanostack.dev"}
+        - fill: textbox "Search users"
+          value: ""
+        - expect: {text: "2 total"}
+        - click: button "Email"
+          within: columnheader "Email"
+        - expect: {role: row, nth: 1}
+          contains: garbage+ui-a-{{$runId}}@nanostack.dev
+        - click: button "Email"
+          within: columnheader "Email"
+        - expect: {role: row, nth: 1}
+          contains: garbage+ui-b-{{$runId}}@nanostack.dev
+        - click: {role: button, name: Email, nth: 0}
+        - check: checkbox "garbage+ui-b-{{$runId}}@nanostack.dev"
+          within: dialog "Filter by email"
+        - press: Escape
+        - expect: {text: "1 total"}
+        - expect: {role: row, has_text: "garbage+ui-b-{{$runId}}@nanostack.dev"}
+        - click: button "Clear all"
+        - expect: {text: "2 total"}
+        - click: {role: button, name: ID, nth: 0}
+        - check: checkbox "{{usera.id}}"
+          within: dialog "Filter by ID"
+        - press: Escape
+        - expect: {text: "1 total"}
+        - expect: {role: row, has_text: "garbage+ui-a-{{$runId}}@nanostack.dev"}
+        - click: button "Clear all"
+        - expect: {text: "2 total"}
+        - click: {role: button, name: Status, nth: 0}
+        - check: checkbox "Suspended"
+          within: dialog "Filter by status"
+        - press: Escape
+        - expect: {text: No users match your filters}
+        - click: button "Clear all"
+        - expect: {text: "2 total"}
+        - click: button "Actions for garbage+ui-b-{{$runId}}@nanostack.dev"
+        # USER-05
+        - click: menuitem "Suspend user"
+        - expect: {text: This user is not the only member of any organization.}
+          within: dialog "Suspend garbage+ui-b-{{$runId}}@nanostack.dev"
+        - click: button "Cancel"
+          within: dialog "Suspend garbage+ui-b-{{$runId}}@nanostack.dev"
+        - expect: dialog "Suspend garbage+ui-b-{{$runId}}@nanostack.dev"
+          state: hidden
+        - click: button "Actions for garbage+ui-a-{{$runId}}@nanostack.dev"
+        # USER-04, then USER-03
+        - click: menuitem "Suspend user"
+        - expect: checkbox "ui-alone-{{$runId}}"
+          state: checked
+          within: group "Also suspend organizations where this user is the only member"
+        - expect: checkbox
+          count: 1
+          within: dialog "Suspend garbage+ui-a-{{$runId}}@nanostack.dev"
+        - click: button "Suspend user"
+          within: dialog "Suspend garbage+ui-a-{{$runId}}@nanostack.dev"
+        - expect: {text: Enter a reason.}
+          within: dialog "Suspend garbage+ui-a-{{$runId}}@nanostack.dev"
+        - fill: textbox "Reason"
+          value: Card testing {{$runId}}
+          within: dialog "Suspend garbage+ui-a-{{$runId}}@nanostack.dev"
+        - click: button "Suspend user"
+          within: dialog "Suspend garbage+ui-a-{{$runId}}@nanostack.dev"
+        - expect: region "Notifications"
+          contains: User suspended
+          timeout_ms: 15000
+        - expect: region "Notifications"
+          contains: Also suspended 1 organization.
+          timeout_ms: 15000
+        - expect: dialog "Suspend garbage+ui-a-{{$runId}}@nanostack.dev"
+          state: hidden
+        - goto: /products/users
+        - expect: heading "Product users"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "2 total"}
+        - expect: {text: Suspended}
+          within: {role: row, has_text: "garbage+ui-a-{{$runId}}@nanostack.dev"}
+        - expect: {text: "Card testing {{$runId}}"}
+          within: {role: row, has_text: "garbage+ui-a-{{$runId}}@nanostack.dev"}
+        - expect: {text: Active}
+          within: {role: row, has_text: "garbage+ui-b-{{$runId}}@nanostack.dev"}
+        - click: {role: button, name: Status, nth: 0}
+        - check: checkbox "Suspended"
+          within: dialog "Filter by status"
+        - press: Escape
+        - expect: {text: "1 total"}
+        - expect: {role: row, has_text: "garbage+ui-a-{{$runId}}@nanostack.dev"}
+        - screenshot: suspended
+        - goto: /organizations
+        - expect: heading "Organizations"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "2 total"}
+        - expect: {text: Suspended}
+          within: {role: row, has_text: "ui-alone-{{$runId}}"}
+        - expect: {text: "Card testing {{$runId}}"}
+          within: {role: row, has_text: "ui-alone-{{$runId}}"}
+        - expect: {text: Active}
+          within: {role: row, has_text: "ui-shared-{{$runId}}"}
+    next: stored
+  stored:
+    display_name: "The API says suspended, with the reason (200)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/product-users/{{usera.id}}"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+    expect:
+      - "status: 200"
+      - $.status equals suspended
+      - "$.suspension.reason equals Card testing {{$runId}}"
+      - "$.suspension.actor_email equals {{admin.adminEmail}}"
+    next: userc
+  userc:
+    display_name: "Create a third user (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/product-users"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"name": "UI user C", "email": "garbage+ui-c-{{$runId}}@nanostack.dev"}
+    outputs: {id: "$.id"}
+    expect: ["status: 201", "$.status equals active"]
+    next: late
+  late:
+    display_name: "Create the organization of the third user (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"name": "ui-late-{{$runId}}"}
+    outputs: {id: "$.id"}
+    expect: ["status: 201"]
+    next: m4
+  m4:
+    display_name: "Put the third user in it (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{late.id}}/members"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"product_user_id": "{{userc.id}}"}
+    expect: ["status: 201"]
+    next: reactivate
+  reactivate:
+    display_name: "Read the record, reactivate the user"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 180000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/users
+        - expect: heading "Product users"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - click: button "Actions for garbage+ui-a-{{$runId}}@nanostack.dev"
+        # USER-06
+        - click: menuitem "Reactivate user"
+        - expect: {text: "Card testing {{$runId}}"}
+          within: dialog "Reactivate garbage+ui-a-{{$runId}}@nanostack.dev"
+        - expect: {text: "{{admin.adminEmail}}"}
+          within: dialog "Reactivate garbage+ui-a-{{$runId}}@nanostack.dev"
+        - fill: textbox "Reason"
+          value: Appeal accepted {{$runId}}
+          within: dialog "Reactivate garbage+ui-a-{{$runId}}@nanostack.dev"
+        - click: button "Reactivate user"
+          within: dialog "Reactivate garbage+ui-a-{{$runId}}@nanostack.dev"
+        - expect: region "Notifications"
+          contains: User reactivated
+          timeout_ms: 15000
+        - expect: dialog "Reactivate garbage+ui-a-{{$runId}}@nanostack.dev"
+          state: hidden
+        - goto: /products/users
+        - expect: heading "Product users"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "3 total"}
+        - expect: {text: Active}
+          within: {role: row, has_text: "garbage+ui-a-{{$runId}}@nanostack.dev"}
+        - expect: {text: "Card testing {{$runId}}"}
+          count: 0
+          within: {role: row, has_text: "garbage+ui-a-{{$runId}}@nanostack.dev"}
+        # USER-02 when the browser refuses: this step has no permission for the clipboard
+        - click: button "Copy the ID of garbage+ui-a-{{$runId}}@nanostack.dev"
+        - expect: {text: "Copy failed"}
+        - expect: {text: "Copied"}
+          count: 0
+        - goto: "/products/users"
+        - expect: heading "Product users"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "3 total"}
+        # USER-07: the user yes, the organization no
+        - mock: {url: "**/v1/products/{{admin.productId}}/organizations/{{late.id}}/suspend", method: POST, status: 500, json: {errors: [{code: "UNEXPECTED_ERROR", message: "Unexpected error"}]}, times: 1}
+        - click: button "Actions for garbage+ui-c-{{$runId}}@nanostack.dev"
+        - click: menuitem "Suspend user"
+        - expect: checkbox "ui-late-{{$runId}}"
+          state: checked
+          within: dialog "Suspend garbage+ui-c-{{$runId}}@nanostack.dev"
+        - fill: textbox "Reason"
+          value: "Left the company {{$runId}}"
+          within: dialog "Suspend garbage+ui-c-{{$runId}}@nanostack.dev"
+        - click: button "Suspend user"
+          within: dialog "Suspend garbage+ui-c-{{$runId}}@nanostack.dev"
+          responds: {url: "**/organizations/{{late.id}}/suspend", method: POST, status: 500}
+        - expect: alert
+          contains: "1 organization not suspended"
+          within: dialog "Suspend garbage+ui-c-{{$runId}}@nanostack.dev"
+        - expect: alert
+          contains: "garbage+ui-c-{{$runId}}@nanostack.dev is suspended."
+          within: dialog "Suspend garbage+ui-c-{{$runId}}@nanostack.dev"
+        - expect: alert
+          contains: "ui-late-{{$runId}}: Unexpected error"
+          within: dialog "Suspend garbage+ui-c-{{$runId}}@nanostack.dev"
+        - expect: button "Suspend user"
+          count: 0
+          within: dialog "Suspend garbage+ui-c-{{$runId}}@nanostack.dev"
+        - screenshot: "organization-of-user-not-suspended"
+        # Only the organization is asked again
+        - click: button "Retry 1 organization"
+          within: dialog "Suspend garbage+ui-c-{{$runId}}@nanostack.dev"
+          responds: {url: "**/organizations/{{late.id}}/suspend", method: POST, status: 200}
+        - expect: region "Notifications"
+          contains: "Also suspended 1 organization."
+          timeout_ms: 15000
+        - expect: dialog "Suspend garbage+ui-c-{{$runId}}@nanostack.dev"
+          state: hidden
+        # Both are suspended after a new load, the shared one is not
+        - goto: "/products/users"
+        - expect: heading "Product users"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "Suspended"}
+          within: {role: row, has_text: "garbage+ui-c-{{$runId}}@nanostack.dev"}
+        - goto: "/organizations"
+        - expect: heading "Organizations"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: {text: "Suspended"}
+          within: {role: row, has_text: "ui-late-{{$runId}}"}
+        - expect: {text: "Left the company {{$runId}}"}
+          within: {role: row, has_text: "ui-late-{{$runId}}"}
+        - expect: {text: "Active"}
+          within: {role: row, has_text: "ui-shared-{{$runId}}"}
+    next: active
+  active:
+    display_name: The API says active (200)
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/product-users/{{usera.id}}"
+      headers:
+        X-Product-Api-Key: "{{admin.productKey}}"
+    expect:
+      - "status: 200"
+      - $.status equals active
+    next: cleanup
+  cleanup:
+    display_name: Delete the administrator and the product
+    run_when: always
+    module: 715aaf39-fb05-46cc-bd2a-dc3e019ab3bc

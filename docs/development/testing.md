@@ -12,6 +12,7 @@ Run affected-area local E2E before pushing behavior changes; current-head CI is 
 | UI gates | `anchor-ui`: `pnpm check`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm test-storybook` |
 | Affected ordinary browser journey | `anchor-ui`: `pnpm test:e2e:app <spec>`; inspect `test:e2e:affected`/selection guidance before using its planner |
 | Complete app verification | `anchor-ui`: `pnpm test:e2e:verify --base <actual-PR-base-ref>` |
+| Browser tests of a change ([how to run and add one](browser-tests.md)) | Repository root: `node e2e/browser/run.mjs --changed origin/main` |
 | Responsive browser review | `anchor-ui`: `pnpm test:e2e:review <spec>`; bootstrap + mobile/tablet/desktop, per local adapter |
 
 UI `build` does not check types. `scripts/check-migrations.py`, the `ctrules` test (`apps/anchor/cmd/it/ctrules`) and the forbidigo rules in `.golangci.yml` enforce migration, CT isolation and error-constructor rules.
