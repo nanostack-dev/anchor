@@ -126,6 +126,28 @@ export const FindsAnOrganizationPastTheFirstPage: Story = {
 	},
 };
 
+/**
+ * The open list has the name of its field. axe cannot say so: it skips a list
+ * that a combobox controls, and sees this one only while it closes.
+ */
+export const TheListHasAName: Story = {
+	beforeEach: manyOrganizations,
+	play: async ({ canvasElement }) => {
+		const input = await within(canvasElement).findByRole("combobox", {
+			name: "Organization",
+		});
+		await userEvent.click(input);
+		const list = await screen.findByRole("listbox");
+		await expect(list).toHaveAccessibleName("Organization");
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+		await userEvent.click(input);
+		await expect(await screen.findByRole("listbox")).toHaveAccessibleName(
+			"Organization",
+		);
+	},
+};
+
 /** Until a search has answered, nothing says that no organization matches. */
 export const ASlowSearchClaimsNothing: Story = {
 	beforeEach: manyOrganizations,

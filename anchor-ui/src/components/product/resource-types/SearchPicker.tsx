@@ -1,6 +1,6 @@
+import { Combobox } from "@/components/common/Combobox";
 import {
 	Button,
-	Combobox,
 	type ComboboxOption,
 	Inline,
 	Stack,

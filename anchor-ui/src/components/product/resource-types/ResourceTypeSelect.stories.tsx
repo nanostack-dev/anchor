@@ -84,6 +84,16 @@ async function trigger(canvasElement: HTMLElement) {
 	return combobox;
 }
 
+/** The open list has a name too, here from `aria-label`: axe skips a list that a combobox controls. */
+export const TheListHasAName: Story = {
+	play: async ({ canvasElement }) => {
+		await userEvent.click(await trigger(canvasElement));
+		await expect(await screen.findByRole("listbox")).toHaveAccessibleName(
+			"Resource type",
+		);
+	},
+};
+
 /** Nothing is chosen until the user names a scope; a product that declared no types offers only the built-in root. */
 export const OrganizationOnly: Story = {
 	play: async ({ canvasElement }) => {
