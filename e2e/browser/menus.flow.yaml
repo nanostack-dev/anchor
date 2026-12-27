@@ -281,6 +281,10 @@ nodes:
           timeout_ms: 30000
         - expect: page
           url: {matches: '/nothing$'}
+        # Also after a new load, with the session
+        - goto: /nothing
+        - expect: heading "Page not found"
+          timeout_ms: 30000
         - click: link "Go to the Dashboard"
         - expect: heading "Dashboard"
         - expect: page

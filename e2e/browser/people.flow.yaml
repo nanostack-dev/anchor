@@ -247,7 +247,7 @@ nodes:
     next: custom
   expire:
     display_name: "Let the short invitation expire"
-    delay: 28000
+    delay: 30000
     next: members
   members:
     display_name: "Members and invitations of two organizations"

@@ -392,6 +392,7 @@ nodes:
         # KEY-11
         - expect: {text: API key not found}
           timeout_ms: 30000
+        - expect: {text: This API key could not be found.}
         - click: button "Back to API keys"
         - expect: heading "Product API keys"
         - expect: page

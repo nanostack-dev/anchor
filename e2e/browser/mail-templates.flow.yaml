@@ -306,11 +306,13 @@ nodes:
         - fill: textbox "Variable name 2"
           value: count
         - click: combobox "Type for variable count"
-        # Enter chooses only when an option is marked
+        # Enter chooses only when an option is marked. Then the list must be gone, or the next Enter goes to it
         - expect: {css: "[role=option][data-highlighted]"}
           count: 1
         - press: Enter
           on: option "NUMBER"
+        - expect: listbox
+          count: 0
         - expect: combobox "Type for variable count"
           text: NUMBER
         - click: button "Add variable"
@@ -321,6 +323,8 @@ nodes:
           count: 1
         - press: Enter
           on: option "OBJECT"
+        - expect: listbox
+          count: 0
         - expect: combobox "Type for variable address"
           text: OBJECT
         - click: button "Add field"
@@ -345,6 +349,8 @@ nodes:
           count: 1
         - press: Enter
           on: option "LIST"
+        - expect: listbox
+          count: 0
         - expect: combobox "Type for variable items"
           text: LIST
         - click: combobox "Item type for variable items"
@@ -352,6 +358,8 @@ nodes:
           count: 1
         - press: Enter
           on: option "OBJECT"
+        - expect: listbox
+          count: 0
         - expect: combobox "Item type for variable items"
           text: OBJECT
         - click: button "Add field"
@@ -369,6 +377,8 @@ nodes:
           count: 1
         - press: Enter
           on: option "NUMBER"
+        - expect: listbox
+          count: 0
         - expect: combobox "Type for property amount"
           text: NUMBER
         - click: button "Add variable"
@@ -536,6 +546,8 @@ nodes:
           count: 1
         - press: Enter
           on: option "BOOL"
+        - expect: listbox
+          count: 0
         - expect: combobox "Type for variable enabled"
           text: BOOL
         - click: combobox "Type for variable tags"
@@ -543,6 +555,8 @@ nodes:
           count: 1
         - press: Enter
           on: option "LIST"
+        - expect: listbox
+          count: 0
         - expect: combobox "Type for variable tags"
           text: LIST
         - click: combobox "Item type for variable tags"
@@ -550,6 +564,8 @@ nodes:
           count: 1
         - press: Enter
           on: option "NUMBER"
+        - expect: listbox
+          count: 0
         - expect: combobox "Item type for variable tags"
           text: NUMBER
         - click: combobox "Item type for variable tags"
@@ -557,6 +573,8 @@ nodes:
           count: 1
         - press: Enter
           on: option "STRING"
+        - expect: listbox
+          count: 0
         - expect: combobox "Item type for variable tags"
           text: STRING
         - click: button "Publish"

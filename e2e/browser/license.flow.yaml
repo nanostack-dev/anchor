@@ -202,6 +202,8 @@ nodes:
         - expect: {text: "This doesn’t match the format the field accepts: ^https://.*$"}
         - expect: textbox "Webhook URL"
           value: http://insecure.example.com
+        - expect: textbox "Webhook URL"
+          state: focused
         - expect: button "Save 2 changes"
         - click: button "Discard"
         - expect: textbox "Flows limit"
@@ -624,12 +626,13 @@ nodes:
           text: 24h
         - expect: region "Within usage history"
           contains: each minute
+        - expect: application "Within usage"
+          within: region "Within usage history"
         - click: button "Last 7 days"
         - expect: {css: "[aria-label='Time range'] [aria-pressed='true']"}
           text: 7 days
         - expect: region "Within usage history"
           contains: each hour
-        # A chart shows for each range
         - expect: application "Within usage"
           within: region "Within usage history"
         - click: button "Last 30 days"
@@ -638,6 +641,11 @@ nodes:
           text: 30 days
         - expect: region "Within usage history"
           contains: each day
+        - expect: application "Within usage"
+          within: region "Within usage history"
+        - click: button "Last 90 days"
+        - expect: {css: "[aria-label='Time range'] [aria-pressed='true']"}
+          text: 90 days
         - expect: application "Within usage"
           within: region "Within usage history"
         - screenshot: history

@@ -70,6 +70,8 @@ nodes:
         - expect: button "Delete instance"
         - expect: textbox "Webhook secret"
           value: ""
+        - expect: textbox "Clerk API key (optional)"
+          value: ""
         - expect: {text: "Current secret:", exact: false}
         - expect: {text: "TWFkZVVwU2VjcmV0Rm9yQUJyb3dzZXJUZXN0MTIz", exact: false}
           count: 0

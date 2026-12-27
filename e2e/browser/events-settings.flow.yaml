@@ -72,12 +72,15 @@ nodes:
           value: "https://hooks.example.invalid/ui-{{$runId}}"
         - click: button "Save endpoint"
           responds: {url: "**/v1/products/{{admin.productId}}", method: PUT, status: 200}
-        - expect: {text: New signing secret minted}
+        # Read at once, so that no picture shows it
+        - read: {text: {matches: "^whsec_[A-Za-z0-9+/=_-]{20,}$"}}
+          save_as: signing
+          secret: true
           timeout_ms: 15000
+        - expect: {text: New signing secret minted}
         - expect: region "Notifications"
           contains: Store the event signing secret now. It is not shown again.
           timeout_ms: 15000
-        - expect: {text: {matches: "^whsec_[A-Za-z0-9+/=_-]{20,}$"}}
         - expect: {text: Unsaved changes}
           count: 0
         - expect: {text: No delivery attempts yet.}
@@ -103,7 +106,7 @@ nodes:
         - expect: {text: "Stored secret:", exact: false}
         - expect: {text: New signing secret minted}
           count: 0
-        - expect: {text: {matches: "^whsec_[A-Za-z0-9+/=_-]{20,}$"}}
+        - expect: {text: "{{steps.signing}}", exact: false}
           count: 0
     next: stored
   stored:

@@ -783,11 +783,12 @@ nodes:
     expect: ["status: 200","$.template_id equals {{vtier.id}}"]
     next: cleanup
   watch:
+    # On dev the browser of the other branch can wait for a free place first
     display_name: "Wait until the dialog is open"
     poll:
-      max_attempts: 240
-      interval_ms: 500
-      timeout_ms: 120000
+      max_attempts: 300
+      interval_ms: 1000
+      timeout_ms: 300000
       body:
         nodes:
           token:

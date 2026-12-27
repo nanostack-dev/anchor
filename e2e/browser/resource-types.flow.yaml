@@ -328,6 +328,8 @@ nodes:
         - click: button "Edit resource types"
         - click: button "Document"
           within: region "Resource type tree"
+        - expect: complementary "Resource type details"
+          contains: 0 roles · 0 permissions
         - click: button "Delete Document"
         - click: button "Delete type"
           within: alertdialog "Delete Document?"

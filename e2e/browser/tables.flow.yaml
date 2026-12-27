@@ -299,7 +299,7 @@ nodes:
               method: POST
               url: "{{nanostackBaseUrl}}/v1/platform-invitations"
               headers: {Authorization: "Bearer {{token.authToken}}"}
-              body: {email: "garbage+ui-invited-{{row.n}}-{{$runId}}@nanostack.dev"}
+              body: {email: "garbage+ui-{{$runId}}-invited-{{row.n}}@nanostack.dev"}
             expect: ["status: 201"]
           invited:
             display_name: "Invite another administrator (201)"
@@ -307,7 +307,7 @@ nodes:
               method: POST
               url: "{{nanostackBaseUrl}}/v1/platform-invitations"
               headers: {Authorization: "Bearer {{token.authToken}}"}
-              body: {email: "garbage+ui-person-{{row.n}}-{{$runId}}@nanostack.dev"}
+              body: {email: "garbage+ui-{{$runId}}-person-{{row.n}}@nanostack.dev"}
             outputs: {code: {path: $.code, secret: true}}
             expect: ["status: 201"]
             next: register
@@ -316,7 +316,7 @@ nodes:
             request:
               method: POST
               url: "{{nanostackBaseUrl}}/v1/auth/register"
-              body: {email: "garbage+ui-person-{{row.n}}-{{$runId}}@nanostack.dev", password: "Aa1!{{invited.code}}", invitation_code: "{{invited.code}}"}
+              body: {email: "garbage+ui-{{$runId}}-person-{{row.n}}@nanostack.dev", password: "Aa1!{{invited.code}}", invitation_code: "{{invited.code}}"}
             outputs: {token: {path: $.accessToken, secret: true}, refresh: {path: $.refreshToken, secret: true}}
             expect: ["status: 200"]
     next: [access, tenants, documents, people]
@@ -749,7 +749,7 @@ nodes:
         - expect: heading "Invitations"
           timeout_ms: 30000
         - fill: textbox "Search invitations"
-          value: "ui-invited"
+          value: "{{$runId}}-invited"
         - expect: {text: 12 total}
         - expect: row
           count: 11
@@ -766,20 +766,20 @@ nodes:
         - click: button "Email"
           within: columnheader "Email"
         - expect: {role: row, nth: 1}
-          contains: "garbage+ui-invited-01-{{$runId}}@nanostack.dev"
+          contains: "garbage+ui-{{$runId}}-invited-01@nanostack.dev"
         - click: button "Email"
           within: columnheader "Email"
         - expect: {role: row, nth: 1}
-          contains: "garbage+ui-invited-12-{{$runId}}@nanostack.dev"
+          contains: "garbage+ui-{{$runId}}-invited-12@nanostack.dev"
         - click: button "Next page"
         - expect: {role: row, nth: -1}
-          contains: "garbage+ui-invited-01-{{$runId}}@nanostack.dev"
+          contains: "garbage+ui-{{$runId}}-invited-01@nanostack.dev"
         # A search from the second page starts at the first one
         - fill: textbox "Search invitations"
-          value: "garbage+ui-invited-03-{{$runId}}@nanostack.dev"
+          value: "garbage+ui-{{$runId}}-invited-03@nanostack.dev"
         - expect: {text: 1 total}
         - expect: {role: row, nth: 1}
-          contains: "garbage+ui-invited-03-{{$runId}}@nanostack.dev"
+          contains: "garbage+ui-{{$runId}}-invited-03@nanostack.dev"
         - expect: button "Previous page"
           state: disabled
         - fill: textbox "Search invitations"
@@ -793,7 +793,7 @@ nodes:
         - expect: heading "Platform users"
           timeout_ms: 30000
         - fill: textbox "Search users"
-          value: "ui-person"
+          value: "{{$runId}}-person"
         - expect: {text: 12 total}
         - expect: row
           count: 11
@@ -810,20 +810,20 @@ nodes:
         - click: button "Email"
           within: columnheader "Email"
         - expect: {role: row, nth: 1}
-          contains: "garbage+ui-person-01-{{$runId}}@nanostack.dev"
+          contains: "garbage+ui-{{$runId}}-person-01@nanostack.dev"
         - click: button "Email"
           within: columnheader "Email"
         - expect: {role: row, nth: 1}
-          contains: "garbage+ui-person-12-{{$runId}}@nanostack.dev"
+          contains: "garbage+ui-{{$runId}}-person-12@nanostack.dev"
         - click: button "Next page"
         - expect: {role: row, nth: -1}
-          contains: "garbage+ui-person-01-{{$runId}}@nanostack.dev"
+          contains: "garbage+ui-{{$runId}}-person-01@nanostack.dev"
         # A search from the second page starts at the first one
         - fill: textbox "Search users"
-          value: "garbage+ui-person-03-{{$runId}}@nanostack.dev"
+          value: "garbage+ui-{{$runId}}-person-03@nanostack.dev"
         - expect: {text: 1 total}
         - expect: {role: row, nth: 1}
-          contains: "garbage+ui-person-03-{{$runId}}@nanostack.dev"
+          contains: "garbage+ui-{{$runId}}-person-03@nanostack.dev"
         - expect: button "Previous page"
           state: disabled
         - fill: textbox "Search users"

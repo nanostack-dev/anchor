@@ -445,6 +445,12 @@ export async function restartBackend() {
 	if (!metadata) throw new Error("No Anchor E2E runtime runs here.");
 	assertOwned(metadata);
 	await stopBackend(metadata);
+	// The new process takes the same port.
+	await poll(
+		async () => !(await ownsBackend(metadata)),
+		"end of the old Anchor API",
+		10_000,
+	);
 	await startBackend(metadata, { onSpawn: () => writeMetadata(metadata) });
 }
 
