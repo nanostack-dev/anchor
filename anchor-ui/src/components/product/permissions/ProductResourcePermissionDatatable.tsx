@@ -148,10 +148,10 @@ export function ProductResourcePermissionDatatable({
 	const rolesQuery = useRolesHolding(productId, pageNames);
 	const holding = useMemo<Holding>(
 		() =>
-			rolesQuery.isError
-				? { status: "error" }
-				: rolesQuery.data
-					? { status: "ready", roles: rolesQuery.data }
+			rolesQuery.data
+				? { status: "ready", roles: rolesQuery.data }
+				: rolesQuery.isError
+					? { status: "error" }
 					: { status: "loading" },
 		[rolesQuery.isError, rolesQuery.data],
 	);

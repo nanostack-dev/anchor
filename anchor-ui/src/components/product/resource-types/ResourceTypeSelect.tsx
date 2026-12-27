@@ -57,7 +57,7 @@ export function ResourceTypeSelect({
 	const {
 		data: types = [],
 		isPending,
-		isError,
+		isLoadingError,
 		refetch,
 	} = useScopeTypes(productId);
 	const items = types.map((type) => ({ value: type.slug, label: type.name }));
@@ -73,14 +73,14 @@ export function ResourceTypeSelect({
 				placeholder={
 					isPending
 						? "Loading resource types"
-						: isError
+						: isLoadingError
 							? "Couldn't load resource types"
 							: placeholder
 				}
 				emptyText="No resource types match"
-				disabled={disabled || isPending || isError}
+				disabled={disabled || isPending || isLoadingError}
 			/>
-			{isError && (
+			{isLoadingError && (
 				<Stack gap={2} align="start">
 					<Text tone="critical" size="sm">
 						Anchor didn't return the resource types.

@@ -236,3 +236,18 @@ export const AFailedReloadKeepsTheEdit: Story = {
 		);
 	},
 };
+
+export const AFailedReloadKeepsThePermissions: Story = {
+	args: { initialPath: `${DETAIL_PATH}?edit=true` },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await waitUntilSavable(canvasElement);
+		await failReads("/resource-permissions/search")();
+		await expect(
+			canvas.getByRole("checkbox", { name: /invoices:read/ }),
+		).toBeChecked();
+		await expect(
+			canvas.getByRole("button", { name: "Save changes" }),
+		).toBeEnabled();
+	},
+};

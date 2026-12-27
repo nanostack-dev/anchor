@@ -11,6 +11,7 @@ import {
 	storyRole,
 	storyType,
 } from "@/lib/storybook/access-backend";
+import { failReads } from "@/lib/storybook/fail-reads";
 import { StoryQuery } from "@/lib/storybook/story-query";
 import { StoryRouter } from "@/lib/storybook/story-router";
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -199,5 +200,15 @@ export const Loading: Story = {
 			permissions: "pending",
 			roles: [],
 		} satisfies AccessBackend,
+	},
+};
+
+export const AFailedReloadKeepsTheRoles: Story = {
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const roles = /^Roles holding document:view: admin/;
+		await canvas.findByLabelText(roles, {}, { timeout: 5000 });
+		await failReads("/roles/search")();
+		await expect(canvas.getByLabelText(roles)).toBeVisible();
 	},
 };

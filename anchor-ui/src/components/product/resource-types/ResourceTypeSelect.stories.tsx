@@ -1,5 +1,6 @@
 import type { ProductResourceTypeResponse } from "@/client";
 import { client } from "@/client/client.gen";
+import { failReads } from "@/lib/storybook/fail-reads";
 import { StoryQuery } from "@/lib/storybook/story-query";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
@@ -241,5 +242,16 @@ export const Disabled: Story = {
 		});
 		await waitFor(() => expect(combobox).toHaveValue("Organization"));
 		await expect(combobox).toBeDisabled();
+	},
+};
+
+export const AFailedReloadKeepsTheTypes: Story = {
+	play: async ({ canvasElement }) => {
+		const combobox = await trigger(canvasElement);
+		await failReads("/resource-types/search")();
+		await expect(combobox).toBeEnabled();
+		await expect(
+			within(canvasElement).queryByRole("button", { name: "Try again" }),
+		).toBeNull();
 	},
 };
