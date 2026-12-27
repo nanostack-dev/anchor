@@ -1,3 +1,4 @@
+import type { ProductOrganizationResponse } from "@/client";
 import { Page } from "@/components/common/Page";
 import { OrganizationPicker } from "@/components/organization/OrganizationPicker";
 import { OrganizationApiKeyDatatable } from "@/components/organization/apikey/OrganizationApiKeyDatatable";
@@ -8,7 +9,8 @@ import { useState } from "react";
 
 export default function OrganizationApiKeysPage() {
 	const { currentProduct } = useProduct();
-	const [selectedOrgId, setSelectedOrgId] = useState("");
+	const [organization, setOrganization] =
+		useState<ProductOrganizationResponse | null>(null);
 
 	if (!currentProduct) {
 		return (
@@ -29,11 +31,11 @@ export default function OrganizationApiKeysPage() {
 		>
 			<Stack gap={6}>
 				<OrganizationPicker
-					value={selectedOrgId}
-					onValueChange={setSelectedOrgId}
+					value={organization}
+					onValueChange={setOrganization}
 				/>
-				{selectedOrgId ? (
-					<OrganizationApiKeyDatatable organizationId={selectedOrgId} />
+				{organization ? (
+					<OrganizationApiKeyDatatable organizationId={organization.id} />
 				) : (
 					<Card>
 						<EmptyState

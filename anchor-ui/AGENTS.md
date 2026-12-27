@@ -21,6 +21,7 @@ Tables page by `offset` for their page numbers, and pass the `sort_by` and `sort
 - Write-only fields (passwords, secrets) are never pre-populated from a server response.
 - An effect that copies every query answer into form state erases what the person typed when a reload lands. Never write one. A form that stays open after a save uses `useFormEdits` (`src/hooks/useFormEdits.ts`), which keeps only the edits over the saved values. A TanStack Form resets on a new answer only while `form.state.isDirty` is false; after an edit, only its unedited fields take the new values.
 - After a save, put the answer in the cache with `storeSaved` (`src/lib/store-saved.ts`), so no form opens on the value from before it.
+- A page opens at once with the copy the browser kept from the last visit, up to 5 minutes old. A form that saves by itself holds its save until a read made since then has answered, and asks when that answer differs from what the person edits (`EmailTemplateBuilder`).
 - A page that takes its record's ID from the URL stays mounted when only the ID changes, for example on Back. Give its form `key={id}`, or an edit moves to the other record.
 
 ## Testing

@@ -41,6 +41,7 @@ import {
 	Card,
 	Checkbox,
 	Code,
+	ConfirmDialog,
 	CopyButton,
 	Dialog,
 	DialogClose,
@@ -70,7 +71,15 @@ import {
 	TrashIcon,
 	WarningCircleIcon,
 } from "@phosphor-icons/react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+	type Mutation,
+	hashKey,
+	useIsMutating,
+	useMutation,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
+import { useBlocker } from "@tanstack/react-router";
 import Editor from "./LocalEditor";
 import { invalidateEmailTemplates } from "./invalidateEmailTemplates";
 
@@ -1546,6 +1555,30 @@ function PreviewPane({
 	);
 }
 
+/** Whether the record was read since this page opened: until then it can be the copy kept from the last visit. */
+function useIsReadAgain({ dataUpdatedAt }: { dataUpdatedAt: number }) {
+	const [keptSince] = useState(dataUpdatedAt);
+	return dataUpdatedAt !== keptSince;
+}
+
+function isSameDraft(
+	one: EmailTemplateDraftUpdateRequest,
+	other: EmailTemplateDraftUpdateRequest,
+): boolean {
+	// The API leaves out what is false or empty in a variable, such as `required` or `properties`.
+	const [key, otherKey] = [one, other].map(
+		({ subject, body_html, variables }) =>
+			hashKey(
+				JSON.parse(
+					JSON.stringify({ subject, body_html, variables }, (_, field) =>
+						field === false || field?.length === 0 ? undefined : field,
+					),
+				),
+			),
+	);
+	return key === otherKey;
+}
+
 export function EmailTemplateBuilder({
 	productId,
 	templateId,
@@ -1600,29 +1633,78 @@ export function EmailTemplateBuilder({
 	const draftEdited = useRef(false);
 	const nameEdited = useRef(false);
 
+	// The stored versions that the person's edits are made on.
+	const [seenName, setSeenName] = useState<string>();
+	const [seenDraft, setSeenDraft] = useState<EmailTemplateDraftUpdateRequest>();
+
+	function showStoredName(stored: EmailTemplateResponse) {
+		setName(stored.name ?? "");
+		setSeenName(stored.name);
+	}
+
+	function showStoredDraft(stored: EmailTemplateVersionResponse) {
+		setSubject(stored.subject ?? "");
+		setBodyHtml(stored.body_html ?? "");
+		setVariables(stored.variables ?? []);
+		setSeenDraft(stored);
+	}
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: only a new answer is copied
 	useEffect(() => {
-		if (template && !nameEdited.current) setName(template.name ?? "");
+		if (template && !nameEdited.current) showStoredName(template);
 	}, [template]);
 
+	const nameScope = `email-name-${templateId}`;
+	const draftScope = `email-draft-${templateId}`;
+	const isSavingIn = (scope: string) => ({
+		predicate: (mutation: Mutation) => mutation.options.scope?.id === scope,
+	});
+	const isSavingName = useIsMutating(isSavingIn(nameScope)) > 0;
+	const isSavingDraft = useIsMutating(isSavingIn(draftScope)) > 0;
+
+	// The save made on leaving can still be on its way. A read that answers before it holds the text from before it.
+	const isDraftBeforeOwnSave = isSavingDraft && !!seenDraft;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: only a new answer is copied
 	useEffect(() => {
-		if (draft && !draftEdited.current) {
-			setSubject(draft.subject ?? "");
-			setBodyHtml(draft.body_html ?? "");
-			setVariables(draft.variables ?? []);
-		}
-	}, [draft]);
+		if (draft && !draftEdited.current && !isDraftBeforeOwnSave)
+			showStoredDraft(draft);
+	}, [draft, isDraftBeforeOwnSave]);
+
+	const isNameChangedElsewhere =
+		nameEdited.current &&
+		!isSavingName &&
+		![seenName, name].includes(template?.name);
+	const isDraftChangedElsewhere =
+		draftEdited.current &&
+		!isSavingDraft &&
+		!!draft &&
+		!!seenDraft &&
+		!isSameDraft(draft, seenDraft) &&
+		!isSameDraft(draft, { subject, body_html: bodyHtml, variables });
+	const isChangedElsewhere = isNameChangedElsewhere || isDraftChangedElsewhere;
+
+	const isTemplateReadAgain = useIsReadAgain(templateQuery);
+	const isDraftReadAgain = useIsReadAgain(draftQuery);
+	const isReadAgain = isTemplateReadAgain && isDraftReadAgain;
+
+	// A save replaces what is stored, so it waits while that may be a version the person has not seen.
+	const isSaveHeld = !isReadAgain || isChangedElsewhere;
+	const saveHeld = useRef(isSaveHeld);
+	saveHeld.current = isSaveHeld;
 
 	const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const unsavedDraft = useRef<EmailTemplateDraftUpdateRequest | null>(null);
 	const nameTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const unsavedName = useRef<string | null>(null);
 
 	const { mutate: saveMeta } = useMutation({
 		...updateEmailTemplateMutation(),
 		// One rename at a time, so an older one never lands after a newer one.
-		scope: { id: `email-name-${templateId}` },
+		scope: { id: nameScope },
 		// Offline it waits for the network: nobody presses a button to send it again.
 		networkMode: "online",
 		onSuccess: async (saved) => {
+			setSeenName(saved.name);
 			await storeSaved<EmailTemplateResponse>(
 				queryClient,
 				getEmailTemplateQueryKey({
@@ -1640,27 +1722,34 @@ export function EmailTemplateBuilder({
 			}),
 	});
 
+	function saveUnsavedName() {
+		if (nameTimer.current) clearTimeout(nameTimer.current);
+		if (saveHeld.current || unsavedName.current === null) return;
+		saveMeta({
+			path: { product_id: productId, email_template_id: templateId },
+			body: { name: unsavedName.current },
+		});
+		unsavedName.current = null;
+	}
+
 	function handleNameChange(val: string) {
 		nameEdited.current = true;
+		unsavedName.current = val;
 		setName(val);
 		if (nameTimer.current) clearTimeout(nameTimer.current);
-		nameTimer.current = setTimeout(() => {
-			saveMeta({
-				path: { product_id: productId, email_template_id: templateId },
-				body: { name: val },
-			});
-		}, 800);
+		nameTimer.current = setTimeout(saveUnsavedName, 800);
 	}
 
 	const { mutateAsync: saveDraft } = useMutation({
 		...updateEmailTemplateDraftMutation(),
 		// One save at a time, so an older one never lands after a newer one.
-		scope: { id: `email-draft-${templateId}` },
+		scope: { id: draftScope },
 		// Offline it waits for the network: nobody presses a button to send it again.
 		networkMode: "online",
 		onMutate: () => setSaveState("saving"),
 		onSuccess: async (saved) => {
 			setSaveState("saved");
+			setSeenDraft(saved);
 			await storeSaved<EmailTemplateVersionResponse>(
 				queryClient,
 				getEmailTemplateDraftQueryKey({
@@ -1676,7 +1765,7 @@ export function EmailTemplateBuilder({
 	async function saveUnsavedDraft() {
 		if (saveTimer.current) clearTimeout(saveTimer.current);
 		const body = unsavedDraft.current;
-		if (!body) return;
+		if (saveHeld.current || !body) return;
 		await saveDraft({
 			path: { product_id: productId, email_template_id: templateId },
 			body,
@@ -1687,7 +1776,7 @@ export function EmailTemplateBuilder({
 	const saveOnLeaving = useRef(() => {});
 	saveOnLeaving.current = () => {
 		const body = unsavedDraft.current;
-		if (!body) return;
+		if (saveHeld.current || !body) return;
 		queryClient.setQueryData<EmailTemplateVersionResponse>(
 			getEmailTemplateDraftQueryKey({
 				path: { product_id: productId, email_template_id: templateId },
@@ -1698,6 +1787,48 @@ export function EmailTemplateBuilder({
 		saveUnsavedDraft().catch(() => {});
 	};
 	useEffect(() => () => saveOnLeaving.current(), []);
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: runs when the wait ends, not at each edit
+	useEffect(() => {
+		if (isSaveHeld) return;
+		saveUnsavedName();
+		saveUnsavedDraft().catch(() => {});
+	}, [isSaveHeld]);
+
+	function keepMyChanges() {
+		if (isNameChangedElsewhere) {
+			unsavedName.current = name;
+			setSeenName(template?.name);
+		}
+		if (isDraftChangedElsewhere) {
+			unsavedDraft.current = { subject, body_html: bodyHtml, variables };
+			setSeenDraft(draft);
+		}
+	}
+
+	function discardMyChanges() {
+		unsavedName.current = null;
+		unsavedDraft.current = null;
+		nameEdited.current = false;
+		draftEdited.current = false;
+		if (template) showStoredName(template);
+		if (draft) showStoredDraft(draft);
+	}
+
+	const hasHeldEdits =
+		isSaveHeld &&
+		(unsavedName.current !== null || unsavedDraft.current !== null);
+	const blocker = useBlocker({
+		shouldBlockFn: ({ current, next }) =>
+			hasHeldEdits && current.pathname !== next.pathname,
+		enableBeforeUnload: () => hasHeldEdits,
+		withResolver: true,
+	});
+
+	// A link followed during the wait goes through once the edits are saved.
+	useEffect(() => {
+		if (blocker.status === "blocked" && !hasHeldEdits) blocker.proceed();
+	}, [blocker, hasHeldEdits]);
 
 	function scheduleSave(s: string, h: string, v: EmailVariableSchema[]) {
 		draftEdited.current = true;
@@ -1782,6 +1913,10 @@ export function EmailTemplateBuilder({
 			</Page>
 		);
 	}
+
+	const failedReload = [templateQuery, draftQuery].find(
+		(query) => query.isError,
+	);
 
 	const detectedPanel = (() => {
 		const schemaNames = new Set(variables.map((v) => v.name));
@@ -1882,9 +2017,10 @@ export function EmailTemplateBuilder({
 						<StatusBadge tone="warning">Draft only</StatusBadge>
 					)}
 					<Text as="span" size="sm" tone="muted" aria-live="polite">
-						{saveState === "saving" && "Saving…"}
-						{saveState === "saved" && "Saved"}
-						{saveState === "error" && "Save failed"}
+						{hasHeldEdits && "Not saved yet"}
+						{!hasHeldEdits && saveState === "saving" && "Saving…"}
+						{!hasHeldEdits && saveState === "saved" && "Saved"}
+						{!hasHeldEdits && saveState === "error" && "Save failed"}
 					</Text>
 				</Inline>
 			}
@@ -1903,6 +2039,7 @@ export function EmailTemplateBuilder({
 						size="sm"
 						onClick={() => publish()}
 						loading={isPublishing}
+						disabled={isSaveHeld}
 					>
 						Publish
 					</Button>
@@ -1916,6 +2053,39 @@ export function EmailTemplateBuilder({
 					title="The template was not published"
 				>
 					{publishError}
+				</Alert>
+			)}
+
+			{!isReadAgain && failedReload && (
+				<LoadError
+					title="Changes are not saved until the template loads again"
+					error={failedReload.error}
+					onRetry={() => {
+						for (const query of [templateQuery, draftQuery])
+							if (query.isError) void query.refetch();
+					}}
+				/>
+			)}
+
+			{isReadAgain && isChangedElsewhere && (
+				<Alert
+					tone="warning"
+					live="assertive"
+					title="This template changed elsewhere"
+					action={
+						<Inline gap={2}>
+							<Button size="sm" onClick={keepMyChanges}>
+								Keep my changes
+							</Button>
+							<Button size="sm" variant="ghost" onClick={discardMyChanges}>
+								Discard my changes
+							</Button>
+						</Inline>
+					}
+				>
+					{isDraftChangedElsewhere && "The preview shows the newer version. "}
+					{isNameChangedElsewhere && `The newer name is “${template.name}”. `}
+					Keep your changes to replace it, or discard them to continue from it.
 				</Alert>
 			)}
 
@@ -2029,6 +2199,18 @@ export function EmailTemplateBuilder({
 					</Stack>
 				)}
 			</div>
+
+			<ConfirmDialog
+				open={blocker.status === "blocked" && hasHeldEdits}
+				onOpenChange={(open) => {
+					if (!open && blocker.status === "blocked") blocker.reset();
+				}}
+				title="Leave without saving?"
+				description="Your latest changes to this template will be lost."
+				cancelLabel="Stay"
+				confirmLabel="Discard and leave"
+				onConfirm={() => blocker.proceed?.()}
+			/>
 		</Page>
 	);
 }

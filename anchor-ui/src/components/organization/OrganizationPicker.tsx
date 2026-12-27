@@ -1,58 +1,55 @@
-import { searchProductOrganizationsOptions } from "@/client/@tanstack/react-query.gen";
-import { LoadError } from "@/components/common/LoadError";
+import {
+	type ProductOrganizationResponse,
+	searchProductOrganizations,
+} from "@/client";
+import {
+	SEARCH_PAGE,
+	SearchPicker,
+} from "@/components/product/resource-types/SearchPicker";
 import { useProduct } from "@/context/product/ProductContext";
-import { Field, Select } from "@nanostackorg/design-system";
-import { useQuery } from "@tanstack/react-query";
+import { Field } from "@nanostackorg/design-system";
 
 interface OrganizationPickerProps {
-	value: string;
-	onValueChange: (organizationId: string) => void;
+	value: ProductOrganizationResponse | null;
+	onValueChange: (organization: ProductOrganizationResponse | null) => void;
 }
 
-/** Chooses one organization of the selected product. */
+/** Chooses one organization of the selected product, found by its name. */
 export function OrganizationPicker({
 	value,
 	onValueChange,
 }: OrganizationPickerProps) {
 	const { currentProduct } = useProduct();
-	const { data, isLoading, isLoadingError, error, refetch } = useQuery({
-		...searchProductOrganizationsOptions({
-			path: { product_id: currentProduct?.id as string },
-			body: { pagination: { limit: 100, offset: 0 } },
-		}),
-		enabled: !!currentProduct?.id,
-	});
-	const organizations = data?.items ?? [];
-
-	if (isLoadingError) {
-		return (
-			<LoadError
-				title="The organizations did not load"
-				error={error}
-				onRetry={() => void refetch()}
-			/>
-		);
-	}
+	const productId = currentProduct?.id ?? "";
 
 	return (
 		<div className="max-w-sm">
 			<Field label="Organization">
-				<Select
-					items={organizations.map((organization) => ({
-						value: organization.id,
-						label: organization.name,
-					}))}
-					value={value || null}
-					onValueChange={onValueChange}
-					disabled={isLoading || organizations.length === 0}
-					width="fill"
-					placeholder={
-						isLoading
-							? "Loading organizations..."
-							: organizations.length === 0
-								? "No organizations found"
-								: "Select an organization..."
-					}
+				<SearchPicker<ProductOrganizationResponse>
+					id="organization-picker"
+					placeholder="Search organizations"
+					value={value}
+					onChange={onValueChange}
+					disabled={!productId}
+					queryKey={["organization-picker", productId]}
+					search={async (term, signal) => {
+						const { data } = await searchProductOrganizations({
+							path: { product_id: productId },
+							body: {
+								full_text_search: term || undefined,
+								sort_by: "name",
+								pagination: { limit: SEARCH_PAGE },
+							},
+							signal,
+							throwOnError: true,
+						});
+						return data.items;
+					}}
+					itemKey={(organization) => organization.id}
+					itemLabel={(organization) => organization.name}
+					noMatch="No organization matches."
+					nothing="This product has no organizations yet."
+					failure="The organizations did not load."
 				/>
 			</Field>
 		</div>
