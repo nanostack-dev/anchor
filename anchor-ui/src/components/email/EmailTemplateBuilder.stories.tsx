@@ -56,8 +56,10 @@ let isWide = false;
 const releaseExamples = fn<() => void>();
 interface ElsewhereChanges {
 	draft?: Partial<EmailTemplateVersionResponse>;
+	template?: Partial<EmailTemplateResponse>;
 	examples?: TemplateExample[];
 	deleted?: boolean;
+	failNextRead?: { draft?: number; template?: number };
 }
 let changeElsewhere: (changes: ElsewhereChanges) => void = () => {};
 const savedExample = {
@@ -75,7 +77,10 @@ const worstCaseExamples = [
 	},
 ] satisfies TemplateExample[];
 
-function BuilderHarness({ leavable = false }: { leavable?: boolean }) {
+function BuilderHarness({
+	leavable = false,
+	path,
+}: { leavable?: boolean; path?: string }) {
 	const [queryClient] = useState(
 		() =>
 			new QueryClient({
@@ -88,7 +93,7 @@ function BuilderHarness({ leavable = false }: { leavable?: boolean }) {
 	);
 	const [open, setOpen] = useState(true);
 	return (
-		<StoryRouter>
+		<StoryRouter initialPath={path}>
 			<QueryClientProvider client={queryClient}>
 				{leavable ? (
 					<button type="button" onClick={() => setOpen(!open)}>
@@ -124,6 +129,8 @@ const meta = {
 		let isDeleted = false;
 		changeElsewhere = (changes) => {
 			storedDraft = { ...storedDraft, ...changes.draft };
+			storedTemplate = { ...storedTemplate, ...changes.template };
+			Object.assign(failFirstRead, changes.failNextRead);
 			examples = changes.examples ?? examples;
 			isDeleted = changes.deleted ?? false;
 		};
@@ -723,6 +730,213 @@ export const ASaveShowsBeforeTheReload: Story = {
 		await expect(
 			await canvas.findByPlaceholderText("value for .name"),
 		).toHaveValue("Ada");
+	},
+};
+
+async function typeBeforeTheReload(
+	canvas: ReturnType<typeof within>,
+	elsewhere: ElsewhereChanges,
+) {
+	await canvas.findByRole("textbox", { name: "Subject" });
+	await userEvent.click(
+		canvas.getByRole("button", { name: "Leave the template" }),
+	);
+	changeElsewhere(elsewhere);
+	const answerTemplate = holdReads(`/templates/${template.id}`);
+	const answerDraft = holdReads("/draft");
+	await userEvent.click(
+		canvas.getByRole("button", { name: "Open the template" }),
+	);
+	const subject = await canvas.findByRole("textbox", { name: "Subject" });
+	await expect(subject).toHaveValue(draft.subject);
+	await userEvent.type(subject, "!");
+	await afterTheDelayedSave();
+	await expect(saveRequest).not.toHaveBeenCalled();
+	await expect(canvas.getByRole("button", { name: "Publish" })).toBeDisabled();
+	await expect(canvas.getByText("Not saved yet")).toBeVisible();
+	return () => {
+		answerTemplate();
+		answerDraft();
+	};
+}
+
+const afterTheDelayedSave = () =>
+	new Promise((resolve) => setTimeout(resolve, 1200));
+
+/** Typed over the copy of the last visit, an edit is saved once the reload shows that nothing changed. */
+export const AnEditBeforeTheReloadIsSavedAfterIt: Story = {
+	args: { leavable: true },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const answerReads = await typeBeforeTheReload(canvas, {});
+		answerReads();
+		await waitFor(() => expect(saveRequest).toHaveBeenCalledTimes(1));
+		await expect(saveRequest).toHaveBeenCalledWith({
+			subject: `${draft.subject}!`,
+			body_html: draft.body_html,
+			variables: draft.variables,
+		});
+		await expect(canvas.queryByText(CHANGED_ELSEWHERE)).toBeNull();
+		await expect(canvas.getByRole("button", { name: "Publish" })).toBeEnabled();
+	},
+};
+
+const CHANGED_ELSEWHERE = "This template changed elsewhere";
+const colleaguesDraft = {
+	subject: "Changed by a colleague",
+	body_html: "<h1>Written by a colleague</h1>",
+	updated_at: "2026-10-03T12:05:00Z",
+};
+
+/** An edit typed over an old copy never replaces a colleague's newer version by itself. */
+export const AnEditBeforeTheReloadCanReplaceANewerVersion: Story = {
+	args: { leavable: true },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const answerReads = await typeBeforeTheReload(canvas, {
+			draft: colleaguesDraft,
+		});
+		answerReads();
+		await expect(await canvas.findByText(CHANGED_ELSEWHERE)).toBeVisible();
+		const subject = canvas.getByRole("textbox", { name: "Subject" });
+		await expect(subject).toHaveValue(`${draft.subject}!`);
+		await userEvent.type(subject, "!");
+		await afterTheDelayedSave();
+		await expect(saveRequest).not.toHaveBeenCalled();
+		await expect(
+			canvas.getByRole("button", { name: "Publish" }),
+		).toBeDisabled();
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Keep my changes" }),
+		);
+		await waitFor(() => expect(saveRequest).toHaveBeenCalledTimes(1));
+		await expect(saveRequest).toHaveBeenCalledWith({
+			subject: `${draft.subject}!!`,
+			body_html: draft.body_html,
+			variables: draft.variables,
+		});
+		await expect(canvas.queryByText(CHANGED_ELSEWHERE)).toBeNull();
+	},
+};
+
+export const AnEditBeforeTheReloadCanGiveWayToANewerVersion: Story = {
+	args: { leavable: true },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const answerReads = await typeBeforeTheReload(canvas, {
+			draft: colleaguesDraft,
+		});
+		answerReads();
+		await userEvent.click(
+			await canvas.findByRole("button", { name: "Discard my changes" }),
+		);
+		const subject = canvas.getByRole("textbox", { name: "Subject" });
+		await expect(subject).toHaveValue(colleaguesDraft.subject);
+		await expect(canvas.queryByText(CHANGED_ELSEWHERE)).toBeNull();
+		await afterTheDelayedSave();
+		await expect(saveRequest).not.toHaveBeenCalled();
+		await userEvent.type(subject, "!");
+		await waitFor(() => expect(saveRequest).toHaveBeenCalled(), {
+			timeout: 3000,
+		});
+		await expect(saveRequest).toHaveBeenCalledWith({
+			subject: `${colleaguesDraft.subject}!`,
+			body_html: colleaguesDraft.body_html,
+			variables: draft.variables,
+		});
+	},
+};
+
+/** Edits that wait are not saved on leaving, so the person decides. */
+export const LeavingBeforeTheReloadAsksAboutTheEdit: Story = {
+	args: { leavable: true, path: `/products/email/templates/${template.id}` },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const answerReads = await typeBeforeTheReload(canvas, {
+			draft: colleaguesDraft,
+		});
+		const list = () => canvas.getByRole("link", { name: "Templates" });
+		await userEvent.click(list());
+		const question = await screen.findByRole("alertdialog", {
+			name: "Leave without saving?",
+		});
+		await userEvent.click(
+			within(question).getByRole("button", { name: "Stay" }),
+		);
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		await expect(canvas.getByRole("textbox", { name: "Subject" })).toHaveValue(
+			`${draft.subject}!`,
+		);
+		answerReads();
+		await canvas.findByText(CHANGED_ELSEWHERE);
+		await userEvent.click(list());
+		await userEvent.click(
+			await screen.findByRole("button", { name: "Discard and leave" }),
+		);
+		await waitFor(() =>
+			expect(canvas.queryByRole("link", { name: "Templates" })).toBeNull(),
+		);
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Leave the template" }),
+		);
+		await afterTheDelayedSave();
+		await expect(saveRequest).not.toHaveBeenCalled();
+	},
+};
+
+/** The name is saved by itself too, so it waits in the same way. */
+export const ARenameBeforeTheReloadReplacesNoNewerName: Story = {
+	args: { leavable: true },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const answerReads = await typeBeforeTheReload(canvas, {
+			template: { name: "Renamed by a colleague" },
+		});
+		await userEvent.type(
+			canvas.getByRole("textbox", { name: "Template name" }),
+			"!",
+		);
+		await afterTheDelayedSave();
+		await expect(renameRequest).not.toHaveBeenCalled();
+		answerReads();
+		await expect(await canvas.findByText(CHANGED_ELSEWHERE)).toBeVisible();
+		await expect(canvas.getByText(/“Renamed by a colleague”/)).toBeVisible();
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Keep my changes" }),
+		);
+		await waitFor(() =>
+			expect(renameRequest).toHaveBeenCalledWith({ name: "Welcome email!" }),
+		);
+		await waitFor(() => expect(saveRequest).toHaveBeenCalledTimes(1));
+	},
+};
+
+/** The copy of the last visit may be old. A reload that failed says so, and nothing is saved over it. */
+export const AFailedReloadSavesNothing: Story = {
+	args: { leavable: true },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const answerReads = await typeBeforeTheReload(canvas, {
+			failNextRead: { draft: 503 },
+		});
+		answerReads();
+		await expect(
+			await canvas.findByText(
+				"Changes are not saved until the template loads again",
+			),
+		).toBeVisible();
+		await afterTheDelayedSave();
+		await expect(saveRequest).not.toHaveBeenCalled();
+		await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
+		await waitFor(() => expect(saveRequest).toHaveBeenCalledTimes(1));
+		await expect(saveRequest).toHaveBeenCalledWith(
+			expect.objectContaining({ subject: `${draft.subject}!` }),
+		);
+		await expect(
+			canvas.queryByText(
+				"Changes are not saved until the template loads again",
+			),
+		).toBeNull();
 	},
 };
 
