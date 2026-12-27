@@ -131,12 +131,12 @@ export function ProductEventsForm({
 
 	const form = useForm({
 		defaultValues: formValues(product, catalogQuery.data?.items),
-		onSubmit: async ({ value }) => {
+		onSubmit: ({ value }) => {
 			const result = eventsFormSchema.safeParse(value);
 			if (!result.success) {
 				return;
 			}
-			await onSubmit(result.data);
+			onSubmit(result.data);
 		},
 		validators: {
 			onChange: eventsFormSchema,
@@ -175,7 +175,7 @@ export function ProductEventsForm({
 		},
 	});
 
-	const onSubmit = async (values: EventsFormData) => {
+	const onSubmit = (values: EventsFormData) => {
 		const endpointUrl = values.eventsEndpointUrl.trim();
 		if (!endpointUrl && !hadEvents) {
 			return;
@@ -200,7 +200,7 @@ export function ProductEventsForm({
 			},
 		};
 
-		await updateMutation.mutateAsync({
+		updateMutation.mutate({
 			path: { product_id: product.id },
 			body: updateData,
 		});

@@ -8,7 +8,7 @@ import { ROUTE_PATHS } from "@/routes/routePaths";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import ProductEditPage from "./product-edit";
 
 const PRODUCT: ProductResponse = {
@@ -27,6 +27,7 @@ const OTHER_PRODUCT: ProductResponse = {
 };
 
 let answers: Response[] = [];
+let refusals: Response[] = [];
 const saveRequest = fn();
 
 function Addresses() {
@@ -69,6 +70,7 @@ const meta = {
 	component: ProductEditPage,
 	parameters: { layout: "fullscreen" },
 	beforeEach: () => {
+		refusals = [];
 		let saved = PRODUCT;
 		saveRequest.mockClear();
 		return installFakeFetch(async (request) => {
@@ -79,6 +81,8 @@ const meta = {
 			if (request.method === "PUT") {
 				const changes = await request.json();
 				saveRequest(changes);
+				const refusal = refusals.shift();
+				if (refusal) return refusal;
 				saved = { ...saved, ...changes };
 			}
 			return answers.shift() ?? Response.json(saved);
@@ -239,5 +243,41 @@ export const ASaveShowsBeforeTheReload: Story = {
 		await expect(await canvas.findByLabelText("Product name")).toHaveValue(
 			"Lumen Books",
 		);
+	},
+};
+
+/** The page says why, and keeps what was typed for another try. */
+export const ARefusedSaveKeepsTheEdits: Story = {
+	beforeEach: () => {
+		answers = [];
+		refusals = [
+			Response.json(
+				{
+					errors: [
+						{
+							code: "product_name_taken",
+							message: "A product with this name already exists.",
+						},
+					],
+				},
+				{ status: 409 },
+			),
+		];
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const name = await canvas.findByLabelText("Product name");
+		await userEvent.clear(name);
+		await userEvent.type(name, OTHER_PRODUCT.name);
+		const save = canvas.getByRole("button", { name: "Update product" });
+		await userEvent.click(save);
+		await expect(
+			await screen.findByText("The product was not updated"),
+		).toBeVisible();
+		await expect(name).toHaveValue(OTHER_PRODUCT.name);
+		await waitFor(() => expect(save).toBeEnabled());
+		await userEvent.click(save);
+		await canvas.findByText(`Current product: ${OTHER_PRODUCT.name}`);
+		await expect(saveRequest).toHaveBeenCalledTimes(2);
 	},
 };
