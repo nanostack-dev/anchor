@@ -540,6 +540,36 @@ export const WithSearch: Story = {
 	},
 };
 
+/** A filter that knows its options shows every one, also past the first hundred. */
+export const FilterWithManyOptions: Story = {
+	args: {
+		filters: [
+			{
+				key: "tier",
+				label: "Tier",
+				type: "select",
+				value: [],
+				options: Array.from({ length: 101 }, (_, index) => ({
+					label: `tier-${index + 1}`,
+					value: `tier-${index + 1}`,
+				})),
+			},
+		],
+		onFiltersChange: fn(),
+	},
+	play: async ({ canvasElement, args }) => {
+		await userEvent.click(
+			within(canvasElement).getByRole("button", { name: "Tier" }),
+		);
+		await userEvent.click(
+			await screen.findByRole("checkbox", { name: "tier-101" }),
+		);
+		await expect(args.onFiltersChange).toHaveBeenCalledWith({
+			tier: ["tier-101"],
+		});
+	},
+};
+
 export const ColumnsMenuShowsHeaders: Story = {
 	play: async ({ canvasElement }) => {
 		await userEvent.click(

@@ -32,11 +32,11 @@ interface FacetedFilterProps extends RequestedOptions {
 	multi?: boolean;
 }
 
-/** Above this many options the filter offers a search box. Requested options always have one. */
+/** Above this many options the filter offers a search box. */
 const SEARCH_THRESHOLD = 8;
 
-/** More checkboxes than this are slow to draw and to read: the search box finds the rest. */
-const SHOWN_OPTIONS = 100;
+/** Requested options can be many thousands: the filter draws this many, and its search box finds the rest. */
+const SHOWN_REQUESTED_OPTIONS = 100;
 
 /**
  * One filter of a data table. A single value from a short list opens a `Menu`
@@ -93,9 +93,9 @@ export function FacetedFilter({
 		);
 	}
 
+	const isRequested = onOpenChange !== undefined;
 	// A person types at once, before requested options say how many there are.
-	const hasSearch =
-		onOpenChange !== undefined || options.length > SEARCH_THRESHOLD;
+	const hasSearch = isRequested || options.length > SEARCH_THRESHOLD;
 	const query = search.trim().toLowerCase();
 	const matching = query
 		? options.filter(
@@ -104,9 +104,12 @@ export function FacetedFilter({
 					opt.value.toLowerCase().includes(query),
 			)
 		: options;
-	const visible = matching.filter(
-		(opt, index) => index < SHOWN_OPTIONS || selected.includes(opt.value),
-	);
+	const visible = isRequested
+		? matching.filter(
+				(opt, index) =>
+					index < SHOWN_REQUESTED_OPTIONS || selected.includes(opt.value),
+			)
+		: matching;
 
 	const toggle = (value: string, checked: boolean) =>
 		onChange(
