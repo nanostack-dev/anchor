@@ -73,6 +73,22 @@ export const FlatSeries: Story = {
 	args: { points: hourlySeries(48, 250, 0) },
 };
 
+/** A line needs two points, so a first report shows as a dot. */
+export const TheFirstReport: Story = {
+	args: { points: hourlySeries(1, 37, 0) },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("application", { name: "API calls usage" });
+		await waitFor(() =>
+			expect(
+				canvasElement
+					.querySelector(".recharts-line-dot")
+					?.getBoundingClientRect().width,
+			).toBeGreaterThan(0),
+		);
+	},
+};
+
 export const NothingReportedInRange: Story = {
 	args: { points: [] },
 	play: async ({ canvasElement }) => {

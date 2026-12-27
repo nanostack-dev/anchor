@@ -22,12 +22,16 @@ import (
 // usage_observations instead, the only way to control it, and refresh the
 // aggregates deliberately rather than waiting on the background policy.
 
-// aggregateViews are the three levels of the cascade.
-var aggregateViews = []string{
-	"usage_observations_minute",
-	"usage_observations_hour",
-	"usage_observations_day",
+// aggregateViews are the three levels of the cascade, finest first, each with
+// the end_offset of its refresh policy in migration 000030.
+var aggregateViews = []struct{ name, endOffset string }{
+	{"usage_observations_minute", "1 minute"},
+	{"usage_observations_hour", "1 hour"},
+	{"usage_observations_day", "1 day"},
 }
+
+// usageGranularities are the same three levels as the API names them.
+var usageGranularities = []ct.UsageGranularity{ct.MINUTE, ct.HOUR, ct.DAY}
 
 // insertRawObservation writes directly to the hypertable, bypassing
 // ReportUsage entirely so observed_at can be placed deliberately. Prefer
@@ -63,14 +67,17 @@ func (w *licenseWorld) InsertWindowedObservation(
 	insertRawObservation(w.t, w.tenantID, w.productID(), w.OrganizationID(), key, value, observedAt, &from, &to)
 }
 
-// refreshAggregates materializes every level of the cascade over its full
-// range. Production relies on the refresh policy each migration adds; a test
-// cannot wait on a background job running on its own schedule.
+// refreshAggregates materializes every level of the cascade up to where its
+// refresh policy stops, so the buckets still open are read from the newest
+// reports, as in production. A test cannot wait on a background job running on
+// its own schedule.
 func refreshAggregates(t *testing.T) {
 	t.Helper()
 	for _, view := range aggregateViews {
-		_, err := testDB.Exec(`CALL refresh_continuous_aggregate('` + view + `', NULL, NULL)`)
-		require.NoError(t, err, view)
+		_, err := testDB.Exec(
+			`CALL refresh_continuous_aggregate('` + view.name + `', NULL, now() - INTERVAL '` + view.endOffset + `')`,
+		)
+		require.NoError(t, err, view.name)
 	}
 }
 
@@ -90,22 +97,24 @@ func dropAllRawChunks(t *testing.T) {
 	require.NoError(t, err)
 }
 
-func TestUsageAggregateExistence(t *testing.T) {
-	t.Parallel()
-	t.Run("Each level of the cascade is a materialized-only continuous aggregate", func(t *testing.T) {
-		// materialized_only rather than real-time aggregation: minute and hour are
-		// themselves the source of the next level, which TimescaleDB requires, and
-		// day matches them so every level's freshness is governed by the same
-		// explicit refresh policy instead of mixing in a query-time computation.
-		for _, view := range aggregateViews {
-			var materializedOnly bool
-			err := testDB.QueryRow(
-				`SELECT materialized_only FROM timescaledb_information.continuous_aggregates
-				 WHERE view_name = $1`,
-				view,
-			).Scan(&materializedOnly)
-			require.NoError(t, err, view)
-			assert.True(t, materializedOnly, view)
+// Not parallel: it refreshes every continuous aggregate over its full range.
+func TestUsageAggregateNewestReports(t *testing.T) {
+	t.Run("Every level joins the newest reports to the buckets already written", func(t *testing.T) {
+		w := newLicenseWorld(t)
+		now := time.Now()
+
+		w.InsertGaugeObservation("cascade_gauge", 10, now.AddDate(0, 0, -3))
+		refreshAggregates(t)
+		w.InsertGaugeObservation("cascade_gauge", 20, now)
+
+		for _, granularity := range usageGranularities {
+			series := w.Usage().Series(seriesQuery(
+				"cascade_gauge", granularity, now.AddDate(0, 0, -7), now.Add(time.Minute),
+			))
+
+			require.Lenf(t, series.Items, 2, "%s does not hold both reports exactly once", granularity)
+			assert.InDelta(t, 10.0, series.Items[0].Value, 0, granularity)
+			assert.InDelta(t, 20.0, series.Items[1].Value, 0, granularity)
 		}
 	})
 }
@@ -249,7 +258,7 @@ func TestUsageAggregateRetention(t *testing.T) {
 		require.NoError(t, testDB.QueryRow(`SELECT count(*) FROM usage_observations`).Scan(&rawCount))
 		require.Equal(t, 0, rawCount, "the raw chunk was not actually dropped; the test below proves nothing")
 
-		for _, granularity := range []ct.UsageGranularity{ct.MINUTE, ct.HOUR, ct.DAY} {
+		for _, granularity := range usageGranularities {
 			series := w.Usage().Series(seriesQuery("cascade_gauge", granularity, day, day.AddDate(0, 0, 1)))
 			require.Lenf(t, series.Items, 1, "%s lost its data when the raw chunk was dropped", granularity)
 			assert.InDelta(t, 37.0, series.Items[0].Value, 0)
