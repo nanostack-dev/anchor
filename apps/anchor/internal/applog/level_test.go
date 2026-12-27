@@ -107,6 +107,28 @@ func TestRawErrorLineLogsACancellationAtWarn(t *testing.T) {
 	assert.Contains(t, rawErrorLine(true, err), `"level":"warn"`)
 }
 
+func TestLineOfAClientThatLeftIsInfo(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	err := fmt.Errorf("query.Count: jet: %w", context.Canceled)
+	line := func(write func(*slog.Logger)) string {
+		var buf bytes.Buffer
+		write(applog.New(log.Config{Wire: log.WireLegacy, Output: &buf, Level: slog.LevelDebug}).Component)
+		return buf.String()
+	}
+
+	assert.Contains(t, line(func(l *slog.Logger) { l.ErrorContext(ctx, "raw error", log.Err(err)) }), `"level":"info"`)
+	assert.Contains(t, line(func(l *slog.Logger) { l.WarnContext(ctx, "raw warn", log.Err(err)) }), `"level":"info"`)
+	assert.Contains(t, line(func(l *slog.Logger) { log.ErrorTo(ctx, l, err, "helper") }), `"level":"info"`)
+	assert.Contains(t, line(func(l *slog.Logger) { l.With(log.Err(err)).ErrorContext(ctx, "with") }), `"level":"info"`)
+	assert.Contains(t, line(func(l *slog.Logger) {
+		l.ErrorContext(ctx, "another failure", log.Err(errors.New("connection refused")))
+	}), `"level":"error"`)
+	assert.Contains(t, line(func(l *slog.Logger) {
+		l.ErrorContext(ctx, "a deadline", log.Err(context.DeadlineExceeded))
+	}), `"level":"warn"`)
+}
+
 func TestRawErrorLineLogsADeadlineAndADriverCancelAtWarn(t *testing.T) {
 	canceled := &pq.Error{Code: "57014", Message: "canceling statement due to user request"}
 

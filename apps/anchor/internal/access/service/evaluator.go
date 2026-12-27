@@ -118,6 +118,10 @@ func (e *evaluator) Evaluate(ctx context.Context, request Request) (Decision, er
 	switch {
 	case errors.Is(err, context.Canceled):
 		return Decision{}, err
+	case err != nil && errors.Is(ctx.Err(), context.Canceled):
+		// The client left. OpenFGA's client reports it without wrapping
+		// context.Canceled, which read as an unavailable store.
+		return Decision{}, ctx.Err()
 	case errors.Is(err, ErrPermissionStoreUnavailable):
 		e.scoped.WarnContext(ctx, "access decisions unavailable",
 			log.Err(err),

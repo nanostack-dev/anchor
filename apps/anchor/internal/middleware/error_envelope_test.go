@@ -97,7 +97,7 @@ func TestResponseErrorLinesKeepTheStrictErrorHandlerShape(t *testing.T) {
 			diagnostic: true,
 		},
 		{
-			name:    "a request the client abandoned is a warn line with 499",
+			name:    "a cancellation below a live request is a warn line with 499",
 			err:     context.Canceled,
 			status:  499,
 			level:   "warn",
