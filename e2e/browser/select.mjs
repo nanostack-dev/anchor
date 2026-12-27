@@ -62,6 +62,36 @@ function matcher(glob) {
 }
 const matchesAny = (globs, file) => globs.some((glob) => matcher(glob)(file));
 
+/** `true`, or the errors to allow, or `false` with the reason behind it. */
+const PAGE_ERRORS =
+	/^["']?fail_on_page_errors["']?\s*:\s*(true\b|false[ \t]+#.*\w|\{?\s*["']?allow["']?:)/m;
+
+/**
+ * The lines of the browser steps that pass when a script of the page fails. The
+ * setting is off without its key, so a forgotten key hides a fault of the app.
+ */
+function linesThatIgnorePageErrors(text) {
+	const lines = text.split(/\r?\n/);
+	const indentOf = (line) => line.search(/\S/);
+	const ignores = (line, index) => {
+		const step = line.match(/(?:^\s*|[{,]\s*)["']?browser["']?\s*:(.*)$/);
+		if (!step || line.trimStart().startsWith("#")) return false;
+		// A step on one line has its keys there too.
+		if (/^\s*[^\s#]/.test(step[1]))
+			return !PAGE_ERRORS.test(step[1].replaceAll(/[{,]\s*/g, "\n"));
+		const below = lines
+			.slice(index + 1)
+			.filter((next) => /^\s*[^\s#]/.test(next));
+		const end = below.findIndex((next) => indentOf(next) <= indentOf(line));
+		const keys = below.slice(0, end < 0 ? undefined : end);
+		const depth = keys.length ? indentOf(keys[0]) : 0;
+		return !PAGE_ERRORS.test(keys.map((key) => key.slice(depth)).join("\n"));
+	};
+	return lines.flatMap((line, index) =>
+		ignores(line, index) ? index + 1 : [],
+	);
+}
+
 /** The globs of a `# covers:` line. A comma inside braces ends no path. */
 const globsOf = (line) =>
 	line
@@ -91,6 +121,7 @@ export function readFlows(files) {
 		calls: [
 			...text.matchAll(/(?:^|[{,])\s*module:[ \t]*["']?([\w./-]+)/gm),
 		].map(([, reference]) => reference),
+		ignoresPageErrors: linesThatIgnorePageErrors(text),
 	}));
 }
 
@@ -160,6 +191,10 @@ export function checkFlows(flows, repositoryFiles, shared = SHARED) {
 				);
 		for (const glob of flow.covers.filter(isDead))
 			problems.push(`${flow.file}: \`# covers:\` ${glob} matches no file`);
+		for (const line of flow.ignoresPageErrors)
+			problems.push(
+				`${flow.file}:${line}: the browser step ignores the errors of the page: add \`fail_on_page_errors: true\``,
+			);
 	}
 	for (const glob of shared.filter(isDead))
 		problems.push(`select.mjs: the shared path ${glob} matches no file`);

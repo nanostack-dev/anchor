@@ -88,6 +88,7 @@ nodes:
     display_name: "Create a permission, find it in the list"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -185,6 +186,7 @@ nodes:
     display_name: "Change its text, delete two others"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:

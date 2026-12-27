@@ -216,6 +216,7 @@ nodes:
     display_name: "Lists, and the organizations of a user"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -316,6 +317,7 @@ nodes:
     display_name: "Integrations, an API key, resource types, and a decision that cannot be made"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -479,6 +481,7 @@ nodes:
     display_name: "License schema, lists of licenses, one license"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -684,6 +687,7 @@ nodes:
     display_name: "Events, a mail template and its examples"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -808,6 +812,7 @@ nodes:
     display_name: "Examples that load slowly, and a mail template that does not load"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -897,6 +902,7 @@ nodes:
     display_name: "A deleted mail template is not found, and there is nothing to try again"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:

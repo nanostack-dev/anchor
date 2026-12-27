@@ -27,6 +27,7 @@ nodes:
     display_name: "Every entry, tab, mark and path opens its page"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -174,6 +175,7 @@ nodes:
     display_name: "Theme, settings, a message and the documentation"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -263,6 +265,7 @@ nodes:
     display_name: "An unknown address: log in, then the page was not found"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -294,6 +297,7 @@ nodes:
     display_name: "A list of products that fails, and one that is empty"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 120000
       steps:

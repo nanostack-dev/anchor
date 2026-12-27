@@ -15,6 +15,7 @@ nodes:
     display_name: "Types, search and choice; the secret is shown once"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -121,6 +122,7 @@ nodes:
     display_name: "An empty address turns the events off"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:

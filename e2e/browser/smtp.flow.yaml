@@ -16,6 +16,7 @@ nodes:
     display_name: "Refusals, then create, change and pause SMTP"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -185,6 +186,7 @@ nodes:
     display_name: "The page says that the server failed; delete SMTP"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       permissions: [clipboard-write]

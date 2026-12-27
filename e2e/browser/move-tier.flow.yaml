@@ -250,6 +250,7 @@ nodes:
     display_name: "Find them, move two and keep the own value"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -417,6 +418,7 @@ nodes:
     display_name: "Move again without own values; same tier; first license"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -538,6 +540,7 @@ nodes:
     display_name: "Move all that match a search"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -718,6 +721,7 @@ nodes:
     display_name: "One of two organizations is deleted while the dialog is open"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:

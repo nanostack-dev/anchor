@@ -149,6 +149,7 @@ nodes:
     display_name: "Change one limit; leave with a change"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -359,6 +360,7 @@ nodes:
     display_name: "Read the changes, go back to the tier"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -423,6 +425,7 @@ nodes:
     display_name: "No license, no such organization, and a long history"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -554,6 +557,7 @@ nodes:
     display_name: "Limits, fullest first, and their history"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -682,6 +686,7 @@ nodes:
     display_name: "Usage just reported is in its history of 7 days"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 90000
       steps:
@@ -761,6 +766,7 @@ nodes:
     display_name: "Three changes, Undo, Enter, the handle; leave without a change"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -887,6 +893,7 @@ nodes:
     display_name: "The page says that the tier was withdrawn"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -1048,6 +1055,7 @@ nodes:
     display_name: "A tier after the first hundred has its name everywhere"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -1139,6 +1147,7 @@ nodes:
     display_name: "A license without limits has its value and no usage"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:

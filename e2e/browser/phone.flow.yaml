@@ -24,6 +24,7 @@ nodes:
     display_name: "Navigation and preview on a phone"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 390x844
       timeout_ms: 180000
       steps:

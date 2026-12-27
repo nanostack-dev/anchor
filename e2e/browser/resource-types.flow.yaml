@@ -33,6 +33,7 @@ nodes:
     display_name: "Build the tree and publish it"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -241,6 +242,7 @@ nodes:
     display_name: "Custom roles, discard, delete, leave with a draft"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -582,6 +584,7 @@ nodes:
     display_name: "Try to take types and parents away"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -608,10 +611,13 @@ nodes:
         - expect: {text: "1 total"}
         - expect: {role: row, has_text: "ui-folder-{{$runId}}"}
           contains: "Folder"
-        - goto: /products/resources/types
+        - expect: page
+          url: /products/resources/roles?resource_type=folder
+        # The button of the browser leads back to the tree
+        - go: back
+        - expect: page
+          url: /products/resources/types
         - expect: heading "Resource types"
-          timeout_ms: 30000
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
         - click: button "Folder"
           within: region "Resource type tree"
         - click: link "View permissions"
@@ -744,6 +750,7 @@ nodes:
     display_name: "Custom roles that are not saved stay in the draft"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 120000
       steps:

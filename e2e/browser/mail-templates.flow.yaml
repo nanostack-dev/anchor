@@ -54,6 +54,7 @@ nodes:
     display_name: "Create a template, write it, publish it"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       permissions: [clipboard-write]
@@ -172,6 +173,7 @@ nodes:
     display_name: "Previews of the prepared ones; delete one, then two; an unknown one"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -280,6 +282,7 @@ nodes:
     display_name: "Add variables, fields and examples"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -521,6 +524,7 @@ nodes:
     display_name: "A yes or no, a list of texts, a number format, rows"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -673,6 +677,7 @@ nodes:
     display_name: "A template that is not created, not saved, not renamed"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 120000
       steps:

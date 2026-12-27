@@ -118,6 +118,7 @@ nodes:
     display_name: "Find the user, suspend the user and the organization of one"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       permissions: [clipboard-write]
@@ -322,6 +323,7 @@ nodes:
     display_name: "Read the record, reactivate the user"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:

@@ -25,6 +25,7 @@ nodes:
     display_name: "Find the page; every mistake once; write it as text"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -168,6 +169,7 @@ nodes:
     display_name: "Make a field of each kind"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -385,6 +387,7 @@ nodes:
     display_name: "Add a field, remove one, change a rule"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -473,6 +476,7 @@ nodes:
     display_name: "Write a schema as text and save it"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 120000
       steps:

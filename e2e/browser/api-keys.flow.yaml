@@ -43,6 +43,7 @@ nodes:
     display_name: "Fill the form, create the key, see it once"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       permissions: [clipboard-write]
@@ -259,6 +260,7 @@ nodes:
     display_name: "Change name, description and permissions; the other key is locked"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -356,6 +358,7 @@ nodes:
     display_name: Delete the key; its address says not found
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:

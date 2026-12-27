@@ -100,6 +100,7 @@ nodes:
     display_name: "Create a template, find it in the list"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -231,6 +232,7 @@ nodes:
     display_name: "Change the template that two organizations follow"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -340,6 +342,7 @@ nodes:
     display_name: "The customers follow; archived and unknown templates"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:

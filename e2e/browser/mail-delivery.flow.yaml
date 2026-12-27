@@ -16,6 +16,7 @@ nodes:
     display_name: "Set up the local mail server"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -104,6 +105,7 @@ nodes:
     display_name: "Send a test mail and find it in the history"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -251,6 +253,7 @@ nodes:
     display_name: "The history of the mails: pages and status"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
