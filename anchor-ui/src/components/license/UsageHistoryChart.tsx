@@ -1,5 +1,5 @@
 import { getOrganizationUsageSeriesOptions } from "@/client/@tanstack/react-query.gen";
-import { getErrorDetail } from "@/lib/api-error";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { useQuery } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { useMemo, useState } from "react";
@@ -69,7 +69,7 @@ export function UsageHistoryChart({
 			isLoading={seriesQuery.isLoading}
 			errorMessage={
 				seriesQuery.error
-					? (getErrorDetail(seriesQuery.error) ??
+					? (getApiErrorMessage(seriesQuery.error) ??
 						"The series could not be read. Try again, or pick a shorter range.")
 					: null
 			}

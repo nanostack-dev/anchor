@@ -146,6 +146,7 @@ const customers: OrganizationLicenseSummaryResponse[] = Array.from(
 	(_, index) => ({
 		organization_id: `org_${index + 1}`,
 		organization_name: `Customer ${index + 1}`,
+		license: { ...standard.license, template_id: "ltpl_enterprise" },
 	}),
 );
 const migrationRequest = fn();
@@ -286,6 +287,7 @@ export const FailedTiersCanBeReadAgain: Story = {
 		await expect(
 			canvas.getByRole("button", { name: /to another tier/ }),
 		).toBeDisabled();
+		await expect(canvas.queryAllByText(/^ltpl_/)).toHaveLength(0);
 		await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
 		await waitFor(() =>
 			expect(

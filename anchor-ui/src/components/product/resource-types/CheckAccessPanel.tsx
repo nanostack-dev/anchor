@@ -15,7 +15,7 @@ import {
 	searchProductResourcePermissions,
 	searchResources,
 } from "@/client";
-import { apiErrorHasCode, getErrorDetail } from "@/lib/api-error";
+import { apiErrorHasCode, getApiErrorMessage } from "@/lib/api-error";
 import {
 	Alert,
 	Box,
@@ -646,7 +646,7 @@ export function CheckAccessPanel({
 							}
 						>
 							<span className="[overflow-wrap:anywhere]">
-								{getErrorDetail(check.error) ??
+								{getApiErrorMessage(check.error) ??
 									"Check your connection and try again."}
 							</span>
 						</Alert>

@@ -31,7 +31,7 @@ import { LoadError } from "@/components/common/LoadError";
 import { Page } from "@/components/common/Page";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { getApiErrorMessage, getApiErrors } from "@/lib/api-error";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { isMissingRecord, unwrapQuery } from "@/lib/http-query-error";
 import { storeSaved } from "@/lib/store-saved";
 import {
@@ -76,6 +76,8 @@ import { invalidateEmailTemplates } from "./invalidateEmailTemplates";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+const NO_ANSWER = "Check your connection and try again.";
+
 const VARIABLE_TYPES: EmailVariableType[] = [
 	EmailVariableType.STRING,
 	EmailVariableType.NUMBER,
@@ -98,13 +100,6 @@ function syncEditorKeys(keys: string[], targetLength: number): string[] {
 	}
 
 	return nextKeys;
-}
-
-function errorText(error: unknown, fallback: string): string {
-	return (
-		getApiErrorMessage(error) ??
-		((error instanceof Error && error.message) || fallback)
-	);
 }
 
 function stringifyExampleValues(
@@ -1180,7 +1175,7 @@ function TestSendDialog({
 			setError(null);
 		},
 		onError: (err) => {
-			setError(errorText(err, "Send failed"));
+			setError(getApiErrorMessage(err) ?? NO_ANSWER);
 			setResult(null);
 		},
 	});
@@ -1399,9 +1394,7 @@ function PreviewPane({
 			setPreviewError(null);
 		},
 		onError: (err) => {
-			const msg = errorText(err, "Preview failed");
-			const code = getApiErrors(err)[0]?.code;
-			setPreviewError(code ? `[${code}] ${msg}` : msg);
+			setPreviewError(getApiErrorMessage(err) ?? NO_ANSWER);
 			setPreview(null);
 		},
 	});
@@ -1725,7 +1718,7 @@ export function EmailTemplateBuilder({
 			invalidateEmailTemplates(queryClient, productId);
 		},
 		onError: (err) => {
-			setPublishError(errorText(err, "Publish failed"));
+			setPublishError(getApiErrorMessage(err) ?? NO_ANSWER);
 		},
 	});
 

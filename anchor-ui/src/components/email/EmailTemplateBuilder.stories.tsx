@@ -11,7 +11,11 @@ import {
 import { holdReads } from "@/lib/storybook/hold-reads";
 import { StoryRouter } from "@/lib/storybook/story-router";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+	QueryClient,
+	QueryClientProvider,
+	onlineManager,
+} from "@tanstack/react-query";
 import { useState } from "react";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { EmailTemplateBuilder } from "./EmailTemplateBuilder";
@@ -67,7 +71,14 @@ const worstCaseExamples = [
 
 function BuilderHarness({ leavable = false }: { leavable?: boolean }) {
 	const [queryClient] = useState(
-		() => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+		() =>
+			new QueryClient({
+				defaultOptions: {
+					queries: { retry: false },
+					// As in the app: only the template's own saves wait for the network.
+					mutations: { networkMode: "always" },
+				},
+			}),
 	);
 	const [open, setOpen] = useState(true);
 	return (
@@ -149,6 +160,7 @@ const meta = {
 				}
 				if (url.pathname.endsWith("/publish")) {
 					publishRequest();
+					if (parameters.losePublish) throw new TypeError("Failed to fetch");
 					return Response.json(draft);
 				}
 				if (url.pathname.endsWith("/preview"))
@@ -799,5 +811,46 @@ export const FailedIntegrationsLeaveTheTestSendOpen: Story = {
 		await expect(
 			await screen.findByRole("dialog", { name: "Send test email" }),
 		).toBeVisible();
+	},
+};
+
+/** Without an answer there is no message from Anchor, and the browser's own words say nothing to a person. */
+export const LostConnectionWhilePublishing: Story = {
+	parameters: { losePublish: true },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			await canvas.findByRole("button", { name: "Publish" }),
+		);
+		await expect(
+			await canvas.findByText("Check your connection and try again."),
+		).toBeVisible();
+		await expect(canvas.queryByText(/fetch/)).toBeNull();
+	},
+};
+
+/** Nobody presses a button to send these again, so they wait and go out once. */
+export const EditsMadeOfflineAreSavedOnReturn: Story = {
+	beforeEach: () => () => onlineManager.setOnline(true),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const subject = await canvas.findByRole("textbox", { name: "Subject" });
+		onlineManager.setOnline(false);
+		await userEvent.type(subject, "!");
+		await userEvent.type(
+			canvas.getByRole("textbox", { name: "Template name" }),
+			"!",
+		);
+		await new Promise((resolve) => setTimeout(resolve, 1200));
+		await expect(saveRequest).not.toHaveBeenCalled();
+		await expect(renameRequest).not.toHaveBeenCalled();
+		onlineManager.setOnline(true);
+		await waitFor(() => expect(renameRequest).toHaveBeenCalledTimes(1));
+		await waitFor(() => expect(saveRequest).toHaveBeenCalledTimes(1));
+		await expect(saveRequest).toHaveBeenCalledWith({
+			subject: `${draft.subject}!`,
+			body_html: draft.body_html,
+			variables: draft.variables,
+		});
 	},
 };

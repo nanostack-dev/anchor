@@ -1,5 +1,5 @@
 import type { ApiError } from "@/client";
-import { getApiErrors, getErrorDetail } from "@/lib/api-error";
+import { getApiErrorMessage, getApiErrors } from "@/lib/api-error";
 import { MAX_DEPTH, MAX_OWN_TYPES, plural } from "./resource-type-tree";
 
 export interface PublishProblem {
@@ -117,7 +117,7 @@ export function publishProblems(
 			{
 				code: "UNEXPECTED_ERROR",
 				message:
-					getErrorDetail(error) ?? "Anchor couldn't be reached. Try again.",
+					getApiErrorMessage(error) ?? "Anchor couldn't be reached. Try again.",
 				roleIds: [],
 			},
 		];

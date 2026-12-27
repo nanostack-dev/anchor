@@ -9,8 +9,11 @@ import {
 	LicenseTemplateEditView,
 } from "@/components/license/LicenseTemplateEditView";
 import { useProduct } from "@/context/product/ProductContext";
-import { getErrorDetail } from "@/lib/api-error";
-import { isHttpQueryError, unwrapQuery } from "@/lib/http-query-error";
+import {
+	describeQueryError,
+	isHttpQueryError,
+	unwrapQuery,
+} from "@/lib/http-query-error";
 import { ROUTE_PATHS } from "@/routes/routePaths";
 import { Button, EmptyState, Skeleton } from "@nanostackorg/design-system";
 import { useQuery } from "@tanstack/react-query";
@@ -88,8 +91,7 @@ export default function LicenseTemplatePage({
 					description={
 						notFound
 							? "Check the selected product and return to its license templates."
-							: (getErrorDetail(isHttpQueryError(error) ? error.body : error) ??
-								"The request failed. Try again.")
+							: describeQueryError(error)
 					}
 					actions={
 						<>

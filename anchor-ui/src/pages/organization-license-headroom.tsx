@@ -22,7 +22,12 @@ import {
 import { useOrganizationLicenseQuery } from "@/components/license/use-organization-license";
 import { useProduct } from "@/context/product/ProductContext";
 import { allLicenseTemplatesOptions } from "@/hooks/useAllLicenseTemplates";
-import { apiErrorHasCode, getApiErrors, getErrorDetail } from "@/lib/api-error";
+import {
+	apiErrorHasCode,
+	getApiErrorMessage,
+	getApiErrors,
+} from "@/lib/api-error";
+import { describeQueryError } from "@/lib/http-query-error";
 import {
 	organizationLicenseDetailIndexRoute,
 	organizationLicenseDetailRoute,
@@ -163,7 +168,7 @@ export default function OrganizationLicenseHeadroomPage() {
 					</Button>
 				}
 			>
-				{getErrorDetail(unread.query.error)}
+				{describeQueryError(unread.query.error)}
 			</Alert>
 		);
 	}
@@ -181,7 +186,7 @@ export default function OrganizationLicenseHeadroomPage() {
 				toast.show({
 					tone: "critical",
 					title: "Couldn’t undo the change",
-					description: getErrorDetail(error),
+					description: describeQueryError(error),
 				});
 			},
 		);
@@ -242,7 +247,7 @@ export default function OrganizationLicenseHeadroomPage() {
 				fieldErrors={fieldErrors}
 				errorMessage={
 					hasGeneralError
-						? (getErrorDetail(adjust.error) ??
+						? (getApiErrorMessage(adjust.error) ??
 							"The server did not answer. Try again.")
 						: undefined
 				}

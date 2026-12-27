@@ -1,4 +1,4 @@
-import { getErrorDetail } from "./api-error";
+import { getApiErrorMessage } from "./api-error";
 
 /**
  * A generated-SDK error carrying its real HTTP status alongside whatever
@@ -45,11 +45,10 @@ export function isMissingRecord(error: unknown): boolean {
 
 /** What went wrong with a query, as a sentence for an error surface. */
 export function describeQueryError(error: unknown): string {
-	return isHttpQueryError(error)
-		? (getErrorDetail(error.body) ??
-				`The server responded with HTTP ${error.status}.`)
-		: (getErrorDetail(error) ??
-				"No response was received at all — the request never reached a server, or a browser-level failure (offline, DNS, CORS) stopped it before one could answer.");
+	return (
+		getApiErrorMessage(isHttpQueryError(error) ? error.body : error) ??
+		"Check your connection and try again."
+	);
 }
 
 interface RawSdkResult<TData> {
