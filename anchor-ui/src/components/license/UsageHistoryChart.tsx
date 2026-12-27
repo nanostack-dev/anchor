@@ -1,4 +1,8 @@
-import { getOrganizationUsageSeriesOptions } from "@/client/@tanstack/react-query.gen";
+import {
+	type UsageSeriesPointResponse,
+	getOrganizationUsageSeries,
+} from "@/client";
+import { getOrganizationUsageSeriesQueryKey } from "@/client/@tanstack/react-query.gen";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { useQuery } from "@tanstack/react-query";
 import dayjs from "dayjs";
@@ -36,22 +40,34 @@ export function UsageHistoryChart({
 		[range.days],
 	);
 
+	const series = {
+		path: { product_id: productId, organization_id: organizationId },
+		query: { key: field, granularity: range.granularity, from, limit: 1000 },
+	};
 	const seriesQuery = useQuery({
-		...getOrganizationUsageSeriesOptions({
-			path: { product_id: productId, organization_id: organizationId },
-			query: {
-				key: field,
-				granularity: range.granularity,
-				from,
-				limit: 1000,
-			},
-		}),
+		queryKey: getOrganizationUsageSeriesQueryKey(series),
+		// The oldest points come first, so the newest are on the last page.
+		queryFn: async ({ signal }) => {
+			const items: UsageSeriesPointResponse[] = [];
+			let hasMore = true;
+			while (hasMore) {
+				const { data } = await getOrganizationUsageSeries({
+					path: series.path,
+					query: { ...series.query, offset: items.length },
+					signal,
+					throwOnError: true,
+				});
+				items.push(...data.items);
+				hasMore = data.items.length > 0 && items.length < data.total;
+			}
+			return items;
+		},
 		retry: false,
 	});
 
 	const points = useMemo(
 		() =>
-			(seriesQuery.data?.items ?? []).map((point) => ({
+			(seriesQuery.data ?? []).map((point) => ({
 				bucket: point.bucket,
 				value: point.value,
 			})),
