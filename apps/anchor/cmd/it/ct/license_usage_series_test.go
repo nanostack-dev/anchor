@@ -10,8 +10,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Not parallel: it refreshes every continuous aggregate over its full range.
+// No case here refreshes an aggregate: a report reads back as soon as it is
+// accepted, without waiting for a refresh policy to run.
 func TestUsageSeries(t *testing.T) {
+	t.Parallel()
 	t.Run("An empty series reads back as zero items, not an error", func(t *testing.T) {
 		w := newLicenseWorld(t)
 
@@ -29,7 +31,6 @@ func TestUsageSeries(t *testing.T) {
 		before := time.Now().Add(-time.Minute)
 
 		w.Usage().Report(gauge("flows", 37))
-		refreshAggregates(t)
 
 		series := w.Usage().Series(seriesQuery("flows", ct.MINUTE, before, time.Now().Add(time.Minute)))
 
@@ -41,13 +42,27 @@ func TestUsageSeries(t *testing.T) {
 		assert.Equal(t, 1, series.Count)
 	})
 
+	t.Run("A report is in the series of every granularity as soon as it is accepted", func(t *testing.T) {
+		w := newLicenseWorld(t)
+		w.Usage().Report(gauge("flows", 37))
+
+		for _, granularity := range usageGranularities {
+			series := w.Usage().Series(seriesQuery(
+				"flows", granularity, time.Now().AddDate(0, 0, -7), time.Now().Add(time.Minute),
+			))
+
+			require.Lenf(t, series.Items, 1, "%s does not hold the newest report", granularity)
+			assert.InDelta(t, 37.0, series.Items[0].Value, 0, granularity)
+			assert.Equal(t, int64(1), series.Total, granularity)
+		}
+	})
+
 	t.Run("A windowed counter's window rides along with its bucket", func(t *testing.T) {
 		w := newWindowedCounterWorld(t)
 		before := time.Now().Add(-time.Minute)
 		from, to := billingPeriod()
 
 		w.Usage().Report(windowed(worldWindowedCounterKey, 412, from, to))
-		refreshAggregates(t)
 
 		series := w.Usage().Series(seriesQuery(worldWindowedCounterKey, ct.MINUTE, before, time.Now().Add(time.Minute)))
 
@@ -63,7 +78,6 @@ func TestUsageSeries(t *testing.T) {
 		w := newLicenseWorld(t)
 		before := time.Now().Add(-time.Minute)
 		w.Usage().Report(gauge("flows", 37))
-		refreshAggregates(t)
 
 		series := w.Usage().Series(seriesQuery("sso", ct.MINUTE, before, time.Now().Add(time.Minute)))
 
@@ -73,7 +87,6 @@ func TestUsageSeries(t *testing.T) {
 	t.Run("The API filters by time range: a point outside the window is excluded", func(t *testing.T) {
 		w := newLicenseWorld(t)
 		w.Usage().Report(gauge("flows", 37))
-		refreshAggregates(t)
 		longAgo := time.Now().Add(-48 * time.Hour)
 
 		series := w.Usage().Series(seriesQuery(
@@ -87,7 +100,6 @@ func TestUsageSeries(t *testing.T) {
 		w := newLicenseWorld(t)
 		second := w.NewOrganization()
 		w.Usage().Report(gauge("flows", 37))
-		refreshAggregates(t)
 
 		series := w.Usage().For(second).Series(seriesQuery(
 			"flows", ct.MINUTE, time.Now().Add(-time.Hour), time.Now().Add(time.Hour),
@@ -108,7 +120,6 @@ func TestUsageSeries(t *testing.T) {
 		w.Usage().Report(gauge("flows", 10))
 		w.Usage().Report(gauge("flows", 20))
 		w.Usage().Report(gauge("flows", 37))
-		refreshAggregates(t)
 
 		series := w.Usage().Series(seriesQuery("flows", ct.MINUTE, before, time.Now().Add(time.Minute)))
 
@@ -120,7 +131,6 @@ func TestUsageSeries(t *testing.T) {
 		w := newLicenseWorld(t)
 		require.Equal(t, http.StatusNotFound, w.License().GetRaw().StatusCode())
 		w.Usage().Report(gauge("flows", 37))
-		refreshAggregates(t)
 
 		series := w.Usage().Series(seriesQuery(
 			"flows", ct.MINUTE, time.Now().Add(-time.Hour), time.Now().Add(time.Hour),

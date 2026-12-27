@@ -54,6 +54,12 @@ const examplesRequest = fn();
 const widthChanges = new EventTarget();
 let isWide = false;
 const releaseExamples = fn<() => void>();
+interface ElsewhereChanges {
+	draft?: Partial<EmailTemplateVersionResponse>;
+	examples?: TemplateExample[];
+	deleted?: boolean;
+}
+let changeElsewhere: (changes: ElsewhereChanges) => void = () => {};
 const savedExample = {
 	id: "ex_saved",
 	name: "Welcome for Aleksandra Wiśniewska-Kowalczyk",
@@ -115,6 +121,12 @@ const meta = {
 		let examples: TemplateExample[] = parameters.initialExamples ?? [];
 		let storedDraft = draft;
 		let storedTemplate = template;
+		let isDeleted = false;
+		changeElsewhere = (changes) => {
+			storedDraft = { ...storedDraft, ...changes.draft };
+			examples = changes.examples ?? examples;
+			isDeleted = changes.deleted ?? false;
+		};
 		let exampleFailures = parameters.failExamplesOnce ? 1 : 0;
 		const failFirstRead: { draft?: number; template?: number } = {
 			...parameters.failFirstRead,
@@ -139,6 +151,7 @@ const meta = {
 					return parameters.failIntegrations
 						? new Response(null, { status: 503 })
 						: Response.json({ items: [] });
+				if (isDeleted) return new Response(null, { status: 404 });
 				if (url.pathname.endsWith("/draft")) {
 					if (request.method === "PUT") {
 						const changes: EmailTemplateDraftUpdateRequest =
@@ -544,6 +557,56 @@ export const EditsSavedAfterLeavingAreShownOnReturn: Story = {
 				"Hello again",
 			),
 		);
+	},
+};
+
+/** What another person changed meanwhile replaces the copy kept from the last visit. */
+export const ChangesMadeElsewhereAreShownOnReturn: Story = {
+	args: { leavable: true },
+	parameters: { initialExamples: [savedExample] },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("textbox", { name: "Subject" });
+		await waitFor(() => expect(examplesRequest).toHaveBeenCalled());
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Leave the template" }),
+		);
+		changeElsewhere({
+			draft: { subject: "Changed by a colleague" },
+			examples: [{ id: "ex_new", name: "Ada", variables: { name: "Ada" } }],
+		});
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Open the template" }),
+		);
+		await waitFor(() =>
+			expect(canvas.getByRole("textbox", { name: "Subject" })).toHaveValue(
+				"Changed by a colleague",
+			),
+		);
+		await userEvent.click(canvas.getByRole("tab", { name: "Examples" }));
+		await waitFor(() =>
+			expect(canvas.getByPlaceholderText("Example name")).toHaveValue("Ada"),
+		);
+		await expect(canvas.getByPlaceholderText("value for .name")).toHaveValue(
+			"Ada",
+		);
+	},
+};
+
+export const DeletedElsewhereIsNotShownOnReturn: Story = {
+	args: { leavable: true },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("textbox", { name: "Subject" });
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Leave the template" }),
+		);
+		changeElsewhere({ deleted: true });
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Open the template" }),
+		);
+		await expect(await canvas.findByText("Template not found")).toBeVisible();
+		await expect(canvas.queryByRole("textbox", { name: "Subject" })).toBeNull();
 	},
 };
 

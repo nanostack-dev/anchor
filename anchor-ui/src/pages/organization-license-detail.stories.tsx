@@ -75,6 +75,11 @@ const meta = {
 						items: [{ id: "prd_test", name: "Echopoint" }],
 						total: 1,
 					});
+				if (
+					path.endsWith("/licensing/templates/search") &&
+					parameters.failTiers
+				)
+					return new Response(null, { status: 503 });
 				if (path.endsWith("/licensing/templates/search"))
 					return Response.json({
 						items: [
@@ -125,5 +130,17 @@ export const WithdrawnTierStillVisible: Story = {
 		const canvas = within(canvasElement);
 		await expect(await canvas.findByText("Tier withdrawn")).toBeVisible();
 		await expect(canvas.queryByText("Adjusted")).not.toBeInTheDocument();
+	},
+};
+
+/** A tier whose name did not load is called a tier, never by its ID. */
+export const TierWithoutItsName: Story = {
+	parameters: { failTiers: true },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			await canvas.findByText(/^On a tier since 16 August 2026/),
+		).toBeVisible();
+		await expect(canvas.queryByText(/ltm_/)).toBeNull();
 	},
 };

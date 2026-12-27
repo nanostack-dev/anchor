@@ -208,7 +208,12 @@ test("limits show every usage state fullest first, with a linkable history for e
 				.getByRole("group", { name: "Time range", exact: true })
 				.getByRole("button", { name: range.label, exact: true }),
 		).toHaveAttribute("aria-pressed", "true");
-		await expect(withinHistory).toBeVisible();
+		await expect(
+			withinHistory.getByRole("application", {
+				name: "Within usage",
+				exact: true,
+			}),
+		).toBeVisible();
 	}
 	await captureReviewCheckpoint(page, testInfo, "license-usage-history");
 });
