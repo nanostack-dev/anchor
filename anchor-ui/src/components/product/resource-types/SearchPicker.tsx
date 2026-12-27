@@ -55,7 +55,7 @@ export function SearchPicker<T>({
 	disabled,
 }: SearchPickerProps<T>) {
 	const [term, setTerm] = useState("");
-	// Field's Combobox reports the chosen label as input text before `value` updates; it is no search.
+	// Field's Combobox reports the chosen label as input text, before `value` updates and when a search is given up; it is no search.
 	const chosenLabel = useRef<string | null>(null);
 	const settled = useDebounced(term.trim());
 	const results = useQuery({
@@ -64,6 +64,9 @@ export function SearchPicker<T>({
 		enabled: !disabled,
 		placeholderData: keepPreviousData,
 	});
+	// Until then the list still shows the answer to the search before.
+	const isSearching =
+		term.trim() !== settled || results.isPending || results.isPlaceholderData;
 	const items = useMemo(() => {
 		const found = results.data ?? [];
 		if (!value || found.some((item) => itemKey(item) === itemKey(value)))
@@ -84,7 +87,11 @@ export function SearchPicker<T>({
 		[items, itemKey, itemLabel, itemBlocked, itemDetail],
 	);
 	const emptyCatalog =
-		!disabled && results.isSuccess && settled === "" && !results.data.length;
+		!disabled &&
+		!isSearching &&
+		results.isSuccess &&
+		settled === "" &&
+		!results.data.length;
 
 	return (
 		<Stack gap={2}>
@@ -99,7 +106,7 @@ export function SearchPicker<T>({
 				}
 				disabled={disabled}
 				emptyText={
-					results.isPending
+					isSearching
 						? "Searching…"
 						: results.isError
 							? failure
@@ -117,10 +124,11 @@ export function SearchPicker<T>({
 					onChange(chosen);
 				}}
 				onInputValueChange={(next) => {
-					if (next === chosenLabel.current) return;
-					if (value && next === itemLabel(value)) return;
-					chosenLabel.current = null;
-					setTerm(next);
+					const isChoice =
+						next === chosenLabel.current ||
+						(value !== null && next === itemLabel(value));
+					if (!isChoice) chosenLabel.current = null;
+					setTerm(isChoice ? "" : next);
 				}}
 			/>
 			{results.isError && (
