@@ -7,6 +7,7 @@ const palette =
 const arbitraryColor = /-\[(?:#|rgb|hsl|oklch|color-mix)/;
 // Horizontal-only overflow (tables, code) stays allowed.
 const scrollClass = /(?:^|[\s:!"'`])overflow-(?:y-)?(?:auto|scroll)\b/;
+const namedCombobox = path.join("src", "components", "common", "Combobox.tsx");
 const failures = [];
 async function files(directory) {
 	const entries = await readdir(directory, { withFileTypes: true });
@@ -61,6 +62,11 @@ for (const file of await files("src")) {
 			for (const binding of bindings.elements) {
 				const imported = binding.propertyName?.text ?? binding.name.text;
 				if (imported !== "Box") closed.add(binding.name.text);
+				if (imported === "Combobox" && file !== namedCombobox)
+					report(
+						binding,
+						"Use Combobox from @/components/common/Combobox: it gives the open list a name.",
+					);
 			}
 	}
 	const visit = (node) => {
@@ -115,5 +121,5 @@ if (failures.length) {
 	process.exitCode = 1;
 } else
 	console.log(
-		"UI contract verified: public imports, closed component styling, semantic tokens, scroll regions, and page composition.",
+		"UI contract verified: public imports, named combobox lists, closed component styling, semantic tokens, scroll regions, and page composition.",
 	);

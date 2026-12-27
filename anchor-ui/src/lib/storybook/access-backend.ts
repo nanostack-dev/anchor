@@ -192,11 +192,18 @@ function paged<T>(items: T[], body: Record<string, unknown>) {
 	const pagination = (body.pagination ?? {}) as {
 		limit?: number;
 		offset?: number;
+		cursor?: string;
 	};
-	const offset = pagination.offset ?? 0;
+	const offset = Number(pagination.cursor ?? pagination.offset ?? 0);
 	const limit = pagination.limit ?? 10;
-	const slice = items.slice(offset, offset + limit);
-	return json({ items: slice, total: items.length, count: slice.length });
+	const end = offset + limit;
+	const slice = items.slice(offset, end);
+	return json({
+		items: slice,
+		total: items.length,
+		count: slice.length,
+		next_cursor: end < items.length ? String(end) : undefined,
+	});
 }
 
 /**
@@ -224,6 +231,9 @@ export function mockAccessBackend(backend: AccessBackend) {
 				ids?: string[];
 				names?: string[];
 			};
+			const term = String(body.full_text_search ?? "").toLowerCase();
+			const isFound = (item: { name: string; description?: string | null }) =>
+				`${item.name}\n${item.description ?? ""}`.toLowerCase().includes(term);
 			const reply = <T>(
 				value: Reply<T[]> | undefined,
 				keep: (item: T) => boolean,
@@ -251,6 +261,7 @@ export function mockAccessBackend(backend: AccessBackend) {
 				return reply<ProductResourcePermissionResponse>(
 					backend.permissions,
 					(permission) =>
+						isFound(permission) &&
 						(!filter.resource_types ||
 							filter.resource_types.includes(permission.resource_type)) &&
 						(!filter.names || filter.names.includes(permission.name)),
@@ -266,6 +277,7 @@ export function mockAccessBackend(backend: AccessBackend) {
 				return reply<ProductRoleResponse>(
 					roles,
 					(role) =>
+						isFound(role) &&
 						(!filter.resource_types ||
 							filter.resource_types.includes(role.resource_type)) &&
 						(!filter.ids || filter.ids.includes(role.id)) &&

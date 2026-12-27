@@ -1,4 +1,4 @@
-# covers: anchor-ui/src/components/common/datatable/**, anchor-ui/src/components/product/roles/ProductRoleDatatable.tsx, anchor-ui/src/components/email/EmailSendsDatatable.tsx
+# covers: anchor-ui/src/components/common/datatable/**, anchor-ui/src/components/product/roles/{ProductRoleDatatable.tsx,role-queries.ts}, anchor-ui/src/components/product/resource-types/useNameAndTypeFilters.ts, anchor-ui/src/components/email/EmailSendsDatatable.tsx
 # covers: anchor-ui/src/{pages,routes/products}/email-sends.tsx, anchor-ui/src/utils/datatable-sorting.ts
 # covers: apps/anchor/internal/api/search_*.go, apps/anchor/internal/{searchvalid,searchcontains}/**, apps/anchor/internal/repository/product_role_repository.go, apps/anchor/internal/mapper/email_send_record_mapper.go
 name: "Web app: tables"
@@ -99,11 +99,10 @@ nodes:
         - expect: checkbox
           within: dialog "Filter by name"
           count: 8
-        # The options are the names in the table, so the first choice takes the other
-        # names away. The late answer leaves time for the second choice.
-        - mock: {url: "**/roles/search", delay: "4s", times: 1}
         - check: checkbox "gamma-08"
           within: dialog "Filter by name"
+        # The table has only that role now. The other names stay for a second choice.
+        - expect: {text: 1 total}
         - check: checkbox "gamma-03"
           within: dialog "Filter by name"
         - press: Escape

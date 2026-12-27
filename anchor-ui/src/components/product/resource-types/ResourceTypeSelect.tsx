@@ -3,7 +3,8 @@ import {
 	searchProductResourceTypesOptions,
 	searchProductResourceTypesQueryKey,
 } from "@/client/@tanstack/react-query.gen";
-import { Button, Combobox, Stack, Text } from "@nanostackorg/design-system";
+import { Combobox } from "@/components/common/Combobox";
+import { Button, Stack, Text } from "@nanostackorg/design-system";
 import { useQuery } from "@tanstack/react-query";
 
 import { type ScopeType, treeOrder } from "./resource-type-scope";
