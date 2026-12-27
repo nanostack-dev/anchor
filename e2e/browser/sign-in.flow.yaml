@@ -37,6 +37,7 @@ nodes:
     display_name: "Refused, logged in, product chosen, logged out in both tabs"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -153,6 +154,7 @@ nodes:
     display_name: A return address on another site opens the Dashboard of this one
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 120000
       steps:
@@ -237,6 +239,7 @@ nodes:
     display_name: "With a session, log-in, sign-up and init open the Dashboard"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 120000
       steps:
@@ -326,6 +329,7 @@ nodes:
     display_name: "Signed out: a slow server, no server, a platform that is not set up"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 120000
       steps:
@@ -419,6 +423,7 @@ nodes:
     display_name: "Signed in: no server, no account, a log out that fails, a session of two hours"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:

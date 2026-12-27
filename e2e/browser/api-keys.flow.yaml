@@ -43,6 +43,7 @@ nodes:
     display_name: "Fill the form, create the key, see it once"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       permissions: [clipboard-write]
@@ -259,6 +260,7 @@ nodes:
     display_name: "Change name, description and permissions; the other key is locked"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -295,6 +297,8 @@ nodes:
           timeout_ms: 15000
         - expect: page
           url: {matches: "/products/product-api-keys$"}
+        # The list shows it by itself, before the new load
+        - expect: {role: row, has_text: "ui-changed-{{$runId}}"}
         - goto: /products/product-api-keys
         - expect: heading "Product API keys"
           timeout_ms: 30000
@@ -356,6 +360,7 @@ nodes:
     display_name: Delete the key; its address says not found
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -380,6 +385,9 @@ nodes:
         - expect: region "Notifications"
           contains: API key deleted
           timeout_ms: 15000
+        - expect: {text: "2 total"}
+        - expect: {role: row, has_text: "ui-changed-{{$runId}}"}
+          count: 0
         - goto: /products/product-api-keys
         - expect: heading "Product API keys"
           timeout_ms: 30000

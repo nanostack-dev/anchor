@@ -47,9 +47,20 @@ Copy [`phone.flow.yaml`](../../e2e/browser/phone.flow.yaml), the shortest one. T
 3. Make data with the API and do the task in the browser. Each browser step is a new browser, so log in again.
 4. Put an `expect` after each action that changes something. Wait for what the page says, never for a time. The limit of an `expect` is 5 s. Give the notice after a write `timeout_ms: 15000`, because a busy machine can hold a write for longer. A table searches 300 ms after the last key. When it already shows the total that you expect, first search for something that matches nothing, or the late rows close the menu that you opened.
 5. To hold a key, write `ControlOrMeta`, not `Control`: a Mac takes Control and a click as a right click.
-6. Break the feature on purpose, see the test fail at the right step, and put the feature back. A test that cannot fail is worse than none.
+6. For the buttons of the browser write `go: back` and `go: forward`. They wait until the address is the one before or after, not for what the app draws. So put an `expect: page` with the `url` behind them.
+7. Write `fail_on_page_errors: true` in each browser step. The step then fails when a script of the page fails and nothing catches it, also when the page still looks right. An error that comes up is a fault of the app: repair it. When it is expected, allow this one error and give the reason in a comment:
 
-A test calls a function by its `id:` or by its path below `e2e/browser`. A new function needs an `id:` too: any new UUID. `node e2e/browser/select.mjs --check` finds a test without `# covers:`, a path that matches no file and a function that is missing. Codes in comments, such as `AUTH-04`, number the behaviors that the tests check.
+   ```yaml
+   fail_on_page_errors:
+     allow:
+       # The test takes the network away, and the map of the vendor does not catch that.
+       - "Error: no connection to the map"
+   ```
+
+   A step that must accept every error says `fail_on_page_errors: false # <reason>`. An error counts for the step that runs when it comes, so end the steps with an `expect`.
+8. Break the feature on purpose, see the test fail at the right step, and put the feature back. A test that cannot fail is worse than none.
+
+A test calls a function by its `id:` or by its path below `e2e/browser`. A new function needs an `id:` too: any new UUID. `node e2e/browser/select.mjs --check` finds a test without `# covers:`, a path that matches no file, a function that is missing and a browser step without `fail_on_page_errors`. Codes in comments, such as `AUTH-04`, number the behaviors that the tests check.
 
 ### Values
 

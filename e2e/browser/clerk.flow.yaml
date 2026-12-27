@@ -4,7 +4,7 @@
 # covers: apps/anchor/internal/repository/{integration_audit_log_repository,integration_instance_repository}.go, apps/anchor/internal/mapper/{integration_audit_log_mapper,integration_instance_mapper}.go
 name: "Web app: Clerk"
 id: fb0270c8-eaf3-43d2-b753-739dde2b7942
-description: "Browser test of the web app. Three branches with own products. 1: Set up Clerk; a made-up secret is typed, reset, saved and then hidden; Reset takes the switch back; Paused and Live stay; a webhook with a wrong signature is refused; the activity shows 50 of 52, keeps them when older ones do not load, then loads them; ID and webhook address are copied; old addresses lead to the chosen product, an unknown one is not found; Delete asks first. 2, made up in the browser: Clerk is not created and not saved: the page says so and keeps what was typed; a failure that Clerk reported shows on both pages. 3: a change right after a save stays when the answer is slow; an unsaved secret does not go to another product. No real key. Covers INT-01 to 04, CLERK-01 to 04, 07 to 09. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/clerk.flow.yaml. Change it there."
+description: "Browser test of the web app. Three branches with own products. 1: Set up Clerk; a made-up secret is typed, reset, saved and then hidden; Reset takes the switch back; Paused and Live stay; a webhook with a wrong signature is refused; the activity shows 50 of 52, keeps them when older ones do not load, then loads them; ID and webhook address are copied; old addresses lead to the chosen product, an unknown one is not found; Delete asks first. 2, made up in the browser: Clerk is not created and not saved: the page says so and keeps what was typed; a failure that Clerk reported shows on both pages. 3: a change right after a save stays when the answer is slow; an unsaved secret does not go to another product, also with Back. No real key. Covers INT-01 to 04, CLERK-01 to 04, 07 to 09. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/clerk.flow.yaml. Change it there."
 tags: [anchor-browser]
 nodes:
   admin:
@@ -17,6 +17,7 @@ nodes:
     display_name: "Overview, set up Clerk, secret, reset, pause, go on"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -175,6 +176,7 @@ nodes:
     display_name: "Activity, old addresses, unknown product, delete"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       permissions: [clipboard-write]
@@ -317,6 +319,7 @@ nodes:
     display_name: "Not created, not saved, and a failure that Clerk reported"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 120000
       steps:
@@ -469,6 +472,7 @@ nodes:
     display_name: "A change right after a save stays; a secret stays with its product"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -524,6 +528,32 @@ nodes:
           value: ""
         - expect: button "Update configuration"
           state: disabled
+        # The same with the buttons of the browser: the overview of the other product lies between the two
+        - fill: textbox "Webhook secret"
+          value: "whsec_bm90U2F2ZWRFaXRoZXI="
+        - go: back
+        - expect: page
+          url: "/platform/{{beside.id}}/integrations"
+        - go: back
+        - expect: page
+          url: "/platform/{{slow.id}}/integration-clerk"
+        - expect: 'button "Switch product, current: Platform, {{slow.name}}"'
+        - expect: button "Delete instance"
+        - expect: switch "Enabled"
+          state: unchecked
+        - expect: textbox "Webhook secret"
+          value: ""
+        - expect: button "Reset"
+          state: disabled
+        - go: forward
+        - expect: page
+          url: "/platform/{{beside.id}}/integrations"
+        - go: forward
+        - expect: page
+          url: "/platform/{{beside.id}}/integration-clerk"
+        - expect: 'button "Switch product, current: Platform, {{beside.name}}"'
+        - expect: textbox "Webhook secret"
+          value: ""
         - click: 'button "Switch product, current: Platform, {{beside.name}}"'
         - click: {role: menuitemradio, has_text: "{{slow.name}}"}
         - expect: page

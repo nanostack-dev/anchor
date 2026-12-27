@@ -51,6 +51,7 @@ nodes:
     display_name: "Search, filter, sort, pages, columns, open a row"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -324,6 +325,7 @@ nodes:
     display_name: "Pages, search, sort and filter: permissions and product keys"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -483,6 +485,7 @@ nodes:
     display_name: "Pages, search, sort and filter: users, organizations and members"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -639,6 +642,7 @@ nodes:
     display_name: "Pages, search and sort: license and mail templates"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -733,6 +737,7 @@ nodes:
     display_name: "Pages, search and sort: invitations and administrators"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:

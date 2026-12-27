@@ -86,7 +86,7 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in 1 2 3; do
-            go run github.com/nanostack-dev/saltimbanque/cmd/saltimbanque@v0.3.0 install && exit 0
+            go run github.com/nanostack-dev/saltimbanque/cmd/saltimbanque@v0.4.0 install && exit 0
             sleep $((attempt * 5))
           done
           exit 1

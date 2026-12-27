@@ -54,6 +54,7 @@ nodes:
     display_name: "Create a template, write it, publish it"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       permissions: [clipboard-write]
@@ -172,6 +173,7 @@ nodes:
     display_name: "Previews of the prepared ones; delete one, then two; an unknown one"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -196,8 +198,23 @@ nodes:
           timeout_ms: 15000
         - expect: {text: Hi Ada}
         - click: button "Refresh preview"
+          responds: {url: "**/email/templates/{{pre.id}}/preview", method: POST, status: 200}
         - expect: heading "Hello Ada"
           frame: {title: Email preview}
+        # MAIL-07: the last example goes too
+        - click: tab "Examples"
+        - expect: {placeholder: Example name}
+          value: Ada
+        - click: button "Delete example"
+        - expect: {text: No examples yet}
+        - click: button "Save examples"
+          responds: {url: "**/examples", method: PUT, status: 200}
+        - expect: {text: Saved}
+          within: tabpanel "Examples"
+        - goto: /products/email/templates/{{pre.id}}
+        - click: tab "Examples"
+          timeout_ms: 30000
+        - expect: {text: No examples yet}
         - goto: /products/email/templates
         - expect: {text: 4 total}
           timeout_ms: 30000
@@ -280,6 +297,7 @@ nodes:
     display_name: "Add variables, fields and examples"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -415,6 +433,8 @@ nodes:
         - expect: listitem
           frame: {title: Email preview}
           text: A-1
+        - expect: {text: Rome}
+          frame: {title: Email preview}
         - click: button "Raw"
         - fill: {placeholder: '{"userName": "Alice", "orderTotal": 99.99}'}
           value: "[]"
@@ -521,6 +541,7 @@ nodes:
     display_name: "A yes or no, a list of texts, a number format, rows"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -673,6 +694,7 @@ nodes:
     display_name: "A template that is not created, not saved, not renamed"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 120000
       steps:

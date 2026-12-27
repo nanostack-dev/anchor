@@ -88,6 +88,7 @@ nodes:
     display_name: "Create a permission, find it in the list"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -185,6 +186,7 @@ nodes:
     display_name: "Change its text, delete two others"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -227,6 +229,7 @@ nodes:
           value: Second text {{$runId}}
         - click: button "Save changes"
         - expect: region "Resource permission details"
+        - expect: {text: "Second text {{$runId}}"}
         - goto: /products/resources/permissions/document%3Ashare
         - expect: heading "document:share"
           timeout_ms: 30000
@@ -258,6 +261,10 @@ nodes:
         - expect: region "Notifications"
           contains: "Permission deleted"
           timeout_ms: 15000
+        # The list shows it by itself, before the new load
+        - expect: {text: "3 total"}
+        - expect: {role: row, has_text: "document:read"}
+          count: 0
         - goto: /products/resources/permissions
         - expect: heading "Resource permissions"
           timeout_ms: 30000

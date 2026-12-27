@@ -100,6 +100,7 @@ nodes:
     display_name: "Create a template, find it in the list"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -152,6 +153,8 @@ nodes:
           contains: "License template created"
           timeout_ms: 15000
         - expect: heading "ui-made-{{$runId}}"
+        - expect: region "Template details"
+          contains: "https://pro.example.com"
         - goto: /products/licensing/templates
         - expect: heading "License templates"
           timeout_ms: 30000
@@ -216,6 +219,14 @@ nodes:
           contains: "15"
         - expect: {text: Created, exact: false}
         - screenshot: template
+        # The form has the stored values
+        - click: button "Edit template"
+        - expect: spinbutton "seats"
+          value: "15"
+        - expect: switch "sso"
+          state: checked
+        - click: button "Cancel"
+        - expect: region "Template details"
     next: made
   made:
     display_name: "The template is stored (200)"
@@ -231,6 +242,7 @@ nodes:
     display_name: "Change the template that two organizations follow"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -340,6 +352,7 @@ nodes:
     display_name: "The customers follow; archived and unknown templates"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:

@@ -253,6 +253,7 @@ nodes:
     display_name: "Members and invitations of two organizations"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -424,6 +425,7 @@ nodes:
     display_name: "Keys and roles of an organization, read only"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:

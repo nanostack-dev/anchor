@@ -25,6 +25,7 @@ nodes:
     display_name: "An empty product has nothing to choose"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -231,6 +232,7 @@ nodes:
     display_name: "Ask, read the answer, ask again"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -461,6 +463,7 @@ nodes:
     display_name: "Two roles allow it: one of the product, one of the organization"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -549,6 +552,7 @@ nodes:
     display_name: "The same question about the suspended user"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -641,6 +645,7 @@ nodes:
     display_name: "The same question in the suspended organization"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:

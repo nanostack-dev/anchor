@@ -25,6 +25,7 @@ nodes:
     display_name: "Find the page; every mistake once; write it as text"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -168,6 +169,7 @@ nodes:
     display_name: "Make a field of each kind"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -349,6 +351,11 @@ nodes:
         - expect: region "Notifications"
           contains: "License schema created"
           timeout_ms: 15000
+        # The page shows it by itself, before the new load
+        - expect: {role: row, has_text: "webhook_url"}
+          contains: "max length 2,048"
+        - expect: {role: row, has_text: "sso"}
+          contains: "No rules apply"
         - goto: /products/licensing/schema
         - expect: heading "License schema"
           timeout_ms: 30000
@@ -385,6 +392,7 @@ nodes:
     display_name: "Add a field, remove one, change a rule"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -473,6 +481,7 @@ nodes:
     display_name: "Write a schema as text and save it"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 120000
       steps:

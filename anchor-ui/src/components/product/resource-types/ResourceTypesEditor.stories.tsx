@@ -204,7 +204,7 @@ export const ReadTree: Story = {
 			inspector(canvasElement).getByText("Folder, Project"),
 		).toBeVisible();
 		await expect(
-			inspector(canvasElement).getByText("0 roles · 0 permissions"),
+			await inspector(canvasElement).findByText("0 roles · 0 permissions"),
 		).toBeVisible();
 	},
 };

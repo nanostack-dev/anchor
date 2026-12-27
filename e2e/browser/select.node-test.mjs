@@ -184,6 +184,66 @@ test("the check names a test without covers, a glob without a file and a functio
 	]);
 });
 
+test("the check names each browser step that ignores the errors of the page", () => {
+	const problems = (...step) =>
+		checkFlows(
+			flows({
+				"a.flow.yaml": ["# covers: a", "nodes:", "  x:", ...step].join("\n"),
+			}),
+			["a"],
+			[],
+		);
+	const accepted = [
+		["    browser:", "      fail_on_page_errors: true"],
+		[
+			"    browser:",
+			"      base_url: x",
+			"      fail_on_page_errors: true # all",
+		],
+		["    browser:", "      fail_on_page_errors: false # The page is broken."],
+		["    browser:", '      fail_on_page_errors: {allow: ["Error: a"]}'],
+		[
+			"    browser:",
+			"      fail_on_page_errors:",
+			"        # The page is closed while it loads.",
+			"        allow:",
+			'          - "Error: a"',
+		],
+		["    browser: {base_url: x, fail_on_page_errors: true}"],
+		["    browser :", "      fail_on_page_errors : true"],
+		["    # The browser: a comment"],
+		['    display_name: "In the browser: a name"'],
+	];
+	for (const step of accepted) assert.deepEqual(problems(...step), [], step[1]);
+	const refused = [
+		["    browser:", "      base_url: x", "    next: y"],
+		["    browser:", "      # fail_on_page_errors: true", "      base_url: x"],
+		// A reason is missing.
+		["    browser:", "      fail_on_page_errors: false"],
+		["    browser:", "      fail_on_page_errors:", "      base_url: x"],
+		// The key of another step, and one that is too deep.
+		[
+			"    browser:",
+			"  y:",
+			"    browser2:",
+			"      fail_on_page_errors: true",
+		],
+		["    browser:", "      a:", "        fail_on_page_errors: true"],
+		["    browser: {base_url: x}"],
+		["    browser :", "      base_url: x"],
+		// A file with the line ends of Windows.
+		["    browser:\r", "      base_url: x\r"],
+	];
+	for (const step of refused)
+		assert.deepEqual(
+			problems(...step),
+			[
+				"e2e/browser/a.flow.yaml:4: the browser step ignores the errors of the page: add `fail_on_page_errors: true`",
+			],
+			step.join("\n"),
+		);
+});
+
 test("the summary says that nothing was chosen, and names what no test covers", () => {
 	const text = summary({ tests: [], reasons: {}, uncovered: ["a.tsx"] });
 	assert.match(text, /No browser test covers this change/);

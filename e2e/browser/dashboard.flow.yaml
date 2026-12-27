@@ -45,6 +45,7 @@ nodes:
     display_name: "The numbers are right, and each opens its list"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -102,6 +103,7 @@ nodes:
     display_name: "Recent products and administrators, and View all"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -133,6 +135,7 @@ nodes:
     display_name: "No product, and numbers that do not load"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 150000
       steps:

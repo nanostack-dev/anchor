@@ -3,7 +3,7 @@
 # covers: apps/anchor/internal/domain/product/*, apps/anchor/internal/api/product_api.go, apps/anchor/internal/service/product_service.go, apps/anchor/internal/repository/product_repository.go, apps/anchor/internal/mapper/product_mapper.go
 name: "Web app: products and the switcher"
 id: 9e1903b1-1609-47dd-85fb-188f4891151d
-description: "Browser test of the web app. Three branches with own products. 1: create one on the page and one from the switcher (one letter and a double name are refused), switch, search with and without a match, sort, pages and filter, All products closes the menu, change name, description and prefix (a bad one is refused with the rule), protect it so that Delete is off, delete one by its menu and two by ticking; the API has the values, an organization key has the new prefix. 2: an edit that was not saved stays with its product when the person switches. 3: a saved name is in the switcher at once, an unknown product is not found, one that does not load says so and loads with Try again. Rows are ticked by name only. Covers PROD-01 to 11, SHELL-05, 08, 09, TABLE-12, 13. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/products.flow.yaml. Change it there."
+description: "Browser test of the web app. Three branches with own products. 1: create one on the page and one from the switcher (one letter and a double name are refused), switch, search with and without a match, sort, pages and filter, All products closes the menu, change name, description and prefix (a bad one is refused with the rule), protect it so that Delete is off, delete one by its menu and two by ticking; the API has the values, an organization key has the new prefix. 2: an edit that was not saved stays with its product when the person switches or goes back. 3: a saved name is in the switcher at once, an unknown product is not found, one that does not load says so and loads with Try again. Rows are ticked by name only. Covers PROD-01 to 11, SHELL-05, 08, 09, TABLE-12, 13. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/products.flow.yaml. Change it there."
 tags: [anchor-browser]
 nodes:
   admin:
@@ -121,6 +121,7 @@ nodes:
     display_name: "Create, list, switch, change and protect"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
@@ -367,6 +368,7 @@ nodes:
     display_name: "Protection stops Delete; delete one, then two"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -479,6 +481,7 @@ nodes:
     display_name: "An edit that was not saved stays with its product"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 120000
       steps:
@@ -510,6 +513,25 @@ nodes:
           url: {contains: "/products/{{second.id}}/edit"}
         - expect: textbox "Product name"
           value: "{{second.name}}"
+        # The buttons of the browser lead from one product straight to the other
+        - fill: textbox "Product name"
+          value: "0-ui-unsaved-{{$runId}}"
+        - go: back
+        - expect: page
+          url: "/products/{{pair.id}}/edit"
+        - expect: textbox "Product name"
+          value: "{{pair.name}}"
+        - expect: button "Update product"
+          state: disabled
+        - fill: textbox "Product name"
+          value: "0-ui-unsaved-{{$runId}}"
+        - go: forward
+        - expect: page
+          url: "/products/{{second.id}}/edit"
+        - expect: textbox "Product name"
+          value: "{{second.name}}"
+        - expect: button "Update product"
+          state: disabled
     next: unchanged
   unchanged:
     display_name: "The first product was not changed (200)"
@@ -523,6 +545,7 @@ nodes:
     display_name: "A saved name reaches the switcher; an unknown product is not found"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:

@@ -85,12 +85,12 @@ export function ProductEditForm({
 
 	const form = useForm({
 		defaultValues: formValues(product),
-		onSubmit: async ({ value }) => {
+		onSubmit: ({ value }) => {
 			const result = productFormSchema.safeParse(value);
 			if (!result.success) {
 				return;
 			}
-			await onSubmit(result.data);
+			onSubmit(result.data);
 		},
 		validators: {
 			onChange: productFormSchema,
@@ -115,7 +115,7 @@ export function ProductEditForm({
 		},
 	});
 
-	const onSubmit = async (values: ProductFormData) => {
+	const onSubmit = (values: ProductFormData) => {
 		const updateData: ProductRequest = {
 			name: values.name,
 			description: values.description || "",
@@ -127,7 +127,7 @@ export function ProductEditForm({
 			},
 		};
 
-		await updateMutation.mutateAsync({
+		updateMutation.mutate({
 			path: { product_id: productId },
 			body: updateData,
 		});

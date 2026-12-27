@@ -8,7 +8,7 @@ import { ProductProvider } from "@/context/product/ProductContext";
 import { StoryQuery } from "@/lib/storybook/story-query";
 import { StoryRouter } from "@/lib/storybook/story-router";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import ProductEventsPage from "./product-events";
 
 const EVENTS = {
@@ -41,6 +41,7 @@ const CATALOG = {
 };
 const saveRequest = fn();
 const reloadRequest = fn();
+let refusals: Response[] = [];
 let releaseSave = () => {};
 let releaseReload = () => {};
 
@@ -62,6 +63,7 @@ const meta = {
 	beforeEach: () => {
 		saveRequest.mockClear();
 		reloadRequest.mockClear();
+		refusals = [];
 		let stored = PRODUCT;
 		const saveAnswer = new Promise<void>((resolve) => {
 			releaseSave = resolve;
@@ -79,6 +81,8 @@ const meta = {
 				if (request.method === "PUT") {
 					const body: ProductRequest = await request.json();
 					saveRequest(body);
+					const refusal = refusals.shift();
+					if (refusal) return refusal;
 					await saveAnswer;
 					stored = {
 						...stored,
@@ -132,5 +136,41 @@ export const ASavedEndpointStaysDuringTheReload: Story = {
 		await expect(endpoint).toHaveValue("https://new.example.com/events");
 		releaseReload();
 		await expect(endpoint).toHaveValue("https://new.example.com/events");
+	},
+};
+
+/** The page says why, and keeps what was typed for another try. */
+export const ARefusedEndpointStaysInTheForm: Story = {
+	play: async ({ canvasElement }) => {
+		refusals = [
+			Response.json(
+				{
+					errors: [
+						{
+							code: "invalid_request",
+							message: "The endpoint has a private address.",
+						},
+					],
+				},
+				{ status: 400 },
+			),
+		];
+		const canvas = within(canvasElement);
+		await canvas.findByRole("checkbox", { name: /^organization.updated/ });
+		const endpoint = canvas.getByLabelText("Event endpoint URL");
+		await userEvent.clear(endpoint);
+		await userEvent.type(endpoint, "https://10.0.0.1/events");
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Save endpoint" }),
+		);
+		await expect(
+			await screen.findByText("The event endpoint was not saved"),
+		).toBeVisible();
+		await expect(endpoint).toHaveValue("https://10.0.0.1/events");
+		await waitFor(() =>
+			expect(
+				canvas.getByRole("button", { name: "Save endpoint" }),
+			).toBeEnabled(),
+		);
 	},
 };

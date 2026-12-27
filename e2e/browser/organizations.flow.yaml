@@ -106,6 +106,7 @@ nodes:
     display_name: "Find it, suspend it with a reason"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       permissions: [clipboard-write]
@@ -226,6 +227,11 @@ nodes:
           timeout_ms: 15000
         - expect: dialog "Suspend ui-lock-{{$runId}}"
           state: hidden
+        # The list shows it by itself, before the new load
+        - expect: {text: Suspended}
+          within: {role: row, has_text: "ui-lock-{{$runId}}"}
+        - expect: {text: "Unpaid invoices {{$runId}}"}
+          within: {role: row, has_text: "ui-lock-{{$runId}}"}
         - goto: /organizations
         - expect: heading "Organizations"
           timeout_ms: 30000
@@ -268,6 +274,7 @@ nodes:
     display_name: "Read who suspended it, reactivate it"
     browser:
       base_url: "{{admin.appUrl}}"
+      fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
@@ -300,6 +307,8 @@ nodes:
           timeout_ms: 15000
         - expect: dialog "Reactivate ui-lock-{{$runId}}"
           state: hidden
+        - expect: {text: Active}
+          within: {role: row, has_text: "ui-lock-{{$runId}}"}
         - goto: /organizations
         - expect: heading "Organizations"
           timeout_ms: 30000
