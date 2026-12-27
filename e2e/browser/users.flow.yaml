@@ -172,9 +172,11 @@ nodes:
         - click: {role: button, name: Email, nth: 0}
         - check: checkbox "garbage+ui-b-{{$runId}}@nanostack.dev"
           within: dialog "Filter by email"
-        # The table has only that user now. The API finds the other one while the person types.
+        # The table has only that user now. The other one stays for a second choice, and the API finds it while the person types.
         - expect: {text: "1 total"}
         - expect: {role: row, has_text: "garbage+ui-b-{{$runId}}@nanostack.dev"}
+        - expect: checkbox "garbage+ui-a-{{$runId}}@nanostack.dev"
+          within: dialog "Filter by email"
         - fill: textbox "Search email options"
           value: nobody-{{$runId}}
         - expect: {text: No options found.}
