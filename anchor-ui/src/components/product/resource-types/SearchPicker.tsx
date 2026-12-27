@@ -69,10 +69,11 @@ export function SearchPicker<T>({
 		term.trim() !== settled || results.isPending || results.isPlaceholderData;
 	const items = useMemo(() => {
 		const found = results.data ?? [];
-		if (!value || found.some((item) => itemKey(item) === itemKey(value)))
-			return found;
-		return [value, ...found];
-	}, [results.data, value, itemKey]);
+		// A search lists what it found, so an empty or failed one says so.
+		const isListed =
+			!value || found.some((item) => itemKey(item) === itemKey(value));
+		return isListed || settled ? found : [value, ...found];
+	}, [results.data, value, itemKey, settled]);
 	const options = useMemo(
 		() =>
 			items.map((item): ComboboxOption => {

@@ -162,11 +162,9 @@ export const AnAbandonedSearchKeepsTheChoice: Story = {
 		const input = await canvas.findByRole("combobox", { name: "Organization" });
 		await userEvent.click(input);
 		await userEvent.type(input, " 1187");
-		await waitFor(() =>
-			expect(
-				screen.queryByRole("option", { name: "Organization 0002" }),
-			).toBeNull(),
-		);
+		await expect(
+			await screen.findByText("No organization matches."),
+		).toBeInTheDocument();
 		await userEvent.keyboard("{Escape}");
 		await waitFor(() => expect(input).toHaveValue(chosen.name));
 		await expect(args.onValueChange).not.toHaveBeenCalled();
