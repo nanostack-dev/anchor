@@ -5,7 +5,7 @@
 # main: true
 name: "Web app: sign-in"
 id: 003246ff-9763-4534-ab21-5d2f8d65d099
-description: "Browser test of the web app. The whole sign-in, five branches. 1: a guest comes back to the asked page; a wrong form and password are refused; the chosen product stays; log out reaches a second tab. 2: a return address and an API address of another site are ignored. 3: with a session, /login, /register and /init lead to the Dashboard. 4, signed out: the opening screen while the server is slow, Service unavailable with Try Again, and the form of a platform that is not set up, with its checks (never sent). 5, signed in: no server, no account (Try again, Log in again), a log out that fails (the log-in page opens; that a new load signs in again is not checked), a session renewed after two hours. Covers AUTH-01 to 10, 14, 16 to 19, 21 to 24, SHELL-06, 07, 13, DASH-01. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/sign-in.flow.yaml. Change it there."
+description: "Browser test of the web app. The whole sign-in, five branches. 1: a guest comes back to the asked page; a wrong form and password are refused; the chosen product stays; log out reaches a second tab. 2: return addresses and API addresses of another site are ignored, also written with a backslash or a tab. 3: with a session, /login, /register and /init wait for a slow server and lead to the Dashboard; a session that ends leads to the log-in page. 4, signed out: the opening screen, Service unavailable with Try Again, and the form of a platform that is not set up (never sent). 5, signed in: no server, no account, a log out that fails (that a new load signs in again is not checked), a session renewed after two hours. Covers AUTH-01 to 10, 14, 16 to 19, 21 to 24, SHELL-06, 07, 13, DASH-01. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/sign-in.flow.yaml. Change it there."
 tags: [anchor-browser]
 nodes:
   admin:
@@ -183,6 +183,55 @@ nodes:
           timeout_ms: 30000
         - expect: page
           url: "{{admin.appUrl}}/"
+        - click: button "Open account menu"
+        - click: menuitem "Log out"
+        - expect: heading "Log in to your account"
+          timeout_ms: 15000
+        # AUTH-06: a backslash, which a browser reads as a slash
+        - goto: /login?redirect=%2F%5Cexample.com
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: heading "Dashboard"
+          timeout_ms: 30000
+        - expect: page
+          url: "{{admin.appUrl}}/"
+        - click: button "Open account menu"
+        - click: menuitem "Log out"
+        - expect: heading "Log in to your account"
+          timeout_ms: 15000
+        # AUTH-06: a tab, which a browser leaves out
+        - goto: /login?redirect=%2F%09%2Fexample.com
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: heading "Dashboard"
+          timeout_ms: 30000
+        - expect: page
+          url: "{{admin.appUrl}}/"
+        - click: button "Open account menu"
+        - click: menuitem "Log out"
+        - expect: heading "Log in to your account"
+          timeout_ms: 15000
+        # AUTH-23: the other API address inside the return address, also after a new load
+        - goto: /login?redirect=%2F%3FbaseUrl%3Dhttps%3A%2F%2Fanchor-e2e.invalid
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: heading "Dashboard"
+          timeout_ms: 30000
+        - expect: page
+          url: "{{admin.appUrl}}/"
+        - goto: /?baseUrl=https%3A%2F%2Fanchor-e2e.invalid
+        - expect: heading "Dashboard"
+          timeout_ms: 30000
+        - expect: {role: button, name: {matches: "^Switch product, current: Platform, 0-ui-0-"}}
     next: cleanup
   guests:
     display_name: "With a session, log-in, sign-up and init open the Dashboard"
@@ -203,16 +252,75 @@ nodes:
         - goto: /products
         - expect: heading "Products"
           timeout_ms: 30000
-        # AUTH-10
+        # AUTH-10: also while the server is slow, no page for guests shows
+        - mock: {url: "**/health", method: GET, delay: "3s", times: 1}
         - goto: /login
+        - expect: {text: "Checking platform setup…"}
+        - expect: {role: heading, name: {matches: '^(Log in to your account|Create an account|Welcome to Anchor)$'}}
+          count: 0
         - expect: heading "Dashboard"
           timeout_ms: 15000
+        - expect: page
+          url: "{{admin.appUrl}}/"
+        - expect: {role: heading, name: {matches: '^(Log in to your account|Create an account|Welcome to Anchor)$'}}
+          count: 0
+        - mock: {url: "**/health", method: GET, delay: "3s", times: 1}
         - goto: /register
+        - expect: {text: "Checking platform setup…"}
+        - expect: {role: heading, name: {matches: '^(Log in to your account|Create an account|Welcome to Anchor)$'}}
+          count: 0
         - expect: heading "Dashboard"
           timeout_ms: 15000
+        - expect: page
+          url: "{{admin.appUrl}}/"
+        - expect: {role: heading, name: {matches: '^(Log in to your account|Create an account|Welcome to Anchor)$'}}
+          count: 0
+        - mock: {url: "**/health", method: GET, delay: "3s", times: 1}
         - goto: /init
+        - expect: {text: "Checking platform setup…"}
+        - expect: {role: heading, name: {matches: '^(Log in to your account|Create an account|Welcome to Anchor)$'}}
+          count: 0
         - expect: heading "Dashboard"
           timeout_ms: 15000
+        - expect: page
+          url: "{{admin.appUrl}}/"
+        - expect: {role: heading, name: {matches: '^(Log in to your account|Create an account|Welcome to Anchor)$'}}
+          count: 0
+        - mock: {url: "**/health", method: GET, delay: "3s", times: 1}
+        - goto: /LOGIN/
+        - expect: {text: "Checking platform setup…"}
+        - expect: {role: heading, name: {matches: '^(Log in to your account|Create an account|Welcome to Anchor)$'}}
+          count: 0
+        - expect: heading "Dashboard"
+          timeout_ms: 15000
+        - expect: page
+          url: "{{admin.appUrl}}/"
+        - expect: {role: heading, name: {matches: '^(Log in to your account|Create an account|Welcome to Anchor)$'}}
+          count: 0
+        # AUTH-05, AUTH-06 with a session
+        - goto: /login?redirect=%2Fproducts%3Fui%3Dkept
+        - expect: heading "Products"
+          timeout_ms: 30000
+        - expect: page
+          url: /products?ui=kept
+        - goto: /login?redirect=https%3A%2F%2Fexample.com
+        - expect: heading "Dashboard"
+          timeout_ms: 30000
+        - expect: page
+          url: "{{admin.appUrl}}/"
+        # A session that the server ended: the log-in page, and it stays open. Last, because the mocks stay
+        - mock: {url: "**/v1/me", method: GET, status: 401, json: {errors: []}}
+        - mock: {url: "**/v1/auth/refresh", method: POST, status: 401, json: {errors: []}}
+        - goto: /products?ui=ended
+        - expect: heading "Log in to your account"
+          timeout_ms: 30000
+        - expect: page
+          url: {contains: "/login?redirect=%2Fproducts%3Fui%3Dended"}
+        - goto: /login
+        - expect: heading "Log in to your account"
+          timeout_ms: 30000
+        - expect: page
+          url: {matches: '/login$'}
     next: cleanup
   down:
     display_name: "Signed out: a slow server, no server, a platform that is not set up"

@@ -4,7 +4,7 @@
 # covers: apps/anchor/internal/mapper/{product_permission_mapper,product_resource_permission_mapper}.go, apps/anchor/internal/service/{permission_service,resource_permission_service,permission_name_helpers}.go, apps/anchor/internal/repository/{product_permission_repository,product_resource_permission_repository}.go
 name: "Web app: permissions"
 id: 4d2a803e-5585-4cd5-bc3c-327718433b62
-description: "Browser test of the web app. Covers PERM-01 to 06 and CAT-01. The form asks for the resource type first and writes it into the name; a name of one letter and a double name are refused. The list is searched and filtered by type, and names the roles that hold a permission. The description changes, name and type are locked. Before a permission goes, the question names the role that loses it; after it the role has no permission. The address of a deleted permission says that it did not load. The catalog of Anchor is searched and offers no way to create, change or delete. Makes its own administrator and product, and deletes them always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/permissions.flow.yaml. Change it there."
+description: "Browser test of the web app. The form asks for the resource type first and writes it into the name; a name of one letter and a double name are refused. The list is searched and filtered by type, and names both roles that hold a permission. The description changes, Cancel drops it, name and type are locked. Before a permission goes, the question names the roles that lose it; after it the role has none. Two of three go by ticking. The address of a deleted permission says that it did not load, and a missing one is asked for once. The catalog of Anchor is searched and offers no way to change it. Covers PERM-01 to 06 and CAT-01. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/permissions.flow.yaml. Change it there."
 tags:
   - anchor-browser
 version: "1.0"
@@ -73,6 +73,16 @@ nodes:
       body: {"name":"ui-holder-{{$runId}}","resource_type":"document","permissions":["document:read"]}
     outputs: {"id":"$.id"}
     expect: ["status: 201"]
+    next: second
+  second:
+    display_name: "Create a second role that holds it (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/roles"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"ui-second-{{$runId}}","resource_type":"document","permissions":["document:read"]}
+    expect: ["status: 201"]
     next: create
   create:
     display_name: "Create a permission, find it in the list"
@@ -99,6 +109,9 @@ nodes:
         - expect: heading "Create permission"
         - expect: button "Create permission"
           state: disabled
+        - expect: combobox "Resource type"
+          value: ""
+        - expect: {placeholder: Choose a resource type}
         - click: combobox "Resource type"
         - click: option "Document"
         - expect: textbox "Name"
@@ -132,7 +145,7 @@ nodes:
           contains: "First text {{$runId}}"
         - expect: {text: No roles}
           within: {role: row, has_text: "document:share"}
-        - expect: 'list "Roles holding document:read: ui-holder-{{$runId}}"'
+        - expect: 'list "Roles holding document:read: ui-holder-{{$runId}}, ui-second-{{$runId}}"'
           within: {role: row, has_text: "document:read"}
         - fill: textbox "Search permissions"
           value: SHARE
@@ -193,6 +206,14 @@ nodes:
         - click: menuitem "View permission"
         - expect: region "Resource permission details"
         - click: link "Edit permission"
+        - fill: textbox "Description (optional)"
+          value: Dropped text
+        - click: button "Cancel"
+        - expect: region "Resource permission details"
+        - expect: {text: "First text {{$runId}}"}
+        - expect: {text: Dropped text}
+          count: 0
+        - click: link "Edit permission"
         - expect: heading "Edit document:share"
         - expect: textbox "Name"
           state: disabled
@@ -230,7 +251,7 @@ nodes:
         - click: menuitem "Delete permission"
         - expect: {text: Roles affected}
           within: alertdialog "Delete the permission document:read?"
-        - expect: {text: "These roles lose it: ui-holder-{{$runId}}"}
+        - expect: {text: "These roles lose it: ui-holder-{{$runId}}, ui-second-{{$runId}}"}
           within: alertdialog "Delete the permission document:read?"
         - click: button "Delete permission"
           within: alertdialog "Delete the permission document:read?"
@@ -252,11 +273,44 @@ nodes:
         - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
         - expect: region "Role details"
           contains: No permissions assigned
+        # The page asks only once for a permission that is missing: a second request would bring this one.
+        # It was not open before, so the browser has no copy of it. Opened from the list, because a new load can ask twice
+        - mock: {url: "**/resource-permissions/organization*view", method: GET, status: 404, json: {errors: [{code: "RESOURCE_PERMISSION_NOT_FOUND", message: "Resource permission not found"}]}, times: 1}
+        - goto: /products/resources/permissions
+        - expect: {text: "3 total"}
+          timeout_ms: 30000
+        - click: button "Actions for organization:view"
+        - click: menuitem "View permission"
+        - expect: heading "Could not load resource permission"
+          timeout_ms: 15000
+        # PERM-05: two at once; the one that is not ticked stays
+        - goto: /products/resources/permissions
+        - expect: heading "Resource permissions"
+          timeout_ms: 30000
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "document:list"}
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "organization:view"}
+        - click: button "Bulk actions"
+        - click: menuitem "Delete selected"
+        - expect: listitem
+          count: 2
+          within: alertdialog "Delete selected (2)?"
+        - click: button "Delete selected"
+          within: alertdialog "Delete selected (2)?"
+        - expect: {text: 2 succeeded. 0 failed.}
+          timeout_ms: 15000
+        - expect: {text: "1 total"}
+        - expect: {role: row, has_text: "document:share"}
         # PERM-06
         - goto: /products/resources/permissions/document%3Aread
         - expect: heading "Could not load resource permission"
           timeout_ms: 30000
         - expect: button "Try again"
+        - click: link "Resource permissions"
+          within: navigation "Breadcrumb"
+        - expect: heading "Resource permissions"
+        - expect: {text: "1 total"}
         # CAT-01
         - goto: /products/permissions
         - expect: heading "Anchor permissions"
@@ -295,6 +349,24 @@ nodes:
       headers:
         Authorization: "Bearer {{admin.authToken}}"
     expect: ["status: 200","$.permissions empty"]
+    next: list
+  list:
+    display_name: "The first ticked permission is gone (404)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-permissions/document:list"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+    expect: ["status: 404"]
+    next: view
+  view:
+    display_name: "The second ticked permission is gone (404)"
+    request:
+      method: GET
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-permissions/organization:view"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+    expect: ["status: 404"]
     next: cleanup
   cleanup:
     display_name: Delete the administrator and the product

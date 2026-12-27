@@ -3,7 +3,7 @@
 # covers: apps/anchor/internal/mapper/{platform_user_mapper,invitation_mapper}.go, apps/anchor/internal/service/{invitation_service,platform_user_service,auth_service}.go, apps/anchor/internal/repository/{platform_invitation_repository,platform_tenant_user_repository}.go
 name: "Web app: administrators"
 id: af3c3938-9efd-4c95-ac97-98b1cbc31a3d
-description: "Browser test of the web app. Three branches. 1: a person is invited (a bad and an invited address are refused); the link is copied from the message and from the list, both the same; in a new browser the email is locked, weak or different passwords are refused, then sign-up and a new log-in; the used link and a sign-up without one are refused. 2: the list is searched, filtered and sorted; the owner and the own account cannot be deleted, one is by the menu, two by ticking; a deleted one cannot log in. 3: a browser that refuses the clipboard is told so; one invitation is deleted after a Cancel, two by ticking; a deleted one cannot be used. Never Select all. The link is a secret. Left out: the open page of a deleted person. Covers PINV-01 to 05, PLAT-01 to 05, AUTH-11 to 13, 20. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/administrators.flow.yaml. Change it there."
+description: "Browser test of the web app. Three branches. 1: a person is invited (a bad and an invited address are refused); the link is copied from the message and the list, both the same; in a new browser the email is locked, weak or different passwords are refused, then sign-up and a new log-in; the used link and a sign-up without one are refused. 2: the list is searched, filtered and sorted; the owner and the own account cannot be deleted, one is by the menu, two by ticking; a deleted one cannot log in. 3: a browser that refuses the clipboard is told so; one invitation is deleted after a Cancel, two by ticking, a third stays; a deleted one cannot be used. Never Select all. The link is a secret. Left out: the open page of a deleted person. Covers PINV-01 to 05, PLAT-01 to 05, AUTH-11 to 13, 20. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/administrators.flow.yaml. Change it there."
 tags: [anchor-browser]
 nodes:
   admin:
@@ -83,11 +83,11 @@ nodes:
     expect: ["status: 201"]
     next: moreinv
   moreinv:
-    display_name: "Create two more invitations"
+    display_name: "Create three more invitations"
     loop:
-      items: ["i2", "i3"]
+      items: ["i2", "i3", "i4"]
       item_var: n
-      max_iterations: 2
+      max_iterations: 3
       continue_on_error: false
       body:
         nodes:
@@ -272,7 +272,7 @@ nodes:
         - expect: {text: No invitations match your search}
         - fill: textbox "Search invitations"
           value: "ui-{{$runId}}"
-        - expect: {text: "3 total"}
+        - expect: {text: "4 total"}
         # PINV-03 when the browser refuses: this step has no permission for the clipboard
         - click: button "Actions for garbage+i2-ui-{{$runId}}@nanostack.dev"
         - click: menuitem "Copy invitation link"
@@ -289,7 +289,7 @@ nodes:
         - expect: {text: No invitations match your search}
         - fill: textbox "Search invitations"
           value: "ui-{{$runId}}"
-        - expect: {text: 3 total}
+        - expect: {text: 4 total}
         # PINV-04
         - click: button "Actions for garbage+i1-ui-{{$runId}}@nanostack.dev"
         - click: menuitem "Delete invitation"
@@ -302,7 +302,7 @@ nodes:
         - expect: {text: No invitations match your search}
         - fill: textbox "Search invitations"
           value: "ui-{{$runId}}"
-        - expect: {text: 3 total}
+        - expect: {text: 4 total}
         - expect: {role: row, has_text: "garbage+i1-ui-{{$runId}}@nanostack.dev"}
         - click: button "Actions for garbage+i1-ui-{{$runId}}@nanostack.dev"
         - click: menuitem "Delete invitation"
@@ -311,7 +311,7 @@ nodes:
         - expect: region "Notifications"
           contains: Invitation deleted
           timeout_ms: 15000
-        - expect: {text: 2 total}
+        - expect: {text: 3 total}
         - expect: {role: row, has_text: "garbage+i1-ui-{{$runId}}@nanostack.dev"}
           count: 0
         - check: checkbox "Select row"
@@ -337,8 +337,12 @@ nodes:
           timeout_ms: 30000
         - fill: textbox "Search invitations"
           value: "ui-{{$runId}}"
-        - expect: {text: No invitations match your search}
-        - screenshot: no-invitations
+        # The one that nobody ticked stays
+        - expect: {text: 1 total}
+        - expect: {role: row, has_text: "garbage+i4-ui-{{$runId}}@nanostack.dev"}
+        - expect: row
+          count: 2
+        - screenshot: invitations-left
     next: deadlink
   deadlink:
     display_name: "The deleted invitation cannot be used (400)"

@@ -2,7 +2,7 @@
 # covers: apps/anchor/internal/{access,authz,resource,roleassignment}/**, apps/anchor/internal/domain/{resource,roleassignment}/**, apps/anchor/internal/api/{access_api,resource_api,resource_member_api}.go
 name: "Web app: check access"
 id: d99b1547-25d4-4868-96a4-df5c52742cff
-description: "Browser test of the web app. Covers ACCESS-01 to 04, 06, 07, 09 and 10. An empty product says that there is nothing to choose. Check stays off until the question is complete. Organization, member, permission and resource are found by search; a member without an external ID is listed with the reason and cannot be chosen. A role on a folder allows a document two levels below: the page names the role and the path, and lights up the types. Another choice drops the answer. Denied is explained for a permission of another type, for a resource above the role, for the organization, for a suspended user and for a suspended organization. A person who is not a member cannot be asked about: the field lists only members. The access API gives the same answers. Makes its own administrator and product, and deletes them always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/check-access.flow.yaml. Change it there."
+description: "Browser test of the web app. An empty product says that there is nothing to choose. Check stays off until the question is complete. Organization, member, permission and resource are found by search; a member without an external ID cannot be chosen, a person who is no member is not listed. A role on a folder allows a document two levels below: the page names role and path, and lights up the types, for a screen reader too. A role of the organization itself is named beside it. Another choice drops the answer. Denied is explained for a permission of another type, a resource above the role, the organization, a suspended user and a suspended organization. The access API agrees. Covers ACCESS-01 to 04, 06, 07, 09, 10. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/check-access.flow.yaml. Change it there."
 tags:
   - anchor-browser
 version: "1.0"
@@ -336,6 +336,15 @@ nodes:
           contains: Folder
         - expect: {css: "[data-trace=path]"}
           count: 3
+        # What a screen reader says about each type
+        - expect: {css: "[aria-label='Folder'][aria-describedby] + [id$='-description']"}
+          text: "Slug folder. Nests in itself. On the checked path. Grants access: ui-viewer-{{$runId}}."
+        - expect: {css: "[aria-label='Document'][aria-describedby] + [id$='-description']"}
+          text: Slug document. On the checked path.
+        - expect: {css: "[aria-label='Project'][aria-describedby] + [id$='-description']"}
+          text: Slug project. On the checked path.
+        - expect: {css: "[aria-label='Organization'][aria-describedby] + [id$='-description']"}
+          text: Built in. Slug organization. On the checked path.
         - screenshot: allowed
         # ACCESS-09, ACCESS-04
         - fill: combobox "Permission"
@@ -383,18 +392,138 @@ nodes:
         - expect: listitem
           count: 2
           within: list "Path from the resource to the Organization"
+        - expect: region "Access decision"
+          contains: Roles reach down the tree, never up
+        - expect: {role: listitem, nth: 0}
+          contains: "Website redesign (Project)"
+          within: list "Path from the resource to the Organization"
+        - expect: {role: listitem, nth: 1}
+          contains: "ui-acme-{{$runId}} (Organization)"
+          within: list "Path from the resource to the Organization"
+        - expect: {css: "[aria-label='Project'][aria-describedby] + [id$='-description']"}
+          text: Slug project. On the checked path.
+        - expect: {css: "[aria-label='Folder'][aria-describedby] + [id$='-description']"}
+          text: Slug folder. Nests in itself.
         # ACCESS-07
         - click: combobox "Resource type"
           within: region "Check access"
         - click: option "Organization"
         - expect: combobox "Resource"
           count: 0
+        - expect: {css: "[aria-label='Project'][aria-describedby] + [id$='-description']"}
+          text: Slug project.
         - expect: {text: "Checks ui-acme-{{$runId}} itself."}
         - click: button "Check"
         - expect: region "Access decision"
           contains: "Denied"
         - expect: region "Access decision"
           contains: "No role Dan Okafor holds on ui-acme-{{$runId}} or above it grants document:view."
+    next: scope
+  scope:
+    display_name: "Find the type Project (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-types/search"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"filter":{"slugs":["project"]},"pagination":{"limit":10,"offset":0}}
+    outputs: {id: "$.items[0].id"}
+    expect: ["status: 200","$.items[0].slug equals project"]
+    next: allow
+  allow:
+    display_name: "Turn on its custom roles (200)"
+    request:
+      method: PATCH
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/resource-types/{{scope.id}}"
+      headers: {Authorization: "Bearer {{admin.authToken}}"}
+      body: {"allows_custom_roles":true}
+    expect: ["status: 200"]
+    next: ownrole
+  ownrole:
+    display_name: "The organization makes its own role on Project (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{org.id}}/roles"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"name":"ui-release-{{$runId}}","resource_type":"project","permissions":["document:view"]}
+    outputs: {id: $.id}
+    expect: ["status: 201"]
+    next: owngrant
+  owngrant:
+    display_name: "Dan holds it on the project above (2xx)"
+    request:
+      method: PUT
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{org.id}}/resources/project/ui-website/members/{{dan.id}}"
+      headers: {X-Product-Api-Key: "{{admin.productKey}}"}
+      body: {"role_ids":["{{ownrole.id}}"]}
+    expect: ["status between 200 299"]
+    next: both
+  both:
+    display_name: "Two roles allow it: one of the product, one of the organization"
+    browser:
+      base_url: "{{admin.appUrl}}"
+      viewport: 1440x900
+      timeout_ms: 240000
+      steps:
+        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
+        - fill: textbox "Email"
+          value: "{{admin.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{admin.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+          timeout_ms: 30000
+        - goto: /products/resources/types
+        - expect: heading "Resource types"
+          timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
+        - expect: button "Document"
+          within: region "Resource type tree"
+        - fill: combobox "Organization"
+          value: "acme"
+          within: region "Check access"
+        - click: {role: option, name: {matches: "^ui-acme-{{$runId}}"}}
+        - expect: combobox "Organization"
+          value: "ui-acme-{{$runId}}"
+          within: region "Check access"
+        - fill: combobox "Member"
+          value: "dan"
+          within: region "Check access"
+        - click: {role: option, name: {matches: "^Dan Okafor"}}
+        - expect: combobox "Member"
+          value: "Dan Okafor"
+          within: region "Check access"
+        - fill: combobox "Permission"
+          value: "view"
+          within: region "Check access"
+        - click: {role: option, name: {matches: "^document:view"}}
+        - expect: combobox "Permission"
+          value: "document:view"
+          within: region "Check access"
+        - click: combobox "Resource type"
+          within: region "Check access"
+        - click: option "Document"
+        - fill: combobox "Resource"
+          value: "pric"
+          within: region "Check access"
+        - click: {role: option, name: {matches: "^Pricing page"}}
+        - expect: combobox "Resource"
+          value: "Pricing page"
+          within: region "Check access"
+        # ACCESS-03
+        - click: button "Check"
+        - expect: region "Access decision"
+          contains: "Allowed"
+        - expect: listitem
+          count: 2
+          within: list "Granted by"
+        - expect: {role: listitem, nth: 0}
+          text: "ui-viewer-{{$runId}} role on Folder Design"
+          within: list "Granted by"
+        - expect: {role: listitem, nth: 1}
+          text: "ui-release-{{$runId}} role on Project Website redesign"
+          within: list "Granted by"
+        - expect: {css: "[aria-label='Project'][aria-describedby] + [id$='-description']"}
+          text: "Slug project. On the checked path. Grants access: ui-release-{{$runId}}."
     next: suspend
   suspend:
     display_name: "Suspend the user (200)"

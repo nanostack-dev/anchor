@@ -4,5 +4,6 @@
 	"wrongBody": "<p>Hello {{ .name</p>",
 	"madeSubject": "Order {{ .code }}",
 	"madeBody": "<h1>Order {{ .code }}</h1><p>made-in-browser</p>",
-	"varsBody": "<h1>Order {{ .count }}</h1><h2>{{ .title }}</h2><p>{{ .address.city }}</p><ul>{{ range .items }}<li>{{ .sku }}</li>{{ end }}</ul>"
+	"varsBody": "<h1>Order {{ .count }}</h1><h2>{{ .title }}</h2><p>{{ .address.city }}</p><ul>{{ range .items }}<li>{{ .sku }}</li>{{ end }}</ul>",
+	"typedBody": "<h1>Invoice {{ printf \"%.2f\" .count }}</h1><p>{{ if .enabled }}Enabled{{ else }}Disabled{{ end }}</p><ul>{{ range .lines }}<li>{{ .sku }}: {{ .amount }}</li>{{ end }}{{ range .tags }}<li>{{ . }}</li>{{ end }}</ul>"
 }

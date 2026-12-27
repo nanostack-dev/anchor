@@ -3,7 +3,7 @@
 # covers: apps/anchor/internal/domain/product/*, apps/anchor/internal/api/product_api.go, apps/anchor/internal/service/product_service.go, apps/anchor/internal/repository/product_repository.go, apps/anchor/internal/mapper/product_mapper.go
 name: "Web app: products and the switcher"
 id: 9e1903b1-1609-47dd-85fb-188f4891151d
-description: "Browser test of the web app. Three branches on products of their own. 1: create a product on the page and one from the switcher (one letter and a double name are refused), switch between two, search, sort, pages and filter, All products closes the menu, change name, description and prefix (a bad prefix is refused and the field says the rule), protect it so that Delete is off, delete one by its menu and two by ticking them; the API has the values, and an organization key starts with the new prefix. 2: an edit that was not saved stays with its product when the person switches. 3: a saved name is in the switcher at once, and an unknown product says that it is not found. Rows are ticked by name only. Covers PROD-01 to 11, SHELL-05, 08 and 09, TABLE-12 and 13. Makes its own administrator and products, and deletes them always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/products.flow.yaml. Change it there."
+description: "Browser test of the web app. Three branches with own products. 1: create one on the page and one from the switcher (one letter and a double name are refused), switch, search with and without a match, sort, pages and filter, All products closes the menu, change name, description and prefix (a bad one is refused with the rule), protect it so that Delete is off, delete one by its menu and two by ticking; the API has the values, an organization key has the new prefix. 2: an edit that was not saved stays with its product when the person switches. 3: a saved name is in the switcher at once, an unknown product is not found, one that does not load says so and loads with Try again. Rows are ticked by name only. Covers PROD-01 to 11, SHELL-05, 08, 09, TABLE-12, 13. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/products.flow.yaml. Change it there."
 tags: [anchor-browser]
 nodes:
   admin:
@@ -250,6 +250,14 @@ nodes:
         - expect: {role: row, has_text: "0-ui-row-07-{{$runId}}"}
         - click: button "Clear all"
         - expect: {text: "16 total"}
+        - fill: textbox "Search products"
+          value: "none-{{$runId}}"
+        - expect: {text: No products match your search}
+        - click: button "Clear search"
+        - expect: textbox "Search products"
+          value: ""
+        - expect: row
+          count: 11
         # PROD-10
         - goto: /products/{{admin.productId}}/edit
         - expect: heading "General"
@@ -266,6 +274,10 @@ nodes:
         - expect: {text: Invalid input}
           state: hidden
           timeout_ms: 5000
+        - fill: textbox "Organization API key prefix"
+          value: good_prefix2
+        - expect: button "Update product"
+          state: enabled
         - fill: textbox "Organization API key prefix"
           value: uitest
         - fill: textbox "Product name"
@@ -539,6 +551,25 @@ nodes:
         - goto: /products/WRONG/edit
         - expect: {text: Product not found}
           timeout_ms: 15000
+        - click: link "All products"
+        - expect: heading "Products"
+        - expect: page
+          url: {matches: "/products$"}
+        # A product that did not load is never called missing
+        - mock: {url: "**/v1/products/{{named.id}}", method: GET, status: 503}
+        - goto: "/products/{{named.id}}/edit"
+        - expect: {text: The product did not load}
+          timeout_ms: 30000
+        - expect: {text: Product not found}
+          count: 0
+        # From here the requests reach the server again
+        - mock: {url: "**/v1/products/{{named.id}}", method: GET, delay: "10ms"}
+        - click: button "Try again"
+          responds: {url: "**/v1/products/{{named.id}}", method: GET, status: 200}
+        - expect: textbox "Product name"
+          value: "0-ui-name-new-{{$runId}}"
+        - expect: {text: The product did not load}
+          count: 0
     next: cleanup
   cleanup:
     display_name: Delete the administrator and the products

@@ -2,7 +2,7 @@
 # covers: apps/anchor/internal/domain/product/role/**, apps/anchor/internal/api/product_role_api.go, apps/anchor/internal/service/{product_role_service,permission_name_helpers}.go, apps/anchor/internal/repository/product_role_repository.go, apps/anchor/internal/mapper/product_role_mapper.go
 name: "Web app: roles"
 id: 09a16021-2209-4f5c-a14b-d83560da3765
-description: "Browser test of the web app. The form offers only the permissions of the chosen resource type and of those below it; a type without permissions leads to the form for one; a name of one letter and a double name are refused. A role with two permissions and one without any are made. The list is searched and filtered. Copy ID gives the ID; a browser that refuses the clipboard is told so. Name and permissions change, the type cannot. A role that a member holds stays, and the question says why; of two roles deleted at once one fails, is named and stays ticked. The address of a deleted role says that it did not load. Covers ROLE-01 to 12 and TABLE-14. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/roles.flow.yaml. Change it there."
+description: "Browser test of the web app. The form asks for the resource type, offers only the permissions of it and of those below, and names the types that are not offered; a type without permissions leads to the form for one; a name of one letter and a double name are refused. Roles with two and with no permissions are made. The list is searched and filtered. Copy ID gives the ID; a refused clipboard is told. Name and permissions change, the type cannot. A role that a member holds stays, and the question warns and says why; of two deleted at once one fails and stays ticked, two others both go. The address of a deleted role says that it did not load, and a missing one is asked for once. Covers ROLE-01 to 12, TABLE-14. Makes its own data and deletes it always. Needs a runner with a browser. Do not add the tag anchor: the deploy gate has no browser. Source: anchor/e2e/browser/roles.flow.yaml. Change it there."
 tags:
   - anchor-browser
 version: "1.0"
@@ -169,10 +169,32 @@ nodes:
         - expect: heading "Create role"
         - expect: button "Create role"
           state: disabled
+        - expect: combobox "Resource type"
+          value: ""
+        - expect: {placeholder: Choose a resource type}
+        - expect: group "Scope"
+          contains: Choose a resource type to see the permissions the role can hold.
         # ROLE-03
         - click: combobox "Resource type"
         - click: option "Folder"
         - expect: {text: No permissions to add}
+        - expect: group "Permissions"
+          contains: "Organization, Project, Document aren't offered: they sit above or beside Folder."
+        - expect: group "Summary"
+          contains: "None. Members holding this role get no permission from it."
+        - fill: textbox "Name"
+          value: ui-bare-{{$runId}}
+        - click: button "Create role"
+        - expect: heading "ui-bare-{{$runId}}"
+        - expect: region "Role details"
+          contains: Folder
+        - expect: region "Role details"
+          contains: No permissions assigned
+        - goto: /products/resources/roles/new
+        - expect: heading "Create role"
+          timeout_ms: 30000
+        - click: combobox "Resource type"
+        - click: option "Folder"
         - click: link "Create a permission"
         - expect: heading "Create permission"
         - expect: combobox "Resource type"
@@ -192,6 +214,8 @@ nodes:
           count: 4
         - expect: checkbox "organization:view"
           count: 0
+        - expect: group "Permissions"
+          contains: "Organization, Folder aren't offered: they sit above or beside Project."
         - fill: textbox "Search permissions"
           value: document
         - expect: checkbox
@@ -250,11 +274,14 @@ nodes:
         - expect: heading "Roles"
           timeout_ms: 30000
         - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-        - expect: {text: "5 total"}
+        - expect: {text: "6 total"}
         - expect: {role: row, has_text: "ui-made-{{$runId}}"}
           contains: "Made in the browser"
         - expect: {role: row, has_text: "ui-made-{{$runId}}"}
           contains: "Project"
+        # The number of its permissions
+        - expect: cell "2"
+          within: {role: row, has_text: "ui-made-{{$runId}}"}
         - expect: {role: row, has_text: "ui-empty-{{$runId}}"}
           contains: "Organization"
     next: made
@@ -289,7 +316,7 @@ nodes:
         - expect: heading "Roles"
           timeout_ms: 30000
         - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-        - expect: {text: "5 total"}
+        - expect: {text: "6 total"}
         # ROLE-06
         - fill: textbox "Search roles"
           value: UI-MADE
@@ -298,7 +325,7 @@ nodes:
           contains: "Project"
         - fill: textbox "Search roles"
           value: ""
-        - expect: {text: "5 total"}
+        - expect: {text: "6 total"}
         - click: {role: button, name: Name, nth: 0}
         - check: checkbox "ui-third-{{$runId}}"
           within: dialog "Filter by name"
@@ -307,7 +334,7 @@ nodes:
         - expect: {role: row, has_text: "ui-third-{{$runId}}"}
           contains: "Folder"
         - click: button "Clear all"
-        - expect: {text: "5 total"}
+        - expect: {text: "6 total"}
         - click: {role: button, name: Resource type, nth: 0}
         - check: checkbox "Project"
           within: dialog "Filter by resource type"
@@ -321,18 +348,20 @@ nodes:
         - expect: heading "Roles"
           timeout_ms: 30000
         - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-        - expect: {text: "1 total"}
+        - expect: {text: "2 total"}
         - expect: {role: row, has_text: "ui-third-{{$runId}}"}
+          contains: "Folder"
+        - expect: {role: row, has_text: "ui-bare-{{$runId}}"}
           contains: "Folder"
         - goto: /products/resources/roles
         - expect: heading "Roles"
           timeout_ms: 30000
         - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-        - expect: {text: "5 total"}
+        - expect: {text: "6 total"}
         - click: button "Name"
           within: columnheader "Name"
         - expect: {role: row, nth: 1}
-          contains: ui-empty-{{$runId}}
+          contains: ui-bare-{{$runId}}
         - click: button "Name"
           within: columnheader "Name"
         - expect: {role: row, nth: 1}
@@ -353,7 +382,7 @@ nodes:
         - expect: heading "Roles"
           timeout_ms: 30000
         - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-        - expect: {text: "5 total"}
+        - expect: {text: "6 total"}
         # ROLE-07
         - click: button "Actions for ui-made-{{$runId}}"
         - click: menuitem "View role"
@@ -415,6 +444,16 @@ nodes:
       headers:
         Authorization: "Bearer {{admin.authToken}}"
     expect: ["status: 200","$.name equals ui-changed-{{$runId}}","$.resource_type equals project","$.permissions[*].permission_name contains document:read","$.permissions[*].permission_name contains document:write","$.permissions[*].permission_name not_contains project:read"]
+    next: emptied
+  emptied:
+    display_name: "The API replaces its permissions with an empty list (200)"
+    request:
+      method: PUT
+      url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/roles/{{made.id}}"
+      headers:
+        Authorization: "Bearer {{admin.authToken}}"
+      body: {"name":"ui-changed-{{$runId}}","permissions":[]}
+    expect: ["status: 200","$.permissions empty"]
     next: delete
   delete:
     display_name: "Delete roles; the one in use stays"
@@ -435,7 +474,19 @@ nodes:
         - expect: heading "Roles"
           timeout_ms: 30000
         - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-        - expect: {text: "5 total"}
+        - expect: {text: "6 total"}
+        # The API took all permissions of this role away
+        - goto: /products/resources/roles/{{made.id}}
+        - expect: heading "ui-changed-{{$runId}}"
+          timeout_ms: 30000
+        - expect: region "Role details"
+          contains: No permissions assigned
+        - expect: region "Role details"
+          contains: Project
+        - goto: /products/resources/roles
+        - expect: heading "Roles"
+          timeout_ms: 30000
+        - expect: {text: "6 total"}
         # ROLE-10
         - click: button "Actions for ui-spare-{{$runId}}"
         - click: menuitem "Delete role"
@@ -448,12 +499,14 @@ nodes:
         - expect: heading "Roles"
           timeout_ms: 30000
         - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-        - expect: {text: "4 total"}
+        - expect: {text: "5 total"}
         - expect: {role: row, has_text: "ui-spare-{{$runId}}"}
           count: 0
         # ROLE-11
         - click: button "Actions for ui-held-{{$runId}}"
         - click: menuitem "Delete role"
+        - expect: alertdialog "Delete the role ui-held-{{$runId}}?"
+          contains: This will fail if the role is currently assigned to any users.
         - click: button "Delete role"
           within: alertdialog "Delete the role ui-held-{{$runId}}?"
         - expect: alertdialog "Delete the role ui-held-{{$runId}}?"
@@ -492,7 +545,7 @@ nodes:
         - expect: heading "Roles"
           timeout_ms: 30000
         - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-        - expect: {text: "3 total"}
+        - expect: {text: "4 total"}
         - expect: {role: row, has_text: "ui-held-{{$runId}}"}
           contains: "Organization"
         - expect: {role: row, has_text: "ui-changed-{{$runId}}"}
@@ -501,6 +554,28 @@ nodes:
           contains: "Folder"
         - expect: {role: row, has_text: "ui-empty-{{$runId}}"}
           count: 0
+        # TABLE-13: a search, then two that both go; the others stay
+        - fill: textbox "Search roles"
+          value: none-{{$runId}}
+        - expect: {text: No roles match your search}
+        - fill: textbox "Search roles"
+          value: ui-
+        - expect: {text: "4 total"}
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "ui-bare-{{$runId}}"}
+        - check: checkbox "Select row"
+          within: {role: row, has_text: "ui-third-{{$runId}}"}
+        - click: button "Bulk actions"
+        - click: menuitem "Delete selected"
+        - click: button "Delete selected"
+          within: alertdialog "Delete selected (2)?"
+        - expect: {text: 2 succeeded. 0 failed.}
+          timeout_ms: 15000
+        - goto: /products/resources/roles
+        - expect: heading "Roles"
+          timeout_ms: 30000
+        - expect: {text: "2 total"}
+        - expect: {role: row, has_text: "ui-changed-{{$runId}}"}
         - click: button "Actions for ui-held-{{$runId}}"
         # ROLE-09 when the browser refuses: this step has no permission for the clipboard
         - click: menuitem "Copy ID"
@@ -517,6 +592,17 @@ nodes:
         - expect: heading "Could not load role"
           timeout_ms: 30000
         - expect: button "Try again"
+        - click: link "Roles"
+          within: navigation "Breadcrumb"
+        - expect: heading "Roles"
+        - expect: {text: "2 total"}
+        # The page asks only once for a role that is missing: a second request would bring this one.
+        # Opened from the list, because a new load can ask twice
+        - mock: {url: "**/roles/{{held.id}}", method: GET, status: 404, json: {errors: [{code: "ROLE_NOT_FOUND", message: "Role not found"}]}, times: 1}
+        - click: button "Actions for ui-held-{{$runId}}"
+        - click: menuitem "View role"
+        - expect: heading "Could not load role"
+          timeout_ms: 15000
     next: held2
   held2:
     display_name: "The role in use is still there (200)"
