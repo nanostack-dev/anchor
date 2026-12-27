@@ -797,6 +797,22 @@ function ExampleVarInput({
 	);
 }
 
+/** The example with an empty value for each variable it does not have yet. */
+function withEveryVariable(
+	example: TemplateExample,
+	names: string[],
+): TemplateExample {
+	const missing = names.filter((name) => !(name in (example.variables ?? {})));
+	if (missing.length === 0) return example;
+	return {
+		...example,
+		variables: {
+			...example.variables,
+			...Object.fromEntries(missing.map((name) => [name, ""])),
+		},
+	};
+}
+
 function ExampleManager({
 	productId,
 	templateId,
@@ -830,19 +846,22 @@ function ExampleManager({
 	const [rawText, setRawText] = useState("");
 	const [rawError, setRawError] = useState<string | null>(null);
 	const [hydrated, setHydrated] = useState(false);
+	const examplesEdited = useRef(false);
 	const schemaNames = useMemo(() => variables.map((v) => v.name), [variables]);
 
 	useEffect(() => {
-		if (data && !hydrated) {
-			setExamples(data.examples ?? []);
-			if ((data.examples ?? []).length > 0) {
-				const first = data.examples[0];
-				setActiveId(first.id);
-				onActiveChange(stringifyExampleValues(first.variables ?? {}));
-			}
-			setHydrated(true);
-		}
-	}, [data, hydrated, onActiveChange]);
+		if (!data || examplesEdited.current) return;
+		const loaded = (data.examples ?? []).map((each) =>
+			withEveryVariable(each, schemaNames),
+		);
+		const active = loaded.find((each) => each.id === activeId) ?? loaded[0];
+		setExamples(loaded);
+		setActiveId(active?.id ?? null);
+		if (active || activeId)
+			onActiveChange(stringifyExampleValues(active?.variables ?? {}));
+		setRawText(JSON.stringify(active?.variables ?? {}, null, 2));
+		setHydrated(true);
+	}, [activeId, data, onActiveChange, schemaNames]);
 
 	const { mutate: saveExamples } = useMutation({
 		...saveEmailTemplateExamplesMutation(),
@@ -870,6 +889,7 @@ function ExampleManager({
 	}
 
 	function handleNewExample() {
+		examplesEdited.current = true;
 		const id = `ex-${Date.now().toString(36)}`;
 		const prefilled: Record<string, unknown> = {};
 		for (const name of detectedVarNames) prefilled[name] = "";
@@ -887,6 +907,7 @@ function ExampleManager({
 	}
 
 	function handleDeleteExample(id: string) {
+		examplesEdited.current = true;
 		const updated = examples.filter((e) => e.id !== id);
 		setExamples(updated);
 		if (activeId === id) {
@@ -899,10 +920,12 @@ function ExampleManager({
 	}
 
 	function handleNameChange(id: string, name: string) {
+		examplesEdited.current = true;
 		setExamples((prev) => prev.map((e) => (e.id === id ? { ...e, name } : e)));
 	}
 
 	function handleVarChange(varName: string, value: string) {
+		examplesEdited.current = true;
 		setExamples((prev) =>
 			prev.map((e) => {
 				if (e.id !== activeId) return e;
@@ -913,6 +936,7 @@ function ExampleManager({
 	}
 
 	function handleRawChange(text: string) {
+		examplesEdited.current = true;
 		setRawText(text);
 		try {
 			const parsed = JSON.parse(text);
@@ -960,13 +984,11 @@ function ExampleManager({
 		setExamples((prev) => {
 			let didPatch = false;
 			const nextExamples = prev.map((ex) => {
-				const missing = schemaNames.filter((n) => !(n in (ex.variables ?? {})));
-				if (missing.length === 0) return ex;
+				const patched = withEveryVariable(ex, schemaNames);
+				if (patched === ex) return ex;
 				didPatch = true;
-				const patched = { ...ex.variables };
-				for (const n of missing) patched[n] = "";
-				if (ex.id === activeId) activePatched = patched;
-				return { ...ex, variables: patched };
+				if (ex.id === activeId) activePatched = patched.variables;
+				return patched;
 			});
 
 			return didPatch ? nextExamples : prev;
@@ -1725,7 +1747,8 @@ export function EmailTemplateBuilder({
 	const detectedSchemas = detectVariableSchemas(subject, bodyHtml);
 	const detectedVarNames = detectedSchemas.map((s) => s.name);
 
-	if (!template && isMissingRecord(templateQuery.error)) {
+	const isEdited = draftEdited.current || nameEdited.current;
+	if (isMissingRecord(templateQuery.error) && (!template || !isEdited)) {
 		return (
 			<Page title="Email template">
 				<Alert tone="critical" title="Template not found">
