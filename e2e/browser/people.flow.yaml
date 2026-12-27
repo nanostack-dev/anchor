@@ -197,12 +197,12 @@ nodes:
     expect: ["status: 201"]
     next: i5
   i5:
-    display_name: "Invite i5 to A, for five seconds (201)"
+    display_name: "Invite i5 to A, for 15 seconds (201)"
     request:
       method: POST
       url: "{{nanostackBaseUrl}}/v1/products/{{admin.productId}}/organizations/{{orga.id}}/invitations"
       headers: {X-Product-Api-Key: "{{admin.productKey}}"}
-      body: {"email":"garbage+ui-i5-{{$runId}}@nanostack.dev","role_id":"{{role.id}}","expires_at":"{{$isoTimestamp:+5s}}"}
+      body: {"email":"garbage+ui-i5-{{$runId}}@nanostack.dev","role_id":"{{role.id}}","expires_at":"{{$isoTimestamp:+15s}}"}
     outputs: {"id":"$.id"}
     expect: ["status: 201"]
     next: i6
@@ -247,7 +247,7 @@ nodes:
     next: custom
   expire:
     display_name: "Let the short invitation expire"
-    delay: 5000
+    delay: 15000
     next: members
   members:
     display_name: "Members and invitations of two organizations"

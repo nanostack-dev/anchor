@@ -99,6 +99,9 @@ nodes:
         - expect: checkbox
           within: dialog "Filter by name"
           count: 8
+        # The options are the names in the table, so the first choice takes the other
+        # names away. The late answer leaves time for the second choice.
+        - mock: {url: "**/roles/search", delay: "4s", times: 1}
         - check: checkbox "gamma-08"
           within: dialog "Filter by name"
         - check: checkbox "gamma-03"
@@ -106,6 +109,7 @@ nodes:
         - press: Escape
         - expect: 'button "Name: gamma-08, gamma-03"'
         - expect: {text: 2 total}
+          timeout_ms: 15000
         - expect: row
           count: 3
         - expect: {role: row, has_text: "gamma-03"}

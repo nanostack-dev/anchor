@@ -45,7 +45,7 @@ Copy [`phone.flow.yaml`](../../e2e/browser/phone.flow.yaml), the shortest one. T
    They are comments because a flow file refuses an unknown key. `**` is any path, `*` stays in one folder, `{a,b}` is a choice, a comma ends a path, and `# covers:` can repeat. `# main: true` puts the test in the short set that also runs when shared code changes. Keep that set small.
 2. Start with the function `make-administrator`. It gives a new administrator and a new product. End with `delete-administrator` and `run_when: always`. It deletes everything whose name or address holds `{{$runId}}`, so put that in each product, administrator and invitation that you make. The name of a product starts with `0-ui-`.
 3. Make data with the API and do the task in the browser. Each browser step is a new browser, so log in again.
-4. Put an `expect` after each action that changes something. Wait for what the page says, never for a time. The limit of an `expect` is 5 s. Give the notice after a write `timeout_ms: 15000`, because a busy machine can hold a write for longer.
+4. Put an `expect` after each action that changes something. Wait for what the page says, never for a time. The limit of an `expect` is 5 s. Give the notice after a write `timeout_ms: 15000`, because a busy machine can hold a write for longer. A table searches 300 ms after the last key. When it already shows the total that you expect, first search for something that matches nothing, or the late rows close the menu that you opened.
 5. To hold a key, write `ControlOrMeta`, not `Control`: a Mac takes Control and a click as a right click.
 6. Break the feature on purpose, see the test fail at the right step, and put the feature back. A test that cannot fail is worse than none.
 
@@ -74,7 +74,7 @@ The CLI refuses steps that need a stored run, and names them: `webhook_wait`, `e
 
 1. A test that changed, or its values.
 2. Each test that uses a changed function, also through another function.
-3. Each test whose `# covers:` matches a changed path.
+3. Each test whose `# covers:` matches a changed path. The Go tests, unit tests and stories choose nothing.
 4. When shared code changed (the generated client, the layout, sign-in, the contract, a migration, the scripts of these tests or what they start; the list is `SHARED` in `select.mjs`), also the tests with `# main: true`.
 
 The label `browser-tests-all` runs every test. The page of the job shows the choice with its reasons, and the changed product files that no test covers.

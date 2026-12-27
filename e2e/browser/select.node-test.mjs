@@ -103,6 +103,8 @@ test("shared code also runs the main tests", () => {
 		"apps/anchor/migrations/000100_x.up.sql",
 		"apps/anchor/internal/middleware/x.go",
 		"apps/anchor/internal/service/auth_service.go",
+		"apps/anchor/internal/service/module.go",
+		"apps/anchor/internal/service/config/config.go",
 		"e2e/browser/run.mjs",
 		"e2e/browser/cli-checksums.txt",
 		"anchor-ui/scripts/e2e-runtime.mjs",
@@ -112,6 +114,18 @@ test("shared code also runs the main tests", () => {
 		assert.deepEqual(picks(file), [ROLES], file);
 	assert.deepEqual(picks("anchor-ui/scripts/check-e2e.mjs"), []);
 	assert.deepEqual(picks("pnpm-lock.yaml", MAIL), [MAIL, ROLES]);
+});
+
+test("the tests and stories of the code choose nothing", () => {
+	assert.deepEqual(
+		picks(
+			"anchor-ui/src/components/product/roles/a.stories.tsx",
+			"anchor-ui/src/lib/a.test.ts",
+			"apps/anchor/internal/domain/product/role/a_test.go",
+			"apps/anchor/internal/middleware/a_test.go",
+		),
+		[],
+	);
 });
 
 test("documents choose nothing and are not reported", () => {

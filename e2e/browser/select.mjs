@@ -29,17 +29,21 @@ export const SHARED = [
 	"apps/anchor/internal/{authz,db,middleware,security,session}/**",
 	"apps/anchor/internal/api/{gen,impl,module,errors,api_utils,auth_api}.go",
 	"apps/anchor/internal/service/{auth_service,jwt_helper,permission_base,tenant_service}.go",
+	"apps/anchor/internal/{mapper,repository,service}/module.go",
+	"apps/anchor/internal/service/{caches,errors,config/*}.go",
 	`${FOLDER}/*.mjs`,
 	`${FOLDER}/cli-checksums.txt`,
 	// What run.mjs starts.
 	"anchor-ui/scripts/{serve-e2e-full,e2e-runtime}.mjs",
-	"anchor-ui/e2e/runtime/**",
+	"anchor-ui/e2e/{runtime/**,support/fingerprint.ts}",
 	".github/workflows/browser-tests.yml",
 ];
 const PRODUCT = [
 	"anchor-ui/src/{components,pages,routes}/**",
 	"apps/anchor/internal/**",
 ];
+/** The tests of the code. The app does not hold them, so they choose nothing. */
+const CODE_TEST = /(_test\.go|\.(test|stories)\.tsx?)$/;
 const NOT_PRODUCT =
 	/(_test\.go|\.gen\.go|\/testdata\/.*|\.(test|stories|fixtures)\.tsx?|\.md|\.keep)$/;
 
@@ -108,9 +112,10 @@ function reachedFunctions(flows, flow, seen = new Set()) {
 
 /**
  * @param {ReturnType<typeof readFlows>} flows
- * @param {string[]} changed paths in the repository
+ * @param {string[]} files changed paths in the repository
  */
-export function chooseTests(flows, changed, { all = false } = {}) {
+export function chooseTests(flows, files, { all = false } = {}) {
+	const changed = files.filter((file) => !CODE_TEST.test(file));
 	const tests = flows.filter((flow) => !flow.isFunction);
 	const shared = changed.find((file) => matchesAny(SHARED, file));
 	const reasons = {};

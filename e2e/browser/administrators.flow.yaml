@@ -265,6 +265,11 @@ nodes:
         - goto: "/platform/users/invitations"
         - expect: heading "Invitations"
           timeout_ms: 30000
+        # The list can show the same total before the search starts, and the rows that
+        # come then close an open menu. So a search without a match goes first.
+        - fill: textbox "Search invitations"
+          value: "none-{{$runId}}"
+        - expect: {text: No invitations match your search}
         - fill: textbox "Search invitations"
           value: "ui-{{$runId}}"
         - expect: {text: "3 total"}
@@ -280,6 +285,9 @@ nodes:
         - expect: heading "Invitations"
           timeout_ms: 30000
         - fill: textbox "Search invitations"
+          value: "none-{{$runId}}"
+        - expect: {text: No invitations match your search}
+        - fill: textbox "Search invitations"
           value: "ui-{{$runId}}"
         - expect: {text: 3 total}
         # PINV-04
@@ -289,6 +297,9 @@ nodes:
           within: alertdialog "Delete this platform invitation?"
         # A new load: a menu opened right after Cancel closes with the question
         - goto: /platform/users/invitations
+        - fill: textbox "Search invitations"
+          value: "none-{{$runId}}"
+        - expect: {text: No invitations match your search}
         - fill: textbox "Search invitations"
           value: "ui-{{$runId}}"
         - expect: {text: 3 total}
@@ -440,6 +451,9 @@ nodes:
         - goto: /platform/users/invitations
         - expect: heading "Invitations"
           timeout_ms: 30000
+        - fill: textbox "Search invitations"
+          value: "none-{{$runId}}"
+        - expect: {text: No invitations match your search}
         - fill: textbox "Search invitations"
           value: "ui2-{{$runId}}"
         - expect: {text: 1 total}
