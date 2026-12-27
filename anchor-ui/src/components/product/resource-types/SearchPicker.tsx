@@ -99,7 +99,13 @@ export function SearchPicker<T>({
 				}
 				disabled={disabled}
 				emptyText={
-					results.isPending ? "Searching…" : settled ? noMatch : nothing
+					results.isPending
+						? "Searching…"
+						: results.isError
+							? failure
+							: settled
+								? noMatch
+								: nothing
 				}
 				onValueChange={(next) => {
 					const chosen =
