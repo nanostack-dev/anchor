@@ -1,5 +1,7 @@
 import { ProductUserStatus } from "@/client";
+import { client } from "@/client/client.gen";
 import { ProductProvider } from "@/context/product/ProductContext";
+import { failReads } from "@/lib/storybook/fail-reads";
 import { StoryQuery } from "@/lib/storybook/story-query";
 import { StoryRouter } from "@/lib/storybook/story-router";
 import {
@@ -10,6 +12,11 @@ import {
 	storySuspension,
 	storyUser,
 } from "@/lib/storybook/suspension-backend";
+import {
+	chooseTwo,
+	openFilter,
+	searchBoxOf,
+} from "@/lib/storybook/table-filter";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
@@ -339,5 +346,188 @@ export const PartialFailure: Story = {
 		await expect(
 			dialog.getByRole("button", { name: "Retry 1 organization" }),
 		).toBeEnabled();
+	},
+};
+
+const personId = (index: number) => `pusr_${String(index).padStart(27, "0")}`;
+const personEmail = (index: number) =>
+	`person-${String(index).padStart(3, "0")}@example.com`;
+
+function installManyUsers() {
+	backend = createSuspensionBackend({
+		users: Array.from({ length: 1200 }, (_, index) =>
+			storyUser(personId(index + 1), personEmail(index + 1), {
+				name: index + 1 === 1200 ? "Zoe Last" : null,
+				status:
+					index < 2 ? ProductUserStatus.SUSPENDED : ProductUserStatus.ACTIVE,
+			}),
+		),
+		organizations: [],
+		members: {},
+	});
+	return backend.install();
+}
+
+const userSearches = () =>
+	backend.searches
+		.filter((search) => search.path.endsWith("/product-users/search"))
+		.map((search) => search.body);
+
+/** The Email filter keeps offering emails after a choice. It shows the first page, and the server searches the others while the person types. */
+export const ASecondEmail: Story = {
+	beforeEach: installManyUsers,
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByText("1200 total");
+		const emails = await openFilter(canvasElement, "Email");
+		await expect(
+			await emails.findByText(
+				"Showing 100 of 1200. Search to find the others.",
+			),
+		).toBeVisible();
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		await chooseTwo(canvasElement, "Email", {
+			first: personEmail(2),
+			neighbour: personEmail(3),
+			typed: "zoe",
+			second: personEmail(1200),
+		});
+		await expect(
+			userSearches().every((search) => !search.pagination?.cursor),
+		).toBe(true);
+	},
+};
+
+/** The ID filter names the user of each ID, and finds one by email or by its whole ID. */
+export const ASecondId: Story = {
+	beforeEach: installManyUsers,
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByText("1200 total");
+		const ids = await chooseTwo(canvasElement, "ID", {
+			first: personId(2),
+			neighbour: personId(3),
+			typed: personId(1199),
+			second: personId(1199),
+		});
+		await expect(
+			ids.getByRole("checkbox", { name: personId(1199) }),
+		).toHaveAccessibleDescription(personEmail(1199));
+	},
+};
+
+/** Emails follow the other filters. A chosen one stays, so it can be cleared, also when the others hide it. */
+export const EmailsFollowTheOtherFilters: Story = {
+	beforeEach: installManyUsers,
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByText("1200 total");
+		let emails = await openFilter(canvasElement, "Email");
+		await userEvent.click(
+			await emails.findByRole("checkbox", { name: personEmail(5) }),
+		);
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		const statuses = await openFilter(canvasElement, "Status");
+		await userEvent.click(
+			statuses.getByRole("checkbox", { name: "Suspended" }),
+		);
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		emails = await openFilter(canvasElement, "Email");
+		await emails.findByRole("checkbox", { name: personEmail(1) });
+		await expect(
+			emails.getAllByRole("checkbox").map((box) => box.ariaChecked),
+		).toEqual(["true", "false", "false"]);
+		await userEvent.click(
+			emails.getByRole("checkbox", { name: personEmail(5) }),
+		);
+		await canvas.findByText("2 total");
+	},
+};
+
+/** The search of the page narrows the emails until a person types in the filter: the API takes one search text, so the typed one takes its place. */
+export const EmailsFollowTheSearchOfThePage: Story = {
+	beforeEach: installManyUsers,
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByText("1200 total");
+		await userEvent.type(
+			canvas.getByRole("textbox", { name: "Search users" }),
+			"person-11",
+		);
+		await canvas.findByText("110 total");
+		const emails = await openFilter(canvasElement, "Email");
+		await emails.findByRole("checkbox", { name: personEmail(110) });
+		await expect(
+			emails.queryByRole("checkbox", { name: personEmail(3) }),
+		).toBeNull();
+		await userEvent.type(searchBoxOf(emails, "Email"), "zoe");
+		await expect(
+			await emails.findByRole("checkbox", { name: personEmail(1200) }),
+		).toHaveAccessibleDescription("Zoe Last");
+	},
+};
+
+/** The letters typed before the first answer stay, and only the answer to the last ones is shown as such. */
+export const TypingBeforeTheEmails: Story = {
+	beforeEach: installManyUsers,
+	play: async ({ canvasElement }) => {
+		await within(canvasElement).findByText("1200 total");
+		const { fetch: answer } = client.getConfig();
+		let release = () => {};
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		client.setConfig({
+			fetch: async (...request) => {
+				await held;
+				return (answer ?? fetch)(...request);
+			},
+		});
+		const emails = await openFilter(canvasElement, "Email");
+		await expect(emails.getByText("Loading options…")).toBeVisible();
+		await waitFor(() => expect(searchBoxOf(emails, "Email")).toHaveFocus());
+		await userEvent.keyboard("person-119");
+		await expect(emails.queryByText("No options found.")).toBeNull();
+		release();
+		await emails.findByRole("checkbox", { name: personEmail(1190) });
+		await expect(searchBoxOf(emails, "Email")).toHaveValue("person-119");
+		await waitFor(() =>
+			expect(emails.queryByText("Loading options…")).toBeNull(),
+		);
+		await expect(emails.getAllByRole("checkbox")).toHaveLength(11);
+		await userEvent.keyboard("-nobody");
+		await expect(await emails.findByText("No options found.")).toBeVisible();
+	},
+};
+
+/** A search that fails is not "nothing found": the text stays, a person can ask again, and a chosen email can still be cleared. */
+export const EmailSearchFails: Story = {
+	beforeEach: installManyUsers,
+	play: async ({ canvasElement }) => {
+		await within(canvasElement).findByText("1200 total");
+		const emails = await openFilter(canvasElement, "Email");
+		await userEvent.click(
+			await emails.findByRole("checkbox", { name: personEmail(2) }),
+		);
+		await within(canvasElement).findByText("1 total");
+		const { fetch: answer } = client.getConfig();
+		failReads("/product-users/search");
+		await userEvent.type(searchBoxOf(emails, "Email"), "person-");
+		await expect(
+			await emails.findByText("The emails did not load."),
+		).toBeVisible();
+		await expect(emails.queryByText("No options found.")).toBeNull();
+		await expect(searchBoxOf(emails, "Email")).toHaveValue("person-");
+		await expect(
+			emails.getByRole("checkbox", { name: personEmail(2) }),
+		).toBeChecked();
+		client.setConfig({ fetch: answer });
+		await userEvent.click(emails.getByRole("button", { name: "Try again" }));
+		await expect(
+			await emails.findByRole("checkbox", { name: personEmail(3) }),
+		).toBeVisible();
 	},
 };

@@ -4,6 +4,8 @@ import {
 	type ProductUserSearchRequest,
 	ProductUserStatus,
 	type SearchProductUsersData,
+	SortDirection,
+	searchProductUsers,
 } from "@/client";
 import { searchProductUsersOptions } from "@/client/@tanstack/react-query.gen";
 import { SuspensionStatus } from "@/components/suspension/SuspensionStatus";
@@ -31,6 +33,14 @@ import {
 	createdAtColumn,
 	updatedAtColumn,
 } from "../../common/datatable/dateColumns";
+import {
+	byTextOrWholeId,
+	searchedChoices,
+} from "../../common/datatable/filter-choices";
+import {
+	useChosenValues,
+	useRequestedFilter,
+} from "../../common/datatable/useRequestedFilter";
 import { useTableSearch } from "../../common/datatable/useTableSearch";
 import { ProductUserSuspensionDialog } from "./ProductUserSuspensionDialog";
 
@@ -43,21 +53,97 @@ export function ProductUserDatatable() {
 
 	const table = useTableSearch();
 
-	const [emailFilter, setEmailFilter] = useState<string[]>([]);
-	const debouncedEmails = useDebounce(emailFilter, 100);
-
+	const emails = useChosenValues();
+	const ids = useChosenValues();
 	const [statusFilter, setStatusFilter] = useState<ProductUserStatus[]>([]);
 	const debouncedStatuses = useDebounce(statusFilter, 100);
+	const statuses = debouncedStatuses.length > 0 ? debouncedStatuses : undefined;
 
-	const [idFilter, setIdFilter] = useState<string[]>([]);
-	const debouncedIds = useDebounce(idFilter, 100);
+	const productId = currentProduct?.id ?? "";
+	const emailFilter = useRequestedFilter({
+		key: "email",
+		label: "Email",
+		plural: "emails",
+		chosen: emails.values,
+		serverSearch: "email or name",
+		choices: (typed) =>
+			searchedChoices(
+				{
+					scope: {
+						_id: "searchProductUsers",
+						productId,
+						statuses,
+						ids: ids.requested,
+					},
+					pageSearch: table.request.full_text_search,
+					search: (request, signal) =>
+						searchProductUsers({
+							path: { product_id: productId },
+							body: {
+								...request,
+								sort_by: "email",
+								sort_direction: SortDirection.ASC,
+								filter: { statuses, ids: ids.requested },
+							},
+							signal,
+							throwOnError: true,
+						}),
+					toOption: ({ email, name }) => ({
+						label: email,
+						value: email,
+						description: name ?? undefined,
+					}),
+				},
+				typed,
+			),
+	});
+	const idFilter = useRequestedFilter({
+		key: "id",
+		label: "ID",
+		plural: "IDs",
+		chosen: ids.values,
+		serverSearch: "email, name or whole ID",
+		choices: (typed) =>
+			searchedChoices(
+				{
+					scope: {
+						_id: "searchProductUsers",
+						productId,
+						statuses,
+						emails: emails.requested,
+					},
+					pageSearch: table.request.full_text_search,
+					search: ({ pagination, full_text_search }, signal) => {
+						const found = byTextOrWholeId(full_text_search);
+						return searchProductUsers({
+							path: { product_id: productId },
+							body: {
+								pagination,
+								full_text_search: found.full_text_search,
+								sort_by: "email",
+								sort_direction: SortDirection.ASC,
+								filter: { statuses, emails: emails.requested, ids: found.ids },
+							},
+							signal,
+							throwOnError: true,
+						});
+					},
+					toOption: ({ id, email }) => ({
+						label: id,
+						value: id,
+						description: email,
+					}),
+				},
+				typed,
+			),
+	});
 
 	const searchProductUsersOptionsParams = useMemo<
 		Options<SearchProductUsersData>
 	>(
 		() => ({
 			path: {
-				product_id: currentProduct?.id ?? "",
+				product_id: productId,
 			},
 			body: {
 				...table.request,
@@ -66,20 +152,19 @@ export function ProductUserDatatable() {
 					"created_at",
 				),
 				filter: {
-					emails: debouncedEmails.length > 0 ? debouncedEmails : undefined,
-					statuses:
-						debouncedStatuses.length > 0 ? debouncedStatuses : undefined,
-					ids: debouncedIds.length > 0 ? debouncedIds : undefined,
+					emails: emails.requested,
+					statuses,
+					ids: ids.requested,
 				},
 			},
 		}),
 		[
-			currentProduct?.id,
+			productId,
 			table.request,
 			table.sortedColumn,
-			debouncedEmails,
-			debouncedStatuses,
-			debouncedIds,
+			emails.requested,
+			statuses,
+			ids.requested,
 		],
 	);
 
@@ -182,15 +267,6 @@ export function ProductUserDatatable() {
 		[],
 	);
 
-	// Build filter options from current data
-	const emailOptions = useMemo(
-		() =>
-			Array.from(
-				new Set((items as ProductUserResponse[]).map((item) => item.email)),
-			).map((email) => ({ label: email, value: email })),
-		[items],
-	);
-
 	const statusOptions = useMemo(
 		() => [
 			{ label: "Active", value: ProductUserStatus.ACTIVE },
@@ -198,15 +274,6 @@ export function ProductUserDatatable() {
 			{ label: "Suspended", value: ProductUserStatus.SUSPENDED },
 		],
 		[],
-	);
-
-	const idOptions = useMemo(
-		() =>
-			(items as ProductUserResponse[]).map((item) => ({
-				label: item.id,
-				value: item.id,
-			})),
-		[items],
 	);
 
 	if (!currentProduct) {
@@ -238,15 +305,7 @@ export function ProductUserDatatable() {
 				{...table.tableProps}
 				fullTextSearchPlaceHolder="Search users"
 				filters={[
-					{
-						key: "email",
-						label: "Email",
-						type: "select",
-						value: emailFilter,
-						options: emailOptions,
-						placeholder: "Filter by email",
-						multi: true,
-					},
+					emailFilter,
 					{
 						key: "status",
 						label: "Status",
@@ -256,25 +315,17 @@ export function ProductUserDatatable() {
 						placeholder: "Filter by status",
 						multi: true,
 					},
-					{
-						key: "id",
-						label: "ID",
-						type: "select",
-						value: idFilter,
-						options: idOptions,
-						placeholder: "Filter by ID",
-						multi: true,
-					},
+					idFilter,
 				]}
 				onFiltersChange={(filters) => {
 					table.resetPage();
-					setEmailFilter(Array.isArray(filters.email) ? filters.email : []);
+					emails.choose(filters.email);
 					setStatusFilter(
 						Array.isArray(filters.status)
 							? (filters.status as ProductUserStatus[])
 							: [],
 					);
-					setIdFilter(Array.isArray(filters.id) ? filters.id : []);
+					ids.choose(filters.id);
 				}}
 				enableRowSelection={false}
 			/>

@@ -1,7 +1,9 @@
 import { type PlatformUserResponse, PlatformUserRole } from "@/client";
 import { client } from "@/client/client.gen";
+import { searchAnswer } from "@/lib/storybook/search-answer";
 import { StoryQuery } from "@/lib/storybook/story-query";
 import { StoryRouter } from "@/lib/storybook/story-router";
+import { chooseTwo, openFilter } from "@/lib/storybook/table-filter";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
@@ -32,10 +34,9 @@ function installPlatformUserBackend(users: PlatformUserResponse[]) {
 			if (!(input instanceof Request)) throw new Error("Expected a Request");
 			const path = new URL(input.url).pathname;
 			if (path.endsWith("/platform-users/search"))
-				return Response.json({
-					items: stored,
-					total: stored.length,
-					count: stored.length,
+				return searchAnswer(stored, await input.json(), {
+					text: (user) => [user.email],
+					filters: { emails: (user) => user.email, roles: (user) => user.role },
 				});
 			const single = path.match(/\/platform-users\/([^/]+)$/);
 			if (single && input.method === "DELETE") {
@@ -123,5 +124,44 @@ export const DeletingAnAdminRemovesItsRow: Story = {
 		await expect(
 			canvas.getByRole("row", { name: /owner@example\.com/ }),
 		).toBeVisible();
+	},
+};
+
+/** The Role filter offers every role, whatever the rows of the table hold, so a person can choose the second one. */
+export const ASecondRole: Story = {
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByText("2 total");
+		const roles = await openFilter(canvasElement, "Role");
+		await userEvent.click(roles.getByRole("checkbox", { name: "Owner" }));
+		await canvas.findByText("1 total");
+		await userEvent.click(roles.getByRole("checkbox", { name: "Admin" }));
+		await canvas.findByText("2 total");
+		await expect(
+			canvas.getByRole("button", { name: "Role: Owner, Admin" }),
+		).toBeVisible();
+	},
+};
+
+/** The Email filter keeps offering emails after a choice, and finds one that is on no page yet. */
+export const ASecondEmail: Story = {
+	beforeEach: () =>
+		installPlatformUserBackend(
+			Array.from({ length: 130 }, (_, index) =>
+				platformUser(
+					`puser_${index + 1}`,
+					`admin-${String(index + 1).padStart(3, "0")}@example.com`,
+					PlatformUserRole.ADMIN,
+				),
+			),
+		),
+	play: async ({ canvasElement }) => {
+		await within(canvasElement).findByText("130 total");
+		await chooseTwo(canvasElement, "Email", {
+			first: "admin-002@example.com",
+			neighbour: "admin-003@example.com",
+			typed: "ADMIN-13",
+			second: "admin-130@example.com",
+		});
 	},
 };

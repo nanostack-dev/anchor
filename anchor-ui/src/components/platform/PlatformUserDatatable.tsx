@@ -1,10 +1,12 @@
-import { deletePlatformUser } from "@/client";
 import {
 	type Options,
 	type PlatformUserResponse,
 	PlatformUserRole,
 	type PlatformUserSearchRequest,
 	type SearchPlatformUsersData,
+	SortDirection,
+	deletePlatformUser,
+	searchPlatformUsers,
 } from "@/client";
 import {
 	searchPlatformUsersOptions,
@@ -26,6 +28,11 @@ import {
 	createdAtColumn,
 	updatedAtColumn,
 } from "../common/datatable/dateColumns";
+import { searchedChoices } from "../common/datatable/filter-choices";
+import {
+	useChosenValues,
+	useRequestedFilter,
+} from "../common/datatable/useRequestedFilter";
 import { useTableSearch } from "../common/datatable/useTableSearch";
 import { PlatformDeleteUserDialog } from "./PlatformDeleteUserDialog";
 
@@ -40,6 +47,11 @@ const ROLE_LABELS: Record<PlatformUserRole, string> = {
 export const platformRoleLabel = (role: PlatformUserRole) =>
 	ROLE_LABELS[role] ?? role;
 
+const ROLE_OPTIONS = Object.values(PlatformUserRole).map((role) => ({
+	label: platformRoleLabel(role),
+	value: role,
+}));
+
 export function PlatformUserDatatable() {
 	const queryClient = useQueryClient();
 	const [pendingDelete, setPendingDelete] =
@@ -47,11 +59,37 @@ export function PlatformUserDatatable() {
 
 	const table = useTableSearch();
 
-	const [emailFilter, setEmailFilter] = useState<string[]>([]);
-	const debouncedEmail = useDebounce(emailFilter, 100);
-
+	const emails = useChosenValues();
 	const [roleFilter, setRoleFilter] = useState<PlatformUserRole[]>([]);
 	const debouncedRole = useDebounce(roleFilter, 100);
+	const requestedRoles = debouncedRole.length > 0 ? debouncedRole : undefined;
+	const emailFilter = useRequestedFilter({
+		key: "email",
+		label: "Email",
+		plural: "emails",
+		chosen: emails.values,
+		serverSearch: "email or name",
+		choices: (typed) =>
+			searchedChoices(
+				{
+					scope: { _id: "searchPlatformUsers", roles: requestedRoles },
+					pageSearch: table.request.full_text_search,
+					search: (request, signal) =>
+						searchPlatformUsers({
+							body: {
+								...request,
+								sort_by: "email",
+								sort_direction: SortDirection.ASC,
+								filter: { roles: requestedRoles },
+							},
+							signal,
+							throwOnError: true,
+						}),
+					toOption: ({ email }) => ({ label: email, value: email }),
+				},
+				typed,
+			),
+	});
 
 	const searchParams = useMemo<Options<SearchPlatformUsersData>>(
 		() => ({
@@ -62,12 +100,12 @@ export function PlatformUserDatatable() {
 					"created_at",
 				),
 				filter: {
-					emails: debouncedEmail.length > 0 ? debouncedEmail : undefined,
-					roles: debouncedRole.length > 0 ? debouncedRole : undefined,
+					emails: emails.requested,
+					roles: requestedRoles,
 				},
 			},
 		}),
-		[table.request, table.sortedColumn, debouncedEmail, debouncedRole],
+		[table.request, table.sortedColumn, emails.requested, requestedRoles],
 	);
 
 	const {
@@ -133,24 +171,6 @@ export function PlatformUserDatatable() {
 		[],
 	);
 
-	// Build email options from current data
-	const emailOptions = useMemo(
-		() =>
-			Array.from(
-				new Set((items as PlatformUserResponse[]).map((item) => item.email)),
-			).map((email) => ({ label: email, value: email })),
-		[items],
-	);
-
-	// Build role options from current data
-	const roleOptions = useMemo(
-		() =>
-			Array.from(
-				new Set((items as PlatformUserResponse[]).map((item) => item.role)),
-			).map((role) => ({ label: platformRoleLabel(role), value: role })),
-		[items],
-	);
-
 	return (
 		<>
 			<AnchorDataTable
@@ -166,28 +186,20 @@ export function PlatformUserDatatable() {
 				{...table.tableProps}
 				fullTextSearchPlaceHolder="Search users"
 				filters={[
-					{
-						key: "email",
-						label: "Email",
-						type: "select",
-						value: emailFilter,
-						options: emailOptions,
-						placeholder: "Filter by email",
-						multi: true,
-					},
+					emailFilter,
 					{
 						key: "role",
 						label: "Role",
 						type: "select",
 						value: roleFilter,
-						options: roleOptions,
+						options: ROLE_OPTIONS,
 						placeholder: "Filter by role",
 						multi: true,
 					},
 				]}
 				onFiltersChange={(filters) => {
 					table.resetPage();
-					setEmailFilter(Array.isArray(filters.email) ? filters.email : []);
+					emails.choose(filters.email);
 					setRoleFilter(
 						Array.isArray(filters.role)
 							? (filters.role as PlatformUserRole[])
