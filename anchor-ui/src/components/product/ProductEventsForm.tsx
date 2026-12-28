@@ -187,6 +187,11 @@ export function ProductEventsForm({
 			});
 			return;
 		}
+		// Without a list the endpoint also receives the events Anchor adds later.
+		const everyEvent =
+			catalogQuery.data?.items.every((item) =>
+				values.events.includes(item.type),
+			) ?? false;
 		const updateData: ProductRequest = {
 			name: product.name,
 			config: {
@@ -195,7 +200,7 @@ export function ProductEventsForm({
 				},
 				events: {
 					endpoint_url: endpointUrl,
-					events: endpointUrl ? values.events : [],
+					events: endpointUrl ? (everyEvent ? undefined : values.events) : [],
 				},
 			},
 		};
@@ -400,7 +405,7 @@ export function ProductEventsForm({
 
 							<FormSection
 								title="Event subscriptions"
-								description="Select the internal and integration events Anchor delivers to your endpoint."
+								description="Select the internal and integration events Anchor delivers to your endpoint. With all of them selected, it also gets the events Anchor adds later."
 							>
 								<div className="flex items-center justify-between gap-2">
 									<Badge>{selectedEvents.length} selected</Badge>

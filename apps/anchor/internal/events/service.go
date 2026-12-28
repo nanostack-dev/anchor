@@ -104,6 +104,7 @@ func (s *endpointService) Upsert(ctx context.Context, input UpsertEndpointInput)
 		SigningSecretEncrypted:  encrypted,
 		SigningSecretObfuscated: secrets.Obfuscate(secret),
 		Events:                  eventsList,
+		AllEvents:               input.Events == nil,
 		DeliveryStatus:          "never_attempted",
 	}
 	if generated {
@@ -133,7 +134,16 @@ func (s *endpointService) Get(ctx context.Context, tenantID, productID string) (
 		return Endpoint{}, false, err
 	}
 	endpoint.SigningSecretObfuscated = secrets.Obfuscate(plaintext)
+	endpoint.Events = s.subscribedEvents(endpoint)
 	return endpoint, true, nil
+}
+
+// subscribedEvents lists what the endpoint receives today.
+func (s *endpointService) subscribedEvents(endpoint Endpoint) []string {
+	if endpoint.AllEvents {
+		return s.catalog.AllEventTypesStrings()
+	}
+	return endpoint.Events
 }
 
 func (s *endpointService) Clear(ctx context.Context, tenantID, productID string) error {
@@ -179,7 +189,7 @@ func (s *endpointService) DeliveryTarget(
 	return DeliveryTarget{
 		URL:                    endpoint.URL,
 		Secret:                 secret,
-		Events:                 endpoint.Events,
+		Events:                 s.subscribedEvents(endpoint),
 		ConsecutiveFailedCalls: endpoint.ConsecutiveFailedCalls,
 		LastFailedAt:           endpoint.LastFailedAt,
 	}, true, nil

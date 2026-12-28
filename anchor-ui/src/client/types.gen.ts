@@ -308,7 +308,7 @@ export type ProductEventsConfigRequest = {
      */
     endpoint_url?: string;
     /**
-     * List of event types this endpoint subscribes to. If omitted when configuring an endpoint, all registered events are subscribed by default.
+     * List of event types this endpoint subscribes to. Omit it to subscribe to every registered event, including the types that Anchor adds later. A list stays as it is, so a type that Anchor adds later is not in it.
      */
     events?: Array<string>;
 };

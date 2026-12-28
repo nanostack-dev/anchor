@@ -3467,7 +3467,7 @@ type ProductEventsConfigRequest struct {
 	// Examples: https://echopoint.example/anchor/events
 	EndpointUrl *string `json:"endpoint_url,omitempty"`
 
-	// Events List of event types this endpoint subscribes to. If omitted when configuring an endpoint, all registered events are subscribed by default.
+	// Events List of event types this endpoint subscribes to. Omit it to subscribe to every registered event, including the types that Anchor adds later. A list stays as it is, so a type that Anchor adds later is not in it.
 	//
 	// Examples: ["organization.created","organization.updated"]
 	Events *[]string `json:"events,omitempty"`

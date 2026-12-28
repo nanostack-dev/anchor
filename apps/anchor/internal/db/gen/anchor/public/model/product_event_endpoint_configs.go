@@ -18,4 +18,5 @@ type ProductEventEndpointConfigs struct {
 	ConsecutiveFailedCalls int32
 	FailingSince           *time.Time
 	LastFailedAt           *time.Time
+	AllEvents              bool
 }

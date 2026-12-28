@@ -23,6 +23,7 @@ type productEventEndpointConfigsTable struct {
 	ConsecutiveFailedCalls postgres.ColumnInteger
 	FailingSince           postgres.ColumnTimestampz
 	LastFailedAt           postgres.ColumnTimestampz
+	AllEvents              postgres.ColumnBool
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -75,9 +76,10 @@ func newProductEventEndpointConfigsTableImpl(schemaName, tableName, alias string
 		ConsecutiveFailedCallsColumn = postgres.IntegerColumn("consecutive_failed_calls")
 		FailingSinceColumn           = postgres.TimestampzColumn("failing_since")
 		LastFailedAtColumn           = postgres.TimestampzColumn("last_failed_at")
-		allColumns                   = postgres.ColumnList{ProductIDColumn, PlatformTenantIDColumn, EndpointURLColumn, SigningSecretColumn, CreatedAtColumn, UpdatedAtColumn, EventsJSONColumn, DeliveryStatusColumn, ConsecutiveFailedCallsColumn, FailingSinceColumn, LastFailedAtColumn}
-		mutableColumns               = postgres.ColumnList{PlatformTenantIDColumn, EndpointURLColumn, SigningSecretColumn, CreatedAtColumn, UpdatedAtColumn, EventsJSONColumn, DeliveryStatusColumn, ConsecutiveFailedCallsColumn, FailingSinceColumn, LastFailedAtColumn}
-		defaultColumns               = postgres.ColumnList{CreatedAtColumn, UpdatedAtColumn, EventsJSONColumn, DeliveryStatusColumn, ConsecutiveFailedCallsColumn}
+		AllEventsColumn              = postgres.BoolColumn("all_events")
+		allColumns                   = postgres.ColumnList{ProductIDColumn, PlatformTenantIDColumn, EndpointURLColumn, SigningSecretColumn, CreatedAtColumn, UpdatedAtColumn, EventsJSONColumn, DeliveryStatusColumn, ConsecutiveFailedCallsColumn, FailingSinceColumn, LastFailedAtColumn, AllEventsColumn}
+		mutableColumns               = postgres.ColumnList{PlatformTenantIDColumn, EndpointURLColumn, SigningSecretColumn, CreatedAtColumn, UpdatedAtColumn, EventsJSONColumn, DeliveryStatusColumn, ConsecutiveFailedCallsColumn, FailingSinceColumn, LastFailedAtColumn, AllEventsColumn}
+		defaultColumns               = postgres.ColumnList{CreatedAtColumn, UpdatedAtColumn, EventsJSONColumn, DeliveryStatusColumn, ConsecutiveFailedCallsColumn, AllEventsColumn}
 	)
 
 	return productEventEndpointConfigsTable{
@@ -95,6 +97,7 @@ func newProductEventEndpointConfigsTableImpl(schemaName, tableName, alias string
 		ConsecutiveFailedCalls: ConsecutiveFailedCallsColumn,
 		FailingSince:           FailingSinceColumn,
 		LastFailedAt:           LastFailedAtColumn,
+		AllEvents:              AllEventsColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,
@@ -133,6 +136,7 @@ func (ProductEventEndpointConfigsTable) ColumnTypes() map[string]string {
 		"consecutive_failed_calls": "int4",
 		"failing_since":            "timestamptz",
 		"last_failed_at":           "timestamptz",
+		"all_events":               "bool",
 	}
 }
 

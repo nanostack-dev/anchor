@@ -16,8 +16,12 @@ type Endpoint struct {
 	SigningSecretClear      string
 	SigningSecretObfuscated string
 	Events                  []string
-	DeliveryStatus          string
-	ConsecutiveFailedCalls  int32
+	// AllEvents makes the endpoint receive every event of the catalog, also the
+	// types that a later version adds. Events is then the list of the day it
+	// was saved.
+	AllEvents              bool
+	DeliveryStatus         string
+	ConsecutiveFailedCalls int32
 	// FailingSince is the first failed call of the current streak, and
 	// LastFailedAt its latest one. Both are zero while the endpoint is not
 	// failing.
@@ -29,7 +33,8 @@ type UpsertEndpointInput struct {
 	TenantID  string `validate:"required,notblank"`
 	ProductID string `validate:"required,notblank"`
 	URL       string `validate:"required,notblank"`
-	Events    []string
+	// Events nil subscribes the endpoint to the whole catalog, now and later.
+	Events []string
 }
 
 // EndpointURLRules are the environment's rules for an endpoint URL.
