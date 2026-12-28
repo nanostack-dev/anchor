@@ -110,6 +110,12 @@ Each item lists the change, the reason, and the measured effect. PR numbers are 
 - **Change:** each part lists its top-level tests over 5 s.
 - **Why:** it shows when `go-test-times.txt` drifts and a part grows.
 
+### 15. Build metadata args below the dependency layers (#448)
+
+- **Change:** the builder stage declares `VERSION`, `COMMIT_SHA` and `BUILD_DATE` just above the build, and `go mod download` copies only the client library's `go.mod` and `go.sum`.
+- **Why:** a changed build arg re-runs every `RUN` after its `ARG` line, used or not, so each commit re-ran `apk add` and the module download in `image-builds` from source. A client change also re-downloaded every module.
+- **Effect:** measured locally, a source build after a one-line change and a new `COMMIT_SHA` went from 21 s to 2 s. Packaging a native binary is unaffected.
+
 ## Tried and dropped
 
 Don't retry these without new evidence.
