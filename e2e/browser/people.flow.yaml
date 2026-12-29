@@ -8,10 +8,10 @@ description: "Browser test of the web app. Two branches: people and invitations 
 tags: [anchor-browser]
 nodes:
   admin:
-    display_name: "Make an administrator who is logged in"
-    module: 44d41d20-b932-4577-80c8-ca1f670cccd7
+    display_name: "Make an administrator with a product"
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
     inputs: {area: people}
-    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, authToken: out.authToken, session: out.session}
+    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, adminEmail: out.adminEmail, adminPassword: out.adminPassword, authToken: out.authToken}
     next: team
   team:
     display_name: "Create a type for custom roles (201)"
@@ -249,11 +249,18 @@ nodes:
     display_name: "Let the short invitation expire"
     delay: 30000
     next: members
+  # After the data: the short invitation counts from the start of the run
+  session:
+    display_name: "Log in, open the product and keep the session"
+    module: bab5218b-1fba-4b9e-aa5d-24ac767375d1
+    inputs: {appUrl: "{{admin.appUrl}}", productId: "{{admin.productId}}", productName: "{{admin.productName}}", adminEmail: "{{admin.adminEmail}}", adminPassword: "{{admin.adminPassword}}"}
+    outputs: {session: out.session}
+    next: [members, keys]
   members:
     display_name: "Members and invitations of two organizations"
     browser:
       base_url: "{{admin.appUrl}}"
-      session: "{{admin.session}}"
+      session: "{{session.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
@@ -404,7 +411,7 @@ nodes:
       body: {"name":"ui-custom-{{$runId}}","resource_type":"team","permissions":[]}
     outputs: {"id":"$.id"}
     expect: ["status: 201"]
-    next: [expire, keys]
+    next: [expire, session]
   dead:
     display_name: "The deleted invitation cannot be accepted (404)"
     request:
@@ -418,7 +425,7 @@ nodes:
     display_name: "Keys and roles of an organization, read only"
     browser:
       base_url: "{{admin.appUrl}}"
-      session: "{{admin.session}}"
+      session: "{{session.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000

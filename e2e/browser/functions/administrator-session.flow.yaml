@@ -1,0 +1,37 @@
+name: "Session of an administrator"
+id: bab5218b-1fba-4b9e-aa5d-24ac767375d1
+role: function
+description: "Logs an administrator in once, opens the product and gives out the session, which a browser step takes as session. 'Administrator already logged in' calls it. A test calls it itself when its data must be made before the log-in: the log-in can wait a minute or more for a free browser, and a short time limit made with $isoTimestamp counts from the start of the run. Inputs: appUrl, productId, productName, adminEmail and adminPassword (secret), the outputs of 'Make an administrator with a product'. Output: session (secret). A failed log-in here keeps no picture: the test of the sign-in shows it. Source: anchor/e2e/browser/functions/administrator-session.flow.yaml. Change it there."
+nodes:
+  in:
+    input:
+      required: [appUrl, productId, productName, adminEmail, adminPassword]
+      properties:
+        appUrl: {type: string, description: "Address of the web app"}
+        productId: {type: string, description: "Product that is selected in the session"}
+        productName: {type: string, description: "Name of this product"}
+        adminEmail: {type: string, description: "Address of the administrator"}
+        adminPassword: {type: string, description: "Password of the administrator", secret: true}
+    next: log-in
+  log-in:
+    display_name: "Log in, open the product and keep the session"
+    browser:
+      base_url: "{{in.appUrl}}"
+      fail_on_page_errors: true
+      keep_session: true
+      viewport: 1440x900
+      timeout_ms: 90000
+      steps:
+        - goto: "/login?redirect=%2Fplatform%2F{{in.productId}}%2Fintegrations"
+        - fill: textbox "Email"
+          value: "{{in.adminEmail}}"
+        - fill: textbox "Password"
+          value: "{{in.adminPassword}}"
+        - click: button "Log in"
+        - expect: 'button "Switch product, current: Platform, {{in.productName}}"'
+          timeout_ms: 30000
+    next: out
+  out:
+    output:
+      properties:
+        session: {type: string, value: "{{log-in.session}}", secret: true}

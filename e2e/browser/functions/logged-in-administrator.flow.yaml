@@ -1,7 +1,7 @@
 name: "Administrator already logged in"
 id: 44d41d20-b932-4577-80c8-ca1f670cccd7
 role: function
-description: "All that a test of the web app needs before its first browser step: a new administrator with a new product, already logged in. It calls 'Make an administrator with a product', logs in once in the browser and opens the product. A browser step starts with session: \"{{admin.session}}\" and opens its page at once, with that product selected. The whole flow must end within one hour, the life of the token. A test of the log-in, the log-out or the end of a session calls 'Make an administrator with a product' instead and fills in the form. A failed log-in here keeps no picture: the test of the sign-in shows it. Input area: the area under test, such as keys. Outputs: those of 'Make an administrator with a product', and session (secret). Always end the flow with 'Delete administrator and product' (run_when always). Source: anchor/e2e/browser/functions/logged-in-administrator.flow.yaml. Change it there."
+description: "All that a test of the web app needs before its first browser step: a new administrator with a new product, already logged in. It calls 'Make an administrator with a product' and 'Session of an administrator'. A browser step starts with session: \"{{admin.session}}\" and opens its page at once, with that product selected. The whole flow must end within one hour, the life of the token. A test of the log-in, the log-out or the end of a session calls 'Make an administrator with a product' instead and fills in the form. The log-in can wait a minute or more for a free browser: a test with a short time limit calls the two functions itself and makes its data between them. Input area: the area under test, such as keys. Outputs: those of 'Make an administrator with a product', and session (secret). Always end the flow with 'Delete administrator and product' (run_when always). Source: anchor/e2e/browser/functions/logged-in-administrator.flow.yaml. Change it there."
 nodes:
   in:
     input:
@@ -17,21 +17,9 @@ nodes:
     next: log-in
   log-in:
     display_name: "Log in, open the product and keep the session"
-    browser:
-      base_url: "{{admin.appUrl}}"
-      fail_on_page_errors: true
-      keep_session: true
-      viewport: 1440x900
-      timeout_ms: 90000
-      steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
+    module: bab5218b-1fba-4b9e-aa5d-24ac767375d1
+    inputs: {appUrl: "{{admin.appUrl}}", productId: "{{admin.productId}}", productName: "{{admin.productName}}", adminEmail: "{{admin.adminEmail}}", adminPassword: "{{admin.adminPassword}}"}
+    outputs: {session: out.session}
     next: out
   out:
     output:
