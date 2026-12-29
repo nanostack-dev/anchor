@@ -7,30 +7,24 @@ tags: [anchor-browser]
 version: "1.0"
 nodes:
   admin:
-    display_name: Make an administrator with a product
-    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    display_name: Make an administrator who is logged in
+    module: 44d41d20-b932-4577-80c8-ca1f670cccd7
     inputs: {area: events}
-    outputs: {appUrl: out.appUrl, authToken: out.authToken, productId: out.productId, productName: out.productName, adminEmail: out.adminEmail, adminPassword: out.adminPassword}
+    outputs: {appUrl: out.appUrl, authToken: out.authToken, productId: out.productId, productName: out.productName, session: out.session}
     next: choose
   choose:
     display_name: "Types, search and choice; the secret is shown once"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         - goto: /products/events
         - expect: heading "Events"
           timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
         - expect: {role: checkbox, name: {matches: "organization\\.created"}}
           state: checked
         # EVENT-01: one kind of event, and the search
@@ -123,22 +117,16 @@ nodes:
     display_name: "An empty address turns the events off"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         - goto: /products/events
         - expect: textbox "Event endpoint URL"
           value: "https://hooks.example.invalid/ui-{{$runId}}"
           timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
         # EVENT-06
         - fill: textbox "Event endpoint URL"
           value: ""

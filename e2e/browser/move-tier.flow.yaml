@@ -9,18 +9,17 @@ tags:
 version: "1.0"
 nodes:
   admin:
-    display_name: Make an administrator with a product
-    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    display_name: Make an administrator who is logged in
+    module: 44d41d20-b932-4577-80c8-ca1f670cccd7
     inputs:
       area: tiers
     outputs:
-      adminEmail: out.adminEmail
-      adminPassword: out.adminPassword
       appUrl: out.appUrl
       authToken: out.authToken
       productId: out.productId
       productKey: out.productKey
       productName: out.productName
+      session: out.session
     next: [schema, vanish]
   schema:
     display_name: "Declare the license schema (201)"
@@ -250,18 +249,11 @@ nodes:
     display_name: "Find them, move two and keep the own value"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         - goto: /organizations/license
         - expect: heading "Organization licenses"
           timeout_ms: 30000
@@ -418,18 +410,11 @@ nodes:
     display_name: "Move again without own values; same tier; first license"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         - goto: /organizations/license
         - expect: heading "Organization licenses"
           timeout_ms: 30000
@@ -540,18 +525,11 @@ nodes:
     display_name: "Move all that match a search"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         - goto: /organizations/license
         - expect: heading "Organization licenses"
           timeout_ms: 30000
@@ -659,24 +637,10 @@ nodes:
     expect: ["status: 200","$.template_id equals {{pro.id}}"]
     next: cleanup
   vanish:
-    display_name: "Create the product of the failure (201)"
-    request:
-      method: POST
-      url: "{{nanostackBaseUrl}}/v1/products"
-      headers: {Authorization: "Bearer {{admin.authToken}}"}
-      body: {name: "0-ui-vanish-{{$runId}}", description: "Browser test, deleted at its end"}
-    outputs: {id: $.id, name: $.name}
-    expect: ["status: 201"]
-    next: vkey
-  vkey:
-    display_name: "Create a key of this product (201)"
-    request:
-      method: POST
-      url: "{{nanostackBaseUrl}}/v1/products/{{vanish.id}}/api-keys"
-      headers: {Authorization: "Bearer {{admin.authToken}}"}
-      body: {"name":"ui-setup","mutable":false,"permissions":["organization:create","organization:delete"]}
-    outputs: {value: {path: $.value, secret: true}}
-    expect: ["status: 201"]
+    display_name: "Make the product of the failure and its key"
+    module: 7037bd48-348f-4bc7-b0ec-f9eef9394038
+    inputs: {area: vanish, authToken: "{{admin.authToken}}"}
+    outputs: {id: out.id, name: out.name, key: out.key}
     next: vschema
   vschema:
     display_name: "Declare its license schema (201)"
@@ -702,7 +666,7 @@ nodes:
     request:
       method: POST
       url: "{{nanostackBaseUrl}}/v1/products/{{vanish.id}}/organizations"
-      headers: {X-Product-Api-Key: "{{vkey.value}}"}
+      headers: {X-Product-Api-Key: "{{vanish.key}}"}
       body: {"name":"ui-lost-{{$runId}}"}
     outputs: {"id":"$.id"}
     expect: ["status: 201"]
@@ -712,7 +676,7 @@ nodes:
     request:
       method: POST
       url: "{{nanostackBaseUrl}}/v1/products/{{vanish.id}}/organizations"
-      headers: {X-Product-Api-Key: "{{vkey.value}}"}
+      headers: {X-Product-Api-Key: "{{vanish.key}}"}
       body: {"name":"ui-stays-{{$runId}}"}
     outputs: {"id":"$.id"}
     expect: ["status: 201"]
@@ -721,16 +685,12 @@ nodes:
     display_name: "One of two organizations is deleted while the dialog is open"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{vanish.id}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{vanish.id}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{vanish.name}}"'
           timeout_ms: 30000
         # A second page, to say when the dialog is open
@@ -823,7 +783,7 @@ nodes:
     request:
       method: DELETE
       url: "{{nanostackBaseUrl}}/v1/products/{{vanish.id}}/organizations/{{lost.id}}"
-      headers: {X-Product-Api-Key: "{{vkey.value}}"}
+      headers: {X-Product-Api-Key: "{{vanish.key}}"}
     expect: ["status between 200 299"]
     next: cleanup
   cleanup:

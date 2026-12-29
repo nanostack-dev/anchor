@@ -7,18 +7,17 @@ description: "Browser test of the web app. Branches: 1: a number out of range an
 tags: [anchor-browser]
 nodes:
   admin:
-    display_name: Make an administrator with a product
-    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    display_name: Make an administrator who is logged in
+    module: 44d41d20-b932-4577-80c8-ca1f670cccd7
     inputs:
       area: license
     outputs:
-      adminEmail: out.adminEmail
-      adminPassword: out.adminPassword
       appUrl: out.appUrl
       authToken: out.authToken
       productId: out.productId
       productKey: out.productKey
       productName: out.productName
+      session: out.session
     next: [schema, used, plain, edit]
   schema:
     display_name: "Declare the license schema (201)"
@@ -149,18 +148,11 @@ nodes:
     display_name: "Change one limit; leave with a change"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         - goto: /organizations/license
         - expect: heading "Organization licenses"
           timeout_ms: 30000
@@ -362,18 +354,11 @@ nodes:
     display_name: "Read the changes, go back to the tier"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         - goto: /organizations/license/{{one.id}}
         - expect: heading "ui-one-{{$runId}}"
           timeout_ms: 30000
@@ -430,18 +415,11 @@ nodes:
     display_name: "No license, no such organization, and a long history"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         # LIC-08
         - goto: /organizations/license/{{none.id}}
         - expect: heading "ui-none-{{$runId}}"
@@ -473,34 +451,10 @@ nodes:
           contains: "Extra 01 1 2"
     next: cleanup
   used:
-    display_name: "Create the product of the usage (201)"
-    request:
-      method: POST
-      url: "{{nanostackBaseUrl}}/v1/products"
-      headers: {Authorization: "Bearer {{admin.authToken}}"}
-      body: {name: "0-ui-usage-{{$runId}}", description: "Browser test, deleted at its end"}
-    outputs: {id: $.id, name: $.name}
-    expect: ["status: 201"]
-    next: usednames
-  usednames:
-    display_name: "Read the names of all product key permissions (200)"
-    request:
-      method: POST
-      url: "{{nanostackBaseUrl}}/v1/products/{{used.id}}/permissions/search"
-      headers: {Authorization: "Bearer {{admin.authToken}}"}
-      body: {pagination: {limit: 1000, offset: 0}}
-    outputs: {names: "$.items[*].name"}
-    expect: ["status: 200", "$.total greater_than 0"]
-    next: usedkey
-  usedkey:
-    display_name: "Create a key of this product (201)"
-    request:
-      method: POST
-      url: "{{nanostackBaseUrl}}/v1/products/{{used.id}}/api-keys"
-      headers: {Authorization: "Bearer {{admin.authToken}}", Content-Type: application/json}
-      body: '{"name":"ui-setup","mutable":false,"permissions":{{usednames.names}}}'
-    outputs: {value: {path: $.value, secret: true}}
-    expect: ["status: 201"]
+    display_name: "Make the product of the usage and its key"
+    module: 7037bd48-348f-4bc7-b0ec-f9eef9394038
+    inputs: {area: usage, authToken: "{{admin.authToken}}"}
+    outputs: {id: out.id, name: out.name, key: out.key}
     next: uschema
   uschema:
     display_name: "Declare the four limits (201)"
@@ -526,7 +480,7 @@ nodes:
     request:
       method: POST
       url: "{{nanostackBaseUrl}}/v1/products/{{used.id}}/organizations"
-      headers: {X-Product-Api-Key: "{{usedkey.value}}"}
+      headers: {X-Product-Api-Key: "{{used.key}}"}
       body: {"name":"ui-usage-{{$runId}}","license":{"template_id":"{{utier.id}}"}}
     outputs: {"id":"$.id"}
     expect: ["status: 201"]
@@ -536,7 +490,7 @@ nodes:
     request:
       method: POST
       url: "{{nanostackBaseUrl}}/v1/products/{{used.id}}/organizations/{{uorg.id}}/license/usage"
-      headers: {X-Product-Api-Key: "{{usedkey.value}}"}
+      headers: {X-Product-Api-Key: "{{used.key}}"}
       body: {"key":"within","value":5}
     expect: ["status between 200 299"]
     next: u2
@@ -545,7 +499,7 @@ nodes:
     request:
       method: POST
       url: "{{nanostackBaseUrl}}/v1/products/{{used.id}}/organizations/{{uorg.id}}/license/usage"
-      headers: {X-Product-Api-Key: "{{usedkey.value}}"}
+      headers: {X-Product-Api-Key: "{{used.key}}"}
       body: {"key":"at","value":10}
     expect: ["status between 200 299"]
     next: u3
@@ -554,7 +508,7 @@ nodes:
     request:
       method: POST
       url: "{{nanostackBaseUrl}}/v1/products/{{used.id}}/organizations/{{uorg.id}}/license/usage"
-      headers: {X-Product-Api-Key: "{{usedkey.value}}"}
+      headers: {X-Product-Api-Key: "{{used.key}}"}
       body: {"key":"exceeded","value":12,"from":"{{$isoTimestamp:-1m}}","to":"{{$isoTimestamp:+1m}}"}
     expect: ["status between 200 299"]
     next: [usage, fresh]
@@ -562,16 +516,12 @@ nodes:
     display_name: "Limits, fullest first, and their history"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{used.id}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{used.id}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{used.name}}"'
           timeout_ms: 30000
         - goto: "/organizations/license/{{uorg.id}}"
@@ -691,16 +641,12 @@ nodes:
     display_name: "Usage just reported is in its history of 7 days"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 90000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{used.id}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{used.id}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{used.name}}"'
           timeout_ms: 30000
         - goto: "/organizations/license/{{uorg.id}}?field=within"
@@ -719,24 +665,10 @@ nodes:
           count: 0
     next: cleanup
   edit:
-    display_name: "Create the product of the changes (201)"
-    request:
-      method: POST
-      url: "{{nanostackBaseUrl}}/v1/products"
-      headers: {Authorization: "Bearer {{admin.authToken}}"}
-      body: {name: "0-ui-edit-{{$runId}}", description: "Browser test, deleted at its end"}
-    outputs: {id: $.id, name: $.name}
-    expect: ["status: 201"]
-    next: editkey
-  editkey:
-    display_name: "Create a key of this product (201)"
-    request:
-      method: POST
-      url: "{{nanostackBaseUrl}}/v1/products/{{edit.id}}/api-keys"
-      headers: {Authorization: "Bearer {{admin.authToken}}"}
-      body: {"name":"ui-setup","mutable":false,"permissions":["organization:create"]}
-    outputs: {value: {path: $.value, secret: true}}
-    expect: ["status: 201"]
+    display_name: "Make the product of the changes and its key"
+    module: 7037bd48-348f-4bc7-b0ec-f9eef9394038
+    inputs: {area: edit, authToken: "{{admin.authToken}}"}
+    outputs: {id: out.id, name: out.name, key: out.key}
     next: editschema
   editschema:
     display_name: "Declare its license schema (201)"
@@ -762,7 +694,7 @@ nodes:
     request:
       method: POST
       url: "{{nanostackBaseUrl}}/v1/products/{{edit.id}}/organizations"
-      headers: {X-Product-Api-Key: "{{editkey.value}}"}
+      headers: {X-Product-Api-Key: "{{edit.key}}"}
       body: {"name":"ui-two-{{$runId}}","license":{"template_id":"{{fading.id}}"}}
     outputs: {"id":"$.id"}
     expect: ["status: 201"]
@@ -771,16 +703,12 @@ nodes:
     display_name: "Three changes, Undo, Enter, the handle; leave without a change"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{edit.id}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{edit.id}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{edit.name}}"'
           timeout_ms: 30000
         - goto: /organizations/license/{{two.id}}
@@ -898,16 +826,12 @@ nodes:
     display_name: "The page says that the tier was withdrawn"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{edit.id}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{edit.id}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{edit.name}}"'
           timeout_ms: 30000
         - goto: /organizations/license/{{two.id}}
@@ -1032,7 +956,7 @@ nodes:
     request:
       method: POST
       url: "{{nanostackBaseUrl}}/v1/products/{{used.id}}/organizations"
-      headers: {X-Product-Api-Key: "{{usedkey.value}}"}
+      headers: {X-Product-Api-Key: "{{used.key}}"}
       body: {"name":"ui-match-{{$runId}}","license":{"template_id":"{{zz.id}}"}}
     outputs: {"id":"$.id"}
     expect: ["status: 201"]
@@ -1042,7 +966,7 @@ nodes:
     request:
       method: POST
       url: "{{nanostackBaseUrl}}/v1/products/{{used.id}}/organizations"
-      headers: {X-Product-Api-Key: "{{usedkey.value}}"}
+      headers: {X-Product-Api-Key: "{{used.key}}"}
       body: {"name":"ui-own-{{$runId}}","license":{"template_id":"{{zz.id}}"}}
     outputs: {"id":"$.id"}
     expect: ["status: 201"]
@@ -1060,16 +984,12 @@ nodes:
     display_name: "A tier after the first hundred has its name everywhere"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{used.id}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{used.id}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{used.name}}"'
           timeout_ms: 30000
         # LIC-01
@@ -1100,24 +1020,10 @@ nodes:
           contains: "Put on zz-last-{{$runId}}"
     next: cleanup
   plain:
-    display_name: "Create the product of a license without limits (201)"
-    request:
-      method: POST
-      url: "{{nanostackBaseUrl}}/v1/products"
-      headers: {Authorization: "Bearer {{admin.authToken}}"}
-      body: {name: "0-ui-plain-{{$runId}}", description: "Browser test, deleted at its end"}
-    outputs: {id: $.id, name: $.name}
-    expect: ["status: 201"]
-    next: plainkey
-  plainkey:
-    display_name: "Create a key of this product (201)"
-    request:
-      method: POST
-      url: "{{nanostackBaseUrl}}/v1/products/{{plain.id}}/api-keys"
-      headers: {Authorization: "Bearer {{admin.authToken}}"}
-      body: {"name":"ui-setup","mutable":false,"permissions":["organization:create"]}
-    outputs: {value: {path: $.value, secret: true}}
-    expect: ["status: 201"]
+    display_name: "Make the product of a license without limits and its key"
+    module: 7037bd48-348f-4bc7-b0ec-f9eef9394038
+    inputs: {area: plain, authToken: "{{admin.authToken}}"}
+    outputs: {id: out.id, name: out.name, key: out.key}
     next: plainschema
   plainschema:
     display_name: "Declare a schema without limits (201)"
@@ -1143,7 +1049,7 @@ nodes:
     request:
       method: POST
       url: "{{nanostackBaseUrl}}/v1/products/{{plain.id}}/organizations"
-      headers: {X-Product-Api-Key: "{{plainkey.value}}"}
+      headers: {X-Product-Api-Key: "{{plain.key}}"}
       body: {"name":"ui-plain-{{$runId}}","license":{"template_id":"{{plaintier.id}}"}}
     outputs: {"id":"$.id"}
     expect: ["status: 201"]
@@ -1152,16 +1058,12 @@ nodes:
     display_name: "A license without limits has its value and no usage"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{plain.id}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{plain.id}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{plain.name}}"'
           timeout_ms: 30000
         - goto: /organizations/license/{{plainorg.id}}

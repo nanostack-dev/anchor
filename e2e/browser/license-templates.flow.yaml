@@ -9,18 +9,17 @@ tags:
 version: "1.0"
 nodes:
   admin:
-    display_name: Make an administrator with a product
-    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    display_name: Make an administrator who is logged in
+    module: 44d41d20-b932-4577-80c8-ca1f670cccd7
     inputs:
       area: tmpl
     outputs:
-      adminEmail: out.adminEmail
-      adminPassword: out.adminPassword
       appUrl: out.appUrl
       authToken: out.authToken
       productId: out.productId
       productKey: out.productKey
       productName: out.productName
+      session: out.session
     next: schema
   schema:
     display_name: "Declare the license schema (201)"
@@ -100,18 +99,11 @@ nodes:
     display_name: "Create a template, find it in the list"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         - goto: /products/licensing/templates
         - expect: heading "License templates"
           timeout_ms: 30000
@@ -242,18 +234,11 @@ nodes:
     display_name: "Change the template that two organizations follow"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         - goto: /products/licensing/templates/{{starter.id}}
         - expect: heading "ui-starter-{{$runId}}"
           timeout_ms: 30000
@@ -352,18 +337,11 @@ nodes:
     display_name: "The customers follow; archived and unknown templates"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         - goto: /organizations/license/{{follower.id}}
         - expect: heading "ui-follower-{{$runId}}"
           timeout_ms: 30000

@@ -8,10 +8,10 @@ description: "Browser test of the web app. Four branches. 1: every entry of the 
 tags: [anchor-browser]
 nodes:
   admin:
-    display_name: "Make an administrator with a product"
-    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    display_name: "Make an administrator who is logged in"
+    module: 44d41d20-b932-4577-80c8-ca1f670cccd7
     inputs: {area: shell}
-    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, adminId: out.adminId, adminEmail: out.adminEmail, adminPassword: out.adminPassword, authToken: out.authToken}
+    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, adminEmail: out.adminEmail, adminPassword: out.adminPassword, authToken: out.authToken, session: out.session}
     next: role
   role:
     display_name: "Create a role (201)"
@@ -27,16 +27,12 @@ nodes:
     display_name: "Every entry, tab, mark and path opens its page"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{admin.productId}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
           timeout_ms: 30000
         # SHELL-01
@@ -175,16 +171,12 @@ nodes:
     display_name: "Theme, settings, a message and the documentation"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{admin.productId}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
           timeout_ms: 30000
         # SHELL-11
@@ -297,16 +289,12 @@ nodes:
     display_name: "A list of products that fails, and one that is empty"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 120000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{admin.productId}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
           timeout_ms: 30000
         # SHELL-20: a list that fails is not an empty one

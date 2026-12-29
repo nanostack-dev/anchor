@@ -10,18 +10,17 @@ tags:
 version: "1.0"
 nodes:
   admin:
-    display_name: Make an administrator with a product
-    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    display_name: Make an administrator who is logged in
+    module: 44d41d20-b932-4577-80c8-ca1f670cccd7
     inputs:
       area: users
     outputs:
       adminEmail: out.adminEmail
-      adminPassword: out.adminPassword
       appUrl: out.appUrl
-      authToken: out.authToken
       productId: out.productId
       productKey: out.productKey
       productName: out.productName
+      session: out.session
     next: usera
   usera:
     display_name: Create the user to suspend (201)
@@ -118,19 +117,12 @@ nodes:
     display_name: "Find the user, suspend the user and the organization of one"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       permissions: [clipboard-write]
       steps:
-        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         - goto: "/products/users"
         - expect: heading "Product users"
           timeout_ms: 30000
@@ -328,18 +320,11 @@ nodes:
     display_name: "Read the record, reactivate the user"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
-        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         - goto: /products/users
         - expect: heading "Product users"
           timeout_ms: 30000

@@ -6,10 +6,10 @@ description: "Browser test of the web app. Three branches. 1: the numbers of the
 tags: [anchor-browser]
 nodes:
   admin:
-    display_name: "Make an administrator with a product"
-    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    display_name: "Make an administrator who is logged in"
+    module: 44d41d20-b932-4577-80c8-ca1f670cccd7
     inputs: {area: dash}
-    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, adminId: out.adminId, adminEmail: out.adminEmail, adminPassword: out.adminPassword, authToken: out.authToken}
+    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, session: out.session}
     next: org
   org:
     display_name: "Create an organization (201)"
@@ -45,18 +45,11 @@ nodes:
     display_name: "The numbers are right, and each opens its list"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         # DASH-03
         - goto: /
         - expect: 'heading "Current product · {{admin.productName}}"'
@@ -103,18 +96,11 @@ nodes:
     display_name: "Recent products and administrators, and View all"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         # DASH-04
         - goto: /
         # The gray rows that show while a list loads are list items too: they stand in a list with aria-busy.
@@ -135,16 +121,12 @@ nodes:
     display_name: "No product, and numbers that do not load"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 150000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{admin.productId}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
           timeout_ms: 30000
         # DASH-06: the list of administrators fails, and is not an empty one. First, because the browser keeps a list that it has shown

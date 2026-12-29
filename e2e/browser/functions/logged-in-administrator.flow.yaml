@@ -1,0 +1,35 @@
+name: "Administrator already logged in"
+id: 44d41d20-b932-4577-80c8-ca1f670cccd7
+role: function
+description: "All that a test of the web app needs before its first browser step: a new administrator with a new product, already logged in. It calls 'Make an administrator with a product' and 'Session of an administrator'. A browser step starts with session: \"{{admin.session}}\" and opens its page at once, with that product selected. The whole flow must end within one hour, the life of the token. A test of the log-in, the log-out or the end of a session calls 'Make an administrator with a product' instead and fills in the form. The log-in can wait a minute or more for a free browser: a test with a short time limit calls the two functions itself and makes its data between them. Input area: the area under test, such as keys. Outputs: those of 'Make an administrator with a product', and session (secret). Always end the flow with 'Delete administrator and product' (run_when always). Source: anchor/e2e/browser/functions/logged-in-administrator.flow.yaml. Change it there."
+nodes:
+  in:
+    input:
+      required: [area]
+      properties:
+        area: {type: string, description: "Area under test, such as keys. Part of the name of the product."}
+    next: admin
+  admin:
+    display_name: "Make the administrator and the product"
+    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    inputs: {area: "{{in.area}}"}
+    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, adminId: out.adminId, adminEmail: out.adminEmail, adminPassword: out.adminPassword, authToken: out.authToken}
+    next: log-in
+  log-in:
+    display_name: "Log in, open the product and keep the session"
+    module: bab5218b-1fba-4b9e-aa5d-24ac767375d1
+    inputs: {appUrl: "{{admin.appUrl}}", productId: "{{admin.productId}}", productName: "{{admin.productName}}", adminEmail: "{{admin.adminEmail}}", adminPassword: "{{admin.adminPassword}}"}
+    outputs: {session: out.session}
+    next: out
+  out:
+    output:
+      properties:
+        appUrl: {type: string, value: "{{admin.appUrl}}"}
+        productId: {type: string, value: "{{admin.productId}}"}
+        productName: {type: string, value: "{{admin.productName}}"}
+        productKey: {type: string, value: "{{admin.productKey}}", secret: true}
+        adminId: {type: string, value: "{{admin.adminId}}"}
+        adminEmail: {type: string, value: "{{admin.adminEmail}}"}
+        adminPassword: {type: string, value: "{{admin.adminPassword}}", secret: true}
+        authToken: {type: string, value: "{{admin.authToken}}", secret: true}
+        session: {type: string, value: "{{log-in.session}}", secret: true}

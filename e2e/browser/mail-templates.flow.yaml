@@ -6,10 +6,10 @@ description: "Browser test of the web app. Three branches with own products. 1: 
 tags: [anchor-browser]
 nodes:
   admin:
-    display_name: "Make an administrator with a product"
-    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    display_name: "Make an administrator who is logged in"
+    module: 44d41d20-b932-4577-80c8-ca1f670cccd7
     inputs: {area: mail}
-    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, adminId: out.adminId, adminEmail: out.adminEmail, adminPassword: out.adminPassword, authToken: out.authToken}
+    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, authToken: out.authToken, session: out.session}
     next: [pre, vars, second]
   pre:
     display_name: "Create the template ui-pre (201)"
@@ -54,19 +54,12 @@ nodes:
     display_name: "Create a template, write it, publish it"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       permissions: [clipboard-write]
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         - goto: /products/email/templates
         - expect: heading "Email templates"
           timeout_ms: 30000
@@ -173,18 +166,11 @@ nodes:
     display_name: "Previews of the prepared ones; delete one, then two; an unknown one"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         - goto: /products/email/templates
         - expect: heading "Email templates"
           timeout_ms: 30000
@@ -297,16 +283,12 @@ nodes:
     display_name: "Add variables, fields and examples"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{vars.id}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{vars.id}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{vars.name}}"'
           timeout_ms: 30000
         - goto: /products/email/templates/{{tpl.id}}
@@ -541,16 +523,12 @@ nodes:
     display_name: "A yes or no, a list of texts, a number format, rows"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{vars.id}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{vars.id}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{vars.name}}"'
           timeout_ms: 30000
         - goto: /products/email/templates/{{typed.id}}
@@ -694,16 +672,12 @@ nodes:
     display_name: "A template that is not created, not saved, not renamed"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 120000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{second.id}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{second.id}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{second.name}}"'
           timeout_ms: 30000
         - goto: "/products/email/templates"
