@@ -93,6 +93,7 @@ Each item lists the change, the reason, and the measured effect. PR numbers are 
 
 - **Change:** Postgres and Redis start in the background before the compile. The suites use them through `ANCHOR_IT_POSTGRES_ADDR` and `ANCHOR_IT_REDIS_ADDR` (`cmd/it/shared/test_setup.go`) instead of starting their own.
 - **Effect:** saves about 5 s per test job.
+- **When one does not start:** the suite panics with `did not answer within 2m0s`. The step `Show why a test container did not start` prints what Docker answered and the containers' logs.
 
 ### 12. Event retries at 50 ms in the test environment (#379)
 

@@ -9,21 +9,39 @@
 # following GitHub Actions steps. Keep the images and settings equal to
 # test_setup.go and the Mailpit helper.
 #
-# Usage: scripts/ci/start-test-containers.sh   (in a GitHub Actions step)
+# Usage: scripts/ci/start-test-containers.sh        (in a GitHub Actions step)
+#        scripts/ci/start-test-containers.sh logs   (after a failed run: what
+#        Docker said while the containers started, and what they logged)
 set -euo pipefail
+
+readonly logs="${RUNNER_TEMP:?}/test-containers"
+
+if [[ ${1:-} == logs ]]; then
+  tail -n 50 "$logs"/*.log || true
+  docker ps -a || true
+  for name in anchor-it-postgres anchor-it-redis; do
+    echo "== docker logs $name"
+    docker logs --tail 50 "$name" 2>&1 || true
+  done
+  exit 0
+fi
 
 readonly postgres_addr=127.0.0.1:55432
 readonly redis_addr=127.0.0.1:56379
 
+mkdir -p "$logs"
+
 start_in_background() {
-  nohup "$@" > /dev/null 2>&1 &
+  local name=$1
+  shift
+  nohup "$@" > "$logs/$name.log" 2>&1 &
 }
 
-start_in_background docker run -d --name anchor-it-postgres -p "$postgres_addr:5432" \
+start_in_background postgres docker run -d --name anchor-it-postgres -p "$postgres_addr:5432" \
   -e POSTGRES_DB=anchor -e POSTGRES_USER=anchor -e POSTGRES_PASSWORD=anchor -e NO_TS_TUNE=true \
   timescale/timescaledb:2.23.0-pg18
-start_in_background docker run -d --name anchor-it-redis -p "$redis_addr:6379" redis:7-alpine
-start_in_background docker pull -q axllent/mailpit:v1.20
+start_in_background redis docker run -d --name anchor-it-redis -p "$redis_addr:6379" redis:7-alpine
+start_in_background mailpit docker pull -q axllent/mailpit:v1.20
 
 echo "ANCHOR_IT_POSTGRES_ADDR=$postgres_addr" >> "$GITHUB_ENV"
 echo "ANCHOR_IT_REDIS_ADDR=$redis_addr" >> "$GITHUB_ENV"
