@@ -401,6 +401,9 @@ jobs:
             cat "$RUNNER_TEMP"/anchor-lint.*/lint.log
           fi
           exit "$rc"
+      - if: failure() && matrix.containers
+        name: Show why a test container did not start
+        run: scripts/ci/start-test-containers.sh logs
       # Keeps what this run used and drops the module zips. (A `!` pattern in
       # the cache paths silently left the zips in, 2026-11-12.)
       - if: matrix.native && (github.ref == 'refs/heads/main' || steps.cache.outputs.cache-matched-key == '')

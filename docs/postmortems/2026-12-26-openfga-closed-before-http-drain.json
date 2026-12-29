@@ -4,7 +4,7 @@
   "service": "anchor",
   "date": "2026-12-26",
   "severity": "SEV4",
-  "status": "in review",
+  "status": "final",
   "authors": [
     "Nanostack routine (grafana-watch)"
   ],
@@ -100,6 +100,12 @@
         "detail": "4d67333b. Both old tasks stopped with no error.",
         "link": "https://github.com/nanostack-dev/anchor/pull/473",
         "approx": true
+      },
+      {
+        "t": "2026-12-29T09:24:00Z",
+        "kind": "followup",
+        "label": "Three days with no 503",
+        "detail": "No Anchor 503 and no closed permission store in the logs of dev and prod since the fix."
       }
     ]
   },
