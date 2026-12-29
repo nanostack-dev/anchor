@@ -10,7 +10,7 @@ version: "1.0"
 nodes:
   admin:
     display_name: Make an administrator who is logged in
-    module: 78f3434d-0d93-43e4-a1e2-9becc833f601
+    module: 44d41d20-b932-4577-80c8-ca1f670cccd7
     inputs:
       area: tiers
     outputs:
@@ -638,7 +638,7 @@ nodes:
     next: cleanup
   vanish:
     display_name: "Make the product of the failure and its key"
-    module: cc7c6827-51aa-484d-8454-6a931af2fe29
+    module: 7037bd48-348f-4bc7-b0ec-f9eef9394038
     inputs: {area: vanish, authToken: "{{admin.authToken}}"}
     outputs: {id: out.id, name: out.name, key: out.key}
     next: vschema

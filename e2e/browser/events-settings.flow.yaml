@@ -8,7 +8,7 @@ version: "1.0"
 nodes:
   admin:
     display_name: Make an administrator who is logged in
-    module: 78f3434d-0d93-43e4-a1e2-9becc833f601
+    module: 44d41d20-b932-4577-80c8-ca1f670cccd7
     inputs: {area: events}
     outputs: {appUrl: out.appUrl, authToken: out.authToken, productId: out.productId, productName: out.productName, session: out.session}
     next: choose

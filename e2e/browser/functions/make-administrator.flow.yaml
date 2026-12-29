@@ -32,7 +32,7 @@ nodes:
     next: product
   product:
     display_name: "Make the product of this run and its key"
-    module: cc7c6827-51aa-484d-8454-6a931af2fe29
+    module: 7037bd48-348f-4bc7-b0ec-f9eef9394038
     inputs: {area: "{{in.area}}", authToken: "{{login.authToken}}"}
     outputs: {id: out.id, name: out.name, key: out.key}
     next: invite

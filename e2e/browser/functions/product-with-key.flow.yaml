@@ -1,5 +1,5 @@
 name: "Product with a key"
-id: cc7c6827-51aa-484d-8454-6a931af2fe29
+id: 7037bd48-348f-4bc7-b0ec-f9eef9394038
 role: function
 description: "Makes the product 0-ui-<area>-<run id> and a product key with every permission of the catalog. 'Make an administrator with a product' calls it for the first product of a test. A test that needs another product with a key calls it again, with another area. Inputs: area, such as usage, and authToken (secret), the authToken output of the administrator. Outputs: id, name and key (secret). 'Delete administrator and product' finds the product by the run id and deletes it. Source: anchor/e2e/browser/functions/product-with-key.flow.yaml. Change it there."
 nodes:

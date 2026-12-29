@@ -1,5 +1,5 @@
 name: "Administrator already logged in"
-id: 78f3434d-0d93-43e4-a1e2-9becc833f601
+id: 44d41d20-b932-4577-80c8-ca1f670cccd7
 role: function
 description: "All that a test of the web app needs before its first browser step: a new administrator with a new product, already logged in. It calls 'Make an administrator with a product', logs in once in the browser and opens the product. A browser step starts with session: \"{{admin.session}}\" and opens its page at once, with that product selected. The whole flow must end within one hour, the life of the token. A test of the log-in, the log-out or the end of a session calls 'Make an administrator with a product' instead and fills in the form. A failed log-in here keeps no picture: the test of the sign-in shows it. Input area: the area under test, such as keys. Outputs: those of 'Make an administrator with a product', and session (secret). Always end the flow with 'Delete administrator and product' (run_when always). Source: anchor/e2e/browser/functions/logged-in-administrator.flow.yaml. Change it there."
 nodes:
