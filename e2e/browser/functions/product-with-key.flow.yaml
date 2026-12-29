@@ -1,0 +1,48 @@
+name: "Product with a key"
+id: cc7c6827-51aa-484d-8454-6a931af2fe29
+role: function
+description: "Makes the product 0-ui-<area>-<run id> and a product key with every permission of the catalog. 'Make an administrator with a product' calls it for the first product of a test. A test that needs another product with a key calls it again, with another area. Inputs: area, such as usage, and authToken (secret), the authToken output of the administrator. Outputs: id, name and key (secret). 'Delete administrator and product' finds the product by the run id and deletes it. Source: anchor/e2e/browser/functions/product-with-key.flow.yaml. Change it there."
+nodes:
+  in:
+    input:
+      required: [area, authToken]
+      properties:
+        area: {type: string, description: "Part of the name of the product. Each product of a test needs another one."}
+        authToken: {type: string, description: "authToken output of the administrator", secret: true}
+    next: product
+  product:
+    display_name: "Create the product (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products"
+      headers: {Authorization: "Bearer {{in.authToken}}"}
+      body: {name: "0-ui-{{in.area}}-{{$runId}}", description: "Browser test, deleted at its end"}
+    outputs: {id: $.id, name: $.name}
+    expect: ["status: 201"]
+    next: catalog
+  catalog:
+    display_name: "Read the names of all product key permissions (200)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{product.id}}/permissions/search"
+      headers: {Authorization: "Bearer {{in.authToken}}"}
+      body: {pagination: {limit: 1000, offset: 0}}
+    outputs: {names: "$.items[*].name"}
+    expect: ["status: 200", "$.total greater_than 0"]
+    next: key
+  key:
+    display_name: "Create the product key (201)"
+    request:
+      method: POST
+      url: "{{nanostackBaseUrl}}/v1/products/{{product.id}}/api-keys"
+      headers: {Authorization: "Bearer {{in.authToken}}", Content-Type: application/json}
+      body: '{"name":"ui-setup","mutable":false,"permissions":{{catalog.names}}}'
+    outputs: {value: {path: $.value, secret: true}}
+    expect: ["status: 201"]
+    next: out
+  out:
+    output:
+      properties:
+        id: {type: string, value: "{{product.id}}"}
+        name: {type: string, value: "{{product.name}}"}
+        key: {type: string, value: "{{key.value}}", secret: true}

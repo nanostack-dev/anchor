@@ -8,10 +8,10 @@ description: "Browser test of the web app. Two branches: people and invitations 
 tags: [anchor-browser]
 nodes:
   admin:
-    display_name: "Make an administrator with a product"
-    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    display_name: "Make an administrator who is logged in"
+    module: 78f3434d-0d93-43e4-a1e2-9becc833f601
     inputs: {area: people}
-    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, adminId: out.adminId, adminEmail: out.adminEmail, adminPassword: out.adminPassword, authToken: out.authToken}
+    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, authToken: out.authToken, session: out.session}
     next: team
   team:
     display_name: "Create a type for custom roles (201)"
@@ -253,18 +253,11 @@ nodes:
     display_name: "Members and invitations of two organizations"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         - goto: "/organization-memberships"
         - expect: heading "Members"
           timeout_ms: 30000
@@ -425,18 +418,11 @@ nodes:
     display_name: "Keys and roles of an organization, read only"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         - goto: "/organizations/api-keys"
         - expect: heading "API keys"
           timeout_ms: 30000

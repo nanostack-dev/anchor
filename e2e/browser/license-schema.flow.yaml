@@ -8,35 +8,26 @@ tags:
 version: "1.0"
 nodes:
   admin:
-    display_name: Make an administrator with a product
-    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    display_name: Make an administrator who is logged in
+    module: 78f3434d-0d93-43e4-a1e2-9becc833f601
     inputs:
       area: schema
     outputs:
-      adminEmail: out.adminEmail
-      adminPassword: out.adminPassword
       appUrl: out.appUrl
       authToken: out.authToken
       productId: out.productId
-      productKey: out.productKey
       productName: out.productName
+      session: out.session
     next: [mistakes, other]
   mistakes:
     display_name: "Find the page; every mistake once; write it as text"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         # SCHEMA-01
         - goto: /products/licensing/templates
         - expect: heading "License templates"
@@ -169,18 +160,11 @@ nodes:
     display_name: "Make a field of each kind"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         - goto: /products/licensing/schema
         - expect: heading "License schema"
           timeout_ms: 30000
@@ -392,18 +376,11 @@ nodes:
     display_name: "Add a field, remove one, change a rule"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         - goto: /products/licensing/schema
         - expect: heading "License schema"
           timeout_ms: 30000
@@ -481,16 +458,12 @@ nodes:
     display_name: "Write a schema as text and save it"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 120000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{other.id}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{other.id}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{other.name}}"'
           timeout_ms: 30000
         # SCHEMA-04

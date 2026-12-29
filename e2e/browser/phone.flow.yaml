@@ -5,10 +5,10 @@ description: "Browser test of the web app in a window of 390 by 844. Covers SHEL
 tags: [anchor-browser]
 nodes:
   admin:
-    display_name: "Make an administrator with a product"
-    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    display_name: "Make an administrator who is logged in"
+    module: 78f3434d-0d93-43e4-a1e2-9becc833f601
     inputs: {area: phone}
-    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, adminId: out.adminId, adminEmail: out.adminEmail, adminPassword: out.adminPassword, authToken: out.authToken}
+    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, authToken: out.authToken, session: out.session}
     next: tpl
   tpl:
     display_name: "Create a mail template (201)"
@@ -24,16 +24,12 @@ nodes:
     display_name: "Navigation and preview on a phone"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 390x844
       timeout_ms: 180000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{admin.productId}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
           timeout_ms: 30000
         # SHELL-17

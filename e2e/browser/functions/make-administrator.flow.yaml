@@ -1,7 +1,7 @@
 name: "Make an administrator with a product"
 id: ce54fdab-8be1-4987-8796-9a9d060f2c52
 role: function
-description: "Start of every browser test. First it checks that the two shared products of the environment, nanostackProductId and anchorSharedProductId, are Protected: if one is not, it stops before anything is made. Then it makes the product 0-ui-<area>-<run id>, a product key with every permission of the catalog, and an administrator garbage+ui-<run id>@nanostack.dev by invitation (no mail is sent). The password is random and secret: four fixed characters and the invitation code, which is used up. Input area: the area under test, such as keys. Outputs: appUrl (the address of the web app), productId, productName, productKey (secret), adminId, adminEmail, adminPassword (secret), authToken (secret, the shared administrator, one hour). Always end the flow with 'Delete administrator and product' (run_when always). Source: anchor/e2e/browser/functions/make-administrator.flow.yaml. Change it there."
+description: "Makes what a browser test starts with. 'Administrator already logged in' calls it; a test of the log-in or the log-out calls it itself. First it checks that the two shared products of the environment, nanostackProductId and anchorSharedProductId, are Protected: if one is not, it stops before anything is made. Then it makes the product 0-ui-<area>-<run id>, a product key with every permission of the catalog, and an administrator garbage+ui-<run id>@nanostack.dev by invitation (no mail is sent). The password is random and secret: four fixed characters and the invitation code, which is used up. Input area: the area under test, such as keys. Outputs: appUrl (the address of the web app), productId, productName, productKey (secret), adminId, adminEmail, adminPassword (secret), authToken (secret, the shared administrator, one hour). Always end the flow with 'Delete administrator and product' (run_when always). Source: anchor/e2e/browser/functions/make-administrator.flow.yaml. Change it there."
 nodes:
   in:
     input:
@@ -31,34 +31,10 @@ nodes:
     expect: ["status: 200", "$.config.protected equals true"]
     next: product
   product:
-    display_name: "Create the product of this run (201)"
-    request:
-      method: POST
-      url: "{{nanostackBaseUrl}}/v1/products"
-      headers: {Authorization: "Bearer {{login.authToken}}"}
-      body: {name: "0-ui-{{in.area}}-{{$runId}}", description: "Browser test, deleted at its end"}
-    outputs: {id: $.id, name: $.name}
-    expect: ["status: 201"]
-    next: catalog
-  catalog:
-    display_name: "Read the names of all product key permissions (200)"
-    request:
-      method: POST
-      url: "{{nanostackBaseUrl}}/v1/products/{{product.id}}/permissions/search"
-      headers: {Authorization: "Bearer {{login.authToken}}"}
-      body: {pagination: {limit: 1000, offset: 0}}
-    outputs: {names: "$.items[*].name"}
-    expect: ["status: 200", "$.total greater_than 0"]
-    next: key
-  key:
-    display_name: "Create the product key (201)"
-    request:
-      method: POST
-      url: "{{nanostackBaseUrl}}/v1/products/{{product.id}}/api-keys"
-      headers: {Authorization: "Bearer {{login.authToken}}", Content-Type: application/json}
-      body: '{"name":"ui-setup","mutable":false,"permissions":{{catalog.names}}}'
-    outputs: {value: {path: $.value, secret: true}}
-    expect: ["status: 201"]
+    display_name: "Make the product of this run and its key"
+    module: cc7c6827-51aa-484d-8454-6a931af2fe29
+    inputs: {area: "{{in.area}}", authToken: "{{login.authToken}}"}
+    outputs: {id: out.id, name: out.name, key: out.key}
     next: invite
   invite:
     display_name: "Invite the administrator (201)"
@@ -97,7 +73,7 @@ nodes:
         appUrl: {type: string, value: "{{anchorAppUrl}}"}
         productId: {type: string, value: "{{product.id}}"}
         productName: {type: string, value: "{{product.name}}"}
-        productKey: {type: string, value: "{{key.value}}", secret: true}
+        productKey: {type: string, value: "{{product.key}}", secret: true}
         adminId: {type: string, value: "{{me.id}}"}
         adminEmail: {type: string, value: "garbage+ui-{{$runId}}@nanostack.dev"}
         adminPassword: {type: string, value: "Aa1!{{invite.code}}", secret: true}

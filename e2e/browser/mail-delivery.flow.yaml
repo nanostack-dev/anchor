@@ -7,27 +7,20 @@ tags: [anchor-browser]
 version: "1.0"
 nodes:
   admin:
-    display_name: Make an administrator with a product
-    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    display_name: Make an administrator who is logged in
+    module: 78f3434d-0d93-43e4-a1e2-9becc833f601
     inputs: {area: delivery}
-    outputs: {appUrl: out.appUrl, authToken: out.authToken, productId: out.productId, productName: out.productName, adminEmail: out.adminEmail, adminPassword: out.adminPassword}
+    outputs: {appUrl: out.appUrl, authToken: out.authToken, productId: out.productId, productName: out.productName, session: out.session}
     next: connect
   connect:
     display_name: "Set up the local mail server"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         - goto: /platform/{{admin.productId}}/integration-smtp
         - expect: button "Create SMTP integration"
           timeout_ms: 30000
@@ -105,18 +98,11 @@ nodes:
     display_name: "Send a test mail and find it in the history"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         # SMTP-01: the server answered
         - goto: /platform/{{admin.productId}}/integrations
         - expect: {css: ".ns-stat", has_text: {matches: "^Live"}}
@@ -253,22 +239,16 @@ nodes:
     display_name: "The history of the mails: pages and status"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         # SEND-01
         - goto: /products/email/sends
         - expect: {text: 11 total}
           timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
         - expect: {role: row, has_text: "garbage+ui-ada-{{$runId}}@nanostack.dev"}
           contains: Welcome Ada
         - expect: {role: row, has_text: "garbage+ui-ada-{{$runId}}@nanostack.dev"}

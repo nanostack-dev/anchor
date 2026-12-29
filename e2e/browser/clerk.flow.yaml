@@ -8,25 +8,21 @@ description: "Browser test of the web app. Three branches with own products. 1: 
 tags: [anchor-browser]
 nodes:
   admin:
-    display_name: "Make an administrator with a product"
-    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    display_name: "Make an administrator who is logged in"
+    module: 78f3434d-0d93-43e4-a1e2-9becc833f601
     inputs: {area: clerk}
-    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, adminId: out.adminId, adminEmail: out.adminEmail, adminPassword: out.adminPassword, authToken: out.authToken}
+    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, authToken: out.authToken, session: out.session}
     next: [setup, second, slow]
   setup:
     display_name: "Overview, set up Clerk, secret, reset, pause, go on"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{admin.productId}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
           timeout_ms: 30000
         # INT-01
@@ -176,19 +172,12 @@ nodes:
     display_name: "Activity, old addresses, unknown product, delete"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       permissions: [clipboard-write]
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         - goto: "/platform/{{admin.productId}}/integration-clerk"
         - expect: heading "Clerk authentication"
           timeout_ms: 30000
@@ -319,16 +308,12 @@ nodes:
     display_name: "Not created, not saved, and a failure that Clerk reported"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 120000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{second.id}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{second.id}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{second.name}}"'
           timeout_ms: 30000
         - expect: button "Set up Clerk"
@@ -472,16 +457,12 @@ nodes:
     display_name: "A change right after a save stays; a secret stays with its product"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{slow.id}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{slow.id}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{slow.name}}"'
           timeout_ms: 30000
         - goto: "/platform/{{slow.id}}/integration-clerk"

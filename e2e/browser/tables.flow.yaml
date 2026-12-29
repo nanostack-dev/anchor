@@ -10,10 +10,10 @@ description: "Browser test of the web app. Twelve roles: search in any case and 
 tags: [anchor-browser]
 nodes:
   admin:
-    display_name: "Make an administrator with a product"
-    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    display_name: "Make an administrator who is logged in"
+    module: 78f3434d-0d93-43e4-a1e2-9becc833f601
     inputs: {area: tables}
-    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, adminId: out.adminId, adminEmail: out.adminEmail, adminPassword: out.adminPassword, authToken: out.authToken}
+    outputs: {appUrl: out.appUrl, productId: out.productId, productName: out.productName, productKey: out.productKey, authToken: out.authToken, session: out.session}
     next: other
   other:
     display_name: "Create the product of the roles, which has nothing else (201)"
@@ -51,16 +51,12 @@ nodes:
     display_name: "Search, filter, sort, pages, columns, open a row"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{other.id}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{other.id}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{other.name}}"'
           timeout_ms: 30000
         - goto: "/products/resources/roles"
@@ -325,22 +321,16 @@ nodes:
     display_name: "Pages, search, sort and filter: permissions and product keys"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         # PERM-03
         - goto: "/products/resources/permissions"
         - expect: heading "Resource permissions"
           timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
         - expect: {text: 12 total}
         - expect: row
           count: 11
@@ -485,22 +475,16 @@ nodes:
     display_name: "Pages, search, sort and filter: users, organizations and members"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         # USER-01
         - goto: "/products/users"
         - expect: heading "Product users"
           timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
         - expect: {text: 12 total}
         - expect: row
           count: 11
@@ -642,22 +626,16 @@ nodes:
     display_name: "Pages, search and sort: license and mail templates"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         # TMPL-03
         - goto: "/products/licensing/templates"
         - expect: heading "License templates"
           timeout_ms: 30000
+        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
         - expect: {text: 12 total}
         - expect: row
           count: 11
@@ -737,18 +715,11 @@ nodes:
     display_name: "Pages, search and sort: invitations and administrators"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         # PINV-04
         - goto: "/platform/users/invitations"
         - expect: heading "Invitations"

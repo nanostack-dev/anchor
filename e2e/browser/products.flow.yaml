@@ -7,18 +7,17 @@ description: "Browser test of the web app. Three branches with own products. 1: 
 tags: [anchor-browser]
 nodes:
   admin:
-    display_name: Make an administrator with a product
-    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    display_name: Make an administrator who is logged in
+    module: 78f3434d-0d93-43e4-a1e2-9becc833f601
     inputs:
       area: products
     outputs:
-      adminEmail: out.adminEmail
-      adminPassword: out.adminPassword
       appUrl: out.appUrl
       authToken: out.authToken
       productId: out.productId
       productKey: out.productKey
       productName: out.productName
+      session: out.session
     next: pair
   pair:
     display_name: "Create a product for the edit that is not saved (201)"
@@ -121,16 +120,12 @@ nodes:
     display_name: "Create, list, switch, change and protect"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: /login?redirect=%2Fproducts
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: /products
         - expect: heading "Products"
           timeout_ms: 30000
         # PROD-02
@@ -186,7 +181,7 @@ nodes:
         - expect: {text: "1 total"}
         - expect: {role: row, has_text: "0-ui-made-{{$runId}}"}
           contains: Made in the browser {{$runId}}
-        - click: {role: button, name: {matches: "^Switch product, current: "}}
+        - click: 'button "Switch product, current: Platform, {{admin.productName}}"'
         - click: menuitem "Create product"
         - fill: textbox "Product name"
           value: "0-ui-switch-{{$runId}}"
@@ -368,16 +363,12 @@ nodes:
     display_name: "Protection stops Delete; delete one, then two"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
-        - goto: /login?redirect=%2Fproducts
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: /products
         - expect: heading "Products"
           timeout_ms: 30000
         - fill: textbox "Search products"
@@ -481,16 +472,12 @@ nodes:
     display_name: "An edit that was not saved stays with its product"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 120000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{second.id}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{second.id}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{second.name}}"'
           timeout_ms: 30000
         - goto: "/products/{{second.id}}/edit"
@@ -545,16 +532,12 @@ nodes:
     display_name: "A saved name reaches the switcher; an unknown product is not found"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 180000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{named.id}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{named.id}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{named.name}}"'
           timeout_ms: 30000
         # PROD-11

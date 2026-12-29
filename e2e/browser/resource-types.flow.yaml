@@ -6,18 +6,17 @@ description: "Browser test of the web app. Three branches with own products. 1: 
 tags: [anchor-browser]
 nodes:
   admin:
-    display_name: Make an administrator with a product
-    module: ce54fdab-8be1-4987-8796-9a9d060f2c52
+    display_name: Make an administrator who is logged in
+    module: 78f3434d-0d93-43e4-a1e2-9becc833f601
     inputs:
       area: inuse
     outputs:
-      adminEmail: out.adminEmail
-      adminPassword: out.adminPassword
       appUrl: out.appUrl
       authToken: out.authToken
       productId: out.productId
       productKey: out.productKey
       productName: out.productName
+      session: out.session
     next: [tree, types, second]
   tree:
     display_name: "Create the product of the new tree (201)"
@@ -33,16 +32,12 @@ nodes:
     display_name: "Build the tree and publish it"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: /login?redirect=%2Fplatform%2F{{tree.id}}%2Fintegrations
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{tree.id}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{tree.name}}"'
           timeout_ms: 30000
         - goto: /products/resources/types
@@ -248,16 +243,12 @@ nodes:
     display_name: "Custom roles, discard, delete, leave with a draft"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: /login?redirect=%2Fplatform%2F{{tree.id}}%2Fintegrations
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{tree.id}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{tree.name}}"'
           timeout_ms: 30000
         - goto: /products/resources/types
@@ -593,18 +584,11 @@ nodes:
     display_name: "Try to take types and parents away"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 240000
       steps:
-        - goto: /login?redirect=%2Fplatform%2F{{admin.productId}}%2Fintegrations
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
-        - expect: 'button "Switch product, current: Platform, {{admin.productName}}"'
-          timeout_ms: 30000
         - goto: /products/resources/types
         - expect: heading "Resource types"
           timeout_ms: 30000
@@ -759,16 +743,12 @@ nodes:
     display_name: "Custom roles that are not saved stay in the draft"
     browser:
       base_url: "{{admin.appUrl}}"
+      session: "{{admin.session}}"
       fail_on_page_errors: true
       viewport: 1440x900
       timeout_ms: 120000
       steps:
-        - goto: "/login?redirect=%2Fplatform%2F{{second.id}}%2Fintegrations"
-        - fill: textbox "Email"
-          value: "{{admin.adminEmail}}"
-        - fill: textbox "Password"
-          value: "{{admin.adminPassword}}"
-        - click: button "Log in"
+        - goto: "/platform/{{second.id}}/integrations"
         - expect: 'button "Switch product, current: Platform, {{second.name}}"'
           timeout_ms: 30000
         - goto: "/products/resources/types"

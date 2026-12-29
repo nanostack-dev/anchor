@@ -43,8 +43,22 @@ Copy [`phone.flow.yaml`](../../e2e/browser/phone.flow.yaml), the shortest one. T
    ```
 
    They are comments because a flow file refuses an unknown key. `**` is any path, `*` stays in one folder, `{a,b}` is a choice, a comma ends a path, and `# covers:` can repeat. `# main: true` puts the test in the short set that also runs when shared code changes. Keep that set small.
-2. Start with the function `make-administrator`. It gives a new administrator and a new product. End with `delete-administrator` and `run_when: always`. It deletes everything whose name or address holds `{{$runId}}`, so put that in each product, administrator and invitation that you make. The name of a product starts with `0-ui-`.
-3. Make data with the API and do the task in the browser. Each browser step is a new browser, so log in again.
+2. Start with the function `logged-in-administrator`. It gives a new administrator and a new product, and logs in once. The whole test must end within one hour, the life of the token. End with `delete-administrator` and `run_when: always`. It deletes everything whose name or address holds `{{$runId}}`, so put that in each product, administrator and invitation that you make. The name of a product starts with `0-ui-`.
+3. Make data with the API and do the task in the browser. Each browser step is a new browser. It starts with the session, so it opens its page at once, with the new product selected:
+
+   ```yaml
+   browser:
+     base_url: "{{admin.appUrl}}"
+     session: "{{admin.session}}"
+     fail_on_page_errors: true
+     steps:
+       - goto: /products/resources/roles
+   ```
+
+   - **Another product.** `product-with-key` makes one with a product key. Open it first: `goto: "/platform/{{second.id}}/integrations"`, then an `expect` of the button `Switch product, current: Platform, {{second.name}}`.
+   - **Steps at the same time.** Steps with the same session can run at the same time when they share no data. What a step changes in its own browser, such as the theme, does not reach the others.
+   - **Log in yourself.** In a step that has the session, never log out and never answer `/v1/me` with a made-up 401: the app then ends or renews what all steps share. A test of the log-in, the log-out or the end of a session starts with `make-administrator` and fills in the form in each browser step, as [`sign-in.flow.yaml`](../../e2e/browser/sign-in.flow.yaml) does.
+   - **Keep the steps in the test.** A browser step inside a function, a loop or a poll keeps no pictures and no list of steps.
 4. Put an `expect` after each action that changes something. Wait for what the page says, never for a time. The limit of an `expect` is 5 s. Give the notice after a write `timeout_ms: 15000`, because a busy machine can hold a write for longer. A table searches 300 ms after the last key. When it already shows the total that you expect, first search for something that matches nothing, or the late rows close the menu that you opened.
 5. To hold a key, write `ControlOrMeta`, not `Control`: a Mac takes Control and a click as a right click.
 6. For the buttons of the browser write `go: back` and `go: forward`. They wait until the address is the one before or after, not for what the app draws. So put an `expect: page` with the `url` behind them.
@@ -71,7 +85,7 @@ The same files also run against the dev environment, so `run.mjs` gives a test t
 | `anchorAppUrl` | The address of the app |
 | `nanostackBaseUrl` | The address of the API: here the same, because the app of the checkout passes `/v1` on |
 | `email`, `password` (secret) | The first administrator |
-| `nanostackProductId`, `anchorSharedProductId` | Two products that are Protected. `make-administrator` stops when one is not |
+| `nanostackProductId`, `anchorSharedProductId` | Two products that are Protected. `make-administrator`, which `logged-in-administrator` calls, stops when one is not |
 | `mailpitUrl`, `mailHost`, `mailPort` | The local mail server: its web address, and where it takes mails. Only here |
 
 A text with double braces of its own, such as a mail template, would be read as a reference. Put it in `<test>.values.json` beside the test, as [`mail-templates.values.json`](../../e2e/browser/mail-templates.values.json) does. On dev the same names are variables of the flow.
@@ -95,4 +109,4 @@ The label `browser-tests-all` runs every test. The page of the job shows the cho
 
 ## After the merge
 
-The file in the repository is the source. A maintainer stores it in Echopoint, where it runs against dev, and adds the `id:` of the stored flow to the file. End the description of a test with `Source: anchor/e2e/browser/<file>. Change it there.` A change of a file that has an `id:` is stored again after its merge. The description has room for 1000 characters.
+The file in the repository is the source. A maintainer stores it in Echopoint, where it runs against dev, and adds the `id:` of the stored flow to the file. A new function is stored before the tests that call it. End the description of a test with `Source: anchor/e2e/browser/<file>. Change it there.` A change of a file that has an `id:` is stored again after its merge. The description has room for 1000 characters.
