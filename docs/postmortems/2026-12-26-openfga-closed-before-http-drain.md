@@ -28,7 +28,7 @@ flowchart LR
 |---|---|
 | **Date** | 2026-12-26 |
 | **Severity** | SEV4 |
-| **Status** | In review |
+| **Status** | Final |
 | **Service** | anchor |
 | **Authors** | Nanostack routine (grafana-watch) |
 | **Duration** | ~9m 52s (trigger to resolution) |
@@ -74,6 +74,7 @@ The new task already served, so the failure ended with the old task. The fix mov
 | ~06:55 | T+9m 52s | **The alerts clear** Only the new task had served since 06:45:08Z. |
 | ~09:01 | T+2h 15m | **The routine finds the cause and writes the fix** |
 | ~09:21 | T+2h 36m | **The fix is live on dev and prod** 4d67333b. Both old tasks stopped with no error. ([link](https://github.com/nanostack-dev/anchor/pull/473)) |
+| 09:24:00 | T+3d 02h | **Three days with no 503** No Anchor 503 and no closed permission store in the logs of dev and prod since the fix. |
 
 ## Root cause analysis: the five whys
 
