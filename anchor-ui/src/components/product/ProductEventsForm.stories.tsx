@@ -4,7 +4,7 @@ import { getProductEventsCatalogQueryKey } from "@/client/@tanstack/react-query.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
 
 import { StoryQuery } from "@/lib/storybook/story-query";
 
@@ -307,5 +307,34 @@ export const CatalogLoadsAfterUrlEdit: Story = {
 		await expect(
 			canvas.getByRole("button", { name: "Save endpoint" }),
 		).toBeEnabled();
+	},
+};
+
+// Without a list, Anchor also delivers the event types that it adds later.
+export const SavesEveryEventWithoutAList: Story = {
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const bodies: string[] = [];
+		const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(
+			async (input, init) => {
+				bodies.push(await new Request(input, init).text());
+				return Response.json(CONFIGURED_PRODUCT);
+			},
+		);
+		try {
+			await userEvent.type(
+				canvas.getByRole("textbox", { name: "Event endpoint URL" }),
+				"https://example.com/anchor/events",
+			);
+			await userEvent.click(
+				canvas.getByRole("button", { name: "Save endpoint" }),
+			);
+			await waitFor(() => expect(bodies).toHaveLength(1));
+			await expect(JSON.parse(bodies[0]).config.events).toEqual({
+				endpoint_url: "https://example.com/anchor/events",
+			});
+		} finally {
+			fetchSpy.mockRestore();
+		}
 	},
 };

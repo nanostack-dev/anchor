@@ -453,3 +453,20 @@ func (productEventEndpointConfigsWhere) LastFailedAtBefore(v time.Time) postgres
 func (productEventEndpointConfigsWhere) LastFailedAtIsNull() postgres.BoolExpression {
 	return table.ProductEventEndpointConfigs.LastFailedAt.IS_NULL()
 }
+
+// AllEvents is all_events = v.
+func (productEventEndpointConfigsWhere) AllEvents(v bool) postgres.BoolExpression {
+	return table.ProductEventEndpointConfigs.AllEvents.EQ(postgres.Bool(v))
+}
+
+// AllEventsIn is all_events IN (vs...); no value matches no row.
+func (productEventEndpointConfigsWhere) AllEventsIn(vs ...bool) postgres.BoolExpression {
+	if len(vs) == 0 {
+		return postgres.Bool(false)
+	}
+	exprs := make([]postgres.Expression, len(vs))
+	for i, v := range vs {
+		exprs[i] = postgres.Bool(v)
+	}
+	return table.ProductEventEndpointConfigs.AllEvents.IN(exprs...)
+}

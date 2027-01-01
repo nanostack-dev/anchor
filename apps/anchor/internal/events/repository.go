@@ -91,6 +91,7 @@ func (r *endpointRepository) Upsert(ctx context.Context, endpoint Endpoint) erro
 		EndpointURL:            endpoint.URL,
 		SigningSecret:          endpoint.SigningSecretEncrypted,
 		EventsJSON:             string(eventsJSON),
+		AllEvents:              endpoint.AllEvents,
 		DeliveryStatus:         endpoint.DeliveryStatus,
 		ConsecutiveFailedCalls: endpoint.ConsecutiveFailedCalls,
 		FailingSince:           optionalTime(endpoint.FailingSince),
@@ -102,6 +103,7 @@ func (r *endpointRepository) Upsert(ctx context.Context, endpoint Endpoint) erro
 		table.ProductEventEndpointConfigs.EndpointURL,
 		table.ProductEventEndpointConfigs.SigningSecret,
 		table.ProductEventEndpointConfigs.EventsJSON,
+		table.ProductEventEndpointConfigs.AllEvents,
 		table.ProductEventEndpointConfigs.DeliveryStatus,
 		table.ProductEventEndpointConfigs.ConsecutiveFailedCalls,
 		table.ProductEventEndpointConfigs.FailingSince,
@@ -121,6 +123,9 @@ func (r *endpointRepository) Upsert(ctx context.Context, endpoint Endpoint) erro
 				),
 				table.ProductEventEndpointConfigs.EventsJSON.SET(
 					table.ProductEventEndpointConfigs.EXCLUDED.EventsJSON,
+				),
+				table.ProductEventEndpointConfigs.AllEvents.SET(
+					table.ProductEventEndpointConfigs.EXCLUDED.AllEvents,
 				),
 				table.ProductEventEndpointConfigs.DeliveryStatus.SET(
 					table.ProductEventEndpointConfigs.EXCLUDED.DeliveryStatus,
@@ -192,6 +197,7 @@ func endpointFromModel(row model.ProductEventEndpointConfigs) (Endpoint, error) 
 		URL:                    row.EndpointURL,
 		SigningSecretEncrypted: row.SigningSecret,
 		Events:                 eventsList,
+		AllEvents:              row.AllEvents,
 		DeliveryStatus:         row.DeliveryStatus,
 		ConsecutiveFailedCalls: row.ConsecutiveFailedCalls,
 		FailingSince:           timeOrZero(row.FailingSince),
