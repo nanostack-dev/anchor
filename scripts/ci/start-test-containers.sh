@@ -26,8 +26,10 @@ if [[ ${1:-} == logs ]]; then
   exit 0
 fi
 
-readonly postgres_addr=127.0.0.1:55432
-readonly redis_addr=127.0.0.1:56379
+# Below 32768: Linux gives outgoing connections, such as an image pull, the
+# ports above, and Postgres then failed with "address already in use".
+readonly postgres_addr=127.0.0.1:15432
+readonly redis_addr=127.0.0.1:16379
 
 mkdir -p "$logs"
 
