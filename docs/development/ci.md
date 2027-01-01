@@ -30,7 +30,7 @@ The bar: lint and each test job under 1 min, and a cached binary build under 10 
   - `generated-code`
   - `image-builds`
 - **`frontend`** is a matrix: lint/types/API client, unit tests and build, and Storybook in 4 shards. On a pull request it runs only when a frontend file changed.
-- **`publish`** builds the amd64 and arm64 binaries and pushes one multi-platform image while the checks run. arm64 is for echopoint's tests on the arm64 devbox runner; the deploy reads the image at `linux/amd64`.
+- **`publish`** builds the binaries and pushes the image while the checks run. On `main` (and on a dispatch) the image is multi-platform: arm64 is for echopoint's tests on the arm64 devbox runner; the deploy reads the image at `linux/amd64`. On a pull request it is `linux/amd64` only, because only the preview reads it. For an arm64 image of a branch, dispatch `go.yml` on that branch.
 - **`ci-ok`** is the one check to require. It passes when every job succeeded or was skipped.
 
 ## Optimizations and why
@@ -87,7 +87,8 @@ Each item lists the change, the reason, and the measured effect. PR numbers are 
 
 - **Change:** before saving, the job deletes the module zips and the build cache entries the run did not use.
 - **Why:** Go builds from the extracted modules, so the zips were 175 of a cache's 490 MB. `main`'s caches also carried every entry built in five days. Caches went from 490 MB to about 330 MB, so restores are faster and the 20 groups fit in the 10 GB budget.
-- **How:** "unused" works because Go moves an entry's time to now when it uses one that is older than an hour. The job dates every entry 2000-01-01 before the run, then deletes the ones still dated 2000 after it. A `!` exclude in the cache paths was silently ignored, so the zips are deleted with `find`.
+- **How:** "unused" works because Go moves an entry's time to now when it uses one that is older than an hour. The job dates every entry 2000-01-01 before the run, then deletes the ones still dated 2000 after it. It also resets Go's `trim.txt`: when the last cleanup is over a day old, the first `go` command deletes every entry that looks unused for 5 days, which here is all the others. A `!` exclude in the cache paths was silently ignored, so the zips are deleted with `find`.
+- **`publish` too (#460):** its cache was left out and had grown to 971 MB, a median 25 s to restore (p95 57 s). Trimmed, with both platforms, it is 504 MB. With that, amd64 alone on pull requests, and BuildKit's image pulled in the background, `publish` went from a median 118 s to 54 s with no Go change and 75 s after a change to `internal/repository`.
 
 ### 11. Test containers start while Go compiles (#376, `scripts/ci/start-test-containers.sh`)
 
