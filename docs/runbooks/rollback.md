@@ -4,9 +4,9 @@ Rollback is an operational action owned by [infra](https://github.com/nanostack-
 
 ## Diagnose the failed release
 
-1. Record service, environment, source SHA and the failing source/deploy run. Inspect `gh run view <deploy-run-id> -R nanostack-dev/infra`; identify whether the failure is backend convergence, health, frontend deploy or post-deploy assertions.
+1. Record service, environment, source SHA and the failing source/deploy run. Inspect the run of the Echopoint automation ([deployment](deployment.md)), or `gh run view <deploy-run-id> -R nanostack-dev/infra` for a router dispatch; identify whether the failure is backend convergence, health, frontend deploy or post-deploy assertions.
 2. Read the API `/health` SHA using [deployment verification](deployment.md). Inspect the frontend job/public surface separately. A failed job can leave a mixture of component versions.
-3. Infra's [Swarm deploy workflow](https://github.com/nanostack-dev/infra/blob/main/.github/workflows/deploy-swarm-service.yml) records the previous service image and attempts `Fallback to previous service image` after a failed service update. Inspect that step's outcome and the live SHA. It restores an image; it does not undo database migrations, configuration changes or frontend deployment.
+3. The automation puts the previous image back by itself when the update or the health check fails, on dev and on prod, and says so in `ci-cd`. For a router dispatch, infra's [Swarm deploy workflow](https://github.com/nanostack-dev/infra/blob/main/.github/workflows/deploy-swarm-service.yml) records the previous service image and attempts `Fallback to previous service image` after a failed service update. Inspect that step's outcome and the live SHA. It restores an image; it does not undo database migrations, configuration changes or frontend deployment.
 
 ## Choose a compatible recovery
 
