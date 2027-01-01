@@ -453,12 +453,16 @@ export const BoundedEditorAndDraftSurviveTabSwitch: Story = {
 		await expect(
 			canvas.getByRole("button", { name: "Copy HTML" }),
 		).toBeEnabled();
-		await waitFor(() => {
-			expect(editor.getBoundingClientRect().height).toBeGreaterThan(200);
-			expect(editor.getBoundingClientRect().height).toBeLessThan(
-				window.innerHeight,
-			);
-		});
+		// The editor is a lazy import: until it loads, a 47px spinner stands here.
+		await waitFor(
+			() => {
+				expect(editor.getBoundingClientRect().height).toBeGreaterThan(200);
+				expect(editor.getBoundingClientRect().height).toBeLessThan(
+					window.innerHeight,
+				);
+			},
+			{ timeout: 5000 },
+		);
 		await userEvent.clear(subject);
 		await userEvent.click(subject);
 		await userEvent.paste("Updated {{ .name }}");
