@@ -49,7 +49,7 @@ on:
 # already started.
 #
 # Pushes to main share one group and run one at a time, in merge order, so their
-# deploys reach the infra Deploy Router in merge order. queue: max keeps every
+# deploys start in merge order. queue: max keeps every
 # waiting run; the default keeps only the newest and cancels the rest. Without
 # the queue, the build that finished first deployed first: on 2026-10-01 anchor
 # da83546 deployed after its child b38937a and dev served code that was not main.
@@ -96,11 +96,8 @@ jobs:
       base_sha: ${{ needs.last_success.outputs.sha }}
       # Backend and frontend are two surfaces. publish is gated on the
       # backend surface for pull requests only. On a push to main it always runs,
-      # because infra's anchor-deploy.yml runs its wrangler frontend deploy
-      # downstream of backend, so skipping the backend track on a frontend-only
-      # push would also skip the deploy dispatch and the frontend never ships.
-      # Gating that needs a separate frontend deploy event first, the way
-      # echopoint has one.
+      # because the deploy moves the API and the UI to the same commit: without
+      # an image of a frontend-only push, its UI would never ship.
       #
       # Keep backend_patterns and frontend_patterns in step with the `push`
       # `paths:` filter above: together they are the whole list, and the one that
@@ -156,7 +153,7 @@ jobs:
     # A pull request that changes no frontend file skips these jobs (ci-ok
     # accepts skipped): on a Go-only change the Storybook shards were the
     # slowest jobs of the run (51-69 s, 2026-11-12). A push to main runs them
-    # all, because the deploy dispatch follows this job.
+    # all, so that main shows its own state.
     needs: detect_changes
     if: github.event_name != 'pull_request' || needs.detect_changes.outputs.frontend_changed == 'true'
     # Playwright 1.60 cannot install Chromium's system deps on Ubuntu 26.04
@@ -438,8 +435,8 @@ jobs:
       - if: steps.image.outputs.build == 'true'
         uses: ./.github/actions/build-image
 
-  # Pushes the image while the checks run, as go-build-test did. The deploy and
-  # preview dispatches gate on backend. A pull request builds when it
+  # Pushes the image while the checks run, as go-build-test did. The deploy
+  # request and the preview dispatch gate on backend. A pull request builds when it
   # touches the backend, or when its author asked for a preview of a frontend
   # change. !cancelled() because preview-flag is skipped off pull requests.
   publish:
@@ -699,26 +696,23 @@ jobs:
           WRANGLER_ENV: ${{ matrix.wrangler_env }}
         run: pnpm exec wrangler versions upload --env "$WRANGLER_ENV" --message "$GITHUB_REPOSITORY@$GITHUB_SHA"
 
-  dispatch-deploy-dev:
-    needs: [frontend, backend, publish]
-    # always() so a failed or skipped frontend does not skip the backend
-    # deploy dispatch; backend and publish success is the gate.
+  # Moves deploy/dev to this commit. That push starts the Echopoint automation:
+  # dev, the flow suites, then prod (nanostack-dev/infra
+  # docs/runbooks/deploy-runner.md). always(): preview-flag is skipped on a push,
+  # and a job after a skipped one is skipped too. `frontend` is not a gate, as
+  # said at upload-ui.
+  request-deploy:
+    needs: [backend, publish, upload-ui]
     if: |
       always() &&
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
+      needs.backend.result == 'success' &&
       needs.publish.result == 'success' &&
-      needs.backend.result == 'success'
-    uses: nanostack-dev/ci-workflows/.github/workflows/dispatch-deploy-event.yml@main
+      needs.upload-ui.result == 'success'
+    uses: nanostack-dev/ci-workflows/.github/workflows/request-deploy.yml@main
     permissions:
-      contents: read
-    with:
-      deploy_repository: nanostack-dev/infra
-      event_type: deploy-service
-      payload: >-
-        {"service":"anchor","environment":"dev","promote_to_prod":true,"source_repository":"${{ github.repository }}","source_ref":"${{ github.sha }}","image_repository":"ghcr.io/${{ github.repository_owner }}/anchor","image_tag":"${{ needs.publish.outputs.deploy_image_tag }}","git_sha":"${{ github.sha }}"}
-    secrets:
-      DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+      contents: write
 
   # The preview checkbox in .github/pull_request_template.md is read here, from
   # the API, never from github.event.pull_request.body. The event payload is a
